@@ -37,6 +37,7 @@ test("Postgres stock lifecycle is atomic, cursor-replayable and idempotent, with
     assert.equal((await runStockScreener(deps)).alerts, 4);
     const initial = await readStockScreener({ limit: 2, after: "0" }, { sql, now });
     assert.equal(initial.status, "monitoring"); assert.equal(initial.active.length, 4);
+    assert.deepEqual(initial.coverage_counts, { screened: 4, held: 499, warming_up: 0, with_measurement: 4 });
     assert.equal(initial.events.length, 2); assert.equal(initial.has_more, true);
     assert.equal(initial.next_cursor, "2"); assert.equal(initial.delivery.pending, 4);
     const original = initial.active.find(a => a.symbol === "NVDA")!;
@@ -64,6 +65,7 @@ test("Postgres stock lifecycle is atomic, cursor-replayable and idempotent, with
     assert.equal(held.events, 4);
     const heldRead = await readStockScreener({}, { sql, now });
     assert.equal(heldRead.status, "data_hold"); assert.ok(heldRead.active.every(a => a.state === "data_hold" && !a.closed_at));
+    assert.ok(heldRead.coverage.every(row => row.reason_code === "source_error" && !row.metrics));
     now += 1000; frame = refresh(frame, now);
     assert.equal((await runStockScreener(deps)).events, 4, "resume is an update to each existing episode");
     const resumed = await readStockScreener({}, { sql, now });
@@ -76,6 +78,36 @@ test("Postgres stock lifecycle is atomic, cursor-replayable and idempotent, with
     assert.equal((await runStockScreener(deps)).events, 4);
     const expired = await readStockScreener({}, { sql, now });
     assert.equal(expired.active.length, 0); assert.ok(expired.recent.every(a => a.state === "expired"));
+  } finally { await sql.end(); process.env = saved; }
+});
+test("all-held snapshots keep a measured spread hold and per-stock reasons without creating an alert", { skip: !connection }, async () => {
+  const saved = { ...process.env }, sql = postgres(connection!, { prepare: false, onnotice: () => {} });
+  configure();
+  const frame = stockFixture(), now = Date.parse(frame.received_at);
+  for (const stock of Object.values(frame.instruments)) {
+    if (stock.symbol === "SPY") continue;
+    if (stock.symbol !== "NVDA") { stock.bars.splice(30, 1); continue; }
+    const mid = (stock.quote!.bid + stock.quote!.ask) / 2;
+    stock.quote!.ask = mid * 1.001; stock.quote!.bid = mid * .999;
+  }
+  try {
+    await sql.unsafe(STOCK_SCREENER_SCHEMA); await sql.unsafe(reset);
+    const scan = await runStockScreener({ sql, frame, now: () => now, deliver: false });
+    assert.equal(scan.events, 0);
+    const feed = await readStockScreener({}, { sql, now });
+    assert.equal(feed.status, "data_hold"); assert.equal(feed.active.length, 0);
+    assert.deepEqual(feed.coverage_counts, { screened: 0, held: 503, warming_up: 0, with_measurement: 1 });
+    const nvda = feed.coverage.find(row => row.symbol === "NVDA")!;
+    assert.equal(nvda.reason_code, "wide_spread"); assert.equal(nvda.baseline?.contiguous_minutes, 66);
+    assert.ok(nvda.metrics!.spread_bps > 15);
+    assert.equal(feed.coverage.find(row => row.symbol === "AAPL")?.reason_code, "sequence_gap");
+    const aged = await readStockScreener({}, { sql, now: now + 90_001 });
+    assert.equal(aged.coverage_counts?.with_measurement, 0);
+    assert.ok(aged.coverage.every(r => r.reason_code === "stale_market" && !r.metrics && !r.baseline));
+    // Old worker snapshots remain readable without inventing diagnostics.
+    await sql.unsafe("update public.rarebird_stock_worker set snapshot=snapshot #- '{coverage,0,reason_code}' #- '{coverage,0,baseline}'");
+    const legacy = (await readStockScreener({}, { sql, now })).coverage[0]!;
+    assert.equal(legacy.reason_code, "legacy_snapshot"); assert.equal(legacy.baseline, null);
   } finally { await sql.end(); process.env = saved; }
 });
 test("Postgres freezes first observations, scores closed setups and does not repair missed outcomes with backfills", { skip: !connection, timeout: 45000 }, async () => {

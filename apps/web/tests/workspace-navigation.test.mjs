@@ -4,6 +4,8 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
 import * as contracts from "@rarebird/contracts";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 const require = createRequire(import.meta.url);
 function load(path, overrides = {}) {
@@ -27,6 +29,23 @@ const links = load("lib/workspace-links.ts");
 const selection = load("lib/workspace-selection.ts");
 const legacy = load("lib/legacy-market-link.ts");
 const navigation = load("lib/navigation.ts");
+
+test("a measured hold stays visible without becoming a setup; a failed or stale read hides it", () => {
+  const Coverage = load("components/site/stock-screen-coverage.tsx").default;
+  const at = "2026-11-25T16:00:00Z", stock = { symbol: "NVDA", label: "NVIDIA", beat_id: "b_bb964843350e" };
+  const feed = { status: "data_hold", universe: [stock], source: { last_scan_at: at },
+    coverage_counts: { screened: 0, held: 1, warming_up: 0, with_measurement: 1 },
+    coverage: [{ ...stock, state: "data_hold", reason: "Spread exceeds the screening limit.",
+      baseline: { contiguous_minutes: 66, required_minutes: 66, missing_between_minutes: 0 },
+      metrics: { relative_return_bps: 40, measured_at: at } }] };
+  const render = readHold => renderToStaticMarkup(createElement(Coverage, { feed, readHold }));
+  const held = render(null);
+  for (const text of ["0 screened", "+0.40%", "Data hold", "Spread exceeds", "66 / 66"]) assert.ok(held.includes(text), text);
+  for (const reason of ["Scan is stale", "Read failed"]) {
+    const stale = render(reason);
+    assert.ok(stale.includes(reason)); assert.ok(!stale.includes("+0.40%") && !stale.includes("66 / 66"));
+  }
+});
 
 test("research navigation stays in research instead of returning to the screener", () => {
   assert.equal(links.workspaceMarketHref("equity"), "/app/research");

@@ -2,7 +2,7 @@ import { emptyStockModelStatus, readStockModel } from "./stock-kumo-store.js";
 import { randomUUID } from "node:crypto";
 import { db, hasDatabaseEnv, type Sql } from "@rarebird/db";
 import { STOCK_SCREENER_POLICY, STOCK_SCREENER_UNIVERSE, SP500_SNAPSHOT, StockScreenerQuerySchema,
-  type StockAlert, type StockBar, type StockFrame, type StockScreenEvent, type StockScreenResult, type StockScreenerFeed } from "@rarebird/contracts";
+  type StockAlert, type StockBar, type StockFrame, type StockReadinessCode, type StockScreenEvent, type StockScreenResult, type StockScreenerFeed } from "@rarebird/contracts";
 import { evolveStockAlert, screenStock, settleStockOutcomes } from "./stock-screener-engine.js";
 import { fetchStockFrame, stockFeedConfig } from "./stock-screener-provider.js";
 import { STOCK_SCREENER_SCHEMA } from "./stock-screener-schema.js";
@@ -22,7 +22,17 @@ const limitations = [
   "15/60-minute outcomes use observed bar closes and a frozen reference. The cost scenario subtracts 20 bp plus the entry spread; it is not a filled trade or a profit estimate.",
   "The event journal is retained for 30 days. Persist cursors and deduplicate event IDs. Webhook delivery is at least once and skips events older than five minutes.",
 ];
-function coverageHold(reason: string): StockScreenResult[] { return STOCK_SCREENER_UNIVERSE.map(s => ({ ...s, state: "data_hold", reason, metrics: null })); }
+function coverageHold(reason_code: StockReadinessCode, reason: string): StockScreenResult[] {
+  return STOCK_SCREENER_UNIVERSE.map(s => ({ ...s, state: "data_hold", reason_code, reason, baseline: null, metrics: null }));
+}
+function coverageFields(coverage: StockScreenResult[]) {
+  const counts = { screened: 0, warming_up: 0, held: 0, with_measurement: 0 };
+  for (const row of coverage) {
+    counts[row.state === "data_hold" ? "held" : row.state === "warming_up" ? "warming_up" : "screened"]++;
+    if (row.metrics) counts.with_measurement++;
+  }
+  return { coverage, coverage_counts: counts };
+}
 export function visibleStockAlert(alert: StockAlert, now: number): StockAlert {
   if (alert.closed_at) return alert;
   if (now >= Date.parse(alert.expires_at)) return { ...alert, state: "expired", reason: "The setup lifetime has elapsed; waiting for the worker to record closure." };
@@ -35,7 +45,7 @@ function emptyFeed(now: number): StockScreenerFeed {
     message: config.configured ? "The stock feed is configured. Waiting for the first successful scan." : "Stock price feed is not connected yet. No stock setups have been measured.",
     benchmark: "SPY", universe_snapshot: SP500_SNAPSHOT, model: emptyStockModelStatus(), source: { provider: "alpaca", feed: config.feed, coverage: config.coverage, mode: "scheduled", last_scan_at: null },
     delivery: { configured: stockWebhookConfig().configured, pending: 0, delivered: 0, failed: 0 }, universe: STOCK_SCREENER_UNIVERSE,
-    coverage: coverageHold(config.configured ? "Waiting for the stock worker." : "Stock feed not connected."), active: [], recent: [], events: [], next_cursor: "0", has_more: false,
+    ...coverageFields(config.configured ? coverageHold("awaiting_scan", "Waiting for the stock worker.") : coverageHold("not_configured", "Stock feed not connected.")), active: [], recent: [], events: [], next_cursor: "0", has_more: false,
     event_delivery: [],
     evaluation: { observed: 0, pending: 0, missing: 0, mean_cost_scenario_bps: null,
       cohort: { feed: config.feed, policy: STOCK_SCREENER_POLICY, horizon_minutes: 15, retention_days: 30,
@@ -46,7 +56,9 @@ function emptyFeed(now: number): StockScreenerFeed {
 export async function readStockScreener(input: unknown = {}, options: { sql?: Sql; now?: number } = {}): Promise<StockScreenerFeed> {
   const query = StockScreenerQuerySchema.parse(input), now = options.now ?? Date.now(), output = emptyFeed(now);
   output.next_cursor = query.after ?? "0";
-  if (!options.sql && !hasDatabaseEnv()) return { ...output, ...(stockFeedConfig().configured ? { status: "unavailable" as const, message: "Stock storage is not connected. Screening is on hold." } : {}) };
+  const unavailable = (message: string): StockScreenerFeed => ({ ...emptyFeed(now), next_cursor: query.after ?? "0",
+    ...(stockFeedConfig().configured ? { status: "unavailable" as const, message, ...coverageFields(coverageHold("source_error", message)) } : {}) });
+  if (!options.sql && !hasDatabaseEnv()) return unavailable("Stock storage is not connected. Screening is on hold.");
   try {
     const sql = options.sql ?? db(), params = [STOCK_SCREENER_POLICY, output.source.feed];
     const [workers, records, events, delivery, evaluation] = await Promise.all([
@@ -64,6 +76,7 @@ export async function readStockScreener(input: unknown = {}, options: { sql?: Sq
     if (snapshot) {
       output.source.last_scan_at = snapshot.at; output.source.mode = snapshot.mode;
       const fresh = now - Date.parse(snapshot.at) <= 90000 && Date.parse(snapshot.at) <= now + 5000;
+      const failure = workers[0]?.last_error;
       if (!stockFeedConfig().configured) { /* A removed feed must not leave yesterday's scan looking live. */ }
       else if (!fresh || workers[0]?.last_error) {
         output.status = "data_hold"; output.message = "Stock screening is on hold because current market data is unavailable.";
@@ -71,7 +84,13 @@ export async function readStockScreener(input: unknown = {}, options: { sql?: Sq
       else if (snapshot.coverage.every(c => c.state === "warming_up")) { output.status = "warming_up"; output.message = "Collecting today’s baseline. Screening starts after 66 aligned trading minutes."; }
       else if (snapshot.coverage.every(c => c.state === "data_hold" || c.state === "warming_up")) { output.status = "data_hold"; output.message = "Waiting for complete, current stock and benchmark measurements."; }
       else { output.status = "monitoring"; output.message = `Screening ${STOCK_SCREENER_UNIVERSE.length} S&P 500 constituents. Check per-stock coverage before interpreting an empty result.`; }
-      output.coverage = fresh && stockFeedConfig().configured && !workers[0]?.last_error ? snapshot.coverage : coverageHold(output.message);
+      if (stockFeedConfig().configured) {
+        // An all-held scan is a successful observation of individual holds. A provider failure is not.
+        const rows = !fresh ? coverageHold("stale_market", "The last screening snapshot is stale.")
+          : failure && failure !== "stock_measurements_unavailable" ? coverageHold("source_error", output.message)
+          : snapshot.coverage.map(row => ({ ...row, reason_code: row.reason_code ?? "legacy_snapshot" as const, baseline: row.baseline ?? null }));
+        Object.assign(output, coverageFields(rows));
+      }
     }
     output.recent = records.map(r => visibleStockAlert(decode<StockAlert>(r.record), now))
       .map(a => output.status !== "monitoring" && a.state === "active" ? { ...a, state: "data_hold", reason: output.message } : a);
@@ -104,7 +123,7 @@ export async function readStockScreener(input: unknown = {}, options: { sql?: Sq
     return output;
   } catch (error) {
     if ((error as { code?: string }).code !== "42P01") console.warn("stock screener read unavailable");
-    return { ...output, ...(stockFeedConfig().configured ? { status: "unavailable" as const, message: "The stock worker has not established readable storage. Screening is on hold." } : {}) };
+    return unavailable("The stock worker has not established readable storage. Screening is on hold.");
   }
 }
 async function saveAlert(sql: Sql, alert: StockAlert) {
@@ -166,7 +185,7 @@ export async function runStockScreener(options: Dependencies = {}) {
       if (owner[0]?.lease_token !== token) throw new Error("stock_lease_lost");
       if (frame && frame.feed !== feed) throw new Error("stock_feed_changed");
       if (frame) await persistFrame(tx as unknown as Sql, frame, now);
-      const coverage = frame ? STOCK_SCREENER_UNIVERSE.map(s => screenStock(frame!, s.symbol, now)) : coverageHold("The US-share feed is unavailable; the setup is on hold.");
+      const coverage = frame ? STOCK_SCREENER_UNIVERSE.map(s => screenStock(frame!, s.symbol, now)) : coverageHold("source_error", "The US-share feed is unavailable; the setup is on hold.");
       const pending = await tx.unsafe<Array<{ record: unknown }>>("select record from public.rarebird_stock_alerts where policy=$1 and feed=$2 and next_due_at<=to_timestamp($3) order by next_due_at limit 5000", [STOCK_SCREENER_POLICY, feed, now / 1000]);
       for (const row of pending) {
         let record = decode<StockAlert>(row.record);

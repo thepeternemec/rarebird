@@ -1,6 +1,6 @@
 import {
   STOCK_SCREENER_POLICY, STOCK_SCREENER_UNIVERSE, SP500_SNAPSHOT,
-  type StockAlert, type StockBar, type StockFeed, type StockFrame, type StockScreenEvent, type StockScreenResult,
+  type StockAlert, type StockBar, type StockBaselineProgress, type StockFeed, type StockFrame, type StockReadinessCode, type StockScreenEvent, type StockScreenResult,
 } from "@rarebird/contracts";
 
 const MINUTE = 60_000;
@@ -35,67 +35,85 @@ function validBars(bars: StockBar[], now: number) {
 /** A bounded, past-only screen of US shares. No generated interpretation or execution. */
 export function screenStock(frame: StockFrame, symbol: (typeof STOCK_SCREENER_UNIVERSE)[number]["symbol"], now: number): StockScreenResult {
   const asset = STOCK_SCREENER_UNIVERSE.find(item => item.symbol === symbol)!;
-  const result = (state: StockScreenResult["state"], reason: string, metrics: StockScreenResult["metrics"] = null): StockScreenResult => ({ ...asset, state, reason, metrics });
+  let baseline: StockBaselineProgress | null = null;
+  const result = (state: StockScreenResult["state"], reason_code: StockReadinessCode, reason: string, metrics: StockScreenResult["metrics"] = null): StockScreenResult => ({ ...asset, state, reason_code, reason, baseline, metrics });
   if (!Number.isFinite(Date.parse(frame.received_at)) || Date.parse(frame.received_at) > now + 5000
     || now - Date.parse(frame.received_at) > 90_000 || !Number.isFinite(Date.parse(frame.session_checked_at))
     || Date.parse(frame.session_checked_at) > now + 5000 || now - Date.parse(frame.session_checked_at) > 90_000)
-    return result("data_hold", "The feed or market-session check is stale.");
-  if (!frame.session_open) return result("data_hold", "The US regular trading session is closed.");
+    return result("data_hold", "stale_market", "The feed or market-session check is stale.");
+  if (!frame.session_open) return result("data_hold", "market_closed", "The US regular trading session is closed.");
   const stock = frame.instruments[symbol], benchmark = frame.instruments.SPY;
-  if (![stock, benchmark].every(item => item?.verified && item.asset_class === "us_equity")
-    || stock?.symbol !== symbol || benchmark?.symbol !== "SPY") return result("data_hold", "Verified US-share identity is missing.");
-  if (!validBars(stock!.bars, now) || !validBars(benchmark!.bars, now)) return result("data_hold", "The minute-bar sequence is invalid.");
+  if (!stock?.verified || stock.asset_class !== "us_equity" || stock.symbol !== symbol) return result("data_hold", "unsupported", "Verified US-share identity is missing.");
+  if (!benchmark?.verified || benchmark.asset_class !== "us_equity" || benchmark.symbol !== "SPY") return result("data_hold", "benchmark_unavailable", "Verified SPY identity is missing.");
+  if (!validBars(stock.bars, now) || !validBars(benchmark.bars, now)) return result("data_hold", "invalid_bars", "The minute-bar sequence is invalid.");
   const session = stockSession(now);
-  if (session.minute < 570 || session.minute >= 960) return result("data_hold", "Outside the US regular trading session.");
+  if (session.minute < 570 || session.minute >= 960) return result("data_hold", "market_closed", "Outside the US regular trading session.");
   const inSession = (b: StockBar) => {
     const s = stockSession(b.time);
     return b.time + MINUTE <= now && s.day === session.day && s.minute >= 570 && s.minute < 960;
   };
-  const byTime = new Map(benchmark!.bars.filter(inSession).map(b => [b.time, b]));
-  const pairs = stock!.bars.filter(inSession).filter(b => byTime.has(b.time)).sort((a, b) => a.time - b.time)
-    .map(b => [b, byTime.get(b.time)!] as const).slice(-66);
-  if (pairs.some((pair, i) => i && pair[0].time !== pairs[i - 1]![0].time + MINUTE))
-    return result("data_hold", "Stock and benchmark minutes have a gap; missing trades are not filled.");
+  const required = SCREEN_RULES.baseline_returns + SCREEN_RULES.window_minutes + 1;
+  const byTime = new Map(benchmark.bars.filter(inSession).map(b => [b.time, b]));
+  const stockBars = stock.bars.filter(inSession);
+  const pairs = stockBars.filter(b => byTime.has(b.time)).sort((a, b) => a.time - b.time)
+    .map(b => [b, byTime.get(b.time)!] as const).slice(-required);
   const last = pairs.at(-1), measured = last ? last[0].time + MINUTE : 0;
-  if (last && now - measured > SCREEN_RULES.bar_age_ms) return result("data_hold", "The latest aligned minute is no longer current.");
-  const quotes = [stock!.quote, benchmark!.quote];
-  if (quotes.some(q => !q || ![q.time, q.bid, q.ask, q.bid_size, q.ask_size].every(Number.isFinite)
-    || q.bid <= 0 || q.ask < q.bid || q.bid_size <= 0 || q.ask_size <= 0
-    || q.time > now + 5000 || now - q.time > SCREEN_RULES.quote_age_ms)) return result("data_hold", "A fresh, uncrossed stock and benchmark quote is required.");
-  if (pairs.length < 66) return result("warming_up", "Need 66 aligned, closed minute bars in this trading session.");
-  const quote = stock!.quote!, benchmarkQuote = benchmark!.quote!;
+  let contiguous = 0, missing = 0;
+  for (const [i, pair] of pairs.entries()) {
+    const gap = i ? (pair[0].time - pairs[i - 1]![0].time) / MINUTE - 1 : 0;
+    missing += gap;
+    contiguous = gap ? 1 : contiguous + 1;
+  }
+  baseline = { required_minutes: required, aligned_minutes: pairs.length, contiguous_minutes: contiguous,
+    missing_between_minutes: missing, last_aligned_close_at: last ? iso(measured) : null };
+  if (missing) return result("data_hold", "sequence_gap", "Stock and benchmark minutes have a gap; missing trades are not filled.");
+  if (last && now - measured > SCREEN_RULES.bar_age_ms) {
+    const stockCurrent = stockBars.some(b => now - (b.time + MINUTE) <= SCREEN_RULES.bar_age_ms);
+    const benchmarkCurrent = [...byTime.keys()].some(t => now - (t + MINUTE) <= SCREEN_RULES.bar_age_ms);
+    return stockCurrent && !benchmarkCurrent ? result("data_hold", "stale_benchmark", "The latest SPY closed minute is stale.")
+      : result("data_hold", "stale_market", "The latest aligned minute is no longer current.");
+  }
+  for (const instrument of [stock, benchmark]) {
+    const q = instrument.quote;
+    if (!q) return result("data_hold", "missing_quote", `No ${instrument.symbol} quote is available.`);
+    if (![q.time, q.bid, q.ask, q.bid_size, q.ask_size].every(Number.isFinite) || q.bid <= 0 || q.ask < q.bid || q.bid_size <= 0 || q.ask_size <= 0 || q.time > now + 5000)
+      return result("data_hold", "invalid_quote", `The ${instrument.symbol} quote is invalid.`);
+    if (now - q.time > SCREEN_RULES.quote_age_ms) return result("data_hold", instrument === benchmark ? "stale_benchmark" : "stale_market", `The ${instrument.symbol} quote is stale.`);
+  }
+  if (pairs.length < required) return result("warming_up", "warming_up", `Need ${required} aligned, closed minute bars in this trading session.`);
+  const quote = stock.quote!, benchmarkQuote = benchmark.quote!;
   const x = pairs.slice(1, 61).map((p, i) => logReturn(pairs[i]![1], p[1]));
   const y = pairs.slice(1, 61).map((p, i) => logReturn(pairs[i]![0], p[0]));
   const mx = mean(x), my = mean(y), variance = mean(x.map(v => (v - mx) ** 2));
-  if (variance < 1e-10) return result("warming_up", "The benchmark baseline has insufficient variation.");
+  if (variance < 1e-10) return result("warming_up", "unstable_baseline", "The benchmark baseline has insufficient variation.");
   const beta = mean(x.map((v, i) => (v - mx) * (y[i]! - my))) / variance;
-  if (!Number.isFinite(beta) || Math.abs(beta) > 5) return result("data_hold", "The pre-window market baseline is unstable.");
+  if (!Number.isFinite(beta) || Math.abs(beta) > 5) return result("data_hold", "unstable_baseline", "The pre-window market baseline is unstable.");
   const intercept = my - beta * mx;
   const sigma = Math.max(0.0003, Math.sqrt(mean(y.map((v, i) => (v - intercept - beta * x[i]!) ** 2))));
   const a = logReturn(pairs[60]![0], last![0]), b = logReturn(pairs[60]![1], last![1]);
   const relative = a - beta * b - 5 * intercept, z = relative / (sigma * Math.sqrt(5));
   const volumes = Array.from({ length: 12 }, (_, i) => pairs.slice(i * 5 + 1, i * 5 + 6).reduce((sum, p) => sum + p[0].volume, 0));
   const baseVolume = median(volumes), volume = pairs.slice(61).reduce((sum, p) => sum + p[0].volume, 0);
-  if (!baseVolume || !volume) return result("data_hold", "There is no comparable traded-volume baseline.");
+  if (!baseVolume || !volume) return result("data_hold", "insufficient_volume", "There is no comparable traded-volume baseline.");
   const price = (quote.bid + quote.ask) / 2, benchmarkPrice = (benchmarkQuote.bid + benchmarkQuote.ask) / 2;
   const spread = (quote.ask - quote.bid) / price * 10_000;
   if ((benchmarkQuote.ask - benchmarkQuote.bid) / benchmarkPrice * 10_000 > SCREEN_RULES.max_spread_bps)
-    return result("data_hold", "The benchmark quote spread exceeds the screening limit.");
+    return result("data_hold", "wide_spread", "The benchmark quote spread exceeds the screening limit.");
   if (Math.abs(Math.log(price / last![0].close)) > 0.0025 || Math.abs(Math.log(benchmarkPrice / last![1].close)) > 0.0025)
-    return result("data_hold", "The quote has moved beyond the latest closed-minute context. Wait for the next complete minute.");
+    return result("data_hold", "price_dislocation", "The quote has moved beyond the latest closed-minute context. Wait for the next complete minute.");
   const metrics = {
     measured_at: iso(measured), window_minutes: 5 as const, price, benchmark_price: benchmarkPrice,
     asset_return_bps: round(Math.expm1(a) * 10_000), benchmark_return_bps: round(Math.expm1(b) * 10_000),
     relative_return_bps: round(relative * 10_000), residual_z: round(z), relative_volume: round(volume / baseVolume),
     spread_bps: round(spread), beta, baseline_samples: 60, baseline_end_at: iso(pairs[60]![0].time + MINUTE), quote_at: iso(quote.time),
   };
-  if (spread > SCREEN_RULES.max_spread_bps) return result("data_hold", "The observed spread exceeds the screening limit.", metrics);
+  if (spread > SCREEN_RULES.max_spread_bps) return result("data_hold", "wide_spread", "The observed spread exceeds the screening limit.", metrics);
   const prior = logReturn(pairs[35]![0], pairs[60]![0]) - beta * logReturn(pairs[35]![1], pairs[60]![1]) - 25 * intercept;
   if (z >= SCREEN_RULES.max_z || relative * 10_000 >= SCREEN_RULES.max_relative_bps || prior >= 0.01)
-    return result("extended", "The measured move is already extended for this setup; no fresh alert.", metrics);
+    return result("extended", "extended", "The measured move is already extended for this setup; no fresh alert.", metrics);
   if (a <= 0 || relative * 10_000 < SCREEN_RULES.min_relative_bps || z < SCREEN_RULES.min_z || volume / baseVolume < SCREEN_RULES.min_relative_volume)
-    return result("quiet", "Relative strength and participation do not both pass the setup rules.", metrics);
-  return result("candidate", "Developing relative strength with unusual traded volume. Investigate the setup; a cause is not established.", metrics);
+    return result("quiet", "quiet", "Relative strength and participation do not both pass the setup rules.", metrics);
+  return result("candidate", "candidate", "Developing relative strength with unusual traded volume. Investigate the setup; a cause is not established.", metrics);
 }
 
 export function evolveStockAlert(previous: StockAlert | null, screen: StockScreenResult, now: number, feed: StockFeed, id: string): { alert: StockAlert | null; type: StockScreenEvent["type"] | null } {

@@ -37,6 +37,12 @@ curl 'https://www.rarebird.network/api/v2/stock-screener?after=0&limit=20'
 
 The app and public reads also project stale setups to a hold or expiry when the worker is unavailable. These projected states do not append journal events; the next authorized worker run records the lifecycle change.
 
+### Diagnose a constituent
+
+Read `coverage_counts` and the corresponding `coverage[]` row from the stock screener REST or MCP read. `screened` (quiet, extended or candidate), `warming_up` and `held` are disjoint. `with_measurement` overlaps those counts: a wide-spread hold can have a measured five-minute move but is **not** a qualifying setup. The app shows the window end and hold reason for that stock.
+
+`reason_code` distinguishes `sequence_gap`, `warming_up`, `stale_market`, `stale_benchmark`, `market_closed`, `not_configured` and other policy/source holds. `baseline` describes the last **up to 66 aligned, closed regular-session minutes examined at the scan**. `aligned_minutes` counts observed pairs; `contiguous_minutes` is the consecutive run ending at `last_aligned_close_at`. `missing_between_minutes` counts missing minutes between the first and last pair examined, not time before collection or after its last bar. No missing bar is filled. A null baseline means alignment was not evaluated or was not recorded; an older snapshot may report `legacy_snapshot`. Stale scans and failed source reads do not publish current measurements. Public reads do not contact Alpaca.
+
 ## Connect the US-share feed
 
 Use an Alpaca account with credentials and market-data entitlements appropriate for the intended audience and distribution. The feed is independent of Rarebird’s older Kraken xStock/crypto pilot. No tokenized share or delayed feed substitutes for an underlying US-share quote.
