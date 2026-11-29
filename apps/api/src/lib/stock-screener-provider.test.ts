@@ -20,11 +20,17 @@ test("stock adapter verifies actual US-share identities and pages symbols withou
       else if (url.pathname === "/v2/stocks/bars") {
         assert.equal(url.searchParams.get("feed"), "iex"); assert.equal(url.searchParams.get("end"), new Date(now).toISOString());
         value = { bars: { [url.searchParams.has("page_token") ? "SPY" : "NVDA"]: [{ t: new Date(now - 60000).toISOString(), o: 10, h: 11, l: 9, c: 10, v: 100 }] }, next_page_token: url.searchParams.has("page_token") ? null : "second" };
-      } else value = { quotes: Object.fromEntries(STOCK_SYMBOLS.map(s => [s, { t: new Date(now).toISOString(), bp: 10, ap: 11, bs: 1, as: 1 }])) };
+      } else {
+        const quote = { t: new Date(now).toISOString(), bp: 10, ap: 11, bs: 1, as: 1 };
+        value = { quotes: { SPY: quote, MSFT: { ...quote, t: "invalid" } } };
+      }
       return new Response(JSON.stringify(value));
     };
     const frame = await fetchStockFrame(now, fetcher, symbols);
     assert.equal(frame.instruments.NVDA!.asset_class, "us_equity"); assert.equal(frame.instruments.SPY!.bars.length, 1);
+    assert.equal(frame.instruments.SPY!.quote?.time, now);
+    assert.equal(frame.instruments.NVDA!.quote, null, "a missing bootstrap quote must leave room for the first stream update");
+    assert.equal(frame.instruments.MSFT!.quote, null, "an unorderable timestamp cannot seed the stream");
     assert.equal(requests.filter(r => r.startsWith("/v2/assets?")).length, 1);
     assert.equal(requests.filter(r => r.startsWith("/v2/stocks/bars")).length, 2);
     await assert.rejects(fetchStockFrame(now, async () => new Response("", { status: 403 })), /stock_feed_not_entitled/);

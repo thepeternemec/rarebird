@@ -43,11 +43,15 @@ export async function readStockClock(fetcher: Fetch = fetch) {
 
 let identities: { at: number; values: Record<string, StockInstrument> } | undefined;
 export async function readStockQuotes(symbols: string[], fetcher: Fetch = fetch) {
-  const result: Record<string, StockQuote> = {};
+  const result: Partial<Record<string, StockQuote>> = {};
   for (let start = 0; start < symbols.length; start += 50) {
     const group = symbols.slice(start, start + 50);
     const response = await alpacaRead("/v2/stocks/quotes/latest?" + new URLSearchParams({ symbols: group.join(","), feed: stockFeedConfig().feed }), false, fetcher);
-    for (const symbol of group) result[symbol] = parseStockQuote(object(response.quotes)[symbol]);
+    const quotes = object(response.quotes);
+    for (const symbol of group) {
+      const quote = parseStockQuote(quotes[symbol]);
+      if (Number.isFinite(quote.time)) result[symbol] = quote;
+    }
   }
   return result;
 }
