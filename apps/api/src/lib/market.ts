@@ -1,7 +1,7 @@
 /**
  * Free-tier market and sentiment sources, normalised into one shape.
  *
- * Four upstreams, four vocabularies, four update cadences:
+ * Each upstream has its own vocabulary and update cadence:
  *
  *   DefiLlama      chain TVL and its history          floats, epoch seconds
  *   CoinGecko      prices and market caps             ids, percent-fractions, rate limited
@@ -20,16 +20,14 @@ import type {
   CryptoMarketsPayload,
   FearGreedPayload,
   FearGreedPoint,
-  Freshness,
   MarketOverview,
   PricesPayload,
   Sourced,
   TvlPayload,
   Unavailable,
 } from "@rarebird/contracts";
-import { upstreamCache } from "./market-cache.js";
-
-const TIMEOUT_MS = 8_000;
+import { upstreamCache, type CacheReadOptions } from "./market-cache.js";
+import { freshness, getJson } from "./market-source.js";
 
 /** How long each value is good for, in milliseconds. */
 export const TTL = {
@@ -46,32 +44,13 @@ const SOURCE_URL = {
   alternativeMe: "https://alternative.me/crypto/fear-and-greed-index/",
 } as const;
 
-async function getJson<T>(url: string): Promise<T> {
-  const response = await fetch(url, {
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-    headers: { accept: "application/json", "user-agent": "rarebird/0.3" },
-  });
-  if (!response.ok) throw new Error(`${new URL(url).host} responded ${response.status}`);
-  return (await response.json()) as T;
-}
-
-function freshness(fetchedAt: number, ttlMs: number, upstreamCadence: string, now = Date.now()): Freshness {
-  const ageSeconds = Math.max(0, Math.round((now - fetchedAt) / 1000));
-  return {
-    status: ageSeconds * 1000 > ttlMs ? "stale" : "fresh",
-    age_seconds: ageSeconds,
-    refresh_in_seconds: Math.max(0, Math.round(ttlMs / 1000) - ageSeconds),
-    upstream_cadence: upstreamCadence,
-  };
-}
-
 // ── Fear and greed ──────────────────────────────────────────────────────
 
 interface RawFng {
   data: { value: string; value_classification: string; timestamp: string }[];
 }
 
-export async function fearGreed(limit = 7): Promise<Sourced<FearGreedPayload>> {
+export async function fearGreed(limit = 7, options?: CacheReadOptions): Promise<Sourced<FearGreedPayload>> {
   const wanted = Math.min(Math.max(limit, 1), 30);
   const cached = await upstreamCache.read(`fng:${wanted}`, TTL.fearGreed, async () => {
     const raw = await getJson<RawFng>(`https://api.alternative.me/fng/?limit=${wanted}`);
@@ -89,7 +68,7 @@ export async function fearGreed(limit = 7): Promise<Sourced<FearGreedPayload>> {
     const [first, ...rest] = points;
     if (!first) throw new Error("alternative.me returned no readings");
     return { current: first, history: rest } satisfies FearGreedPayload;
-  });
+  }, options);
 
   const { current, history } = cached.value;
   const previous = history[0];
@@ -121,11 +100,11 @@ interface RawTvlPoint {
   tvl: number;
 }
 
-export async function chainTvl(limit = 12): Promise<Sourced<TvlPayload>> {
+export async function chainTvl(limit = 12, options?: CacheReadOptions): Promise<Sourced<TvlPayload>> {
   const wanted = Math.min(Math.max(limit, 1), 100);
 
   const chains = await upstreamCache.read(`chains`, TTL.chainTvl, () =>
-    getJson<RawChain[]>("https://api.llama.fi/v2/chains"),
+    getJson<RawChain[]>("https://api.llama.fi/v2/chains"), options,
   );
 
   // A second, slower cache for the total, only to say whether it moved in 24 hours.
@@ -134,7 +113,7 @@ export async function chainTvl(limit = 12): Promise<Sourced<TvlPayload>> {
   let totalHistoryUnavailable = false;
   try {
     const history = await upstreamCache.read(`tvl-history`, TTL.totalTvlHistory, () =>
-      getJson<RawTvlPoint[]>("https://api.llama.fi/v2/historicalChainTvl"),
+      getJson<RawTvlPoint[]>("https://api.llama.fi/v2/historicalChainTvl"), options,
     );
     const points = history.value;
     const latest = points[points.length - 1];
@@ -200,7 +179,7 @@ export const DEFAULT_PRICE_IDS = [
 
 const BASKET = new Set<string>(DEFAULT_PRICE_IDS);
 
-export async function prices(ids: string[] = [...DEFAULT_PRICE_IDS]): Promise<Sourced<PricesPayload>> {
+export async function prices(ids: string[] = [...DEFAULT_PRICE_IDS], options?: CacheReadOptions): Promise<Sourced<PricesPayload>> {
   const wanted = [...new Set(ids.map((id) => id.trim().toLowerCase()).filter(Boolean))].slice(0, 20);
   if (wanted.length === 0) throw new Error("no asset ids requested");
 
@@ -212,7 +191,7 @@ export async function prices(ids: string[] = [...DEFAULT_PRICE_IDS]): Promise<So
     getJson<RawCoin[]>(
       "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&price_change_percentage=24h&ids=" +
         encodeURIComponent([...DEFAULT_PRICE_IDS].join(",")),
-    ),
+    ), options,
   );
 
   let extra: RawCoin[] = [];
@@ -221,7 +200,7 @@ export async function prices(ids: string[] = [...DEFAULT_PRICE_IDS]): Promise<So
       getJson<RawCoin[]>(
         "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&price_change_percentage=24h&ids=" +
           encodeURIComponent(outside.join(",")),
-      ),
+      ), options,
     );
     extra = extraCached.value;
   }
@@ -298,7 +277,7 @@ function rankedRow(coin: RawRankedCoin): CryptoMarketRow {
   };
 }
 
-export async function cryptoMarkets(): Promise<Sourced<CryptoMarketsPayload>> {
+export async function cryptoMarkets(options?: CacheReadOptions): Promise<Sourced<CryptoMarketsPayload>> {
   try {
     const cached = await upstreamCache.read("prices:ranked:usd", TTL.rankedPrices, async () => {
       const coins = await getJson<RawRankedCoin[]>(
@@ -313,7 +292,7 @@ export async function cryptoMarkets(): Promise<Sourced<CryptoMarketsPayload>> {
       }
       if (rows.size === 0) throw new Error("CoinGecko returned no ranked markets");
       return [...rows.values()].slice(0, rankedLimit);
-    });
+    }, options);
     return {
       source: "coingecko",
       source_url: SOURCE_URL.coingecko,
@@ -323,7 +302,7 @@ export async function cryptoMarkets(): Promise<Sourced<CryptoMarketsPayload>> {
       data: { coverage: "market_cap_ranked", assets: cached.value },
     };
   } catch {
-    const snapshot = await prices();
+    const snapshot = await prices(undefined, options);
     return {
       ...snapshot,
       data: {

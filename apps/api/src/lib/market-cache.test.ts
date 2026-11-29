@@ -107,6 +107,18 @@ test("a cold failure propagates, because there is nothing to serve", async () =>
   );
 });
 
+test("a failed refresh cannot extend freshness for readers that require a current observation", async () => {
+  const time = clock(), cache = new UpstreamCache(time.now);
+  const fail = async () => { throw new Error("feed offline"); };
+  await cache.read("feed", 1000, async () => "previous");
+  time.advance(1000);
+  await assert.rejects(cache.read("feed", 1000, fail, { noStale: true }), /feed offline/);
+  const fallback = await cache.read("feed", 1000, fail);
+  assert.equal(fallback.stale, true);
+  assert.equal(fallback.value, "previous");
+  assert.equal((await cache.read("feed", 1000, async () => "recovered", { noStale: true })).value, "recovered");
+});
+
 test("a value far past its grace window is not served", async () => {
   const time = clock();
   const cache = new UpstreamCache(time.now);

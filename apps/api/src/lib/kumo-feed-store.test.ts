@@ -2,8 +2,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { closeDb, db } from "@rarebird/db";
-import { runKumoFeedCollection } from "./kumo-feed-store.js";
+import { kumoFeedFetchers, runKumoFeedCollection } from "./kumo-feed-store.js";
+import { upstreamCache } from "./market-cache.js";
 import { readKumoFeedPage } from "./kumo-feeds.js";
+
+test("scheduled DEX collection waits for a current total when the public cache expires", async t => {
+  await upstreamCache.read("signals:dex", 0, async () => ({ total_24h_usd: 10, top_venues: [] }));
+  t.mock.method(globalThis, "fetch", async () => Response.json({ total24h: 25 }));
+  const result = await kumoFeedFetchers.find(f => f.kind === "dex_volume")!.fetch();
+  assert.deepEqual(result.data, { total_24h_usd: 25, top_venues: [] });
+});
 
 const connection = process.env.RAREBIRD_INTELLIGENCE_TEST_DATABASE_URL;
 if (connection) {

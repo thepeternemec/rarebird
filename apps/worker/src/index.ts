@@ -7,7 +7,7 @@
  */
 import { SEED_BEATS, type Beat } from "@rarebird/contracts";
 import { db, env, hasDatabaseEnv, claimCollection, finishCollection } from "@rarebird/db";
-import { NewsApiClient, type ProviderArticle } from "./newsapi.js";
+import { fetchNewsApiArticles, type ProviderArticle } from "./newsapi.js";
 import { searchGoogleNews, type GoogleNewsOptions } from "./googlenews.js";
 import { persistNews } from "./ingest-news.js";
 
@@ -19,7 +19,7 @@ import { persistNews } from "./ingest-news.js";
  * with RAREBIRD_PROVIDER=newsapi, but it burns provider credits — which is why
  * it is no longer the default.
  */
-const PROVIDER = (env("RAREBIRD_PROVIDER") ?? "google").toLowerCase();
+const PROVIDER = env("RAREBIRD_PROVIDER")?.trim().toLowerCase() || "google";
 
 /**
  * Google has no cross-topic batching, so its cost is one request per topic.
@@ -33,7 +33,6 @@ const GOOGLE_CONCURRENCY = Math.max(1, Number(env("RAREBIRD_CONCURRENCY") ?? 4))
  * news article is noise.
  */
 const WINDOW_HOURS = 24;
-const FINANCE_CATEGORY = "news/Business";
 
 /**
  * Topics per provider call.
@@ -45,7 +44,6 @@ const FINANCE_CATEGORY = "news/Business";
  * compromise, and it is tunable without a deploy.
  */
 const BATCH_SIZE = Math.max(1, Number(env("RAREBIRD_BATCH_SIZE") ?? 5));
-const ARTICLES_PER_BATCH = 100;
 
 /**
  * Does a headline belong to this topic?
@@ -80,57 +78,39 @@ export interface IngestionResult {
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
-/** Stamp a topic's freshness so `/v2/topics` stops reporting it unavailable. */
-async function markStatus(beatId: string, count: number, failed: boolean): Promise<void> {
+/** A failed check must not advance the last successful collection time. */
+async function markFailed(beatId: string): Promise<void> {
   const sql = db();
   await sql`
     insert into news_ingestion_status (beat_id, last_checked_at, last_success_at, last_article_count)
-    values (${beatId}, now(), ${failed ? null : new Date()}, ${count})
+    values (${beatId}, now(), null, 0)
     on conflict (beat_id) do update set
       last_checked_at = now(),
-      last_success_at = case when ${failed} then news_ingestion_status.last_success_at else now() end,
-      last_article_count = ${count}`;
+      last_article_count = 0`;
 }
 
 export async function runIngestion(): Promise<IngestionResult> {
   if (!hasDatabaseEnv()) throw new Error("DATABASE_URL is not set");
+  if (PROVIDER === "google") return runGoogle(SEED_BEATS);
+  if (PROVIDER !== "newsapi") throw new Error("RAREBIRD_PROVIDER must be google or newsapi");
   const now = new Date();
-  const apiKey = env("NEWSAPI_API_KEY") ?? "";
-  if (PROVIDER === "newsapi" && !apiKey) throw new Error("NEWSAPI_API_KEY is not set");
+  const apiKey = env("NEWSAPI_API_KEY");
+  if (!apiKey) throw new Error("NEWSAPI_API_KEY is not set");
 
-  const client = new NewsApiClient(apiKey);
   const results: BeatResult[] = [];
   let inserted = 0;
   let calls = 0;
 
-  if (PROVIDER === "google") {
-    return runGoogle(SEED_BEATS as Beat[], now);
-  }
-
-  const batches: Beat[][] = [];
+  const startDate = iso(new Date(now.getTime() - WINDOW_HOURS * 3600 * 1000));
   for (let i = 0; i < SEED_BEATS.length; i += BATCH_SIZE) {
-    batches.push(SEED_BEATS.slice(i, i + BATCH_SIZE) as Beat[]);
-  }
-
-  for (const batch of batches) {
+    const batch = SEED_BEATS.slice(i, i + BATCH_SIZE);
     const keywords = [...new Set(batch.flatMap((b) => b.keywords))];
     let articles: ProviderArticle[] = [];
     let failure: string | undefined;
 
     try {
       calls += 1;
-      articles = await client.getArticles({
-        apiKey,
-        keyword: keywords,
-        keywordLoc: "title",
-        keywordOper: "or",
-        categoryUri: [FINANCE_CATEGORY],
-        lang: ["eng"],
-        dateStart: iso(new Date(now.getTime() - WINDOW_HOURS * 3600 * 1000)),
-        dateEnd: iso(now),
-        articlesCount: ARTICLES_PER_BATCH,
-        skipDuplicates: true,
-      });
+      articles = await fetchNewsApiArticles(apiKey, keywords, startDate, iso(now));
     } catch (error) {
       // One failed call fails only its own batch.
       failure = (error as Error).message;
@@ -138,19 +118,18 @@ export async function runIngestion(): Promise<IngestionResult> {
 
     for (const beat of batch) {
       if (failure) {
-        await markStatus(beat.beat_id, 0, true).catch(() => {});
+        await markFailed(beat.beat_id).catch(() => {});
         results.push({ beat_id: beat.beat_id, label: beat.label, fetched: 0, inserted: 0, error: failure });
         continue;
       }
       const mine = articles.filter((a) => titleMatches(a.title, beat.keywords));
       try {
-        const written = mine.length ? await persistNews(beat.beat_id, mine) : { inserted: 0 };
+        const written = await persistNews(beat.beat_id, mine);
         inserted += written.inserted;
-        await markStatus(beat.beat_id, written.inserted, false);
         results.push({ beat_id: beat.beat_id, label: beat.label, fetched: mine.length, inserted: written.inserted });
       } catch (error) {
         const message = (error as Error).message;
-        await markStatus(beat.beat_id, 0, true).catch(() => {});
+        await markFailed(beat.beat_id).catch(() => {});
         results.push({ beat_id: beat.beat_id, label: beat.label, fetched: mine.length, inserted: 0, error: message });
       }
     }
@@ -159,16 +138,6 @@ export async function runIngestion(): Promise<IngestionResult> {
   return { beats: SEED_BEATS.length, calls, inserted, results };
 }
 
-
-
-/**
- * One Google News request per topic, a few at a time.
- *
- * Note the deliberate difference from the paid provider: Google matches against
- * the whole article, not just the headline, so results are *not* re-filtered by
- * keyword. An article about Nvidia's supplier is correctly an Nvidia story even
- * when the headline never says "Nvidia".
- */
 /**
  * How long one ingestion run may use.
  *
@@ -183,7 +152,7 @@ export async function runIngestion(): Promise<IngestionResult> {
  */
 const INGEST_BUDGET_MS = Math.max(10_000, Number(env("RAREBIRD_INGEST_BUDGET_MS") ?? 240_000));
 
-async function runGoogle(beats: Beat[], now: Date, options: { budgetMs?: number; google?: GoogleNewsOptions } = {}): Promise<IngestionResult> {
+async function runGoogle(beats: readonly Beat[], options: { budgetMs?: number; google?: GoogleNewsOptions } = {}): Promise<IngestionResult> {
   const results: BeatResult[] = [];
   let inserted = 0;
   let calls = 0;
@@ -222,13 +191,12 @@ async function runGoogle(beats: Beat[], now: Date, options: { budgetMs?: number;
         // the company only in the body, and that is the right trade for a
         // product whose answer is a headline.
         const articles = fetched.filter((a) => titleMatches(a.title, beat.keywords));
-        const written = articles.length ? await persistNews(beat.beat_id, articles) : { inserted: 0 };
+        const written = await persistNews(beat.beat_id, articles);
         inserted += written.inserted;
-        await markStatus(beat.beat_id, written.inserted, false);
         results.push({ beat_id: beat.beat_id, label: beat.label, fetched: fetched.length, inserted: written.inserted });
       } catch (error) {
         const message = (error as Error).message;
-        await markStatus(beat.beat_id, 0, true).catch(() => {});
+        await markFailed(beat.beat_id).catch(() => {});
         results.push({ beat_id: beat.beat_id, label: beat.label, fetched: 0, inserted: 0, error: message });
       }
     }
@@ -248,7 +216,7 @@ export async function runRequestedIngestion(dependencies: { now?: () => number; 
   if (!jobs.length) return { beats: 0, calls: 0, inserted: 0, results: [] };
   const beats = SEED_BEATS.filter(beat => jobs.some(job => job.beat_id === beat.beat_id));
   try {
-    const result = await (dependencies.collect ?? (items => runGoogle(items, new Date(clock()), { budgetMs: 40000, google: { requestTimeoutMs: 8000, maxAttempts: 2 } })))(beats as Beat[]);
+    const result = await (dependencies.collect ?? (items => runGoogle(items, { budgetMs: 40000, google: { requestTimeoutMs: 8000, maxAttempts: 2 } })))(beats);
     for (const job of jobs) {
       const checked = result.results.find(row => row.beat_id === job.beat_id);
       await finishCollection(job.beat_id, job.lease_token, checked ? checked.error ? "collection_failed" : null : "budget_deferred", clock());
@@ -271,4 +239,3 @@ async function lastChecks(): Promise<Map<string, number>> {
   }
   return map;
 }
-

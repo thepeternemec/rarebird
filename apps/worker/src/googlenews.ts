@@ -16,7 +16,6 @@
  *    redirect when we cannot. `source` is always the publisher.
  */
 import type { ProviderArticle } from "./newsapi.js";
-import { scoreHeadline } from "./sentiment.js";
 
 const ENDPOINT = "https://news.google.com/rss/search";
 const USER_AGENT = "Mozilla/5.0 (compatible; Rarebird/0.1; +https://www.rarebird.network)";
@@ -87,8 +86,6 @@ export function isDegenerateTitle(title: string, publisher = ""): boolean {
     // publisher's name and not as a headline that happens to contain a pipe.
     const bare = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
     if (bare(trimmed) === bare(publisher)) return true;
-    // A headline that is the publisher's name plus nothing else is also residue.
-    if (bare(publisher).length > 4 && bare(trimmed) === bare(publisher)) return true;
   }
   return false;
 }
@@ -166,17 +163,13 @@ export async function searchGoogleNews(
         uri: id,
         url,
         title: headline,
-        /* Google returns no sentiment; the paid provider does. The schema has
-           the field, so leaving it undefined made Google-sourced rows a special
-           case for every consumer. */
-        sentiment: scoreHeadline(headline).sentiment,
         // The feed carries no prose, only a link. Better an empty excerpt than
         // a duplicated headline pretending to be one.
         body: "",
         dateTime: Number.isFinite(date.getTime()) ? date.toISOString() : "",
         lang: "eng",
         source: { title: publisher, uri: sourceMatch?.[1] ?? "" },
-      } as ProviderArticle,
+      },
     ];
   });
 }

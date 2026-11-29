@@ -15,11 +15,13 @@ export const KUMO_FEED_SCHEMA = [
   "create table if not exists public.newsbeat_kumo_feed_worker (id text primary key,token text,lease_until timestamptz);",
 ].join("\n");
 export type FeedFetcher = { kind: KumoFeedKind; fetch: () => Promise<FeedEnvelope> };
+// A scheduled capture must await an expired entry's refresh before journaling it.
+const current = { noStale: true };
 export const kumoFeedFetchers: FeedFetcher[] = [
-  { kind: "funding", fetch: fundingRates }, { kind: "dex_volume", fetch: dexVolume },
-  { kind: "stablecoins", fetch: stablecoinSupply }, { kind: "sentiment", fetch: () => fearGreed(2) },
-  { kind: "tvl", fetch: () => chainTvl(12) }, { kind: "chain", fetch: chainPulse },
-  { kind: "market_quote", fetch: cryptoMarkets },
+  { kind: "funding", fetch: () => fundingRates(current) }, { kind: "dex_volume", fetch: () => dexVolume(current) },
+  { kind: "stablecoins", fetch: () => stablecoinSupply(current) }, { kind: "sentiment", fetch: () => fearGreed(2, current) },
+  { kind: "tvl", fetch: () => chainTvl(12, current) }, { kind: "chain", fetch: chainPulse },
+  { kind: "market_quote", fetch: () => cryptoMarkets(current) },
 ];
 
 /** Authenticated scheduled collection. Public graph exports never fetch upstreams. */

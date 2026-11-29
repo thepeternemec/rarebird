@@ -26,7 +26,7 @@
 .rb-discovery-list h3 { margin: 8px 0 5px; font-size: clamp(16px, 2.5vw, 20px); line-height: 1.38; font-weight: 600; overflow-wrap: anywhere; }
 .rb-discovery h3 a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .rb-discovery-times { margin: 5px 0 0; color: var(--text-secondary); font-size: 12px; }
-.rb-discovery a svg, .rb-signal-quote a svg, .rb-signal-price-note a svg { display: inline; vertical-align: -.12em; }
+.rb-discovery a svg, .rb-signal-quote a svg { display: inline; vertical-align: -.12em; }
 .rb-discovery details { margin-top: 8px; font-size: 13px; }
 .rb-discovery details > summary { display: flex; align-items: center; gap: 6px; cursor: pointer; width: fit-content; min-height: 44px; color: var(--text-secondary); list-style: none; }
 .rb-discovery details > summary::-webkit-details-marker { display: none; }
@@ -37,8 +37,7 @@
 .rb-discovery-more:hover { background: var(--bg-raised); }
 .rb-signal-selected { margin-bottom: 12px; }
 .rb-signal-quote, .rb-signal-price-note { margin-top: 10px; padding: 9px 0 0; border-top: 1px solid var(--border-default); color: var(--text-secondary); font-size: 12px; }
-.rb-signal-quote iframe { display: block; border: 0; width: 100%; max-width: 420px; height: 86px; }
-.rb-signal-quote a, .rb-signal-price-note a { display: inline-block; color: var(--text-secondary); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+.rb-signal-quote a { display: inline-block; color: var(--text-secondary); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
 .rb-signal-crypto > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
 .rb-signal-crypto strong { font-size: 18px; color: var(--text-primary); }
 .rb-signal-crypto [data-direction] { font-size: 14px; font-weight: 600; }
