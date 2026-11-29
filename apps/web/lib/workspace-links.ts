@@ -1,4 +1,6 @@
-import { RESEARCH_HREF } from "./navigation";
+import { SEED_BEATS } from "@rarebird/contracts";
+import { STOCKS_HREF, CRYPTO_HREF } from "./navigation";
+const cryptoBeatIds = new Set(SEED_BEATS.filter(asset => asset.asset === "crypto").map(asset => asset.beat_id));
 
 export type WorkspaceMarket = "equity" | "crypto";
 
@@ -10,24 +12,24 @@ export function forecastTickerFor(beatId: string) {
 }
 
 export function workspaceMarketHref(market: WorkspaceMarket) {
-  return market === "crypto" ? RESEARCH_HREF + "?market=crypto" : RESEARCH_HREF;
+  return market === "crypto" ? CRYPTO_HREF : STOCKS_HREF;
 }
 
 export function workspaceAssetHref(beatId: string) {
-  return RESEARCH_HREF + "?beat=" + encodeURIComponent(beatId);
+  return workspaceMarketHref(cryptoBeatIds.has(beatId) ? "crypto" : "equity") + "?beat=" + encodeURIComponent(beatId);
 }
 
 export function workspaceCoinHref(coinId: string) {
-  return RESEARCH_HREF + "?coin=" + encodeURIComponent(coinId);
+  return CRYPTO_HREF + "?coin=" + encodeURIComponent(coinId);
 }
 
 export function workspaceSearchHref(query: string, market: WorkspaceMarket = "equity") {
   const params = new URLSearchParams({ q: query });
   if (market === "crypto") params.set("market", "crypto");
-  return RESEARCH_HREF + "?" + params;
+  return workspaceMarketHref(market) + "?" + params;
 }
 
-/** Old /app research bookmarks keep their selection; tracking-only queries stay on the screener. */
+/** Keep saved asset identities and filters when migrating old workspace URLs. */
 export function legacyResearchHref(query: Record<string, string | string[] | undefined>) {
   if (!["beat", "market", "coin", "q"].some(key => {
     const value = query[key];
@@ -38,5 +40,15 @@ export function legacyResearchHref(query: Record<string, string | string[] | und
     if (Array.isArray(value)) value.forEach(item => params.append(key, item));
     else if (typeof value === "string") params.append(key, value);
   }
-  return RESEARCH_HREF + "?" + params;
+  const beat = typeof query.beat === "string" ? query.beat : "";
+  const market = cryptoBeatIds.has(beat) || query.coin || query.market === "crypto" ? "crypto" : "equity";
+  return workspaceMarketHref(market) + "?" + params;
+}
+
+/** Some older coverage snapshots omit catalog IDs; resolve a stock without matching a coin ticker. */
+export function workspaceStockHref(symbol: string, beatId?: string) {
+  if (beatId) return workspaceAssetHref(beatId);
+  const key = symbol.toUpperCase().replace(/-([A-Z])$/, ".$1");
+  const asset = SEED_BEATS.find(item => item.asset !== "crypto" && item.ticker.toUpperCase().replace(/-([A-Z])$/, ".$1") === key);
+  return asset ? workspaceAssetHref(asset.beat_id) : workspaceSearchHref(symbol, "equity");
 }

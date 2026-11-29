@@ -47,13 +47,13 @@ test("a measured hold stays visible without becoming a setup; a failed or stale 
   }
 });
 
-test("research navigation stays in research instead of returning to the screener", () => {
-  assert.equal(links.workspaceMarketHref("equity"), "/app/research");
-  assert.equal(links.workspaceMarketHref("crypto"), "/app/research?market=crypto");
-  assert.equal(links.workspaceAssetHref("b_bb964843350e"), "/app/research?beat=b_bb964843350e");
-  assert.equal(links.workspaceCoinHref("bitcoin"), "/app/research?coin=bitcoin");
+test("market navigation keeps stock and crypto selections in the unified app", () => {
+  assert.equal(links.workspaceMarketHref("equity"), "/app/stocks");
+  assert.equal(links.workspaceMarketHref("crypto"), "/app/crypto");
+  assert.equal(links.workspaceAssetHref("b_bb964843350e"), "/app/stocks?beat=b_bb964843350e");
+  assert.equal(links.workspaceCoinHref("bitcoin"), "/app/crypto?coin=bitcoin");
   const search = new URL(links.workspaceSearchHref("SUI & partners", "crypto"), "https://example.com");
-  assert.equal(search.pathname, "/app/research");
+  assert.equal(search.pathname, "/app/crypto");
   assert.equal(search.searchParams.get("q"), "SUI & partners");
   assert.equal(search.searchParams.get("market"), "crypto");
 });
@@ -63,38 +63,71 @@ test("old research bookmarks retain their identity and filters; tracking paramet
   assert.equal(links.legacyResearchHref({ utm_source: "newsletter" }), null);
   const href = links.legacyResearchHref({ beat: "b_bb964843350e", market: "equity", q: "NVIDIA", tag: ["a", "b"] });
   const url = new URL(href, "https://example.com");
-  assert.equal(url.pathname, "/app/research");
+  assert.equal(url.pathname, "/app/stocks");
   assert.equal(url.searchParams.get("beat"), "b_bb964843350e");
   assert.equal(url.searchParams.get("q"), "NVIDIA");
   assert.deepEqual(url.searchParams.getAll("tag"), ["a", "b"]);
 });
 
 test("legacy market and ticker destinations resolve to the new research route", () => {
-  assert.equal(legacy.legacyMarketDestination(null, "equity"), "/app/research");
-  assert.equal(legacy.legacyMarketDestination(null, "crypto"), "/app/research?market=crypto");
-  assert.equal(legacy.legacyMarketDestination("b_bb964843350e", "crypto"), "/app/research?beat=b_bb964843350e");
-  assert.equal(selection.tickerWorkspaceHref({ ticker: "NVDA" }, "#brief"), "/app/research?beat=b_bb964843350e#brief");
+  assert.equal(legacy.legacyMarketDestination(null, "equity"), "/app/stocks");
+  assert.equal(legacy.legacyMarketDestination(null, "crypto"), "/app/crypto");
+  assert.equal(legacy.legacyMarketDestination("b_bb964843350e", "crypto"), "/app/stocks?beat=b_bb964843350e");
+  assert.equal(selection.tickerWorkspaceHref({ ticker: "NVDA" }, "#brief"), "/app/stocks?beat=b_bb964843350e#brief");
   // SUI is shared by a stock and a coin. Retain the query rather than choosing an identity.
-  assert.equal(selection.tickerWorkspaceHref({ ticker: "SUI" }), "/app/research?q=SUI");
+  assert.equal(selection.tickerWorkspaceHref({ ticker: "SUI" }), "/app/stocks?q=SUI");
 });
 
-test("app entry stays on setups and redirects only recognized research selections", async () => {
+test("old app entry redirects to the unified market and retains saved selections", async () => {
   const page = load("app/(site)/app/page.tsx", {
     "next/navigation": { redirect: href => { throw new Error("redirect:" + href); } },
-    "@/components/site/workspace-shell": { default: "workspace-shell" },
-    "@/components/site/stock-screener": { default: "stock-screener" },
   });
-  const app = await page.default({ searchParams: Promise.resolve({ utm_source: "newsletter" }) });
-  assert.equal(app.props.active, "/app/screener");
-  await assert.rejects(page.default({ searchParams: Promise.resolve({ market: "equity" }) }), /redirect:\/app\/research\?market=equity/);
+  await assert.rejects(page.default({ searchParams: Promise.resolve({ utm_source: "newsletter" }) }), /redirect:\/app\/stocks/);
+  await assert.rejects(page.default({ searchParams: Promise.resolve({ market: "crypto", q: "BTC" }) }), /redirect:\/app\/crypto\?market=crypto&q=BTC/);
 });
 
+
 test("desktop, mobile and footer destinations are distinct current pages", () => {
-  assert.equal(navigation.SCREENER_HREF, "/app/screener");
-  assert.equal(navigation.RESEARCH_HREF, "/app/research");
+  assert.equal(navigation.SCREENER_HREF, "/app/stocks");
+  assert.equal(navigation.RESEARCH_HREF, "/app/stocks");
+  assert.deepEqual(navigation.WORKSPACE_LINKS.map(link => link.label), ["Stocks", "Crypto"]);
   const hrefs = navigation.NAVIGATION_LINKS.map(link => link.href);
   assert.equal(new Set(hrefs).size, hrefs.length);
   assert.ok(hrefs.includes("/docs/quickstart"));
   assert.ok(hrefs.includes("/status"));
   assert.ok(!hrefs.some(href => ["/app", "/ask", "/dashboard", "/tokens", "/app/forecasts"].includes(href)));
+});
+
+
+test("crypto identities route to crypto even when linked from a stock view", () => {
+  assert.equal(links.workspaceAssetHref("b_06c91290de1c"), "/app/crypto?beat=b_06c91290de1c");
+  assert.equal(selection.tickerWorkspaceHref({ ticker: "BTC" }), "/app/crypto?beat=b_06c91290de1c");
+  assert.equal(links.legacyResearchHref({ beat: "b_06c91290de1c" }), "/app/crypto?beat=b_06c91290de1c");
+  assert.equal(selection.workspaceSelection({ market: "equity", beat: "b_06c91290de1c" }).market, "crypto");
+});
+
+test("unified agent preview applies expiry and data holds before exposing a prediction", () => {
+  const { terminalAlert, terminalPrediction, terminalWorker } = load("lib/market-terminal-data.ts");
+  const now = Date.parse("2026-11-29T16:00:00Z");
+  const alert = { state: "active", closed_at: null, valid_until: "2026-11-29T16:01:00Z", expires_at: "2026-11-29T16:05:00Z", prediction: { probability: .7, valid_until: "2026-11-29T16:01:00Z" } };
+  const feed = { status: "monitoring" };
+  assert.equal(terminalPrediction(terminalAlert(alert, feed, now, false), now).probability, .7);
+  for (const held of [terminalAlert(alert, feed, now, true), terminalAlert(alert, { status: "market_closed" }, now, false), terminalAlert(alert, feed, now + 61000, false)]) {
+    assert.equal(held.state, "data_hold");
+    assert.equal(terminalPrediction(held, now), null);
+  }
+  assert.equal(terminalAlert(alert, feed, now + 301000, false).state, "expired");
+  assert.equal(terminalPrediction({ ...alert, prediction: { ...alert.prediction, valid_until: "2026-11-29T15:59:00Z" } }, now), null);
+  assert.equal(terminalWorker({ model: { worker: { state: "scoring", last_seen_at: "2026-11-29T15:55:00Z" } } }, now), "Not scoring");
+  assert.equal(terminalWorker({ model: { worker: { state: "stopped", last_seen_at: "2026-11-29T16:00:00Z" } } }, now), "Stopped");
+});
+
+
+test("coverage rows without a catalog id open the correct stock directly", () => {
+  const href = links.workspaceStockHref("MMM", "");
+  assert.match(href, /^\/app\/stocks\?beat=b_/);
+  const resolved = selection.workspaceSelection({ beat: new URL(href, "https://example.com").searchParams.get("beat") });
+  assert.equal(resolved.asset.ticker, "MMM");
+  assert.equal(resolved.asset.asset, "equity");
+  assert.equal(selection.workspaceSelection({ beat: new URL(links.workspaceStockHref("SUI"), "https://example.com").searchParams.get("beat") }).asset.asset, "equity");
 });

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ArrowUpRight, Check, Clock3, X } from "lucide-react";
 import type { StockAlert, StockEventDelivery, StockScreenEvent, StockScreenerFeed } from "@rarebird/contracts";
 import CopyButton from "./copy-button";
+import { API_BASE } from "./content";
 
 const percent = (bps: number) => `${bps >= 0 ? "+" : ""}${(bps / 100).toFixed(2)}%`;
 const time = (value: string) => new Date(value).toLocaleString(undefined, {
@@ -20,7 +21,7 @@ export default function StockSetupRecord({ alert, revision, onClose }: { alert: 
   async function read(after: string, signal: AbortSignal) {
     try {
       const params = new URLSearchParams({ alert_id: alert.id, after, limit: "50" });
-      const response = await fetch("/api/v2/stock-screener?" + params, { cache: "no-store", signal });
+      const response = await fetch(API_BASE + "/v2/stock-screener?" + params, { cache: "no-store", signal });
       if (!response.ok) throw new Error("unavailable");
       const data = await response.json() as StockScreenerFeed;
       if (data.status === "unavailable") throw new Error("unavailable");

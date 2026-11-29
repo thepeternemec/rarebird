@@ -11,11 +11,12 @@ type SearchResult = { term: string; phase: "ready"; topics: LookupAsset[] } | { 
 type Suggestion = LookupAsset | CoinSuggestion;
 const suggestionId = (topic: Suggestion) => "beat_id" in topic ? topic.beat_id : topic.coin_id;
 
-export default function CatalogSearch({ id, className, onSelect, initialQuery = "", marketCoins }: {
+export default function CatalogSearch({ id, className, onSelect, initialQuery = "", marketCoins, market }: {
   id: string;
   className?: string;
   onSelect: (asset: LookupAsset) => void;
   initialQuery?: string;
+  market?: "equity" | "crypto";
   marketCoins?: { coins: readonly MarketCoin[]; onSelect: (coinId: string) => void };
 }) {
   const menu = useId();
@@ -28,7 +29,7 @@ export default function CatalogSearch({ id, className, onSelect, initialQuery = 
   const [retry, setRetry] = useState(0);
   const term = query.trim();
   const result = search?.term === term ? search : null;
-  const catalogTopics = result?.phase === "ready" ? result.topics : [];
+  const catalogTopics = result?.phase === "ready" ? result.topics.filter(topic => !market || topic.asset === market) : [];
   const topics = marketCoins && result ? workspaceSuggestions(catalogTopics, marketCoins.coins, term) : catalogTopics;
   const index = topics.findIndex(topic => suggestionId(topic) === activeId);
   const expanded = open && Boolean(term);
@@ -102,7 +103,7 @@ export default function CatalogSearch({ id, className, onSelect, initialQuery = 
       <input ref={input} id={id} type="text" role="combobox" aria-label="Search ticker or company"
         aria-autocomplete="list" aria-expanded={expanded} aria-controls={expanded ? menu : undefined}
         aria-activedescendant={expanded && topics[index] ? optionId(topics[index]) : undefined}
-        placeholder="Search ticker or company" autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={80} enterKeyHint="search"
+        placeholder={market === "crypto" ? "Search coin or symbol" : "Search ticker or company"} autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={80} enterKeyHint="search"
         value={query} onFocus={() => setOpen(true)}
         onChange={event => { setQuery(event.target.value); setOpen(true); setActiveId(null); }}
         onKeyDown={event => {

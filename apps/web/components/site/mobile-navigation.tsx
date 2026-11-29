@@ -60,7 +60,7 @@ export default function MobileNavigation({ links, active, variant = "site" }: {
             ))}
           </nav>
           <div className="mobile-nav-bottom">
-            {!workspace && <a className="mobile-nav-primary" href={SCREENER_HREF} onClick={() => setOpen(false)}>Open stock screener<ArrowRight size={16} aria-hidden="true" /></a>}
+            {!workspace && <a className="mobile-nav-primary" href={SCREENER_HREF} onClick={() => setOpen(false)}>Open app<ArrowRight size={16} aria-hidden="true" /></a>}
             <div className="mobile-nav-appearance"><span>Appearance</span><ThemeToggle /></div>
           </div>
         </div>

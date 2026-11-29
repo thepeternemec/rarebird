@@ -4,7 +4,7 @@ import { memo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { STOCK_SCREENER_UNIVERSE, type ScreenState, type StockScreenerFeed } from "@rarebird/contracts";
-import { workspaceAssetHref, workspaceSearchHref } from "@/lib/workspace-links";
+import { workspaceStockHref } from "@/lib/workspace-links";
 
 const labels: Record<ScreenState, string> = { candidate: "Setup detected", quiet: "No setup", extended: "Already extended", data_hold: "Data hold", warming_up: "Building baseline" };
 
@@ -22,7 +22,7 @@ export default memo(function StockScreenCoverage({ feed, readHold }: { feed: Sto
         const row = readHold ? undefined : bySymbol.get(stock.symbol);
         const baseline = row?.baseline, metrics = feed?.source.last_scan_at && row?.metrics;
         return <div key={stock.symbol}>
-          <div className="rb-screen-stock-name"><Link href={stock.beat_id ? workspaceAssetHref(stock.beat_id) : workspaceSearchHref(stock.symbol)}>{stock.symbol}<ArrowUpRight size={13} /></Link><span>{stock.label}</span></div>
+          <div className="rb-screen-stock-name"><Link href={workspaceStockHref(stock.symbol, stock.beat_id)}>{stock.symbol}<ArrowUpRight size={13} /></Link><span>{stock.label}</span></div>
           <div className="rb-screen-stock-reading"><strong>{metrics ? `${metrics.relative_return_bps >= 0 ? "+" : ""}${(metrics.relative_return_bps / 100).toFixed(2)}%` : "—"}</strong>
             <span>{metrics ? <>5m vs. SPY, window ended <time dateTime={metrics.measured_at}>{new Date(metrics.measured_at).toLocaleTimeString()}</time></> : "No current measurement"}</span></div>
           <span className="rb-screen-stock-state">{row ? labels[row.state] : "Coverage unavailable"}</span>

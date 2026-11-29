@@ -2,15 +2,15 @@ import { ArrowUpRight } from "lucide-react";
 import BrandMark, { BrandWordmark } from "./brand-mark";
 import { EARLY_ACCESS_END } from "./access-offer";
 import FooterSignalMark from "./footer-signal-mark";
-import { AGENT_SETUP_HREF, RESEARCH_HREF, SCREENER_HREF } from "@/lib/navigation";
+import { AGENT_SETUP_HREF, CRYPTO_HREF, SCREENER_HREF } from "@/lib/navigation";
 import "./site-footer.css";
 
 const links = [
   {
     title: "Product",
     items: [
-      { href: SCREENER_HREF, label: "Stock screener" },
-      { href: RESEARCH_HREF, label: "Research" },
+      { href: SCREENER_HREF, label: "Stocks" },
+      { href: CRYPTO_HREF, label: "Crypto" },
       { href: "/for-agents", label: "For agents" },
       { href: "/pricing", label: "Pricing" },
     ],
