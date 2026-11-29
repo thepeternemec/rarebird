@@ -25,9 +25,8 @@ import type {
   StablecoinPayload,
   Unavailable,
 } from "@rarebird/contracts";
-import { upstreamCache } from "./market-cache.js";
-
-const TIMEOUT_MS = 8_000;
+import { upstreamCache, type CacheReadOptions } from "./market-cache.js";
+import { freshness, getJson } from "./market-source.js";
 
 export const SIGNAL_TTL = {
   /** Funding settles every eight hours but the rate is live; two minutes is ample. */
@@ -36,25 +35,6 @@ export const SIGNAL_TTL = {
   dexVolume: 10 * 60_000,
   stablecoins: 30 * 60_000,
 } as const;
-
-async function getJson<T>(url: string): Promise<T> {
-  const response = await fetch(url, {
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-    headers: { accept: "application/json", "user-agent": "rarebird/0.3" },
-  });
-  if (!response.ok) throw new Error(`${new URL(url).host} responded ${response.status}`);
-  return (await response.json()) as T;
-}
-
-function freshness(fetchedAt: number, ttlMs: number, cadence: string) {
-  const ageSeconds = Math.max(0, Math.round((Date.now() - fetchedAt) / 1000));
-  return {
-    status: (ageSeconds * 1000 > ttlMs ? "stale" : "fresh") as "fresh" | "stale",
-    age_seconds: ageSeconds,
-    refresh_in_seconds: Math.max(0, Math.round(ttlMs / 1000) - ageSeconds),
-    upstream_cadence: cadence,
-  };
-}
 
 /** Funding runs every eight hours on both venues, so three settlements a day. */
 const SETTLEMENTS_PER_DAY = 3;
@@ -151,7 +131,7 @@ async function fundingFromOkx(): Promise<FundingRate[]> {
   return rates;
 }
 
-export async function fundingRates(): Promise<Sourced<FundingRate[]>> {
+export async function fundingRates(options?: CacheReadOptions): Promise<Sourced<FundingRate[]>> {
   const cached = await upstreamCache.read("signals:funding", SIGNAL_TTL.funding, async () => {
     // The provider travels with the data. Labelling an OKX reading as Binance would be a
     // lie about attribution, which is the one thing this API claims to get right.
@@ -160,11 +140,11 @@ export async function fundingRates(): Promise<Sourced<FundingRate[]>> {
     } catch {
       return { rates: await fundingFromOkx(), provider: "okx" as const };
     }
-  });
+  }, options);
 
   const provider = cached.value.provider;
   return {
-    source: provider === "binance" ? "binance" : "okx",
+    source: provider,
     source_url:
       provider === "binance"
         ? "https://www.binance.com/en/futures/funding-history/perpetual/real-time-funding-rate"
@@ -182,7 +162,7 @@ interface RawDex {
   protocols?: { name?: string; total24h?: number }[];
 }
 
-export async function dexVolume(): Promise<Sourced<DexVolumePayload>> {
+export async function dexVolume(options?: CacheReadOptions): Promise<Sourced<DexVolumePayload>> {
   const cached = await upstreamCache.read("signals:dex", SIGNAL_TTL.dexVolume, async () => {
     const raw = await getJson<RawDex>(
       "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
@@ -198,7 +178,7 @@ export async function dexVolume(): Promise<Sourced<DexVolumePayload>> {
       ...(typeof raw.change_1d === "number" ? { change_24h: raw.change_1d / 100 } : {}),
       top_venues: venues,
     } satisfies DexVolumePayload;
-  });
+  }, options);
 
   return {
     source: "defillama",
@@ -214,7 +194,7 @@ interface RawStable {
   peggedAssets?: { symbol?: string; circulating?: { peggedUSD?: number } }[];
 }
 
-export async function stablecoinSupply(): Promise<Sourced<StablecoinPayload>> {
+export async function stablecoinSupply(options?: CacheReadOptions): Promise<Sourced<StablecoinPayload>> {
   const cached = await upstreamCache.read("signals:stables", SIGNAL_TTL.stablecoins, async () => {
     const raw = await getJson<RawStable>("https://stablecoins.llama.fi/stablecoins?includePrices=false");
     const assets = raw.peggedAssets ?? [];
@@ -229,7 +209,7 @@ export async function stablecoinSupply(): Promise<Sourced<StablecoinPayload>> {
       assets_tracked: sized.length,
       top: sized.slice(0, 5).map((asset) => ({ ...asset, circulating_usd: Math.round(asset.circulating_usd) })),
     } satisfies StablecoinPayload;
-  });
+  }, options);
 
   return {
     source: "defillama",

@@ -55,7 +55,16 @@ const cases = [
   ["Ticker autocomplete", "/api/v2/topics?q=nv&view=identity&limit=6", data => {
     assert.ok(data.topics.some(item => item.beat_id === nvda && item.ticker === "NVDA" && item.asset === "equity"));
   }],
-  ["Stock listing lookup", "/api/quote-symbols?beats=" + nvda, data => { assert.equal(data.symbols[nvda], "NASDAQ:NVDA"); }],
+  ["Research stock quote", "/api/v2/stock-quotes?beats=" + nvda, data => {
+    assert.equal(data.source, "alpaca");
+    assert.ok(["iex", "sip"].includes(data.feed) && validTime(data.fetched_at));
+    const quote = data.quotes[nvda];
+    if (!quote) return "no NVDA quote available";
+    assert.equal(quote.symbol, "NVDA");
+    assert.ok(Number.isFinite(quote.bid) && Number.isFinite(quote.ask) && quote.bid > 0 && quote.ask >= quote.bid);
+    assert.equal(quote.midpoint, (quote.bid + quote.ask) / 2);
+    assert.ok(validTime(quote.observed_at));
+  }],
   ...["equity", "crypto"].map(asset => ["Discovery " + asset, "/api/v2/discovery?asset=" + asset + "&limit=3", data => {
     assert.ok(validTime(data.coverage.scanned_at) && Array.isArray(data.events));
     assert.ok(data.events.every(item => item.assets.some(entry => entry.asset === asset)

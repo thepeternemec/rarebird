@@ -31,6 +31,8 @@ The stock Kumo model uses frozen screening features and publisher/age relationsh
 
 Records carry source URLs, entity and asset-class identities, event time, first availability, expiry, text, numeric values and related IDs. Follow `next_cursor` while preserving the returned time window. `sampling=hourly` is a bounded historical sampling mode. Check status, source errors, retention and truncation rather than interpreting missing records as zero activity.
 
+`status: ready` means the requested window contains records. For example, a `market_quote` page can be ready while its latest record has expired and `coverage.error` reports a failed collection. Check `expires_at` before treating a record as current. Scheduled snapshot collection waits for expired cache entries to refresh; a failed upstream read does not extend the last observation's lifetime.
+
 The immutable snapshot journal retains 30 days. Historical context starts at first capture; it is not reconstructed from information learned later. Closed candles and existing source-table histories keep their own collection semantics. Prediction outcomes are targets, not public source observations in this feed contract.
 
 ## Source and implementation references

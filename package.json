@@ -14,7 +14,7 @@
   "scripts": {
     "build": "npm run build:packages && npm run build -w @rarebird/api && npm run build -w rarebird-worker && npm run build -w rarebird-web",
     "build:packages": "npm run build -w @rarebird/contracts && npm run build -w @rarebird/db",
-    "test": "npm run build:packages && npm run build -w rarebird-worker && npm run build -w @rarebird/api && node --test packages/contracts/dist/*.test.js packages/db/dist/*.test.js apps/worker/dist/*.test.js apps/worker/dist/*.test.js apps/api/dist/lib/*.test.js && node --test apps/web/tests/*.test.mjs",
+    "test": "npm run build:packages && npm run build -w rarebird-worker && npm run build -w @rarebird/api && node --test packages/contracts/dist/*.test.js packages/db/dist/*.test.js apps/worker/dist/*.test.js apps/api/dist/lib/*.test.js && node --test apps/web/tests/*.test.mjs",
     "dev": "npm run dev:web",
     "dev:web": "npm run dev -w rarebird-web",
     "db:setup": "node db/migrate.mjs",

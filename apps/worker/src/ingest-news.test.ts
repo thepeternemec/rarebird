@@ -2,8 +2,23 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { normalizeArticles } from "./ingest-news.js";
 import { NewsArticleSchema } from "@rarebird/contracts";
+import { fetchNewsApiArticles } from "./newsapi.js";
 const now = new Date("2026-09-13T12:00:00Z");
 const article = { uri: "p1", title: "<b>Source headline</b>", body: "<p>A short excerpt.</p>", lang: "eng", url: "https://example.com/story?utm_source=mail", dateTime: "2026-09-13T10:00:00Z", source: { title: "Publisher" } };
+
+test("optional NewsAPI.ai keyword batches still yield attributed, normalized articles", async t => {
+    const fetcher = t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+        assert.equal(url, "https://eventregistry.org/api/v1/article/getArticles");
+        const request = JSON.parse(String(init.body));
+        assert.deepEqual(request.keyword, ["Nvidia", "Apple"]);
+        assert.equal(request.keywordLoc, "title");
+        assert.deepEqual(request.categoryUri, ["news/Business"]);
+        return Response.json({ articles: { results: [{ ...article, sentiment: 0.5 }], totalResults: 1 } });
+    });
+    const batch = await fetchNewsApiArticles("fixture", ["Nvidia", "Apple"], "2026-09-12", "2026-09-13");
+    assert.equal(fetcher.mock.callCount(), 1);
+    assert.deepEqual(normalizeArticles(batch, now), normalizeArticles([article], now));
+});
 test("ingestion canonicalizes and deduplicates source URLs without losing first indexed identity", () => { const rows = normalizeArticles([article, { ...article, uri: "p2", url: "https://example.com/story#fragment" }], now); assert.equal(rows.length, 1); assert.equal(rows[0]?.title, "Source headline"); assert.equal(rows[0]?.url, "https://example.com/story"); assert(!Object.hasOwn(rows[0]!, "first_indexed_at")); });
 test("ingestion rejects invalid dates, unsafe URLs, non-English and stale articles", () => { for (const patch of [{ dateTime: "invalid" }, { url: "javascript:alert(1)" }, { lang: "deu" }, { dateTime: "2020-01-01T00:00:00Z" }, { dateTime: "2027-01-01T00:00:00Z" }])
     assert.equal(normalizeArticles([{ ...article, ...patch }], now).length, 0); });

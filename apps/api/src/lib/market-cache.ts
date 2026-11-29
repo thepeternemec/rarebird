@@ -30,7 +30,10 @@ interface Entry<T> {
   value: T;
   fetchedAt: number;
   expiresAt: number;
+  retryAt?: number;
 }
+
+export type CacheReadOptions = { noStale?: boolean };
 
 /** How long past its TTL a value may still be served while refreshing. */
 const STALE_GRACE_MULTIPLIER = 12;
@@ -46,16 +49,15 @@ export class UpstreamCache {
 
   /**
    * Read through the cache. `ttlMs` is how long a value is good for; `load` is what to
-   * call upstream. `load` throwing is not fatal when we already hold a value.
-   */
-  /**
+   * call upstream. Public reads may serve stale data within the grace window.
+   *
    * `options.noStale` refuses to serve a value past its TTL, even inside the grace window.
    * Chain state needs this: Vercel runs several instances, each with its own cache, so a
    * request can land on one holding an older block — and a block number that goes
    * backwards reads as a broken product rather than as instance skew. Waiting ~200ms for
    * a fresh read is better than showing a number that was true a minute ago.
    */
-  async read<T>(key: string, ttlMs: number, load: () => Promise<T>, options: { noStale?: boolean } = {}): Promise<Cached<T>> {
+  async read<T>(key: string, ttlMs: number, load: () => Promise<T>, options: CacheReadOptions = {}): Promise<Cached<T>> {
     const entry = this.entries.get(key) as Entry<T> | undefined;
     const now = this.now();
 
@@ -66,48 +68,32 @@ export class UpstreamCache {
     if (!options.noStale && entry && now < entry.expiresAt + ttlMs * STALE_GRACE_MULTIPLIER) {
       // Serve what we have and refresh behind the response. Errors are absorbed here on
       // purpose: the caller already has a usable value.
-      void this.revalidate(key, ttlMs, load, false);
+      if (now >= (entry.retryAt ?? 0)) void this.revalidate(key, ttlMs, load).catch(() => {});
       return { value: entry.value, fetchedAt: entry.fetchedAt, stale: true };
     }
 
-    await this.revalidate(key, ttlMs, load, true);
+    await this.revalidate(key, ttlMs, load);
     const fresh = this.entries.get(key) as Entry<T>;
     return { value: fresh.value, fetchedAt: fresh.fetchedAt, stale: false };
   }
 
-  /** Reads past the TTL. Used by tests, and by a caller debugging a cold cache. */
-  async force<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<Cached<T>> {
-    await this.revalidate(key, ttlMs, load, true);
-    const fresh = this.entries.get(key) as Entry<T>;
-    return { value: fresh.value, fetchedAt: fresh.fetchedAt, stale: false };
-  }
-
-  /**
-   * Runs the loader once per key, however many callers are waiting. `rethrow` decides
-   * whether a failure reaches the caller or is absorbed because a cached value exists.
-   */
-  private revalidate<T>(key: string, ttlMs: number, load: () => Promise<T>, rethrow: boolean): Promise<void> {
+  /** All waiting callers share the same upstream result, including a failure. */
+  private revalidate<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<void> {
     const existing = this.inflight.get(key);
-    if (existing) return rethrow ? existing : existing.catch(() => undefined);
+    if (existing) return existing;
 
-    const run = (async () => {
-      try {
-        const value = await load();
-        const now = this.now();
-        this.entries.set(key, { value, fetchedAt: now, expiresAt: now + ttlMs });
-      } catch (error) {
-        const previous = this.entries.get(key);
-        if (!previous) throw error;
-        // Push the expiry out by one TTL so a broken upstream is not retried on every
-        // request while it is down.
-        this.entries.set(key, { ...previous, expiresAt: this.now() + ttlMs });
-      } finally {
-        this.inflight.delete(key);
-      }
-    })();
+    const run = Promise.resolve().then(load).then(value => {
+      const now = this.now();
+      this.entries.set(key, { value, fetchedAt: now, expiresAt: now + ttlMs });
+    }).catch(error => {
+      const entry = this.entries.get(key);
+      // Back off background refreshes without extending the observation's lifetime.
+      if (entry) entry.retryAt = this.now() + ttlMs;
+      throw error;
+    }).finally(() => { this.inflight.delete(key); });
 
     this.inflight.set(key, run);
-    return rethrow ? run : run.catch(() => undefined);
+    return run;
   }
 }
 

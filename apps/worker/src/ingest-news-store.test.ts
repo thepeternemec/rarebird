@@ -25,6 +25,10 @@ test("a long emoji headline persists with its batch and advances real collection
     const status = await sql<Array<{ last_success_at: Date | null; last_checked_at: Date | null; last_article_count: number }>>`select last_success_at,last_checked_at,last_article_count from public.news_ingestion_status where beat_id=${beat}`;
     assert.ok(status[0]!.last_success_at); assert.equal(status[0]!.last_article_count, 2);
     assert.equal(status[0]!.last_success_at!.getTime(), status[0]!.last_checked_at!.getTime());
+    await persistNews(beat, []);
+    const [empty] = await sql`select last_checked_at,last_success_at,last_article_count from public.news_ingestion_status where beat_id=${beat}`;
+    assert.equal(empty!.last_article_count, 0, "an empty successful check is still recorded");
+    assert.equal(empty!.last_success_at.getTime(), empty!.last_checked_at.getTime());
   } finally {
     await sql`delete from public.news_articles where beat_id=${beat}`;
     await sql`delete from public.news_ingestion_status where beat_id=${beat}`;

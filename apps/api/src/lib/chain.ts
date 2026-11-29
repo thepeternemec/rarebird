@@ -17,6 +17,7 @@
 
 import type { ChainPulse, ContractToken, Sourced, TokenPayload } from "@rarebird/contracts";
 import { upstreamCache } from "./market-cache.js";
+import { freshness } from "./market-source.js";
 
 const TIMEOUT_MS = 6_000;
 
@@ -89,18 +90,12 @@ export async function chainPulse(): Promise<Sourced<ChainPulse>> {
     } satisfies ChainPulse;
   }, { noStale: true });
 
-  const ageSeconds = Math.max(0, Math.round((Date.now() - cached.fetchedAt) / 1000));
   return {
     source: "mixed",
     source_url: "https://ethereum-rpc.publicnode.com",
     fetched_at: new Date(cached.fetchedAt).toISOString(),
     ttl_seconds: Math.round(CHAIN_TTL.pulse / 1000),
-    freshness: {
-      status: ageSeconds * 1000 > CHAIN_TTL.pulse ? "stale" : "fresh",
-      age_seconds: ageSeconds,
-      refresh_in_seconds: Math.max(0, Math.round(CHAIN_TTL.pulse / 1000) - ageSeconds),
-      upstream_cadence: "a block every ~12s, a Solana slot every ~400ms",
-    },
+    freshness: freshness(cached.fetchedAt, CHAIN_TTL.pulse, "a block every ~12s, a Solana slot every ~400ms"),
     data: cached.value,
   };
 }
@@ -146,18 +141,12 @@ export async function contractToken(asset: string): Promise<Sourced<TokenPayload
         }
       : null;
 
-  const ageSeconds = Math.max(0, Math.round((Date.now() - cached.fetchedAt) / 1000));
   return {
     source: "defillama",
     source_url: `https://defillama.com/token/${requested}`,
     fetched_at: new Date(cached.fetchedAt).toISOString(),
     ttl_seconds: Math.round(CHAIN_TTL.token / 1000),
-    freshness: {
-      status: ageSeconds * 1000 > CHAIN_TTL.token ? "stale" : "fresh",
-      age_seconds: ageSeconds,
-      refresh_in_seconds: Math.max(0, Math.round(CHAIN_TTL.token / 1000) - ageSeconds),
-      upstream_cadence: "on demand",
-    },
+    freshness: freshness(cached.fetchedAt, CHAIN_TTL.token, "on demand"),
     data: { token, requested },
   };
 }
