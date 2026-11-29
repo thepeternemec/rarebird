@@ -1,12 +1,8 @@
-import WorkspaceShell from "@/components/site/workspace-shell";
-import StockScreener from "@/components/site/stock-screener";
+import { redirect } from "next/navigation";
+import { legacyResearchHref } from "@/lib/workspace-links";
+import { STOCKS_HREF } from "@/lib/navigation";
+import type { WorkspaceQuery } from "@/lib/workspace-selection";
 
-export const metadata = {
-  title: "Stock screener | Rarebird",
-  description: "S&P 500 stock setups with relative strength, participation, source evidence, explicit expiry and a forward record for agents.",
-  alternates: { canonical: "/app/screener" },
-};
-
-export default function StockScreenerPage() {
-  return <WorkspaceShell active="/app/screener"><StockScreener /></WorkspaceShell>;
+export default async function LegacyWorkspacePage({ searchParams }: { searchParams: Promise<WorkspaceQuery> }) {
+  redirect(legacyResearchHref(await searchParams) ?? STOCKS_HREF);
 }

@@ -1,34 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useId, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight } from "lucide-react";
 import { PRIORITY_BEAT_IDS, type CryptoMarketRow } from "@rarebird/contracts";
-import type { workspaceSelection } from "@/lib/workspace-selection";
 import { forecastTickerFor, workspaceAssetHref, workspaceCoinHref, workspaceMarketHref, type WorkspaceMarket } from "@/lib/workspace-links";
 import AssetReporting from "./asset-reporting";
-import CatalogSearch from "./catalog-search";
 import { API_BASE } from "./content";
 import CryptoMarketBoard, { CryptoCoinHeading, CryptoPricePanels, useCryptoMarkets } from "./crypto-market-board";
-import CryptoOverview from "./crypto-overview";
 import DeferredDetails from "./deferred-details";
 import TickerBrief from "./investment-lookup";
 import { findAssets, matchesCatalogCoin, type LookupAsset } from "./landing-lookup-data";
-import MarketBriefingCard, { ForecastWorkspace } from "./market-briefing";
+import { ForecastWorkspace } from "./market-briefing";
 import MarketDiscovery from "./market-discovery";
 import OpportunityBrief from "./opportunity-brief";
 import SignalInspector from "./signal-inspector";
 import { SignalPrice, useSignalPrices } from "./signal-prices";
 import "./market-workspace.css";
 
-type Selection = ReturnType<typeof workspaceSelection>;
 type CryptoMarket = ReturnType<typeof useCryptoMarkets>;
-
-const markets = [
-  { id: "equity", label: "Stocks" },
-  { id: "crypto", label: "Crypto" },
-] as const;
 
 function StockPrices({ stocks, overview = false }: { stocks: LookupAsset[]; overview?: boolean }) {
   const prices = useSignalPrices(stocks);
@@ -46,36 +36,7 @@ function StockPrices({ stocks, overview = false }: { stocks: LookupAsset[]; over
   </section>;
 }
 
-function MarketDashboard({ market, stocks, crypto }: { market: WorkspaceMarket; stocks: LookupAsset[]; crypto: CryptoMarket }) {
-  const isCrypto = market === "crypto";
-  return <div className="rb-workspace-flow">
-    <header className="rb-workspace-heading">
-      <h1>{isCrypto ? "Crypto markets" : "Stock markets"}</h1>
-      <a className="rb-workspace-action" href="#news">Latest signals <ArrowDown size={14} aria-hidden="true" /></a>
-    </header>
-    {isCrypto ? <section id="prices" aria-label="Crypto prices"><CryptoMarketBoard market={crypto} /></section>
-      : <StockPrices stocks={stocks} overview />}
-    <MarketDiscovery market={market} id="news" />
-    <div className="rb-workspace-details">
-      <DeferredDetails id="opportunities" title={isCrypto ? "Review candidates" : "Reviews and filings"}>
-        <OpportunityBrief market={market} />
-      </DeferredDetails>
-      {isCrypto && <>
-        <DeferredDetails id="indicators" title="Crypto market indicators">
-          <div className="crypto-overview">
-            <CryptoOverview />
-            <MarketBriefingCard showForecasts={false} />
-          </div>
-        </DeferredDetails>
-        <DeferredDetails id="forecasts" title="BTC and ETH hourly forecasts">
-          <ForecastWorkspace />
-        </DeferredDetails>
-      </>}
-    </div>
-  </div>;
-}
-
-function AssetWorkspace({ asset, coin, crypto, identityNotice }: {
+export function AssetWorkspace({ asset, coin, crypto, identityNotice }: {
   asset?: LookupAsset;
   coin?: CryptoMarketRow;
   crypto: CryptoMarket;
@@ -129,7 +90,7 @@ function AssetWorkspace({ asset, coin, crypto, identityNotice }: {
   </article>;
 }
 
-function CoinWorkspace({ id, crypto }: { id: string; crypto: CryptoMarket }) {
+export function CoinWorkspace({ id, crypto }: { id: string; crypto: CryptoMarket }) {
   const coin = crypto.snapshot?.data.assets.find(row => row.id === id);
   const name = coin?.name;
   const symbol = coin?.symbol;
@@ -165,37 +126,4 @@ function CoinWorkspace({ id, crypto }: { id: string; crypto: CryptoMarket }) {
         : resolution.failed ? "The news catalog could not be checked." : "No news catalog entry matched this coin’s name and ticker."} />
     {resolution?.failed && <button type="button" className="rb-workspace-action" onClick={() => { setMatch(undefined); setRevision(value => value + 1); }}>Retry news lookup</button>}
   </>;
-}
-
-export default function MarketWorkspace({ selection, featuredStocks }: { selection: Selection; featuredStocks: LookupAsset[] }) {
-  const router = useRouter();
-  const id = useId();
-  const [pending, startTransition] = useTransition();
-  const { asset, coinId, market, query, unavailable } = selection;
-  const crypto = useCryptoMarkets(market === "crypto");
-  const coins = crypto.snapshot?.data.assets ?? [];
-  const matches = asset?.asset === "crypto" ? coins.filter(coin => matchesCatalogCoin(asset, coin)) : [];
-  const selectedCoin = matches.length === 1 ? matches[0] : undefined;
-
-  function open(href: string) {
-    window.scrollTo({ top: 0, behavior: "instant" });
-    startTransition(() => router.push(href));
-  }
-
-  return <div className="rb-market-workspace">
-    <div className="rb-market-toolbar">
-      <CatalogSearch key={query} id={id} initialQuery={query}
-        onSelect={topic => open(workspaceAssetHref(topic.beat_id))}
-        marketCoins={market === "crypto" ? { coins, onSelect: coin => open(workspaceCoinHref(coin)) } : undefined} />
-      <nav className="rb-market-switch" aria-label="Market">
-        {markets.map(tab => <Link key={tab.id} href={workspaceMarketHref(tab.id)}
-          aria-current={market === tab.id ? "page" : undefined}>{tab.label}</Link>)}
-      </nav>
-    </div>
-    {pending && <p className="rb-workspace-meta" role="status">Opening selection…</p>}
-    {unavailable && <p className="rb-workspace-meta" role="status">That asset isn’t available. Use ticker search to find it.</p>}
-    {asset ? <AssetWorkspace key={asset.beat_id} asset={asset} coin={selectedCoin} crypto={crypto} />
-      : coinId ? <CoinWorkspace key={coinId} id={coinId} crypto={crypto} />
-        : <MarketDashboard key={market} market={market} stocks={featuredStocks} crypto={crypto} />}
-  </div>;
 }

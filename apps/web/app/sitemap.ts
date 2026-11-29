@@ -5,8 +5,8 @@ const ORIGIN = "https://www.rarebird.network";
 // Only public, indexable pages. API endpoints and generated image routes are omitted.
 const PAGES = [
   "/",
-  "/app/screener",
-  "/app/research",
+  "/app/stocks",
+  "/app/crypto",
   "/connect",
   "/tokens",
   "/market-checks",

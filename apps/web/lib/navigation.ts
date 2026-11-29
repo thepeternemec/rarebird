@@ -1,15 +1,18 @@
 /** Canonical destinations shared by the site, workspace menu and footer. */
-export const SCREENER_HREF = "/app/screener";
-export const RESEARCH_HREF = "/app/research";
+export const STOCKS_HREF = "/app/stocks";
+export const CRYPTO_HREF = "/app/crypto";
+// Compatibility names used by existing entry points. Both open the unified app.
+export const SCREENER_HREF = STOCKS_HREF;
+export const RESEARCH_HREF = STOCKS_HREF;
 export const AGENT_SETUP_HREF = "/docs/quickstart";
 
 export const WORKSPACE_LINKS = [
-  { href: SCREENER_HREF, label: "Stock screener", description: "Current setups, lifecycle updates and performance" },
-  { href: RESEARCH_HREF, label: "Research", description: "Search stocks and crypto, read news and inspect evidence" },
+  { href: STOCKS_HREF, label: "Stocks", description: "Stock coverage, setups, reporting and evidence in one workspace" },
+  { href: CRYPTO_HREF, label: "Crypto", description: "Crypto prices, reporting and recorded forecasts" },
 ] as const;
 
 export const SITE_LINKS = [
-  { href: RESEARCH_HREF, label: "Research", description: "Explore news, prices and supporting evidence" },
+  { href: RESEARCH_HREF, label: "Open app", description: "Explore stocks and crypto with their evidence" },
   { href: "/for-agents", label: "For agents", description: "Understand the MCP and REST integration" },
   { href: "/docs", label: "Docs", description: "Connection guides, tools and API examples" },
   { href: "/pricing", label: "Pricing", description: "Early access and planned membership" },

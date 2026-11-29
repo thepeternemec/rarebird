@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, ArrowRight, Bell, Check, Copy, Network, Radio, RefreshCw, ScanLine } from "lucide-react";
 import type { StockAlert, StockScreenerFeed } from "@rarebird/contracts";
@@ -9,6 +9,7 @@ import { workspaceAssetHref, workspaceSearchHref } from "@/lib/workspace-links";
 import StockSetupRecord from "./stock-setup-record";
 import StockScreenCoverage from "./stock-screen-coverage";
 import SignalTiles from "./signal-tiles";
+import { useStockScreen, type StockScreenSnapshot } from "./use-stock-screen";
 import "./stock-screener.css";
 
 const stateLabel: Record<string, string> = { active: "Active", candidate: "Setup detected", quiet: "No setup", extended: "Already extended", data_hold: "Data hold", warming_up: "Building baseline", expired: "Expired", invalidated: "Invalidated" };
@@ -39,32 +40,15 @@ function AlertCard({ alert, onInspect }: { alert: StockAlert; onInspect: (id: st
   </article>;
 }
 
-export default function StockScreener() {
-  const [feed, setFeed] = useState<StockScreenerFeed | null>(null), [error, setError] = useState(false);
-  const [loading, setLoading] = useState(true), [now, setNow] = useState(0), [copied, setCopied] = useState(false);
-  const [tab, setTab] = useState<"setups" | "history" | "outcomes">("setups");
+export default function StockScreener({ snapshot, embedded = false }: { snapshot?: StockScreenSnapshot; embedded?: boolean }) {
+  const own = useStockScreen(!snapshot);
+  const { feed, error, loading, now, stale, refresh } = snapshot ?? own;
+  const [copied, setCopied] = useState(false);
+  const [tab, setTab] = useState<"setups" | "history" | "outcomes">("history");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   useEffect(() => {
     if (selectedId) document.getElementById("setup-record-title")?.focus();
   }, [selectedId]);
-  const refresh = useCallback(async (signal?: AbortSignal) => {
-    try {
-      const response = await fetch("/api/v2/stock-screener", { cache: "no-store", signal });
-      if (!response.ok) throw new Error("unavailable");
-      setFeed(await response.json()); setError(false);
-    } catch { if (!signal?.aborted) setError(true); }
-    finally { if (!signal?.aborted) setLoading(false); }
-  }, []);
-  useEffect(() => {
-    const controller = new AbortController();
-    setNow(Date.now()); void refresh(controller.signal);
-    const tick = setInterval(() => setNow(Date.now()), 1000);
-    const poll = setInterval(() => { setNow(Date.now()); if (!document.hidden) void refresh(controller.signal); }, 15000);
-    const visible = () => { setNow(Date.now()); if (!document.hidden) void refresh(controller.signal); };
-    document.addEventListener("visibilitychange", visible);
-    return () => { controller.abort(); clearInterval(tick); clearInterval(poll); document.removeEventListener("visibilitychange", visible); };
-  }, [refresh]);
-  const stale = Boolean(feed?.source.last_scan_at && now - Date.parse(feed.source.last_scan_at) > 90000);
   const monitoring = !error && !stale && feed?.status === "monitoring";
   const status = loading ? "Checking coverage" : error ? "Connection unavailable" : stale ? "Data hold" : ({ not_configured: "Awaiting stock feed", warming_up: "Building baseline", market_closed: "Market closed", monitoring: "Monitoring", data_hold: "Data hold", unavailable: "Screening unavailable" }[feed?.status ?? "unavailable"]);
   const active = (feed?.active ?? []).map(a => currentAlert(a, now)).filter(a => a.state !== "expired").map(a => monitoring || a.state !== "active" ? a : { ...a, state: "data_hold" as const, reason: "Screening is on hold. Waiting for a fresh measurement." });
@@ -82,10 +66,11 @@ export default function StockScreener() {
     try { await navigator.clipboard.writeText(RAREBIRD_MCP_URL); setCopied(true); setTimeout(() => setCopied(false), 2000); }
     catch { setCopied(false); }
   }
-  return <div className="rb-stock-screen">
+  return <div className="rb-stock-screen" data-embedded={embedded}>
+    {!embedded && <>
     <header className="rb-screen-head"><div><span className="rb-screen-eyebrow"><Radio size={13} /> S&P 500 SCREENER</span><h1>Stock setups.<br /><span>A record you can follow.</span></h1><p>Review the trigger, check the evidence and expiry, then follow delivery and what happened next.</p></div><Link className="rb-screen-connect" href="/docs/connect#stock-screener">Connect your agent <ArrowUpRight size={16} /></Link></header>
 
-    <section className="rb-screen-status" aria-label="Screener status"><div><span className={`rb-screen-dot${monitoring ? " is-live" : ""}`} /><strong role="status">{status}</strong><span>{feed?.source.last_scan_at ? `Last scan ${time(feed.source.last_scan_at)}` : "No stock measurements yet"}</span></div><button type="button" onClick={() => { setLoading(true); void refresh(); }} aria-label="Refresh stock screener"><RefreshCw size={15} /></button></section>
+    <section className="rb-screen-status" aria-label="Screener status"><div><span className={`rb-screen-dot${monitoring ? " is-live" : ""}`} /><strong role="status">{status}</strong><span>{feed?.source.last_scan_at ? `Last scan ${time(feed.source.last_scan_at)}` : "No stock measurements yet"}</span></div><button type="button" onClick={refresh} aria-label="Refresh stock screener"><RefreshCw size={15} /></button></section>
     <p className="rb-screen-explanation">{error ? "Could not read the stock screener. Previously loaded setups may be out of date." : stale ? "The last scan is no longer current. Setups are on hold until fresh measurements arrive." : feed?.message ?? "Reading source coverage and the latest screening state…"}</p>
 
     <div className="rb-screen-readiness" aria-label="Service readiness">
@@ -95,6 +80,7 @@ export default function StockScreener() {
     </div>
     <StockScreenCoverage feed={feed} readHold={error ? "Could not refresh stock coverage." : stale ? "The last scan is no longer current." : null} />
 
+    </>}
     <div className="rb-screen-workspace">
       <section className="rb-screen-main" aria-label="Screening results">
         <div className="rb-screen-tabs" role="tablist" aria-label="Screener views">{([['setups', 'Active setups'], ['history', 'All setups'], ['outcomes', 'Performance']] as const).map(([value, label]) => <button key={value} role="tab" id={`screen-tab-${value}`} aria-selected={tab === value} aria-controls={`screen-panel-${value}`} tabIndex={tab === value ? 0 : -1} onKeyDown={event => {
@@ -114,11 +100,11 @@ export default function StockScreener() {
         </div>
       </section>
 
-      <aside className="rb-screen-aside"><section><span className="rb-screen-eyebrow">DETECTION POLICY</span><h2>Strength with participation.</h2><ol><li><span>01</span><div><strong>Something is changing</strong><p>Five-minute strength versus SPY, adjusted for the stock’s recent market sensitivity.</p></div></li><li><span>02</span><div><strong>The move has participation</strong><p>Unusual traded volume and a reasonable observed spread. Already extended moves are held back.</p></div></li><li><span>03</span><div><strong>Your agent gets the change</strong><p>A stable setup ID and signed lifecycle events, with delivery receipts and measured outcomes.</p></div></li></ol></section>
+      {!embedded && <aside className="rb-screen-aside"><section><span className="rb-screen-eyebrow">DETECTION POLICY</span><h2>Strength with participation.</h2><ol><li><span>01</span><div><strong>Something is changing</strong><p>Five-minute strength versus SPY, adjusted for the stock’s recent market sensitivity.</p></div></li><li><span>02</span><div><strong>The move has participation</strong><p>Unusual traded volume and a reasonable observed spread. Already extended moves are held back.</p></div></li><li><span>03</span><div><strong>Your agent gets the change</strong><p>A stable setup ID and signed lifecycle events, with delivery receipts and measured outcomes.</p></div></li></ol></section>
         <section><span className="rb-screen-eyebrow">SOURCE & DELIVERY</span><dl className="rb-screen-source"><div><dt>Instrument</dt><dd>US shares</dd></div><div><dt>Benchmark</dt><dd>SPY</dd></div><div><dt>Price source</dt><dd>{feed?.status === "not_configured" || !feed ? "Not connected" : `Alpaca · ${feed.source.feed.toUpperCase()}`}</dd></div><div><dt>Screen cadence</dt><dd>{feed?.source.mode === "streaming" ? "Stream · closed 1m bars" : "Scheduled · 1 minute"}</dd></div><div><dt>Agent delivery</dt><dd>{feed?.delivery.configured ? "Webhook configured" : "Webhook not configured"}</dd></div></dl><p className="rb-screen-small">{feed?.source.coverage ?? "Source coverage is shown after the first read."}</p></section>
         <section className="rb-screen-agent"><h2>One connection for your agent.</h2><p>Read setups through MCP, follow changes with a cursor, or receive signed events at a configured webhook.</p><code>{RAREBIRD_MCP_URL}</code><button onClick={() => void copyConnection()}>{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? "Copied MCP URL" : "Copy MCP connection URL"}</button><Link href="/docs/connect#stock-screener">Setup &amp; event guide <ArrowRight size={14} /></Link></section>
-      </aside>
+      </aside>}
     </div>
-    <footer className="rb-screen-footnote"><ArrowDownRight size={16} /><p>Detection uses the published screening rules. Kumo probabilities are recorded separately for forward comparison with the base rate. Check the model time, setup state and expiry before using a score.</p></footer>
+    {!embedded && <footer className="rb-screen-footnote"><ArrowDownRight size={16} /><p>Detection uses the published screening rules. Kumo probabilities are recorded separately for forward comparison with the base rate. Check the model time, setup state and expiry before using a score.</p></footer>}
   </div>;
 }
