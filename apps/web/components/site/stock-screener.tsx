@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, ArrowRight, Bell, Check, Copy, Network, Radio, RefreshCw, ScanLine } from "lucide-react";
-import { STOCK_SCREENER_UNIVERSE, type StockAlert, type StockScreenerFeed } from "@rarebird/contracts";
+import type { StockAlert, StockScreenerFeed } from "@rarebird/contracts";
 import { RAREBIRD_MCP_URL } from "./connection-details";
 import { workspaceAssetHref, workspaceSearchHref } from "@/lib/workspace-links";
 import StockSetupRecord from "./stock-setup-record";
+import StockScreenCoverage from "./stock-screen-coverage";
 import SignalTiles from "./signal-tiles";
 import "./stock-screener.css";
 
@@ -42,7 +43,6 @@ export default function StockScreener() {
   const [feed, setFeed] = useState<StockScreenerFeed | null>(null), [error, setError] = useState(false);
   const [loading, setLoading] = useState(true), [now, setNow] = useState(0), [copied, setCopied] = useState(false);
   const [tab, setTab] = useState<"setups" | "history" | "outcomes">("setups");
-  const [coverageSearch, setCoverageSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   useEffect(() => {
     if (selectedId) document.getElementById("setup-record-title")?.focus();
@@ -70,7 +70,6 @@ export default function StockScreener() {
   const active = (feed?.active ?? []).map(a => currentAlert(a, now)).filter(a => a.state !== "expired").map(a => monitoring || a.state !== "active" ? a : { ...a, state: "data_hold" as const, reason: "Screening is on hold. Waiting for a fresh measurement." });
   const recent = (feed?.recent ?? []).map(a => currentAlert(a, now));
   const selected = recent.find(alert => alert.id === selectedId);
-  const universe = feed?.universe ?? STOCK_SCREENER_UNIVERSE;
   const modelWorker = feed?.model?.worker;
   const workerState = modelWorker?.last_seen_at && now - Date.parse(modelWorker.last_seen_at) > 180000 ? "stale" : modelWorker?.state ?? "not_connected";
   const modelHeadline = loading ? "Checking the prediction worker" : error ? "Model status unavailable"
@@ -94,15 +93,7 @@ export default function StockScreener() {
       <div><span className="rb-screen-readiness-label"><Bell size={16} aria-hidden="true" /><span className="rb-screen-eyebrow">Agent delivery</span></span><strong>{loading ? "Checking delivery" : error ? "Delivery status unavailable" : feed?.delivery.configured ? "Webhook destination configured" : "Webhook needs configuring"}</strong><p>{feed?.delivery.configured ? `${feed.delivery.pending} pending · ${feed.delivery.delivered} acknowledged · ${feed.delivery.failed} failed · ${feed.delivery.skipped ?? 0} skipped.` : "MCP lets an agent read setups. Automatic delivery requires the operator to configure a signed webhook."}</p><Link href="/docs/connect#stock-screener">Agent connection and delivery <ArrowUpRight size={14} /></Link></div>
       <div><span className="rb-screen-readiness-label"><Network size={16} aria-hidden="true" /><span className="rb-screen-eyebrow">Kumo prediction engine</span></span><strong>{modelHeadline}</strong><p>Estimates a positive 15-minute relative move after the cost scenario, conditional on a detected setup.</p><p className="rb-screen-small">Training minimums · {feed?.model?.training?.observed ?? 0} / 120 observed setups · {feed?.model?.training?.trading_dates ?? 0} / 6 trading dates. Both outcome classes are required.</p><p className="rb-screen-small">{modelWorker?.last_seen_at ? `Worker last seen ${time(modelWorker.last_seen_at)}.` : "No prediction worker heartbeat recorded."} {feed?.model?.observed ?? 0} forward predictions measured.</p><Link href="/docs/connect#stock-screener">Prediction target and model status <ArrowUpRight size={14} /></Link></div>
     </div>
-    <details className="rb-screen-coverage"><summary>Screen coverage <span>{universe.length} stocks · SPY benchmark</span></summary>
-    <p className="rb-screen-small">Constituent snapshot observed {feed?.universe_snapshot?.observed_at.slice(0, 10) ?? "2026-11-26"}. Current membership is used from this snapshot onward.</p>
-    <label className="rb-screen-search">Find a constituent<input type="search" value={coverageSearch} onChange={event => setCoverageSearch(event.target.value)} placeholder="Ticker or company" /></label>
-    <section className="rb-screen-universe" aria-label="Stock coverage">
-      {universe.filter(stock => (stock.symbol + " " + stock.label).toLowerCase().includes(coverageSearch.toLowerCase())).map(s => {
-        const screen = feed?.coverage.find(c => c.symbol === s.symbol), measured = screen?.metrics && monitoring;
-        return <div key={s.symbol}><div className="rb-screen-stock-name"><Link href={s.beat_id ? workspaceAssetHref(s.beat_id) : workspaceSearchHref(s.symbol)}>{s.symbol}<ArrowUpRight size={13} /></Link><span>{s.label}</span></div><div className="rb-screen-stock-reading"><strong>{measured ? percent(screen.metrics!.relative_return_bps) : "—"}</strong><span>{measured ? "5m vs. SPY, beta adjusted" : "Awaiting current measurement"}</span></div><span className="rb-screen-stock-state" title={screen?.reason}>{monitoring && screen ? stateLabel[screen.state] : status}</span></div>;
-      })}
-    </section></details>
+    <StockScreenCoverage feed={feed} readHold={error ? "Could not refresh stock coverage." : stale ? "The last scan is no longer current." : null} />
 
     <div className="rb-screen-workspace">
       <section className="rb-screen-main" aria-label="Screening results">

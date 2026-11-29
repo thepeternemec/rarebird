@@ -7,6 +7,33 @@ import { visibleStockAlert } from "./stock-screener-store.js";
 
 const now = Date.parse("2026-11-25T16:00:00Z");
 const start = () => evolveStockAlert(null, screenStock(stockFixture(), "NVDA", now), now, "iex", "stock_test").alert!;
+test("readiness counts only closed aligned minutes and distinguishes an internal gap from warmup", () => {
+  const frame = stockFixture();
+  const bars = frame.instruments.NVDA!.bars.slice(-20);
+  frame.instruments.NVDA!.bars = [...bars, { ...bars[19]!, time: now }];
+  frame.instruments.SPY!.bars.push({ ...bars[19]!, time: now });
+  const warming = screenStock(frame, "NVDA", now);
+  assert.equal(warming.reason_code, "warming_up");
+  assert.deepEqual(warming.baseline, { required_minutes: 66, aligned_minutes: 20, contiguous_minutes: 20, missing_between_minutes: 0, last_aligned_close_at: new Date(now).toISOString() });
+  frame.instruments.NVDA!.bars.splice(13, 2);
+  const gap = screenStock(frame, "NVDA", now);
+  assert.equal(gap.reason_code, "sequence_gap"); assert.equal(gap.metrics, null);
+  assert.deepEqual(gap.baseline, { ...warming.baseline, aligned_minutes: 18, contiguous_minutes: 5, missing_between_minutes: 2 });
+});
+test("stock and benchmark staleness are distinct from session closure", () => {
+  for (const symbol of ["NVDA", "SPY"]) {
+    const frame = stockFixture(), instrument = frame.instruments[symbol]!;
+    instrument.quote!.time = now - 31_000;
+    const reason = symbol === "SPY" ? "stale_benchmark" : "stale_market";
+    assert.equal(screenStock(frame, "NVDA", now).reason_code, reason);
+    instrument.quote!.time = now;
+    instrument.bars.splice(-3);
+    assert.equal(screenStock(frame, "NVDA", now).reason_code, reason);
+    frame.session_open = false;
+    const closed = screenStock(frame, "NVDA", now);
+    assert.equal(closed.reason_code, "market_closed"); assert.equal(closed.baseline, null);
+  }
+});
 test("US-share screen finds developing strength using a strictly pre-window baseline", () => {
   const result = screenStock(stockFixture(), "NVDA", now);
   assert.equal(result.state, "candidate", JSON.stringify(result));

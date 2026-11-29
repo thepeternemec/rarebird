@@ -17,6 +17,14 @@ export const StockScreenerQuerySchema = z.object({
 }).strict();
 export type StockFeed = "iex" | "sip";
 export type ScreenState = "warming_up" | "data_hold" | "quiet" | "candidate" | "extended";
+export type StockReadinessCode = ScreenState | "not_configured" | "awaiting_scan" | "market_closed" | "unsupported"
+  | "benchmark_unavailable" | "sequence_gap" | "invalid_bars" | "stale_market" | "stale_benchmark"
+  | "missing_quote" | "invalid_quote" | "unstable_baseline" | "insufficient_volume" | "wide_spread"
+  | "price_dislocation" | "source_error" | "legacy_snapshot";
+export interface StockBaselineProgress {
+  required_minutes: number; aligned_minutes: number; contiguous_minutes: number;
+  missing_between_minutes: number; last_aligned_close_at: string | null;
+}
 export interface StockBar {
   time: number; open: number; high: number; low: number; close: number; volume: number;
   observed_at?: number;
@@ -40,6 +48,8 @@ export interface ScreenMetrics {
 export interface StockScreenResult {
   symbol: ScreenSymbol; label: string; beat_id: string; state: ScreenState;
   reason: string; metrics: ScreenMetrics | null;
+  /** Absent on snapshots written before per-stock diagnostics. */
+  reason_code?: StockReadinessCode; baseline?: StockBaselineProgress | null;
 }
 export interface ScreenerEvidence {
   title: string; url: string; source: string; published_at: string; known_at: string;
@@ -80,6 +90,7 @@ export interface StockScreenerFeed {
   model?: StockModelStatus;
   universe: readonly { symbol: string; label: string; beat_id: string }[];
   coverage: StockScreenResult[]; active: StockAlert[]; recent: StockAlert[]; events: StockScreenEvent[];
+  coverage_counts?: { screened: number; warming_up: number; held: number; with_measurement: number };
   event_delivery?: StockEventDelivery[];
   next_cursor: string; has_more: boolean;
   evaluation: { observed: number; pending: number; missing: number; mean_cost_scenario_bps: number | null;
