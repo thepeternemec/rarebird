@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-30
+
+- Removed Kumo model integration, Python prediction workers, training exports and their workflows.
+- Removed all BTC/ETH forecasts, forecast panels and scheduled forecast generation.
+- Preserved stock screening, prices, news, research and observed setup outcomes. Historical database records are left intact; retired prediction reads return HTTP 410.
+
 ## 2026-11-27
 
 - Added the versioned 503-security S&P 500 stock universe versus SPY.

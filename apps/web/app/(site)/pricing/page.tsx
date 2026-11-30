@@ -38,7 +38,7 @@ export default function Pricing() {
           <div className="rb-price-features">
             <article>
               <Terminal size={23} aria-hidden="true" />
-              <div><h3>Rarebird app</h3><p>Explore recent stock and crypto developments, research tickers, and check the original evidence and forecast outcomes.</p></div>
+              <div><h3>Rarebird app</h3><p>Explore recent stock and crypto developments, research tickers, and check the original evidence and observed market outcomes.</p></div>
             </article>
             <article>
               <Bot size={23} aria-hidden="true" />

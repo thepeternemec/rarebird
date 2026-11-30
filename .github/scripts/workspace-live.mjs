@@ -121,12 +121,8 @@ const cases = [
     assert.ok(Array.isArray(data.signals) && data.quantitative?.market?.instrument?.venue === "kraken");
     return data.analysis?.error ?? (data.status === "ready" ? undefined : data.status + " analysis");
   }],
-  ["Hourly forecasts", "/api/v2/forecasts", data => {
-    assert.ok(["BTC", "ETH"].every(ticker => data.assets.some(item => item.ticker === ticker && item.move_risk?.scorecard)));
-    return data.status === "ready" ? undefined : data.status + " forecast coverage";
-  }],
   ["Market briefing", "/api/v2/briefing", data => {
-    assert.ok(validTime(data.generated_at) && data.forecasts && data.reporting && data.watch);
+    assert.ok(validTime(data.generated_at) && data.reporting && data.watch);
     return data.market ? undefined : "no current breadth snapshot";
   }],
   ["Collection status", "/api/v2/collection?beat_id=" + nvda, data => {

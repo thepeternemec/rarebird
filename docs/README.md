@@ -5,17 +5,14 @@
 | Task | Guide |
 | --- | --- |
 | Understand stock detection, expiry and outcomes | [Stock screener](STOCK-SCREENER.md) |
-| Configure the stock feed and Kumo worker | [Stock operations](STOCK-OPERATIONS.md) |
+| Configure the stock feed and delivery | [Stock operations](STOCK-OPERATIONS.md) |
 | Connect an agent through MCP or REST | [Agent reference](../AGENTS.md) and [examples](../examples/README.md) |
-| Understand available data and model inputs | [Data feeds](DATA-FEEDS.md) |
 | Run the project locally | [Development](DEVELOPMENT.md) |
 | Understand components and runtime boundaries | [Architecture](ARCHITECTURE.md) |
 | Check implementation scope | [Status](STATUS.md) |
 
 ## Data and research
 
-- [Stock model and forward evaluation](STOCK-SCREENER.md#stock-kumo-target-runtime-and-evaluation)
-- [BTC Kumo experiment](BTC-KUMO.md)
 - [News collection and priority sessions](COLLECTION.md)
 - [Question-driven research](RESEARCH.md)
 - [Market methodology](QUANTITATIVE.md)
@@ -30,4 +27,4 @@
 - [Security](../SECURITY.md)
 - [Changelog](../CHANGELOG.md)
 
-Live coverage comes from the API, not from static documentation. Read source timestamps, per-stock holds, worker heartbeats and model observation counts before presenting a result as current.
+Live coverage comes from the API, not from static documentation. Read source timestamps, per-stock holds, detector scan times and observed outcomes before presenting a result as current.

@@ -6,7 +6,6 @@ dist/
 .next/
 out/
 *.tsbuildinfo
-/kumo-status/
 
 # env & secrets
 .env
@@ -21,4 +20,3 @@ out/
 .vercel/
 .vercel
 .env*
-

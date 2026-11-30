@@ -325,35 +325,6 @@ create unique index if not exists newsbeat_market_anomalies_episode_idx on publi
 create index if not exists newsbeat_market_anomalies_due_idx on public.newsbeat_market_anomalies(next_due_at) where next_due_at is not null;
 create index if not exists newsbeat_market_anomalies_recent_idx on public.newsbeat_market_anomalies(instrument_id,opened_at desc);
 
--- Hourly spot forecasts and prospective outcomes.
-create table if not exists public.newsbeat_market_forecasts (
-  instrument_id text not null,
-  version text not null,
-  issued_at timestamptz not null,
-  reference_at timestamptz not null,
-  target_at timestamptz not null,
-  forecast jsonb not null,
-  outcome text not null default 'pending' check (outcome in ('pending','above','at_or_below','missing')),
-  target_price_usd double precision,
-  constraint newsbeat_market_forecasts_version_pkey primary key(version,instrument_id,reference_at),
-  check (target_at=reference_at+interval '1 hour'),
-  check (issued_at>=reference_at and issued_at<=reference_at+interval '8 minutes')
-);
-do $forecast$
-begin
-  if exists (
-    select 1 from pg_constraint where conrelid='public.newsbeat_market_forecasts'::regclass
-      and conname='newsbeat_market_forecasts_pkey' and contype='p'
-  ) then
-    alter table public.newsbeat_market_forecasts
-      drop constraint newsbeat_market_forecasts_pkey,
-      add constraint newsbeat_market_forecasts_version_pkey primary key(version,instrument_id,reference_at);
-  end if;
-end
-$forecast$;
-create index if not exists newsbeat_market_forecasts_due_idx on public.newsbeat_market_forecasts(target_at) where outcome='pending';
-create index if not exists newsbeat_market_forecasts_scorecard_idx on public.newsbeat_market_forecasts(version,issued_at desc);
-
 -- Explicit temporary one-minute news collection; one bounded row per priority asset.
 create table if not exists public.newsbeat_fast_collection (beat_id text primary key,token_hash text not null,requested_at timestamptz not null,expires_at timestamptz not null,lease_token text,lease_until timestamptz,last_attempt_at timestamptz,last_success_at timestamptz,last_error text);
 -- Persisted official issuer evidence. Only the authenticated intelligence scheduler refreshes it.
@@ -390,13 +361,6 @@ create table if not exists public.newsbeat_discovery_scans (
   scanned_at timestamptz not null,
   backlog boolean not null
 );
-
--- Shared public feed snapshots, first-availability journal and collector health.
-create table if not exists public.newsbeat_kumo_feed_records (id text primary key,kind text not null,available_at timestamptz not null,record jsonb not null);
-create index if not exists newsbeat_kumo_feed_kind_time_idx on public.newsbeat_kumo_feed_records(kind,available_at desc,id desc);
-create index if not exists newsbeat_kumo_feed_retention_idx on public.newsbeat_kumo_feed_records(available_at);
-create table if not exists public.newsbeat_kumo_feed_health (kind text primary key,last_attempt_at timestamptz not null,last_success_at timestamptz,last_error text);
-create table if not exists public.newsbeat_kumo_feed_worker (id text primary key,token text,lease_until timestamptz);
 
 -- Stock screener: actual US shares, independent from the xStock pilot.
 

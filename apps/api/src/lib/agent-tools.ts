@@ -1,12 +1,11 @@
 import {
-  SEED_BEATS, type AgentTool, type Beat, type MarketForecasts, type ResearchAnswer,
+  SEED_BEATS, type AgentTool, type Beat, type ResearchAnswer,
   type ResearchAsset, type ResearchEvidence, type SignalContextId, parseTokenAsset,
 } from "@rarebird/contracts";
 import { gatherResearchEvidence } from "./research.js";
 import { assetView } from "./research-core.js";
 import { readDiscovery } from "./discovery.js";
 import { readOpportunities } from "./opportunities.js";
-import { readMarketForecasts } from "./forecast-store.js";
 import { overview, cryptoMarkets } from "./market.js";
 import { signals } from "./signals.js";
 import { chainPulse } from "./chain.js";
@@ -28,7 +27,6 @@ export interface AgentToolReading {
   assets: ResearchAsset[];
   limitations: string[];
   suggestions: string[];
-  forecasts?: MarketForecasts;
   answer?: ResearchAnswer | null;
   limited?: boolean;
 }
@@ -91,30 +89,6 @@ export function sourcedEvidence(tool: AgentTool, payload: unknown): ResearchEvid
   });
 }
 
-export function forecastEvidence(data: MarketForecasts, assets: Beat[], now = Date.now()): ResearchEvidence[] {
-  return data.assets.filter(item => !assets.length || assets.some(asset => asset.ticker === item.ticker)).flatMap(item => {
-    const evidence: ResearchEvidence[] = [];
-    const forecast = item.move_risk?.forecast;
-    const direction = item.forecast;
-    if (forecast) evidence.push({ id: "agent:forecast:move:" + item.ticker, beat_id: SEED_BEATS.find(asset => asset.ticker === item.ticker && asset.asset === "crypto")?.beat_id ?? "market", kind: "measurement",
-      text: `${item.ticker} experimental hourly move-risk forecast. Target ${forecast.target_at}. Chance of a move at least ${(forecast.threshold_fraction * 100).toFixed(1)}% in either direction: ${(forecast.probability * 100).toFixed(1)}%. Historical baseline: ${(forecast.baseline_probability * 100).toFixed(1)}%. Matching windows: ${forecast.matched_windows}. This does not predict direction.`,
-      source: forecast.source.name, url: forecast.source.url, observed_at: forecast.issued_at,
-      freshness: data.status === "ready" && Date.parse(forecast.target_at) > now && Date.parse(forecast.target_at) <= now + 3_600_000 && Date.parse(forecast.issued_at) <= now && now - Date.parse(forecast.issued_at) <= 3_600_000 ? "fresh" : "stale" });
-    if (direction) evidence.push({ id: "agent:forecast:direction:" + item.ticker, beat_id: "market", kind: "measurement",
-      text: `${item.ticker} experimental hourly directional forecast. Target ${direction.target_at}. Chance of closing above the reference: ${(direction.probability_above * 100).toFixed(1)}%. Baseline: ${(direction.baseline_probability * 100).toFixed(1)}%. Scored forecasts: ${item.scorecard.scored}. Model Brier score: ${item.scorecard.model_brier ?? "unavailable"}. Baseline Brier score: ${item.scorecard.baseline_brier ?? "unavailable"}.`,
-      source: direction.source.name, url: direction.source.url, observed_at: direction.issued_at,
-      freshness: data.status === "ready" && Date.parse(direction.target_at) > now && Date.parse(direction.target_at) <= now + 3_600_000 && Date.parse(direction.issued_at) <= now && now - Date.parse(direction.issued_at) <= 3_600_000 ? "fresh" : "stale" });
-    for (const [name, score] of [["direction", item.scorecard], ["move risk", item.move_risk?.scorecard]] as const) {
-      if (!score?.scored) continue;
-      evidence.push({ id: "agent:scorecard:" + item.ticker + ":" + name, beat_id: "market", kind: "measurement",
-        text: `${item.ticker} ${name} historical scorecard over ${data.scorecard_days} days. Scored calls ${score.scored}. Pending ${score.pending}. Missing ${score.missing}. Model Brier ${score.model_brier ?? "unavailable"}. Baseline Brier ${score.baseline_brier ?? "unavailable"}. Lower Brier is better. Historical scores do not establish future performance.`,
-        source: "Rarebird forecast journal", url: ORIGIN + "/app/forecasts", observed_at: data.generated_at,
-        freshness: data.status === "ready" && now - Date.parse(data.generated_at) >= 0 && now - Date.parse(data.generated_at) < 300_000 ? "fresh" : "stale" });
-    }
-    return evidence;
-  });
-}
-
 export async function readAgentTool(tool: AgentTool, input: AgentToolInput): Promise<AgentToolReading> {
   const output = blank();
   const singleAsset = input.assets.length === 1 ? input.assets[0] : undefined;
@@ -148,15 +122,6 @@ export async function readAgentTool(tool: AgentTool, input: AgentToolInput): Pro
       market_status: "not_checked", reports_scanned: data.articles_read, coverage_truncated: data.coverage_truncated, limitations: [] }));
     output.limited = readings.some(({ data }) => data.freshness.status !== "fresh" || data.coverage_truncated);
     output.limitations.push("Reporting is a bounded headline window with original source links.");
-  } else if (tool === "forecasts") {
-    output.forecasts = await readMarketForecasts();
-    if (input.assets.length) output.forecasts = { ...output.forecasts, assets: output.forecasts.assets.filter(item => input.assets.some(asset => asset.ticker === item.ticker)) };
-    output.evidence = forecastEvidence(output.forecasts, input.assets);
-    output.assets = SEED_BEATS.filter(asset => asset.asset === "crypto" && output.forecasts!.assets.some(item => item.ticker === asset.ticker))
-      .map(asset => ({ ...assetView(asset), news_status: "not_checked", market_status: output.forecasts!.status === "ready" ? "fresh" : "unavailable", reports_scanned: 0, coverage_truncated: false, limitations: [] }));
-    output.limitations.push("Experimental hourly forecasts cover Bitcoin and Ethereum. Forecasts and historical scorecards do not establish future returns or the best investment.");
-    output.limited = output.forecasts.status !== "ready" || !output.forecasts.assets.length;
-    output.suggestions.push("How have these forecasts performed against the baseline?");
   } else if (tool === "opportunities") {
     const data = await readOpportunities({ context: input.context, limit: 3 });
     const inScope = (beatId: string) => (!input.assets.length || input.assets.some(asset => asset.beat_id === beatId))

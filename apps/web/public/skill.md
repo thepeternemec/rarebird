@@ -11,10 +11,6 @@ MCP: https://www.rarebird.network/api/mcp
 
 Call `rarebird_discovery` or `GET /api/v2/discovery` to read developments recorded by the scheduled stock and token scan. Optional inputs are `asset` (`equity` or `crypto`), `beat_id` and `limit` (1–20). Link the evidence and keep its timestamps. A press publication timestamp describes the article. A filing acceptance timestamp describes the official disclosure. `first_recorded_at` measures when the discovery worker recorded qualifying evidence. Catalog news checks cover 2,030 assets and direct filing checks cover four pilot issuers.
 
-## Hourly BTC and ETH forecasts
-
-Read `GET /api/v2/forecasts` or the `forecasts` field from `rarebird_market_briefing`. Rarebird estimates the chance that the next Kraken hour closes at least 1% away from the reference in either direction under `assets[].move_risk`. The existing directional forecast and its scorecard are reported separately. Quote the target, base rate, matching sample count and source. A null forecast means the current hour has no recorded call. The forward scorecard compares the model and historical base rate on the same resolved observations. Historical matches are descriptive and the probabilities are experimental.
-
 ## Question-driven research
 
 For an investment brief by ticker, call `rarebird_investment` with `ticker`. A shared symbol returns candidates for selection by `beat_id`. Preserve the stance, cited evidence, expiry and coverage gaps when sharing the brief.
@@ -74,7 +70,7 @@ Rarebird exposes research and explicit collection control over MCP and REST. Use
 3e. Need market context? `rarebird_market` returns sentiment, DeFi TVL and prices in
     one call, each with its source and fetch time. Use `rarebird_prices` for specific
     assets — pass CoinGecko ids (`bitcoin`), not tickers. Quote the fetch time with the
-    number. Hourly BTC/USD and ETH/USD forecasts are available separately.
+    number.
 
 3d. Watching many topics? Use rarebird_watch (POST /v2/watch) with the cursors you
     hold and get every topic's answer in one call, up to fifty. Each entry is

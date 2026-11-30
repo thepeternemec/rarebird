@@ -9,7 +9,6 @@ The application, API, collection workers, model worker, database access and depl
 ## Credential boundaries
 
 - Keep database, Alpaca, model-publication, webhook, OAuth and provider credentials server-side in ignored environment files or deployment secrets.
-- The stock model worker needs the stock publication secret and API origin; it does not need broker or database credentials.
 - Public REST/MCP reads do not configure receivers or authorize model publication.
 - Account API keys are stored as hashes. Optional GitHub OAuth stores account identity needed for key issuance; do not assume the service holds no account information.
 - Verify raw-body HMAC signatures and deduplicate signed webhook events at receivers.

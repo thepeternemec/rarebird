@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { ArrowUpRight, RefreshCw } from "lucide-react";
 import type { OpportunityBrief as Brief } from "@rarebird/api";
 import type { ReportedComparison } from "@rarebird/contracts";
-import { forecastTickerFor, type WorkspaceMarket } from "@/lib/workspace-links";
+import { type WorkspaceMarket } from "@/lib/workspace-links";
 import { pilotCoverage } from "./pilot-snapshot";
 import "./opportunity-brief.css";
 
@@ -65,7 +65,7 @@ export default function OpportunityBrief({ market, beatId }: { market: Workspace
     return () => { active = false; controller.abort(); window.clearTimeout(timeout); };
   }, [beatId, revision]);
 
-  const matches = (id: string) => beatId ? id === beatId : (market === "crypto") === Boolean(forecastTickerFor(id));
+  const matches = (id: string) => beatId ? id === beatId : (market === "crypto") === ["b_06c91290de1c", "b_edbc5b5af755"].includes(id);
   const coverage = brief?.coverage.filter(asset => matches(asset.beat_id)) ?? [];
   const coverageStatus = pilotCoverage(coverage);
   const reviews = brief?.review.filter(review => matches(review.beat_id) && Date.parse(review.market_evidence_until) > Date.now()) ?? [];

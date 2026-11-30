@@ -58,7 +58,7 @@ const { tools } = await fetch("${API_BASE}/v2/tools").then((r) => r.json());
 
 // Pass them to your model, execute what it calls, send the results back.
 // Start with rarebird_research for a market question.
-// The catalog also includes news, prices, filings, forecasts and market checks.`,
+// The catalog also includes news, prices, filings and market checks.`,
 };
 
 export default function Connect() {
@@ -136,7 +136,7 @@ export default function Connect() {
             <span className="sec-eyebrow">Connect</span>
             <h1 className="sec-title">One connection. All Rarebird tools.</h1>
             <p className="sec-sub">
-              Add Rarebird once to your assistant to access news, research, prices, filings, forecasts and market checks.
+              Add Rarebird once to your assistant to access news, research, prices, filings and market checks.
               Public access needs no Rarebird account or API key.
             </p>
             <div className="hero-cta">

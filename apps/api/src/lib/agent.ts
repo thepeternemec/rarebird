@@ -43,7 +43,7 @@ export function agentAssets(input: AgentRequest, plan: AgentPlan) {
   const rewritten = resolveResearchAssets(plan.question);
   if (rewritten.assets.length && rewritten.assets.every(asset => allowed.has(asset.beat_id))) return rewritten;
   if (/\b(overall|across|best|opportunities|recommend|all markets|whole market|deserves attention)\b/i.test(input.question)
-    || (plan.tools.every(tool => ["forecasts", "market", "indicators", "chain", "connections", "discovery", "opportunities"].includes(tool))
+    || (plan.tools.every(tool => ["market", "indicators", "chain", "connections", "discovery", "opportunities"].includes(tool))
       && !/\b(it|its|that|these|those|they|them|their|and|what about|how about)\b/i.test(input.question))) return { assets: [], candidates: [], issue: null };
   return { assets: previous, candidates: [], issue: null };
 }
@@ -108,7 +108,7 @@ async function execute(input: AgentRequest, oidcToken: string | null | undefined
       tools.push("opportunities", "discovery", "market");
     }
   }
-  if (input.market === "equity" && !resolved.assets.length) tools = tools.filter(tool => tool !== "forecasts" && tool !== "market");
+  if (input.market === "equity" && !resolved.assets.length) tools = tools.filter(tool => tool !== "market");
   tools = [...new Set(tools)].slice(0, 4);
   const readings = await Promise.allSettled(tools.map(async tool => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -142,7 +142,6 @@ async function execute(input: AgentRequest, oidcToken: string | null | undefined
     }
     output.limitations.push(...data.limitations);
     output.suggestions.push(...data.suggestions);
-    if (data.forecasts) output.forecasts = data.forecasts;
     if (data.answer) suppliedAnswer = data.answer;
   });
   output.evidence = [...new Map(output.evidence.map(item => [item.id, item])).values()].slice(0, 48);

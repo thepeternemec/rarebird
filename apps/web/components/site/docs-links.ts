@@ -4,6 +4,5 @@ export const DOC_PAGES = [
   { href: "/docs/try", label: "Try a live question", group: "Start here", description: "Ask Rarebird in your browser. No setup needed." },
   { href: "/docs/connect", label: "API & tool reference", group: "Reference", description: "Choose a tool and copy a working request." },
   { href: "/docs/data", label: "Coverage & freshness", group: "Reference", description: "Understand the sources, timestamps and missing data." },
-  { href: "/docs/intelligence", label: "Signals & forecasts", group: "Reference", description: "Read measured signals, experimental forecasts and their limits." },
+  { href: "/docs/intelligence", label: "Signals & evidence", group: "Reference", description: "Read measured signals, market evidence and their limits." },
 ] as const;
-

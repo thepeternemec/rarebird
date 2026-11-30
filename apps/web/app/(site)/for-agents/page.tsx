@@ -19,7 +19,7 @@ const tools = [
   { view: "Prices and market data", detail: "Reference quotes, crypto prices, and ranked market snapshots.", mcp: ["rarebird_research", "rarebird_prices"], rest: ["POST /v2/research", "GET /v2/prices", "GET /v2/markets"] },
   { view: "Filings and reported figures", detail: "SEC disclosures and comparable reported periods for four issuers.", mcp: ["rarebird_catalysts"], rest: ["GET /v2/catalysts"] },
   { view: "Reviews and market evidence", detail: "Candidates, measured comparisons and checks for six pilot assets.", mcp: ["rarebird_opportunities", "rarebird_intelligence"], rest: ["GET /v2/opportunities", "GET /v2/intelligence"] },
-  { view: "Forecasts and crypto indicators", detail: "BTC and ETH forecast scorecards, funding, DEX volume and sentiment.", mcp: ["rarebird_market_briefing", "rarebird_signals", "rarebird_fear_greed"], rest: ["GET /v2/forecasts", "GET /v2/signals", "GET /v2/sentiment"] },
+  { view: "Crypto market indicators", detail: "Market breadth, funding, DEX volume and sentiment.", mcp: ["rarebird_market_briefing", "rarebird_signals", "rarebird_fear_greed"], rest: ["GET /v2/signals", "GET /v2/sentiment"] },
   { view: "Token contracts", detail: "Exact-address DEX pools and issuer records where available.", mcp: ["rarebird_token_intelligence"], rest: ["GET /v2/tokens"] },
   { view: "Ticker briefs", detail: "A sourced brief with risks, coverage and what to check next.", mcp: ["rarebird_investment"], rest: ["POST /v2/investment"] },
 ];

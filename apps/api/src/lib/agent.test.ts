@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { AgentRequestSchema, SEED_BEATS, type AgentRequest, type AgentTool, type MarketForecasts, type ResearchEvidence } from "@rarebird/contracts";
+import { AgentRequestSchema, SEED_BEATS, type AgentRequest, type AgentTool, type ResearchEvidence } from "@rarebird/contracts";
 import { agentAssets, readAgentBriefing, runAgent } from "./agent.js";
 import { fallbackAgentPlan, planAgent } from "./agent-plan.js";
-import { extractAgentContract, forecastEvidence, sourcedEvidence, type AgentToolReading } from "./agent-tools.js";
+import { extractAgentContract, sourcedEvidence, type AgentToolReading } from "./agent-tools.js";
 
 const btc = SEED_BEATS.find(asset => asset.ticker === "BTC" && asset.asset === "crypto")!;
 const eth = SEED_BEATS.find(asset => asset.ticker === "ETH" && asset.asset === "crypto")!;
@@ -45,23 +45,23 @@ test("ambiguous tickers require a choice and that choice resolves on retry", asy
   assert.equal(chosen.assets[0]!.beat_id, sui[0]!.beat_id);
 });
 
-test("broad forecasts and recommendations clear the previous company scope", () => {
+test("broad market questions and recommendations clear the previous company scope", () => {
   const history = [{ question: "Research NVIDIA", beat_ids: [nvda.beat_id] }];
-  for (const question of ["Show the latest forecasts and their results", "What deserves attention right now?"]) {
+  for (const question of ["Show the latest market overview", "What deserves attention right now?"]) {
     const input = AgentRequestSchema.parse({ question, history });
     assert.deepEqual(agentAssets(input, fallbackAgentPlan(question, history)).assets, []);
   }
 });
 
 test("fallback routing covers the app and carries tool context if planning is unavailable", async () => {
-  const cases: Array<[string, AgentTool]> = [["Show forecasts", "forecasts"], ["What deserves attention?", "opportunities"],
+  const cases: Array<[string, AgentTool]> = [["What deserves attention?", "opportunities"],
     ["Current funding rates", "indicators"], ["Market sentiment", "market"], ["Ethereum gas", "chain"],
     ["Token contract pools", "token"], ["Apple earnings filings", "filings"], ["Bitcoin headlines", "reporting"],
     ["Investment brief for NVIDIA", "investment"], ["Connect Claude with MCP", "connections"], ["Discover recent developments", "discovery"]];
   for (const [question, tool] of cases) assert(fallbackAgentPlan(question).tools.includes(tool), question);
-  const input = AgentRequestSchema.parse({ question: "Explain it more", history: [{ question: "Show forecasts", beat_ids: [btc.beat_id], tools: ["forecasts"] }] });
+  const input = AgentRequestSchema.parse({ question: "Explain it more", history: [{ question: "Show market context", beat_ids: [btc.beat_id], tools: ["market"] }] });
   const result = await planAgent(input, "test-credential", async () => new Response("Unavailable", { status: 503 }));
-  assert.deepEqual(result.tools, ["forecasts"]);
+  assert.deepEqual(result.tools, ["market"]);
   assert.match(result.question, /Bitcoin/);
   const risk = fallbackAgentPlan("What are its risks?", [{ question: "NVIDIA headlines", beat_ids: [nvda.beat_id], tools: ["reporting"] }]);
   assert(risk.tools.includes("research"));
@@ -163,18 +163,4 @@ test("generic source readings retain timestamps, missing coverage and source att
   assert.equal(output[0]?.source, "Example");
   assert.match(output[0]!.text, /123/);
   assert.deepEqual(sourcedEvidence("chain", { source: "Example", source_url: "https://example.com", fetched_at: observed_at, freshness: { status: "fresh" }, data: null }), []);
-});
-
-test("expired forecasts remain evidence of a past call, never a fresh prediction", () => {
-  const now = Date.now();
-  const snapshot: MarketForecasts = { generated_at: new Date(now).toISOString(), status: "ready", model_version: "test", horizon_minutes: 60, scorecard_days: 30,
-    assets: [{ ticker: "BTC", pair: "XBTUSD", forecast: null, recent: [], scorecard: { issued: 0, pending: 0, scored: 0, missing: 0, model_brier: null, baseline_brier: null },
-      move_risk: { model_version: "test", recent: [], scorecard: { issued: 0, pending: 0, scored: 0, missing: 0, model_brier: null, baseline_brier: null },
-        forecast: { issued_at: new Date(now - 3600_000).toISOString(), reference_at: new Date(now - 3600_000).toISOString(), target_at: new Date(now - 1000).toISOString(),
-          reference_price_usd: 100, threshold_fraction: 0.01, probability: 0.4, baseline_probability: 0.2, realized_volatility_1h: 0.01, sample_size: 100, matched_windows: 20, matched_moves: 8,
-          source: { name: "Kraken", url: "https://kraken.com", observed_at: new Date(now - 3600_000).toISOString() } } } }] };
-  const output = forecastEvidence(snapshot, [btc], now);
-  assert.equal(output.length, 1);
-  assert.equal(output[0]!.freshness, "stale");
-  assert.match(output[0]!.text, /Matching windows: 20/);
 });
