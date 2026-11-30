@@ -94,6 +94,20 @@ test("the activity illustration links directly to the stock screener and cannot 
   assert.match(html, /aria-label="How stock screening works"/);
 });
 
+const HomeWorkflow = compile("../components/site/home-workflow.tsx").default;
+test("the landing workflow is labeled as illustrative with an accessible static fallback", () => {
+  const html = renderToStaticMarkup(createElement(HomeWorkflow));
+  assert.match(html, /Illustrative workflow, not live market data/);
+  assert.equal((html.match(/role="tab"/g) ?? []).length, 3);
+  assert.equal((html.match(/aria-selected="true"/g) ?? []).length, 1);
+  assert.equal((html.match(/aria-pressed="true"/g) ?? []).length, 1);
+  assert.match(html, /role="tabpanel" aria-labelledby=/);
+  assert.match(html, /aria-live="polite" aria-atomic="true"/);
+  assert.match(html, /headline near a price move does not establish its cause/);
+  assert.match(html, /href="\/app\/stocks"/);
+  assert.doesNotMatch(html, /href="\/app\/screener"/);
+});
+
 
 const stockFeed = (extra = {}) => ({
   generated_at: new Date(now).toISOString(), status: "monitoring", message: "Screening",

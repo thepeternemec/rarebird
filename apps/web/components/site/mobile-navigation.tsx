@@ -12,7 +12,7 @@ type NavigationLink = { href: string; label: string; description: string };
 export default function MobileNavigation({ links, active, variant = "site" }: {
   links: readonly NavigationLink[];
   active?: string;
-  variant?: "site" | "workspace";
+  variant?: "site" | "workspace" | "landing";
 }) {
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -61,7 +61,7 @@ export default function MobileNavigation({ links, active, variant = "site" }: {
           </nav>
           <div className="mobile-nav-bottom">
             {!workspace && <a className="mobile-nav-primary" href={SCREENER_HREF} onClick={() => setOpen(false)}>Open app<ArrowRight size={16} aria-hidden="true" /></a>}
-            <div className="mobile-nav-appearance"><span>Appearance</span><ThemeToggle /></div>
+            {variant !== "landing" && <div className="mobile-nav-appearance"><span>Appearance</span><ThemeToggle /></div>}
           </div>
         </div>
       </dialog>

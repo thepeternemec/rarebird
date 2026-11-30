@@ -1,20 +1,17 @@
 import { redirect } from "next/navigation";
 import { legacyMarketDestination } from "@/lib/legacy-market-link";
-import { ArrowRight, ArrowUpRight, ChevronDown, Radio, Terminal } from "lucide-react";
-import SiteNav from "@/components/site/site-nav";
+import { ArrowRight, ArrowUpRight, Braces, Check, ChevronDown, Clock3, Code2, FileText, Fingerprint, GitFork, Globe, Newspaper, Radio, Search } from "lucide-react";
+import HomeNavigation from "@/components/site/home-navigation";
+import HomeWorkflow from "@/components/site/home-workflow";
 import SiteFooter from "@/components/site/site-footer";
-import { AgentDelivery, AlertDetails, ScreeningPreview, SetupTimeline } from "@/components/site/home-signal-visuals";
-import StockScreeningActivity from "@/components/site/signal-graph";
-import StockPilotReadiness from "@/components/site/stock-pilot-readiness";
 import CopyButton from "@/components/site/copy-button";
 import { RAREBIRD_MCP_URL } from "@/components/site/connection-details";
 import { EARLY_ACCESS_END } from "@/components/site/access-offer";
 import "./rarebird-home.css";
 
-const TITLE = "Rarebird — Your agent’s eyes on the stock market";
-const DESCRIPTION = "Rarebird screens stocks for developing strength and unusual trading activity. Give your AI agent the setup, source context and updates when conditions change.";
+const TITLE = "Rarebird | Follow the markets. Understand the move.";
+const DESCRIPTION = "Source-linked stock and crypto research for you and your AI agent. Explore the markets, inspect the evidence, and follow what changes with MCP and REST.";
 const REPO = "https://github.com/thepeternemec/rarebird";
-const FIRST_QUESTION = "Use Rarebird to show current stock setups. Explain why each qualifies and whether its data is current.";
 
 export const metadata = {
   title: TITLE, description: DESCRIPTION, alternates: { canonical: "/" },
@@ -23,57 +20,74 @@ export const metadata = {
 };
 
 const QUESTIONS = [
-  { question: "Where can I check current coverage?", answer: <>The <a href="/app/screener">stock screener</a> shows which stocks are tracked and whether the data feed is ready.</> },
-  { question: "When does the screening run?", answer: "The pilot checks closed one-minute bars during the regular US trading session, once the stock feed is connected. It needs 66 aligned trading minutes to establish each day’s baseline. A closed market, incomplete baseline or stale feed is shown separately from a scan with no qualifying setup." },
-  { question: "Does connecting MCP turn on notifications?", answer: "MCP gives your agent tools to read setups and follow changes. Automatic delivery requires a separately configured webhook endpoint. The agent guide explains both options, and the screener shows whether delivery is configured." },
-  { question: "What should my agent do with an alert?", answer: "Use it as a prompt to investigate the stock, the measurements and the source context. Check that the setup is still current. The initial screening rules are experimental; a qualifying setup is not a return prediction. Rarebird does not place trades." },
+  { question: "What can I explore in Rarebird?", answer: <>The <a href="/app/stocks">Stocks workspace</a> brings prices, reporting and screening evidence together. The <a href="/app/crypto">Crypto workspace</a> puts coin prices beside relevant reporting. Coverage varies by asset and provider; each view keeps source and freshness information visible.</> },
+  { question: "Can I use it with my AI assistant?", answer: <>Yes. Add the remote MCP URL to a compatible client, or use the same public data over REST. Start with the <a href="/docs/quickstart">connection guide</a>. Public reads do not require an account key.</> },
+  { question: "Does connecting an agent turn on alerts?", answer: "No. MCP lets your agent request data and follow changes using cursors. Automatic delivery requires a separately configured, signed webhook. Saving an asset in the app only saves it in that browser." },
+  { question: "Is a stock setup a trading recommendation?", answer: "No. A setup means a stock met experimental screening rules during the regular US session. Screening requires 66 aligned closed minutes and current data. Setups can be held, invalidated or expire. They are a reason to investigate, not a promise of returns, and Rarebird does not place trades." },
+  { question: "Is Rarebird open source?", answer: <>Yes, under the MIT license. Browse the <a href={REPO}>source code</a>, inspect the screening policy, or follow the local development guide. Self-hosting populated feeds requires the appropriate provider credentials and storage.</> },
 ];
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ beat?: string; market?: string }> }) {
   const { beat, market } = await searchParams;
   if (typeof beat === "string" || typeof market === "string") redirect(legacyMarketDestination(beat, market));
   return <>
-    <SiteNav active="/" />
+    <HomeNavigation />
     <main className="rb-home">
-      <section className="rb-home-hero rb-home-width" id="top" aria-labelledby="home-title">
-        <div className="rb-home-hero-copy">
-          <p className="rb-home-eyebrow"><span className="rb-home-dot" /> Stock screening, built for AI agents</p>
-          <h1 id="home-title">Your agent’s<br /><span>eyes on the<br />stock market.</span></h1>
-          <p className="rb-home-lede">Rarebird watches for stocks showing unusual strength and trading activity. It gives your AI agent a reason to investigate, then updates the setup as the market changes.</p>
-          <div className="rb-home-actions">
-            <a className="rb-home-button" href="/app/screener">Explore stock screener <ArrowUpRight size={17} aria-hidden="true" /></a>
-            <a className="rb-home-text-link" href="#connect-agent">Connect your agent <ArrowRight size={16} aria-hidden="true" /></a>
+      <section className="rb-home-hero" aria-labelledby="home-title">
+        <div className="rb-home-width">
+          <div className="rb-home-hero-copy">
+            <a className="rb-home-announcement" href={REPO}><GitFork size={13} aria-hidden="true" /> Open source. Open to a closer look. <ArrowUpRight size={13} aria-hidden="true" /></a>
+            <h1 id="home-title" tabIndex={-1}>Follow the markets.<br /><span>Understand the move.</span></h1>
+            <p className="rb-home-lede">Prices tell you what moved. Rarebird helps you investigate why.<br className="rb-home-desktop-break" /> Stock and crypto evidence, connected to you and your AI agent.</p>
+            <div className="rb-home-actions"><a className="rb-home-button" href="/app/stocks">Explore the markets <ArrowUpRight size={16} /></a><a className="rb-home-button rb-home-button-secondary" href="#connect-agent">Connect your agent <ArrowRight size={16} /></a></div>
           </div>
-          <StockPilotReadiness />
+          <HomeWorkflow />
         </div>
-        <ScreeningPreview />
       </section>
 
-      <section className="rb-home-section rb-home-width rb-home-how" id="signal-graph" aria-labelledby="how-title">
-        <header className="rb-home-section-heading rb-home-heading-split"><div><p className="rb-home-eyebrow">How Rarebird works</p><h2 id="how-title">From developing move<br /><span>to agent alert.</span></h2></div><p>Rarebird checks a stock’s strength against the broader market, along with its volume and bid–ask spread. In this example, the squares brighten as those checks line up and a setup qualifies.</p></header>
-        <StockScreeningActivity />
+      <section className="rb-home-foundation rb-home-width" aria-label="Built on open foundations">
+        <p>Made for curious people.<br /><strong>And the agents they work with.</strong></p>
+        <div><GitFork size={23} /><span>Open source<small>MIT licensed</small></span></div>
+        <div><Braces size={25} /><span>MCP + REST<small>The same source evidence</small></span></div>
+        <div><Globe size={25} /><span>Stocks + crypto<small>Two connected workspaces</small></span></div>
       </section>
 
-      <section className="rb-home-section rb-home-benefits" id="agent-workflow" aria-labelledby="benefits-title"><div className="rb-home-width">
-        <header className="rb-home-section-heading"><p className="rb-home-eyebrow">What your agent receives</p><h2 id="benefits-title">The evidence behind an alert.<br /><span>And what follows.</span></h2></header>
-        <div className="rb-home-story-grid"><AlertDetails /><SetupTimeline /></div>
+      <section className="rb-home-width rb-home-section" id="how-it-works" aria-labelledby="research-title">
+        <div className="rb-home-research">
+          <div className="rb-home-research-copy"><span className="rb-home-label">Less tab-hopping. More understanding.</span><h2 id="research-title">One asset.<br />A much clearer<br /><span>picture.</span></h2><p>Go from a name on your watchlist to its price, original reporting and available market evidence. All in the same workspace.</p><a className="rb-home-button" href="/app/stocks">Find your next question <ArrowUpRight size={16} /></a><a className="rb-home-dark-link" href="/app/crypto">More interested in crypto? <ArrowRight size={15} /></a></div>
+          <div className="rb-home-evidence-preview">
+            <div className="rb-home-preview-top"><span><Search size={14} /> Explore an asset</span><span>Example view</span></div>
+            <div className="rb-home-preview-asset"><div><span className="rb-home-stock-monogram">N</span><div><strong>NVIDIA</strong><small>NVDA / US equity</small></div></div><span className="rb-home-preview-tag">Research</span></div>
+            <div className="rb-home-evidence-stack">
+              <article><span className="rb-home-evidence-icon"><Newspaper size={21} /></span><div><small>01 / THE REPORTING</small><h3>Go straight to the source.</h3><p>Original headlines, publisher links and publication times.</p></div><ArrowUpRight size={17} /></article>
+              <article><span className="rb-home-evidence-icon"><Radio size={21} /></span><div><small>02 / THE MARKET</small><h3>Put the move in perspective.</h3><p>Available price observations, screening checks and data holds.</p></div><ArrowUpRight size={17} /></article>
+              <article><span className="rb-home-evidence-icon"><Clock3 size={21} /></span><div><small>03 / THE FOLLOW-THROUGH</small><h3>Keep the record, not the guess.</h3><p>Setup history, expiry and later observed outcomes.</p></div><ArrowUpRight size={17} /></article>
+            </div>
+            <p className="rb-home-preview-foot"><Fingerprint size={14} /> Sources and timestamps stay with the evidence.</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="rb-home-section rb-home-width rb-home-principles" id="agent-workflow" aria-labelledby="evidence-title">
+        <header><span className="rb-home-label">Look closer</span><h2 id="evidence-title">More than a number.<br /><span>The evidence behind it.</span></h2><p>A price move is a starting point. See what was reported, what was measured, and what still needs checking.</p></header>
+        <div className="rb-home-principle-grid">
+          <article><div className="rb-home-principle-art rb-home-source-art" aria-hidden="true"><span><Newspaper size={20} /> Original reporting</span><i /><span><Globe size={20} /> Publisher + timestamp</span></div><h3>Sources, not loose claims.</h3><p>Follow a headline back to its publisher. Keep reported facts separate from interpretation and possible explanations.</p></article>
+          <article><div className="rb-home-principle-art rb-home-state-art" aria-hidden="true"><span><Check size={16} /> Measured</span><span><Clock3 size={16} /> Warming up</span><span><Radio size={16} /> Held for data</span></div><h3>Know what you don't know.</h3><p>Coverage and freshness are part of the answer. An unavailable reading is not zero activity, and a held setup is not an alert.</p></article>
+          <article><div className="rb-home-principle-art rb-home-record-art" aria-hidden="true"><span>Detected</span><i /><span>+15 min</span><i /><span>+60 min</span></div><h3>A record you can revisit.</h3><p>A stock setup keeps its identity as conditions change. Check its lifecycle and later observations instead of losing the original context.</p></article>
+        </div>
+      </section>
+
+      <section className="rb-home-section rb-home-connect" id="connect-agent" aria-labelledby="connect-title"><div className="rb-home-width rb-home-connect-grid">
+        <div><span className="rb-home-label">Your assistant. Better informed.</span><h2 id="connect-title">Give your agent<br /><span>a window into<br />the markets.</span></h2><p>Connect Rarebird once. Let your compatible assistant retrieve source-linked evidence when you ask a market question.</p><a className="rb-home-text-link" href="/docs/quickstart">Read the connection guide <ArrowRight size={17} /></a></div>
+        <div className="rb-home-connect-card"><div className="rb-home-code-heading"><span><Braces size={19} /> Remote MCP server</span><span>Streamable HTTP</span></div><div className="rb-home-endpoint"><label htmlFor="home-mcp-url">Add this URL to your agent</label><input id="home-mcp-url" value={RAREBIRD_MCP_URL} readOnly spellCheck={false} /><CopyButton text={RAREBIRD_MCP_URL} label="Copy MCP URL" className="rb-home-copy" /></div><div className="rb-home-question"><span>THEN ASK SOMETHING LIKE</span><p>&ldquo;What's happening with NVIDIA?<br />Show me the sources and what to check next.&rdquo;</p></div><div className="rb-home-connect-foot"><span><Check size={14} /> No key needed for public reads</span><a href="/docs">Prefer REST? <ArrowUpRight size={14} /></a></div></div>
       </div></section>
 
-      <section className="rb-home-section rb-home-width" id="connect-agent" aria-labelledby="start-title">
-        <header className="rb-home-section-heading rb-home-heading-split"><div><p className="rb-home-eyebrow">Get started</p><h2 id="start-title">Open the screener.<br /><span>Or connect your agent.</span></h2></div><p>Explore setups in the browser, let your agent look them up over MCP, or set up automatic alerts with a webhook.</p></header>
-        <AgentDelivery />
-        <div className="rb-home-start-grid">
-          <article className="rb-home-start"><Terminal size={23} strokeWidth={1.5} /><h3>Open the screener</h3><p>See current coverage and feed status. Open a setup to check the measurements that qualified it and follow its history.</p><a className="rb-home-text-link" href="/app/screener">Open stock screener <ArrowUpRight size={16} /></a></article>
-          <article className="rb-home-start"><Radio size={23} strokeWidth={1.5} /><h3>Connect your AI agent</h3><p>Add Rarebird as a remote MCP server in a compatible assistant.</p><div className="rb-home-connection"><span>MCP connection URL</span><code>{RAREBIRD_MCP_URL}</code><CopyButton text={RAREBIRD_MCP_URL} label="Copy connection URL" className="rb-home-copy" /></div><div className="rb-home-first-question"><span>Then ask your agent</span><p>“{FIRST_QUESTION}”</p></div><a className="rb-home-text-link" href="/docs/connect#stock-screener">Agent setup &amp; notifications <ArrowRight size={16} /></a></article>
-        </div>
-        <p className="rb-home-offer">App and agent free through {EARLY_ACCESS_END}. <a href="/pricing">See pricing <ArrowUpRight size={13} /></a></p>
-      </section>
+      <section className="rb-home-section rb-home-width rb-home-build" id="build-history" aria-labelledby="build-title"><div className="rb-home-open-mark" aria-hidden="true"><Code2 size={66} strokeWidth={1} /><span>OPEN BY DESIGN</span></div><div><span className="rb-home-label">Nothing behind the curtain</span><h2 id="build-title">Read the rules.<br /><span>Make them better.</span></h2><p>Rarebird is MIT-licensed and built in the open. Inspect the screening policy, explore the code, or help improve the data that agents rely on.</p><div className="rb-home-actions"><a className="rb-home-button rb-home-button-secondary" href={REPO}><GitFork size={16} /> Explore the repository <ArrowUpRight size={15} /></a><a className="rb-home-text-link" href={REPO + "/blob/main/docs/STOCK-SCREENER.md"}>Screening methodology <ArrowUpRight size={15} /></a></div></div></section>
 
-      <section className="rb-home-section rb-home-width rb-home-questions" aria-labelledby="questions-title"><header className="rb-home-section-heading"><p className="rb-home-eyebrow">A few useful details</p><h2 id="questions-title">Know what you’re<br /><span>connecting to.</span></h2></header><div>{QUESTIONS.map(item => <details key={item.question}><summary>{item.question}<ChevronDown size={17} aria-hidden="true" /></summary><p>{item.answer}</p></details>)}</div></section>
+      <section className="rb-home-section rb-home-width rb-home-questions" aria-labelledby="questions-title"><header><span className="rb-home-label">Good questions</span><h2 id="questions-title">A little more<br /><span>before you go.</span></h2><a className="rb-home-text-link" href="/faq">All questions <ArrowUpRight size={16} /></a></header><div>{QUESTIONS.map(item => <details key={item.question}><summary>{item.question}<ChevronDown size={18} aria-hidden="true" /></summary><p>{item.answer}</p></details>)}</div></section>
 
-      <section className="rb-home-build rb-home-width" id="build-history" aria-labelledby="build-title"><div><p className="rb-home-eyebrow">Built in the open</p><h2 id="build-title">Inspect the rules.</h2><p>The screening policy and measurement methods are public. You can see exactly what qualifies and how outcomes are recorded.</p></div><nav aria-label="Open-source project"><a href={REPO + "/blob/main/docs/STOCK-SCREENER.md"}>Screening rules <ArrowUpRight size={15} /></a><a href={REPO}>Source code <ArrowUpRight size={15} /></a><a href={REPO + "/commits/main/"}>Build history <ArrowUpRight size={15} /></a></nav></section>
-
+      <section className="rb-home-closing" aria-labelledby="closing-title"><div className="rb-home-width"><FileText size={30} strokeWidth={1.2} aria-hidden="true" /><h2 id="closing-title">The market keeps moving.<br />Stay curious.</h2><div className="rb-home-actions"><a className="rb-home-button" href="/app/stocks">Start exploring <ArrowUpRight size={16} /></a><a className="rb-home-text-link" href="/app/crypto">Explore crypto <ArrowRight size={16} /></a></div><p>App and agent free through {EARLY_ACCESS_END}. <a href="/pricing">See pricing</a></p></div></section>
     </main>
-    <SiteFooter landing />
+    <SiteFooter />
   </>;
 }
