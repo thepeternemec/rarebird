@@ -94,4 +94,4 @@ export default app;
 
 export { publishStockModelHeartbeat, publishStockPredictions } from "./lib/stock-kumo-store.js";
 
-export type { ResearchStockQuotes, ResearchStockQuote } from "./lib/stock-research-quotes.js";
+export type { ResearchStockQuotes, ResearchStockQuote, ResearchStockPrice } from "./lib/stock-research-quotes.js";

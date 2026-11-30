@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import test from "node:test";
+import ts from "typescript";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import * as contracts from "@rarebird/contracts";
+
+const require = createRequire(import.meta.url);
+function load(path, overrides = {}) {
+  const source = readFileSync(new URL(path, new URL("../", import.meta.url)), "utf8");
+  const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } });
+  const module = { exports: {} };
+  new Function("module", "exports", "require", outputText)(module, module.exports, name => {
+    if (name in overrides) return overrides[name];
+    if (name === "@rarebird/contracts") return contracts;
+    if (name.endsWith(".css")) return {};
+    if (name.startsWith("@/lib/")) return load("lib/" + name.slice(6) + ".ts", overrides);
+    if (name.startsWith("./")) return load("lib/" + name.slice(2) + ".ts", overrides);
+    return require(name);
+  });
+  return module.exports;
+}
+const prices = load("components/site/signal-prices.tsx", { "./content": { API_BASE: "/api" } });
+const observed = "2026-11-27T17:59:00Z";
+const price = { symbol: "NVDA", price: 110, kind: "trade", observed_at: observed, change_percent: 10 };
+const data = { source: "alpaca", feed: "iex", coverage: "IEX exchange only", fetched_at: "2026-11-29T12:00:00Z", prices: { b_bb964843350e: price }, quotes: {} };
+
+test("stock price detail retains last trade and its date after hours and during a failed refresh", () => {
+  const asset = { ...contracts.SEED_BEATS.find(asset => asset.ticker === "NVDA"), asset: "equity" };
+  const html = renderToStaticMarkup(createElement(prices.SignalPrice, { asset, prices: { stocks: { data, failed: true }, now: Date.parse("2026-11-29T12:00:00Z") } }));
+  for (const text of ["$110", "+10%", "vs prior close", "Last trade", observed, "Refresh unavailable", "IEX"]) assert.ok(html.includes(text), text);
+  assert.ok(!html.includes("Market closed"));
+  assert.equal(prices.stockPriceFor({ ...data, prices: undefined, quotes: { id: { symbol: "AAPL", midpoint: 200, observed_at: observed } } }, "id").kind, "midpoint");
+});
+
+function renderDesk(market = "equity", failed = false) {
+  const empty = () => null;
+  const universe = contracts.STOCK_SCREENER_UNIVERSE.filter(stock => stock.symbol === "NVDA");
+  const screen = { feed: { status: "market_closed", message: "Market closed", universe, coverage: [], recent: [], active: [], source: { feed: "iex", last_scan_at: observed }, coverage_counts: { screened: 0, warming_up: 0, held: 1 }, delivery: { configured: false } }, now: Date.parse("2026-11-29T12:00:00Z"), stale: false, error: false, loading: false, refresh() {} };
+  const crypto = { snapshot: { source: "CoinGecko", fetched_at: observed, freshness: { status: "fresh" }, data: { assets: [{ id: "bitcoin", name: "Bitcoin", symbol: "btc", price_usd: 95000, change_24h: -0.02, observed_at: observed }] } }, now: Date.parse(observed), failed: false, loading: false };
+  const Desk = load("components/site/market-terminal.tsx", {
+    "next/navigation": { useRouter: () => ({ push() {} }) },
+    "next/link": { default: ({ href, scroll, children, ...rest }) => createElement("a", { href, ...rest }, children) },
+    "./catalog-search": { default: empty }, "./market-workspace": { AssetWorkspace: empty, CoinWorkspace: empty },
+    "./crypto-market-board": { useCryptoMarkets: () => crypto }, "./market-discovery": { default: empty },
+    "./market-briefing": { ForecastWorkspace: empty }, "./stock-screener": { default: empty },
+    "./stock-setup-record": { default: empty }, "./use-stock-screen": { useStockScreen: () => screen },
+    "./connection-details": { RAREBIRD_MCP_URL: "https://www.rarebird.network/mcp" },
+    "./signal-prices": { ...prices, useSignalPrices: () => ({ stocks: { data, failed }, refresh() {} }) },
+  }).default;
+  return renderToStaticMarkup(createElement(Desk, { selection: { market } }));
+}
+
+test("stock desk shows real prices with an inactive detector and removes the market-closed notice", () => {
+  const html = renderDesk();
+  for (const text of ["Featured stock prices", "$110", "+10.00%", "Price / change", "Latest available prices", observed, "No active setups to review"]) assert.ok(html.includes(text), text);
+  assert.ok(!html.includes("Market closed"));
+  assert.match(html, /data-direction="up"/);
+  assert.ok(renderDesk("equity", true).includes("Refresh unavailable"));
+});
+
+test("crypto desk retains coin prices, daily changes and crypto links", () => {
+  const html = renderDesk("crypto");
+  for (const text of ["Featured crypto prices", "$95,000", "-2.00%", "/app/crypto?coin=bitcoin"]) assert.ok(html.includes(text), text);
+  assert.match(html, /data-direction="down"/);
+});
