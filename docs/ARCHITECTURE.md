@@ -1,6 +1,6 @@
 # Architecture
 
-Rarebird separates collection, immediate detection and agent reads. PostgreSQL is the durable record for source observations, setup lifecycle events and measured outcomes.
+Rarebird centers on source collection and agent reads, with research and stock screening as supporting consumers. PostgreSQL is the durable record for source observations, setup lifecycle events and measured outcomes.
 
 The website, REST API and MCP endpoint share one Next.js deployment. REST is mounted at `/api/v2/*` and MCP at `/api/mcp`. Scheduled routes update stored records; public reads do not start collection. The base database schema is `db/schema.sql`, with stock-worker tables initialized by the authenticated stock workers.
 
@@ -14,7 +14,13 @@ The website, REST API and MCP endpoint share one Next.js deployment. REST is mou
 | `packages/contracts` | Shared schemas, tool definitions, catalog and S&P 500 snapshot |
 | `packages/db`, `db` | PostgreSQL access, schema and migrations |
 
-## Stock setup path
+## Collection and agent read path
+
+Provider adapters retrieve and normalize source observations. News ingestion resolves asset topics, preserves source/publication and first-receipt times, and stores matching records idempotently. MCP and REST expose baseline reads, incremental changes and batched asset watches over shared contracts. Public reads do not start a collection job.
+
+Market and issuer utilities use their own provider contracts and cache/persistence paths. A universal feed schema or cursor is not assumed. See the [feed guide](FEEDS.md) and [collection controls](COLLECTION.md).
+
+## Supporting stock setup path
 
 The authenticated one-minute scheduled worker verifies Alpaca instrument identities and reads closed bars, quotes and the market clock. The optional Node streaming runner supplies the same detection pipeline. Deterministic rules evaluate past-only strength, volume, spread and freshness independently of model generation.
 

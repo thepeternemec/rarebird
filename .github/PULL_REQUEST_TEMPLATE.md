@@ -5,8 +5,8 @@
 ## The rule that matters here
 
 **Never let the site or the docs claim more than the code does.** If you ship a
-capability, update the status tables in the same PR — `README.md`, the docs site under
-`apps/web/app/(site)/docs/`, and `docs/BILLING-RAIL.md` all carry them.
+capability, update `README.md`, `docs/FEEDS.md`, `docs/STATUS.md` and the relevant
+site pages under `apps/web/app/(site)/docs/` in the same PR to describe its actual behavior.
 
 ## Checklist
 

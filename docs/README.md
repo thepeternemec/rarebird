@@ -4,6 +4,8 @@
 
 | Task | Guide |
 | --- | --- |
+| Read available feeds and their boundaries | [Feed guide](FEEDS.md) |
+| Configure collection and understand its cadence | [Collection controls](COLLECTION.md) |
 | Understand stock detection, expiry and outcomes | [Stock screener](STOCK-SCREENER.md) |
 | Configure the stock feed and delivery | [Stock operations](STOCK-OPERATIONS.md) |
 | Connect an agent through MCP or REST | [Agent reference](../AGENTS.md) and [examples](../examples/README.md) |
@@ -11,7 +13,7 @@
 | Understand components and runtime boundaries | [Architecture](ARCHITECTURE.md) |
 | Check implementation scope | [Status](STATUS.md) |
 
-## Data and research
+## Feeds and supporting research
 
 - [News collection and priority sessions](COLLECTION.md)
 - [Question-driven research](RESEARCH.md)
@@ -27,4 +29,4 @@
 - [Security](../SECURITY.md)
 - [Changelog](../CHANGELOG.md)
 
-Live coverage comes from the API, not from static documentation. Read source timestamps, per-stock holds, detector scan times and observed outcomes before presenting a result as current.
+Live coverage comes from the API, not from static documentation. Read source timestamps, collection health, coverage and per-source limits before presenting a result as current.

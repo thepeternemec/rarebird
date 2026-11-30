@@ -107,6 +107,6 @@ CI runs the same build and standard suite, plus persistence checks in a disposab
 
 [Architecture](ARCHITECTURE.md) · [Intelligence design](INTELLIGENCE.md) · [Market methodology](QUANTITATIVE.md)
 
-## Stock screening and predictions
+## Supporting stock screening
 
 For Alpaca credentials, the stock detector, signed delivery and activation checks, follow [STOCK-OPERATIONS.md](STOCK-OPERATIONS.md).

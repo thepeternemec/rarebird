@@ -1,11 +1,13 @@
 ---
 name: rarebird-news
-description: Use recent stock and crypto news when it helps answer the user’s question, with sources, dates and freshness.
+description: Read source-linked stock and crypto feeds for AI agents, with asset identities, timestamps, freshness and incremental updates.
 ---
 Use the Rarebird MCP connection or its public HTTPS API. This instruction file alone does not connect an account or install an MCP server.
 
 Base: https://www.rarebird.network/api
 MCP: https://www.rarebird.network/api/mcp
+
+For feed collection, resolve the asset with `rarebird_topics`, read a baseline with `rarebird_news`, and retain its cursor for `rarebird_changes`. Use `rarebird_watch` for multiple asset cursors. Read freshness and preserve original source links and timestamps. Public reads do not start faster collection.
 
 ## Catalog discovery
 
@@ -39,7 +41,7 @@ The pilot adds `quantitative`: verified Kraken xStock/crypto prices, five-minute
 
 ## Product direction and current capability
 
-Rarebird is building meaningful signals for AI agents: what changed, why it may matter to a task, and what to investigate next. The live capabilities are a source-linked news foundation, approximate story grouping, question-driven reasoning, freshness and change tracking. A six-asset pilot combines source-grounded hypotheses with measured market timing and prospective outcomes; broader verification and calibrated strategies remain planned. Reference prices, positioning and chain readings are supporting inputs, not meaningful signals by themselves.
+Rarebird focuses on reliable feed collection for AI agents: source-linked stock and crypto reporting, supporting market observations, correct asset identities, explicit timestamps and freshness, and incremental reads through MCP and REST. Research and deterministic stock screening are supporting consumers of the collected evidence. Development priorities are provider coverage, ingestion reliability, duplicate/revision handling, provenance and agent integration; broader coverage is planned work, not a claim that every asset is continuously monitored.
 
 ## When to use Rarebird
 

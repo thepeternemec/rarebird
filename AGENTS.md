@@ -1,6 +1,12 @@
 # Rarebird for agents
 
+Collect source-linked stock and crypto feeds through MCP and REST. Resolve an asset, read a baseline and keep its cursor for later arrivals. Start with the [feed guide](docs/FEEDS.md) and [collection controls](docs/COLLECTION.md).
+
 The integration guide for agents. For people: [connect your assistant](https://www.rarebird.network/docs/quickstart) and ask a stock or crypto news question in your own words.
+
+## Catalog discovery
+
+Call `rarebird_discovery` or `GET /api/v2/discovery` to read developments recorded by the scheduled stock and token scan. Optional inputs are `asset` (`equity` or `crypto`), `beat_id` and `limit` (1–20). Link the evidence and keep its timestamps. A press publication timestamp describes the article. A filing acceptance timestamp describes the official disclosure. `first_recorded_at` measures when the discovery worker recorded qualifying evidence. Catalog news checks cover 2,030 assets and direct filing checks cover four pilot issuers.
 
 ## Stock screener
 
@@ -12,10 +18,6 @@ Read `universe_snapshot` for the membership source and version. The snapshot con
 
 Public reads do not start the worker or configure notifications. Signed webhook delivery is an explicitly configured operator feature; deduplicate event IDs, retain the greatest alert version and check current status/expiry before downstream use. The source can be `not_configured` until the operator connects US-share market data. [Stock setup and notification guide](docs/STOCK-SCREENER.md).
 
-
-## Catalog discovery
-
-Call `rarebird_discovery` or `GET /api/v2/discovery` to read developments recorded by the scheduled stock and token scan. Optional inputs are `asset` (`equity` or `crypto`), `beat_id` and `limit` (1–20). Link the evidence and keep its timestamps. A press publication timestamp describes the article. A filing acceptance timestamp describes the official disclosure. `first_recorded_at` measures when the discovery worker recorded qualifying evidence. Catalog news checks cover 2,030 assets and direct filing checks cover four pilot issuers.
 
 ## Question-driven research
 
@@ -55,7 +57,7 @@ A detected episode freezes its initial reference, fitted model and costs, then r
 
 ## Product direction and current capability
 
-Rarebird is building meaningful signals for AI agents: what changed, why it may matter to a task, and what to investigate next. The live capabilities are a source-linked news foundation, approximate story grouping, question-driven reasoning, freshness and change tracking. A six-asset pilot combines source-grounded hypotheses with measured market timing and prospective outcomes; broader verification and calibrated strategies remain planned. Reference prices, positioning and chain readings are supporting inputs, not meaningful signals by themselves.
+Rarebird focuses on reliable feed collection for AI agents: source-linked stock and crypto reporting, supporting market observations, correct asset identities, explicit timestamps and freshness, and incremental reads through MCP and REST. Research and deterministic stock screening are supporting consumers of the collected evidence. Development priorities are provider coverage, ingestion reliability, duplicate/revision handling, provenance and agent integration; broader coverage is planned work, not a claim that every asset is continuously monitored.
 
 ## When to check the news
 

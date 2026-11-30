@@ -2,7 +2,7 @@
   "name": "rarebird",
   "version": "0.2.0",
   "private": true,
-  "description": "Rarebird \u2014 meaningful signals for AI agents. Stock and crypto context, source-grounded interpretations and market checks over MCP and REST.",
+  "description": "Rarebird — open-source feed collection for AI agents. Source-linked stock and crypto news, market data, freshness and incremental updates over MCP and REST.",
   "license": "MIT",
   "engines": {
     "node": ">=20"
@@ -32,12 +32,14 @@
     "esbuild@0.28.2": true
   },
   "keywords": [
-    "news",
+    "feed-collection",
     "ai-agents",
     "mcp",
+    "rss",
+    "news-api",
+    "market-data",
     "equities",
     "crypto",
-    "news-api",
     "change-monitoring"
   ],
   "homepage": "https://www.rarebird.network",
