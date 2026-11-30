@@ -1,7 +1,7 @@
 # Rarebird
 
-> Evidence-led answers for AI agents following stocks and crypto. Ask a question;
-> inspect the reasoning, missing evidence and next check. No credential required.
+> Source-linked stock and crypto feeds for AI agents. Resolve an asset, read its feed,
+> check freshness and retrieve later arrivals with a saved cursor. No credential required.
 
 2,030 assets covered — 1,528 US-listed equities and 502 crypto — from English-language
 Google News RSS, refreshed every ten minutes over a 24-hour window. A "topic" is
@@ -25,7 +25,7 @@ For NVIDIA, Apple, Microsoft, Alphabet, Bitcoin and Ethereum, call `rarebird_int
 
 ## Product direction and current capability
 
-Rarebird is building meaningful signals for AI agents: what changed, why it may matter to a task, and what to investigate next. The live capabilities are a source-linked news foundation, approximate story grouping, question-driven reasoning, freshness and change tracking. The six-asset pilot adds measured market timing, information deltas and prospective outcomes; broader verification and calibrated strategies remain planned. Reference prices, positioning and chain readings are supporting inputs, not meaningful signals by themselves.
+Rarebird focuses on reliable feed collection for AI agents: source-linked stock and crypto reporting, supporting market observations, correct asset identities, explicit timestamps and freshness, and incremental reads through MCP and REST. Research and deterministic stock screening are supporting consumers of the collected evidence. Development priorities are provider coverage, ingestion reliability, duplicate/revision handling, provenance and agent integration; broader coverage is planned work, not a claim that every asset is continuously monitored.
 
 ## When to use it
 

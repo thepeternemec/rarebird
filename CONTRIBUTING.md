@@ -1,14 +1,14 @@
 # Contributing to Rarebird
 
-Thanks for helping build Rarebird. We are developing an open-source stock screening and prediction infrastructure for AI agents, and contributions of every size are welcome.
+Rarebird builds open-source feed collection for AI agents. Contributions of every size are welcome.
 
-You can help with code, documentation, accessibility, asset matching, source quality or research evaluation. You do not need to be a market expert to improve someone's first experience.
+You can help with code, documentation, accessibility, asset matching, source quality, collection reliability or agent integration. You do not need to be a market expert to improve someone's first experience.
 
 ## Find a starting point
 
-- **Trying Rarebird?** Tell us where setup, a response or a signal was confusing.
+- **Trying Rarebird?** Tell us where setup, a feed response, source timestamp or cursor was confusing.
 - **New to the codebase?** Start with a documentation fix, a small UI improvement or a reproducible bug.
-- **Working on intelligence?** Read the [stock methodology](docs/STOCK-SCREENER.md) and [feed catalog](docs/DATA-FEEDS.md).
+- **Working on feeds?** Read the [feed guide](docs/FEEDS.md), [collection controls](docs/COLLECTION.md) and [agent integration contract](AGENTS.md).
 - **Proposing a larger change?** [Open an issue](https://github.com/thepeternemec/rarebird/issues/new/choose) or [discussion](https://github.com/thepeternemec/rarebird/discussions) so we can agree on the approach.
 
 ## Set up your workspace
@@ -54,7 +54,8 @@ CI also runs intelligence and ingestion integration tests against disposable Pos
 - **Use shared contracts.** Public response and tool schemas belong in `packages/contracts`. Keep schemas, handlers and [AGENTS.md](AGENTS.md) aligned.
 - **Preserve identifiers.** Existing `beat_id` values and cursor behavior are part of the integration contract.
 - **Respect the evidence boundary.** News items contain headline metadata. Briefs preserve original headlines; generated summaries and interpretations must be labeled and source-grounded.
-- **Treat timing as research.** A review alert needs its applicable evidence and market checks. Do not lower gates to force alerts or imply proven returns.
+- **Make collection reliable.** Test duplicates, source failures, partial reads, retries, cursor gaps and asset mismatches. Preserve original timestamps when backfilling.
+- **Keep source records distinct from interpretation.** Supporting research and screening must identify their evidence and limits; they do not turn collected data into a return prediction.
 - **Keep interfaces consistent.** Follow existing components, accessible contrast, keyboard navigation and reduced-motion preferences. Keep promotional assets out of technical documentation.
 - **Keep secrets local.** Use development credentials and ignored environment files.
 
