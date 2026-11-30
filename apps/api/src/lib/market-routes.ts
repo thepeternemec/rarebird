@@ -119,7 +119,7 @@ marketRoutes.get("/signals", async (c) => {
 marketRoutes.get("/stock-quotes", async c => {
   let ids: string[];
   try { ids = researchQuoteIds(c.req.query("beats") ?? ""); }
-  catch { return c.json({ error: { code: "invalid_selection", message: "Choose 1–20 stock catalog IDs." } }, 400); }
+  catch { return c.json({ error: { code: "invalid_selection", message: "Choose 1–100 stock catalog IDs." } }, 400); }
   try {
     const payload = await researchStockQuotes(ids);
     c.header("Cache-Control", "public, max-age=1, s-maxage=10");

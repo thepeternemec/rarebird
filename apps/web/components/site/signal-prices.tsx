@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import type { CryptoMarketRow, CryptoMarketsPayload, Sourced } from "@rarebird/contracts";
-import type { ResearchStockQuotes, ResearchStockQuote } from "@rarebird/api";
+import type { ResearchStockQuotes, ResearchStockPrice } from "@rarebird/api";
 import type { LookupAsset } from "./landing-lookup-data";
 import { API_BASE } from "./content";
 import "./market-discovery.css";
@@ -14,11 +14,13 @@ const time = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric"
 const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 export function useSignalPrices(assets: LookupAsset[]) {
-  const ids = [...new Set(assets.filter(asset => asset.asset === "equity").map(asset => asset.beat_id))].sort().slice(0, 20).join(",");
+  const ids = [...new Set(assets.filter(asset => asset.asset === "equity").map(asset => asset.beat_id))].sort().join(",");
   const needsCrypto = assets.some(asset => asset.asset === "crypto");
   const [stocks, setStocks] = useState<{ ids: string; data: ResearchStockQuotes | null; failed: boolean }>();
   const [crypto, setCrypto] = useState<Sourced<CryptoMarketsPayload> | null>();
   const [now, setNow] = useState(0);
+  const [revision, setRevision] = useState(0);
+  const refresh = useCallback(() => setRevision(value => value + 1), []);
 
   useEffect(() => {
     if (!ids) return;
@@ -29,12 +31,17 @@ export function useSignalPrices(assets: LookupAsset[]) {
       const request = new AbortController();
       current = request;
       try {
-        const response = await fetch(API_BASE + "/v2/stock-quotes?beats=" + encodeURIComponent(ids), {
-          signal: AbortSignal.any([request.signal, AbortSignal.timeout(10_000)]),
-        });
-        if (!response.ok) throw new Error("Stock quotes unavailable");
-        const data = await response.json() as ResearchStockQuotes;
-        if (!stopped) setStocks({ ids, data, failed: false });
+        const selected = ids.split(",");
+        const signal = AbortSignal.any([request.signal, AbortSignal.timeout(12_000)]);
+        const batches = await Promise.all(Array.from({ length: Math.ceil(selected.length / 100) }, async (_, index) => {
+          const response = await fetch(API_BASE + "/v2/stock-quotes?beats=" + encodeURIComponent(selected.slice(index * 100, (index + 1) * 100).join(",")), { signal });
+          if (!response.ok) throw new Error("Stock quotes unavailable");
+          return await response.json() as ResearchStockQuotes;
+        }));
+        const data: ResearchStockQuotes = { ...batches[0]!, quotes: Object.assign({}, ...batches.map(batch => batch.quotes)), prices: Object.assign({}, ...batches.map(batch => batch.prices)) };
+        if (!stopped) setStocks(previous => ({ ids, data: previous?.ids === ids && previous.data
+          ? { ...data, quotes: { ...previous.data.quotes, ...data.quotes }, prices: { ...previous.data.prices, ...data.prices } }
+          : data, failed: false }));
       } catch {
         if (!stopped) setStocks(previous => ({ ids, data: previous?.ids === ids ? previous.data : null, failed: true }));
       } finally { current = undefined; }
@@ -43,7 +50,7 @@ export function useSignalPrices(assets: LookupAsset[]) {
     const timer = window.setInterval(refresh, 15_000);
     document.addEventListener("visibilitychange", refresh);
     return () => { stopped = true; current?.abort(); window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
-  }, [ids]);
+  }, [ids, revision]);
 
   useEffect(() => {
     if (!needsCrypto) return;
@@ -80,16 +87,24 @@ export function useSignalPrices(assets: LookupAsset[]) {
     const timer = window.setInterval(() => setNow(Date.now()), 5000);
     return () => window.clearInterval(timer);
   }, []);
-  return { stocks: stocks?.ids === ids ? stocks : undefined, crypto, now };
+  return { stocks: stocks?.ids === ids ? stocks : undefined, crypto, now, refresh };
 }
 
-function StockQuote({ quote, data, now, failed }: { quote: ResearchStockQuote; data: ResearchStockQuotes; now: number; failed: boolean }) {
-  const stale = failed || now - Date.parse(quote.observed_at) > 90_000;
+export function stockPriceFor(data: ResearchStockQuotes | null | undefined, id: string): ResearchStockPrice | undefined {
+  const price = data?.prices?.[id];
+  if (price) return price;
+  const quote = data?.quotes[id];
+  return quote ? { symbol: quote.symbol, price: quote.midpoint, kind: "midpoint", observed_at: quote.observed_at, change_percent: null } : undefined;
+}
+
+function StockQuote({ price, data, failed }: { price: ResearchStockPrice; data: ResearchStockQuotes; failed: boolean }) {
+  const label = { trade: "Last trade", minute_close: "Last minute close", daily_close: "Session close", midpoint: "Bid–ask midpoint" }[price.kind];
+  const quote = Object.values(data.quotes).find(quote => quote.symbol === price.symbol);
   return <div className="rb-signal-quote rb-signal-crypto rb-signal-stock">
-    <div><strong>{money.format(quote.midpoint)}</strong><small>Bid–ask midpoint</small></div>
-    <p>Bid {money.format(quote.bid)} · Ask {money.format(quote.ask)}</p>
-    <p>Alpaca · {data.feed.toUpperCase()} · {stale ? "Last available quote" : "Latest quote"}<br />
-      <time dateTime={quote.observed_at}>{new Date(quote.observed_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" })}</time></p>
+    <div><strong>{money.format(price.price)}</strong>{price.change_percent !== null && <span data-direction={price.change_percent > 0 ? "up" : price.change_percent < 0 ? "down" : "flat"}>{percent.format(price.change_percent / 100)} <small>vs prior close</small></span>}</div>
+    <p>{label} · <time dateTime={price.observed_at}>{new Date(price.observed_at).toLocaleString(undefined, price.kind === "daily_close" ? { month: "short", day: "numeric", year: "numeric" } : { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" })}</time>{failed && " · Refresh unavailable"}</p>
+    {quote && <p>Bid {money.format(quote.bid)} · Ask {money.format(quote.ask)} · <time dateTime={quote.observed_at}>{time.format(new Date(quote.observed_at))}</time></p>}
+    <p>Alpaca · {data.feed.toUpperCase()}</p>
     <p>{data.coverage}</p>
   </div>;
 }
@@ -104,8 +119,8 @@ export function SignalPrice({ asset, prices }: { asset: LookupAsset; prices: Ret
   if (asset.asset === "equity") {
     if (!prices.stocks) return <p className="rb-signal-price-note">Checking Alpaca stock quote…</p>;
     const data = prices.stocks.data;
-    const quote = data?.quotes[asset.beat_id];
-    if (data && quote) return <StockQuote quote={quote} data={data} now={prices.now} failed={prices.stocks.failed} />;
+    const price = stockPriceFor(data, asset.beat_id);
+    if (data && price) return <StockQuote price={price} data={data} failed={prices.stocks.failed} />;
     return <p className="rb-signal-price-note">Alpaca quote unavailable for {asset.ticker}. No substitute price is shown.</p>;
   }
   if (!prices.crypto) return <p className="rb-signal-price-note">{prices.crypto === null ? "Crypto price unavailable" : "Checking crypto price…"}</p>;
