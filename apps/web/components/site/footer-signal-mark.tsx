@@ -25,7 +25,7 @@ export default function FooterSignalMark() {
   return (
     <svg className="rb-footer-art" viewBox={`0 0 ${COLUMNS * CELL} ${ROWS * CELL}`} aria-hidden="true" focusable="false">
       <defs>
-        <path id={outlineId} d={RAREBIRD_EMBLEM_PATH} transform={EMBLEM_TRANSFORM} fillRule="evenodd" />
+        <path id={outlineId} d={RAREBIRD_EMBLEM_PATH} transform={EMBLEM_TRANSFORM} />
         <pattern id={patternId} width={CELL} height={CELL} patternUnits="userSpaceOnUse">
           <rect x="2" y="2" width="12" height="12" rx="2.5" fill="white" />
         </pattern>
