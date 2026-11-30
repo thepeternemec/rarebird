@@ -4,7 +4,7 @@ footer.site.rb-site-footer {
   background: var(--bg-primary);
 }
 .rb-site-footer :is(a, button):focus-visible {
-  outline: 2px solid var(--site-secondary);
+  outline: 2px solid var(--text-primary);
   outline-offset: 3px;
   border-radius: 4px;
 }
@@ -91,12 +91,12 @@ footer.site.rb-site-footer-workspace { padding-top: 0; background: var(--bg-base
 .rb-footer-workspace-label { color: var(--site-green); font: 10px/1.6 var(--font-mono); letter-spacing: .07em; }
 .rb-footer-workspace-banner h2 { margin: 12px 0 0; font-size: clamp(25px, 3vw, 34px); font-weight: 500; letter-spacing: -.045em; line-height: 1.18; color: var(--text-primary); }
 .rb-footer-workspace-banner h2 span { color: var(--text-secondary); }
-.rb-site-footer-workspace .rb-footer-banner-cta { min-height: 40px; margin-top: 18px; border-color: var(--site-secondary-line); background: var(--site-secondary-wash); color: var(--site-secondary); font-size: 12px; text-decoration: none; transition: background .2s, border-color .2s; }
-.rb-site-footer-workspace .rb-footer-banner-cta:hover { background: var(--site-secondary-solid); border-color: var(--site-secondary-solid); color: var(--site-secondary-ink); }
+.rb-site-footer-workspace .rb-footer-banner-cta { min-height: 40px; margin-top: 18px; border-color: var(--site-line); background: var(--site-panel); color: var(--site-green); font-size: 12px; text-decoration: none; transition: background .2s, border-color .2s; }
+.rb-site-footer-workspace .rb-footer-banner-cta:hover { background: var(--site-wash); border-color: var(--site-green); }
 .rb-site-footer-workspace .rb-footer-art { opacity: .8; }
-.rb-site-footer-workspace .rb-footer-links a:hover { color: var(--site-secondary); }
+.rb-site-footer-workspace .rb-footer-links a:hover { color: var(--site-green); }
 .rb-site-footer-workspace .rb-footer-meta { border-color: var(--site-line); }
-.rb-site-footer-workspace :is(a, button):focus-visible { outline-color: var(--site-secondary); }
+.rb-site-footer-workspace :is(a, button):focus-visible { outline-color: var(--site-green); }
 
 @media (max-width: 1080px) { .rb-site-footer-workspace > .wrap { padding-inline: 32px; } }
 @media (max-width: 760px) {
