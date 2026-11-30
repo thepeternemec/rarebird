@@ -213,18 +213,10 @@ body:has(> .rb-home) > :is(.grid-field, .aurora-layer, .noise-overlay) { display
 .rb-home-questions details p { padding: 0 25px 24px 0; font-size: 13px; line-height: 1.85; color: var(--home-muted); }
 .rb-home-questions details a { text-decoration: underline; text-underline-offset: 3px; }
 .rb-home-closing { padding-block: 80px; text-align: center; background: #f0e6ec; }
-.rb-home-closing-wordmark { margin: 78px auto -34px; width: 100%; color: #d2c1cb; }
-.rb-home-closing-wordmark svg { display: block; width: 100%; height: auto; }
 .rb-home-closing h2 { margin-top: 24px; font-size: clamp(44px, 5vw, 72px); }
 .rb-home-closing .rb-home-actions { justify-content: center; margin-top: 28px; }
 .rb-home-closing p { margin-top: 25px; font-size: 11px; color: #6c6261; }
 .rb-home-closing p a { text-decoration: underline; text-underline-offset: 3px; }
-body:has(> .rb-home) > footer.site.rb-site-footer { --bg-primary: #20242c; --text-primary: #f4f3ee; --text-secondary: #b9bab0; --border-default: #45463e; --site-panel: #20242c; --site-green: var(--home-pink); --site-line: #45463e; background: #20242c; color: #f4f3ee; border: 0; padding-top: 60px; }
-body:has(> .rb-home) .rb-site-footer .wrap { max-width: 1344px; padding-inline: 48px; }
-body:has(> .rb-home) .rb-footer-links a:hover { color: var(--home-pink); }
-body:has(> .rb-home) .rb-footer-emblem { color: var(--home-pink); }
-body:has(> .rb-home) .rb-footer-brand-stacked { gap: 10px; }
-body:has(> .rb-home) .rb-footer-meta { border-color: #45463e; }
 
 @media (max-width: 1100px) {
   .rb-home-nav-links { gap: 0; }
@@ -356,11 +348,8 @@ body:has(> .rb-home) .rb-footer-meta { border-color: #45463e; }
   .rb-home-questions details p { padding-right: 0; font-size: 13px; }
   .rb-home-closing { padding-block: 55px; }
   .rb-home-closing h2 { font-size: 44px; }
-  .rb-home-closing-wordmark { margin-top: 46px; margin-bottom: -25px; }
   .rb-home-hero-note { font-size: 9px; gap: 7px; }
   .rb-home-closing p { max-width: 250px; margin-inline: auto; line-height: 1.7; }
-  body:has(> .rb-home) .rb-site-footer .wrap { padding-inline: 24px; }
-  body:has(> .rb-home) > footer.site.rb-site-footer { padding-top: 35px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .rb-home *, .rb-home-header * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

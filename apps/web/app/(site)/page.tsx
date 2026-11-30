@@ -3,9 +3,7 @@ import { legacyMarketDestination } from "@/lib/legacy-market-link";
 import { ArrowRight, ArrowUpRight, Braces, Check, ChevronDown, Clock3, Code2, Cpu, Fingerprint, GitFork, Globe, Newspaper, Radio, ShieldCheck, Sparkles } from "lucide-react";
 import HomeNavigation from "@/components/site/home-navigation";
 import HomeWorkflow from "@/components/site/home-workflow";
-import SiteFooter from "@/components/site/site-footer";
 import CopyButton from "@/components/site/copy-button";
-import { BrandWordmark } from "@/components/site/brand-mark";
 import { RAREBIRD_MCP_URL } from "@/components/site/connection-details";
 import { EARLY_ACCESS_END } from "@/components/site/access-offer";
 import "./rarebird-home.css";
@@ -88,8 +86,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
 
       <section className="rb-home-section rb-home-width rb-home-questions" aria-labelledby="questions-title"><header><span className="rb-home-label">Before you dive in</span><h2 id="questions-title">Good questions.<br /><span>Clear answers.</span></h2><a className="rb-home-text-link" href="/faq">More about Rarebird <ArrowUpRight size={16} aria-hidden="true" /></a></header><div>{QUESTIONS.map(item => <details key={item.question}><summary>{item.question}<ChevronDown size={18} aria-hidden="true" /></summary><p>{item.answer}</p></details>)}</div></section>
 
-      <section className="rb-home-closing" aria-labelledby="closing-title"><div className="rb-home-width"><span className="rb-home-label">Stay curious about what comes next</span><h2 id="closing-title">The next question<br />is yours.</h2><div className="rb-home-actions"><a className="rb-home-button" href="/app/stocks">Explore the markets <ArrowUpRight size={16} aria-hidden="true" /></a><a className="rb-home-text-link" href="/docs/connect#jev-predictions">Build with Jev <ArrowRight size={16} aria-hidden="true" /></a></div><p>App and agent free through {EARLY_ACCESS_END}. <a href="/pricing">See pricing</a></p><div className="rb-home-closing-wordmark" aria-hidden="true"><BrandWordmark width={654} /></div></div></section>
+      <section className="rb-home-closing" aria-labelledby="closing-title"><div className="rb-home-width"><span className="rb-home-label">Stay curious about what comes next</span><h2 id="closing-title">The next question<br />is yours.</h2><div className="rb-home-actions"><a className="rb-home-button" href="/app/stocks">Explore the markets <ArrowUpRight size={16} aria-hidden="true" /></a><a className="rb-home-text-link" href="/docs/connect#jev-predictions">Build with Jev <ArrowRight size={16} aria-hidden="true" /></a></div><p>App and agent free through {EARLY_ACCESS_END}. <a href="/pricing">See pricing</a></p></div></section>
     </main>
-    <SiteFooter description="Market questions. Evidence. Clear probabilities." />
   </>;
 }

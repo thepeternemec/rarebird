@@ -43,7 +43,6 @@
 .rb-pricing-closing { padding: 65px 0 70px; background: #f0e6ec; text-align: center; }
 .rb-pricing-closing h2 { margin-top: 20px; font-size: clamp(36px, 4.7vw, 62px); }
 .rb-pricing-closing .rb-home-button { margin-top: 28px; }
-.rb-pricing-closing .rb-home-closing-wordmark { max-width: 1060px; margin-top: 57px; }
 @media (max-width: 1000px) {
   .rb-pricing-plan { padding: 27px; }
   .rb-pricing-plan-heading { flex-wrap: wrap; gap: 10px; }
@@ -81,5 +80,4 @@
   .rb-pricing-questions { margin-top: 46px; padding-block: 40px 48px; }
   .rb-pricing-closing { padding-block: 48px 56px; }
   .rb-pricing-closing h2 { font-size: 38px; }
-  .rb-pricing-closing .rb-home-closing-wordmark { margin-top: 40px; }
 }
