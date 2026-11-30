@@ -1,6 +1,6 @@
 /** Plain anchors remount page scroll and reveal controllers on navigation. */
 import ThemeToggle from "./theme-toggle";
-import BrandMark, { BrandWordmark } from "./brand-mark";
+import { BrandWordmark } from "./brand-mark";
 import MobileNavigation from "./mobile-navigation";
 import { NAVIGATION_LINKS, SCREENER_HREF, SITE_LINKS } from "@/lib/navigation";
 import "./mobile-navigation.css";
@@ -10,7 +10,6 @@ export default function SiteNav({ active }: { active?: string }) {
     <nav className="nav nav-site" aria-label="Main navigation">
       <div className="nav-pill">
         <a className="nav-logo" href="/" aria-label="Rarebird home">
-          <BrandMark className="rb-nav-emblem" size={32} />
           <BrandWordmark className="brand-wordmark" width={122} />
         </a>
         <span className="nav-links">
