@@ -41,7 +41,7 @@ body:has(> .rb-home) > :is(.grid-field, .aurora-layer, .noise-overlay) { display
 .rb-home-header { position: fixed; inset: 18px 0 auto; z-index: 50; padding-inline: 28px; color: var(--home-ink); }
 .rb-home-nav { position: relative; display: flex; align-items: center; gap: 22px; max-width: 1360px; min-height: 64px; margin: auto; padding: 7px 8px 7px 26px; border: 1px solid #e0e4e9; border-radius: 36px; background: #eceef2f5; box-shadow: 0 4px 18px #17203404; backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
 .rb-home-logo { display: inline-flex; align-items: center; min-height: 44px; flex: none; }
-.rb-home-logo svg { display: block; flex: none; width: 151px; height: auto; }
+.rb-home-logo svg { display: block; flex: none; width: 122px; height: auto; }
 .rb-home-nav-links { display: flex; justify-content: center; align-items: center; gap: 5px; flex: 1; }
 .rb-home-nav-links > a, .rb-home-nav-group > button { display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 10px 13px; border: 0; border-radius: 24px; background: none; color: inherit; font: 11px/1.6 var(--font-mono); text-transform: uppercase; letter-spacing: .025em; transition: background .15s; }
 .rb-home-nav-group > button[aria-expanded="true"], .rb-home-nav-links > a[aria-current="page"] { background: #fff; }
@@ -268,7 +268,7 @@ body:has(> .rb-home) > :is(.grid-field, .aurora-layer, .noise-overlay) { display
   .rb-home-width { width: calc(100% - 40px); }
   .rb-home-header { top: 12px; padding-inline: 12px; }
   .rb-home-nav { min-height: 58px; padding-left: 17px; gap: 5px; }
-  .rb-home-logo svg { width: 125px; height: auto; }
+  .rb-home-logo svg { width: 104px; height: auto; }
   .rb-home-hero { padding-top: 112px; padding-bottom: 24px; background-size: 18px 18px; }
   .rb-home-announcement { font-size: 9px; gap: 6px; }
   .rb-home h1 { font-size: clamp(35px, 9.6vw, 58px); letter-spacing: -.04em; line-height: 1.04; margin-block: 24px 20px; }

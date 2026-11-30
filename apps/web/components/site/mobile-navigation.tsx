@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { ArrowRight, Menu, X } from "lucide-react";
-import { BrandLogo } from "./brand-mark";
+import { BrandWordmark } from "./brand-mark";
 import ThemeToggle from "./theme-toggle";
 import { SCREENER_HREF } from "@/lib/navigation";
 
@@ -47,7 +47,7 @@ export default function MobileNavigation({ links, active, variant = "site" }: {
         <div className="mobile-nav-panel">
           <div className="mobile-nav-heading">
             <a className="nav-logo" href="/" aria-label="Rarebird home" onClick={() => setOpen(false)}>
-              <BrandLogo className="brand-wordmark" />
+              <BrandWordmark className="brand-wordmark" />
             </a>
             <h2 id={id + "-title"} className="mobile-nav-title">{workspace ? "Workspace navigation" : "Navigation"}</h2>
             <button type="button" className="nav-menu-close" aria-label="Close navigation menu" onClick={() => setOpen(false)} autoFocus><X size={20} aria-hidden="true" /></button>
