@@ -1,44 +1,85 @@
-.rb-pricing { padding-block: 144px 96px; }
-.rb-pricing .rb-pricing-intro {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 24px;
-  align-items: center;
-  padding-bottom: 44px;
+.rb-pricing-page { padding-top: 0; }
+.rb-pricing-hero { padding: 153px 0 46px; text-align: center; background-image: radial-gradient(#d0d5de 1px, transparent 1px); background-size: 20px 20px; }
+.rb-pricing-page .rb-pricing-hero h1 { margin: 25px auto 22px; max-width: 1000px; font-size: clamp(44px, 5.1vw, 72px); }
+.rb-pricing-hero h1 > span { color: var(--home-muted); }
+.rb-pricing-early-note { display: inline-flex; align-items: center; gap: 7px; margin-top: 22px !important; color: var(--home-muted); font-size: 11px; }
+.rb-pricing-plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; max-width: 1060px; padding-top: 6px; }
+.rb-pricing-plan { display: flex; flex-direction: column; padding: 36px; border: 1px solid var(--home-line); border-radius: 20px; background: #fff; scroll-margin-top: 110px; }
+.rb-pricing-plan-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 29px; }
+.rb-pricing-plan-heading .rb-home-label { font-size: 9px; color: var(--home-muted); }
+.rb-pricing-badge { flex: none; padding: 7px 10px; border-radius: 99px; background: #eef1f5; color: var(--home-muted); font: 9px/1.5 var(--font-mono); }
+.rb-pricing-plan h2 { font-size: 32px; letter-spacing: -1px; }
+.rb-pricing-plan-intro { min-height: 46px; margin-top: 13px !important; color: var(--home-muted); font-size: 13px; line-height: 1.75; }
+.rb-pricing-price { display: flex; align-items: baseline; gap: 12px; margin-top: 34px !important; font-variant-numeric: tabular-nums; }
+.rb-pricing-price strong { font-size: clamp(50px, 4.7vw, 66px); line-height: 1.1; letter-spacing: -3px; font-weight: 500; }
+.rb-pricing-price > span { color: var(--home-muted); font-size: 12px; }
+.rb-pricing-price-note { min-height: 22px; margin-top: 9px !important; color: var(--home-muted); font-size: 11px; line-height: 1.6; }
+.rb-pricing-plan .rb-pricing-plan-cta, .rb-pricing-planned-label { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; margin-top: 26px; }
+.rb-pricing-feature-list { display: grid; gap: 16px; margin: 29px 0 0; padding: 27px 0 0; border-top: 1px solid var(--home-line); list-style: none; }
+.rb-pricing-feature-list li { display: flex; align-items: flex-start; gap: 10px; font-size: 12px; line-height: 1.6; }
+.rb-pricing-feature-list li > svg { flex: none; margin-top: 2px; }
+.rb-pricing-secondary { margin-top: 23px; align-self: flex-start; font-size: 12px; }
+.rb-pricing-plan-pro { background: #20242c; color: #f8f9fb; border-color: #20242c; --home-muted: #b7bdc7; --home-line: #444a55; }
+.rb-pricing-plan-pro .rb-pricing-badge { background: #f4c6d4; color: #20242c; }
+.rb-pricing-planned-label { border: 1px solid #545965; border-radius: 99px; color: #d2d6de; font: 10px/1.6 var(--font-mono); text-transform: uppercase; }
+.rb-pricing-plan-foot { display: flex; align-items: center; min-height: 44px; margin-top: 23px !important; color: var(--home-muted); font-size: 11px; line-height: 1.7; }
+.rb-pricing-included { padding-block: 91px 72px; }
+.rb-pricing-included > header { text-align: center; }
+.rb-pricing-included h2 { margin-top: 19px; font-size: clamp(32px, 3.5vw, 46px); }
+.rb-pricing-included-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 34px; max-width: 1060px; margin: 43px auto 0; }
+.rb-pricing-feature-icon { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 23px; border: 1px solid var(--home-line); border-radius: 14px; background: #eef1f5; }
+.rb-pricing-included-grid h3 { font-size: 19px; letter-spacing: -.4px; }
+.rb-pricing-included-grid p { max-width: 35ch; margin-top: 12px; color: var(--home-muted); font-size: 13px; line-height: 1.8; }
+.rb-pricing-developers { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 28px; max-width: 1060px; padding: 30px; border: 1px solid var(--home-line); border-radius: 17px; background: #eceff4; scroll-margin-top: 110px; }
+.rb-pricing-developer-icon { display: grid; place-items: center; width: 84px; height: 84px; background: var(--home-pink); border-radius: 17px; transform: rotate(-6deg); }
+.rb-pricing-developers .rb-home-label { font-size: 9px; color: var(--home-muted); }
+.rb-pricing-developers h2 { margin-top: 9px; font-size: 27px; letter-spacing: -.7px; }
+.rb-pricing-developers p { max-width: 440px; margin-top: 12px; font-size: 12px; line-height: 1.8; color: var(--home-muted); }
+.rb-pricing-developers .rb-pricing-provider-note { font-size: 10px; margin-top: 6px; }
+.rb-pricing-developer-actions { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.rb-pricing-developer-actions .rb-home-button { font-size: 10px; padding-inline: 15px; background: #fff; }
+.rb-pricing-developer-actions .rb-home-text-link { font-size: 11px; }
+.rb-pricing-questions { max-width: 1060px; margin-top: 76px; padding-block: 64px 90px; }
+.rb-pricing-closing { padding: 65px 0 70px; background: #f0e6ec; text-align: center; }
+.rb-pricing-closing h2 { margin-top: 20px; font-size: clamp(36px, 4.7vw, 62px); }
+.rb-pricing-closing .rb-home-button { margin-top: 28px; }
+.rb-pricing-closing .rb-home-closing-wordmark { max-width: 1060px; margin-top: 57px; }
+@media (max-width: 1000px) {
+  .rb-pricing-plan { padding: 27px; }
+  .rb-pricing-plan-heading { flex-wrap: wrap; gap: 10px; }
+  .rb-pricing-plan-intro br { display: none; }
+  .rb-pricing-developers { grid-template-columns: auto minmax(0, 1fr); }
+  .rb-pricing-developer-actions { grid-column: 2; flex-direction: row; justify-content: flex-start; gap: 17px; }
 }
-.rb-pricing-intro h1 { margin: 18px 0 23px; font-size: clamp(44px, 5.25vw, 68px); font-weight: 550; line-height: 1.045; letter-spacing: -.058em; }
-.rb-pricing-intro h1 > span, .rb-pricing-intro > div:first-child > p:last-child { color: var(--text-secondary); }
-.rb-pricing-intro > div:first-child > p:last-child { max-width: 57ch; }
-.rb-price-art {
-  min-width: 0;
-  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--site-green) 9%, transparent), transparent 70%);
-}
-.rb-price-kicker { color: var(--text-secondary); font: 11px/1.5 var(--font-mono); text-transform: uppercase; letter-spacing: .08em; }
-.rb-pricing-offer { scroll-margin-top: 96px; }
-.rb-price-card { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); border: 1px solid var(--site-line); border-radius: 14px; overflow: hidden; color: var(--text-primary); background: var(--bg-base); }
-.rb-price-plan, .rb-price-features { padding: clamp(24px, 4vw, 48px); }
-.rb-price-plan { border-right: 1px solid var(--site-line); background: var(--site-panel); }
-.rb-price-plan > svg { display: block; margin-bottom: 28px; border: 1px solid #363636; border-radius: 11px; }
-.rb-price-plan h2 { margin: 12px 0 14px; font-size: clamp(30px, 4vw, 46px); font-weight: 500; letter-spacing: -.045em; line-height: 1.12; }
-.rb-price-plan .rb-price { margin: 12px 0 16px; font-variant-numeric: tabular-nums; }
-.rb-price strong { font-size: clamp(48px, 6vw, 73px); letter-spacing: -.07em; line-height: 1; }
-.rb-price span, .rb-price-status, .rb-pricing-dev p { color: var(--text-secondary); }
-.rb-price-status { font-size: 13px; }
-.rb-price-features { display: flex; flex-direction: column; justify-content: center; }
-.rb-price-features article { display: flex; align-items: flex-start; gap: 18px; padding-block: 20px; }
-.rb-price-features article:first-child { padding-top: 0; }
-.rb-price-features article + article { border-top: 1px solid var(--border-default); }
-.rb-price-features article > svg { flex: none; margin-top: 4px; }
-.rb-price-features h3 { margin: 0 0 6px; font-size: 20px; font-weight: 550; }
-.rb-price-features p { margin: 0; color: var(--text-secondary); font-size: 14px; line-height: 1.7; }
-.rb-price-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 9px; }
-.rb-price-actions > a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; }
-.rb-pricing-dev { margin-top: 42px; }
-.rb-pricing-dev h2 { font-size: 22px; letter-spacing: -.025em; }
-.rb-pricing-dev a { text-decoration: underline; text-underline-offset: 4px; }
-@media (max-width: 650px) {
-  .rb-pricing { padding-block: 112px 68px; }
-  .rb-pricing .rb-pricing-intro, .rb-price-card { grid-template-columns: minmax(0, 1fr); }
-  .rb-price-art { width: min(100%, 360px); justify-self: center; }
-  .rb-price-plan { border-right: 0; border-bottom: 1px solid var(--site-line); }
+@media (max-width: 640px) {
+  .rb-pricing-hero { padding: 116px 0 32px; background-size: 18px 18px; }
+  .rb-pricing-page .rb-pricing-hero h1 { font-size: clamp(35px, 9.7vw, 54px); margin-block: 24px 19px; }
+  .rb-pricing-hero .rb-home-lede { max-width: 340px; font-size: 14px; line-height: 1.7; }
+  .rb-pricing-early-note { margin-top: 18px !important; font-size: 10px; }
+  .rb-pricing-plans { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .rb-pricing-plan { padding: 26px; border-radius: 16px; }
+  .rb-pricing-plan-heading { margin-bottom: 23px; }
+  .rb-pricing-plan h2 { font-size: 31px; }
+  .rb-pricing-plan-intro { min-height: 0; font-size: 12px; }
+  .rb-pricing-price { margin-top: 25px !important; }
+  .rb-pricing-price strong { font-size: 58px; }
+  .rb-pricing-price > span { font-size: 11px; }
+  .rb-pricing-price-note { min-height: 0; }
+  .rb-pricing-feature-list { gap: 15px; }
+  .rb-pricing-included { padding-block: 55px 44px; }
+  .rb-pricing-included h2 { font-size: 34px; }
+  .rb-pricing-included-grid { grid-template-columns: minmax(0, 1fr); gap: 29px; margin-top: 32px; }
+  .rb-pricing-included-grid > article { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 16px; }
+  .rb-pricing-feature-icon { grid-row: span 2; width: 48px; height: 48px; margin: 0; border-radius: 12px; }
+  .rb-pricing-included-grid h3 { font-size: 18px; }
+  .rb-pricing-included-grid p { max-width: none; margin-top: 8px; font-size: 12px; }
+  .rb-pricing-developers { grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 26px; }
+  .rb-pricing-developer-icon { width: 61px; height: 61px; border-radius: 13px; }
+  .rb-pricing-developer-icon svg { width: 30px; height: 30px; }
+  .rb-pricing-developers h2 { font-size: 29px; }
+  .rb-pricing-developer-actions { grid-column: auto; flex-wrap: wrap; gap: 10px; }
+  .rb-pricing-questions { margin-top: 46px; padding-block: 40px 48px; }
+  .rb-pricing-closing { padding-block: 48px 56px; }
+  .rb-pricing-closing h2 { font-size: 38px; }
+  .rb-pricing-closing .rb-home-closing-wordmark { margin-top: 40px; }
 }

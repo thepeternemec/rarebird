@@ -33,7 +33,7 @@ const MOBILE_LINKS = [
   { href: "/status", label: "Service status", description: "Coverage, freshness and recent checks" },
 ];
 
-export default function HomeNavigation() {
+export default function HomeNavigation({ active, contentId = "home-title" }: { active?: string; contentId?: string }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const nav = useRef<HTMLElement>(null);
   const id = useId();
@@ -57,7 +57,7 @@ export default function HomeNavigation() {
   }, [expanded]);
 
   return <header className="rb-home-header">
-    <a className="rb-home-skip" href="#home-title">Skip to content</a>
+    <a className="rb-home-skip" href={`#${contentId}`}>Skip to content</a>
     <nav ref={nav} className="rb-home-nav" aria-label="Main navigation" onBlur={event => {
       if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setExpanded(null);
     }}>
@@ -70,10 +70,10 @@ export default function HomeNavigation() {
             <div className="rb-home-nav-options">{group.links.map(link => <a key={link.href} href={link.href} onClick={() => setExpanded(null)}><span className="rb-home-nav-link-icon"><link.icon size={20} strokeWidth={1.5} aria-hidden="true" /></span><span><strong>{link.label}</strong><small>{link.description}</small></span><ArrowUpRight size={14} aria-hidden="true" /></a>)}</div>
           </div>
         </div>)}
-        <a href="/pricing">Pricing</a>
+        <a href="/pricing" aria-current={active === "/pricing" ? "page" : undefined}>Pricing</a>
       </div>
       <div className="rb-home-nav-actions"><a className="rb-home-github" href={REPO} aria-label="Rarebird on GitHub"><GitFork size={19} aria-hidden="true" /></a><a className="rb-home-nav-docs" href="/docs">Docs</a><a className="rb-home-nav-open" href="/app/stocks">Open app <ArrowUpRight size={14} aria-hidden="true" /></a></div>
-      <MobileNavigation links={MOBILE_LINKS} variant="landing" />
+      <MobileNavigation links={MOBILE_LINKS} variant="landing" active={active} />
     </nav>
   </header>;
 }

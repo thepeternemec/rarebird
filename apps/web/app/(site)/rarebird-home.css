@@ -44,7 +44,7 @@ body:has(> .rb-home) > :is(.grid-field, .aurora-layer, .noise-overlay) { display
 .rb-home-logo svg { display: block; flex: none; width: 151px; height: auto; }
 .rb-home-nav-links { display: flex; justify-content: center; align-items: center; gap: 5px; flex: 1; }
 .rb-home-nav-links > a, .rb-home-nav-group > button { display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 10px 13px; border: 0; border-radius: 24px; background: none; color: inherit; font: 11px/1.6 var(--font-mono); text-transform: uppercase; letter-spacing: .025em; transition: background .15s; }
-.rb-home-nav-group > button[aria-expanded="true"] { background: #fff; }
+.rb-home-nav-group > button[aria-expanded="true"], .rb-home-nav-links > a[aria-current="page"] { background: #fff; }
 .rb-home-nav-group > button[aria-expanded="true"] > svg { transform: rotate(180deg); }
 .rb-home-nav-links > a:hover, .rb-home-nav-group > button:hover { background: #ffffffa6; }
 .rb-home-nav-popover { position: absolute; display: grid; grid-template-columns: .85fr 2fr; gap: 26px; top: calc(100% + 10px); left: 0; right: 0; padding: 28px; background: var(--home-paper); border: 1px solid var(--home-line); border-radius: 24px; box-shadow: 0 24px 65px #1d243326; }
