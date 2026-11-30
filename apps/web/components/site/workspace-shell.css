@@ -52,16 +52,16 @@
   transition: background .2s, color .2s, border-color .2s;
   white-space: nowrap;
 }
-.rb-app-nav > a:hover { background: var(--site-panel); color: var(--site-secondary); }
+.rb-app-nav > a:hover { background: var(--site-panel); color: var(--site-green); }
 .rb-workspace-header-actions { display: flex; align-items: center; gap: 12px; }
 .rb-workspace-docs { display: inline-flex; align-items: center; min-height: 44px; color: var(--text-secondary); font-size: 12px; }
-.rb-workspace-docs:hover { color: var(--site-secondary); }
+.rb-workspace-docs:hover { color: var(--site-green); }
 .rb-app-more-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 44px; min-height: 44px; padding: 8px 10px; border: 1px solid var(--site-line); border-radius: 8px; background: var(--site-panel); color: var(--site-green); font-size: 12px; cursor: pointer; }
 .rb-app-more-toggle:hover { background: var(--site-wash); }
 .rb-workspace-guide { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 9px 13px; border-radius: 8px; background: var(--site-action); color: var(--site-action-ink); font-size: 12px; font-weight: 550; white-space: nowrap; }
 .rb-workspace-guide:hover { background: var(--site-action-hover); }
 .rb-workspace-header-actions > .theme-toggle { display: grid; place-items: center; min-width: 36px; min-height: 36px; margin: 0; border: 1px solid var(--site-line); border-radius: 7px; background: var(--site-panel); color: var(--site-green); }
-.rb-app :focus-visible { outline: 2px solid var(--site-secondary); outline-offset: 4px; }
+.rb-app :focus-visible { outline: 2px solid var(--site-green); outline-offset: 4px; }
 .rb-app-main { min-width: 0; scroll-margin-top: 78px; }
 .rb-app-heading { margin: 0 0 18px; }
 .rb-app-heading h1 {
@@ -113,30 +113,30 @@
 
 .rb-app-jump { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-block: 0 14px; }
 .rb-app .crypto-overview { padding: 0; }
-.rb-app-nav > a[aria-current="page"] { color: var(--site-secondary); background: var(--site-secondary-wash); border-color: var(--site-secondary-line); }
+.rb-app-nav > a[aria-current="page"] { color: var(--site-green); background: var(--site-wash); border-color: var(--site-line); }
 
 /* The same surfaces continue through research and asset detail views. */
 .rb-app .rb-market-workspace { width: 100%; }
 .rb-app .rb-market-toolbar { top: calc(73px + env(safe-area-inset-top)); padding: 14px 0; border-color: var(--site-line); --catalog-background: var(--site-panel); --catalog-border: var(--site-line); --catalog-radius: 9px; }
 .rb-app .rb-market-switch { border-color: var(--site-line); background: var(--site-panel); border-radius: 9px; }
 .rb-app .rb-market-switch a { font-weight: 500; }
-.rb-app .rb-market-switch a[aria-current="page"] { background: var(--site-secondary-wash); border-color: var(--site-secondary-line); color: var(--site-secondary); }
-.rb-app .rb-market-switch a:hover { color: var(--site-secondary); background: var(--site-secondary-wash); }
-.rb-app .rb-workspace-action, .rb-app .rb-discovery-more { border-color: var(--site-secondary-line); background: var(--site-panel); color: var(--site-secondary); font-weight: 500; }
-.rb-app .rb-workspace-action:hover:not(:disabled), .rb-app .rb-discovery-more:hover { background: var(--site-secondary-wash); color: var(--site-secondary); }
-.rb-app .rb-workspace-back:hover { color: var(--site-secondary); }
+.rb-app .rb-market-switch a[aria-current="page"] { background: var(--site-wash); border-color: var(--site-line); color: var(--site-green); }
+.rb-app .rb-market-switch a:hover { color: var(--site-green); background: var(--site-wash); }
+.rb-app .rb-workspace-action, .rb-app .rb-discovery-more { border-color: var(--site-line); background: var(--site-panel); color: var(--site-green); font-weight: 500; }
+.rb-app .rb-workspace-action:hover:not(:disabled), .rb-app .rb-discovery-more:hover { background: var(--site-wash); color: var(--site-green); }
+.rb-app .rb-workspace-back:hover { color: var(--site-green); }
 .rb-app .rb-workspace-flow h1 { font-weight: 550; letter-spacing: -.05em; }
 .rb-app .rb-workspace-flow h2 { font-weight: 500; letter-spacing: -.035em; }
 .rb-app :is(.rb-stock-price, .rb-discovery-list > li, .rb-signal-selected, .rb-brief, .rb-asset-news-map) { border-color: var(--site-line); background: var(--site-panel); border-radius: 12px; }
-.rb-app .rb-stock-price > a strong { color: var(--site-secondary); }
-.rb-app .rb-discovery-tags > a { color: var(--site-secondary); background: var(--site-secondary-wash); border-color: var(--site-secondary-line); }
+.rb-app .rb-stock-price > a strong { color: var(--site-green); }
+.rb-app .rb-discovery-tags > a { color: var(--site-green); background: var(--site-wash); border-color: var(--site-line); }
 .rb-app .catalog-search-menu { background: var(--site-panel); border-color: var(--site-line); }
 .rb-app .catalog-search-option:hover, .rb-app .catalog-search-option[aria-selected="true"] { background: var(--site-wash); }
-.rb-app .catalog-search-field:focus-within { outline-color: var(--site-secondary); }
+.rb-app .catalog-search-field:focus-within { outline-color: var(--site-green); }
 .rb-app .investment-field button, .rb-app .investment-share { background: var(--site-action); color: var(--site-action-ink); border-radius: 8px; font-weight: 550; }
 .rb-app .investment-field button:hover:not(:disabled), .rb-app .investment-share:hover { background: var(--site-action-hover); }
-.rb-app .investment-examples button { border-color: var(--site-secondary-line); color: var(--site-secondary); }
-.rb-app .rb-coin-tabs button[aria-pressed="true"], .rb-app .rb-watch-button[aria-pressed="true"] { color: var(--site-secondary); background: var(--site-secondary-wash); border-color: var(--site-secondary-line); }
+.rb-app .investment-examples button { border-color: var(--site-line); color: var(--site-green); }
+.rb-app .rb-coin-tabs button[aria-pressed="true"], .rb-app .rb-watch-button[aria-pressed="true"] { color: var(--site-green); background: var(--site-wash); border-color: var(--site-line); }
 
 @media (max-width: 1080px) {
   .rb-app { padding-inline: max(32px, env(safe-area-inset-left)) max(32px, env(safe-area-inset-right)); }
