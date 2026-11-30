@@ -7,7 +7,7 @@
   --site-cell-3: color-mix(in srgb, var(--text-primary) 58%, var(--bg-base));
   --site-cell-4: var(--text-primary);
 }
-body:has(> .rb-home),
+:root body:has(> main.rb-home),
 body:has(> .rb-home) .rb-footer-banner {
   --footer-cell: var(--site-cell-2);
   --footer-mark-base: var(--text-primary);
