@@ -1,4 +1,3 @@
-import { emptyStockModelStatus, readStockModel } from "./stock-kumo-store.js";
 import { randomUUID } from "node:crypto";
 import { db, hasDatabaseEnv, type Sql } from "@rarebird/db";
 import { STOCK_SCREENER_POLICY, STOCK_SCREENER_UNIVERSE, SP500_SNAPSHOT, StockScreenerQuerySchema,
@@ -33,7 +32,12 @@ function coverageFields(coverage: StockScreenResult[]) {
   }
   return { coverage, coverage_counts: counts };
 }
-export function visibleStockAlert(alert: StockAlert, now: number): StockAlert {
+export function stockAlertWithoutPrediction(stored: StockAlert & { prediction?: unknown }): StockAlert {
+  const { prediction: _retired, ...alert } = stored;
+  return alert;
+}
+export function visibleStockAlert(stored: StockAlert, now: number): StockAlert {
+  const alert = stockAlertWithoutPrediction(stored);
   if (alert.closed_at) return alert;
   if (now >= Date.parse(alert.expires_at)) return { ...alert, state: "expired", reason: "The setup lifetime has elapsed; waiting for the worker to record closure." };
   if (now >= Date.parse(alert.valid_until)) return { ...alert, state: "data_hold", reason: "The latest measurement is no longer current. Do not act on the old setup." };
@@ -43,7 +47,7 @@ function emptyFeed(now: number): StockScreenerFeed {
   const config = stockFeedConfig();
   return { generated_at: iso(now), policy: STOCK_SCREENER_POLICY, status: config.configured ? "warming_up" : "not_configured",
     message: config.configured ? "The stock feed is configured. Waiting for the first successful scan." : "Stock price feed is not connected yet. No stock setups have been measured.",
-    benchmark: "SPY", universe_snapshot: SP500_SNAPSHOT, model: emptyStockModelStatus(), source: { provider: "alpaca", feed: config.feed, coverage: config.coverage, mode: "scheduled", last_scan_at: null },
+    benchmark: "SPY", universe_snapshot: SP500_SNAPSHOT, source: { provider: "alpaca", feed: config.feed, coverage: config.coverage, mode: "scheduled", last_scan_at: null },
     delivery: { configured: stockWebhookConfig().configured, pending: 0, delivered: 0, failed: 0 }, universe: STOCK_SCREENER_UNIVERSE,
     ...coverageFields(config.configured ? coverageHold("awaiting_scan", "Waiting for the stock worker.") : coverageHold("not_configured", "Stock feed not connected.")), active: [], recent: [], events: [], next_cursor: "0", has_more: false,
     event_delivery: [],
@@ -95,7 +99,7 @@ export async function readStockScreener(input: unknown = {}, options: { sql?: Sq
     output.recent = records.map(r => visibleStockAlert(decode<StockAlert>(r.record), now))
       .map(a => output.status !== "monitoring" && a.state === "active" ? { ...a, state: "data_hold", reason: output.message } : a);
     output.active = output.recent.filter(a => !a.closed_at && a.state !== "expired").map(a => output.status !== "monitoring" && a.state === "active" ? { ...a, state: "data_hold", reason: output.message } : a);
-    const page = events.map(e => decode<StockScreenEvent>(e.payload));
+    const page = events.map(e => { const event = decode<StockScreenEvent>(e.payload); return { ...event, alert: stockAlertWithoutPrediction(event.alert) }; });
     output.has_more = query.after !== undefined && page.length > query.limit;
     output.events = page.slice(0, query.limit);
     output.next_cursor = output.events.at(-1)?.sequence ?? output.next_cursor;
@@ -116,10 +120,6 @@ export async function readStockScreener(input: unknown = {}, options: { sql?: Sq
       if (row.status === "observed" || row.status === "pending" || row.status === "missing") output.evaluation[row.status] = Number(row.count);
       if (row.status === "observed" && Number(row.count) >= 20) output.evaluation.mean_cost_scenario_bps = row.mean;
     }
-    const model = await readStockModel({ sql, now, predictionIds: output.recent.map(alert => alert.id) });
-    output.model = model.model;
-    output.recent = output.recent.map(alert => ({ ...alert, prediction: model.predictions[alert.id] }));
-    output.active = output.active.map(alert => ({ ...alert, prediction: model.predictions[alert.id] }));
     return output;
   } catch (error) {
     if ((error as { code?: string }).code !== "42P01") console.warn("stock screener read unavailable");

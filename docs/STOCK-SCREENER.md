@@ -1,4 +1,4 @@
-# S&P 500 stock screener and Kumo predictions
+# S&P 500 stock screener
 
 Rarebird screens a versioned, observed **S&P 500 constituent snapshot** of US shares, with **SPY** as the market benchmark. It detects developing relative strength, records a setup once, follows its lifecycle and measures what happens next. It does not place orders.
 
@@ -136,7 +136,7 @@ The cost scenario subtracts **20 bp plus the frozen entry spread** from the benc
 
 Use event/measurement timestamps to evaluate detection delay, delivery counts to evaluate notification reliability, and observed/missing horizons to evaluate coverage. Accumulate forward data before changing thresholds. Compare future policy versions on matched sessions and feed coverage; IEX and SIP cohorts must remain separate.
 
-The stock detector uses deterministic measurements and already-stored reporting. The separate stock Kumo worker scores eligible detected setups. Each probability stays in its own forward evaluation cohort.
+The stock detector uses deterministic measurements and already-stored reporting. Setups and their observed outcomes remain separate from generated explanations.
 
 ## Verification
 
@@ -154,7 +154,7 @@ A `measured` event records each outcome settlement, including a missing observat
 
 The integration test named “one setup is detected, delivered, updated, expired and measured through public replay” exercises one synthetic NVDA setup in the dedicated test database. It verifies HMAC signatures, a failed delivery and retry, hold/resumption, expiry, both observation horizons including an unfavourable result, per-event acknowledgements, frozen references, filtered pagination and withheld aggregate performance below 20 observations. Synthetic observations never enter the serving path or live performance record.
 
-A live milestone still requires connected US-share market data, a working scheduled or streaming worker, an explicitly configured HTTPS receiver and an eligible regular-session setup. The current deterministic policy is independent of generated explanations. Kumo scores remain experimental until their forward record supports ranking setups ahead of the rule and base-rate references.
+A live milestone still requires connected US-share market data, a working scheduled or streaming worker, an explicitly configured HTTPS receiver and an eligible regular-session setup. The current deterministic policy is independent of generated explanations. Recorded outcomes describe observed prices, not predictive performance.
 
 ## Constituent snapshot and scaling
 
@@ -163,26 +163,3 @@ The bundled observed list has 503 securities, including multiple share classes. 
 The adapter verifies identities with one bulk assets request, fetches at most 50 symbols per request with three concurrent bar batches, and limits the price window to 90 minutes. It rejects repeated/truncated pages. An unavailable constituent is held individually, while SPY identity failure holds the whole comparison. The worker writes and reads bars in bulk and loads latest episodes in one query. Open setups are included in app reads even when there are more than 80. Closure and measurement of retired constituents continue.
 
 Basic IEX limits streamed quote subscriptions to 30 symbols. The full-universe IEX worker therefore streams minute bars and polls quote batches every 20 seconds. SIP can subscribe to all quotes when entitled. Provider rate limits, coverage and redistribution terms still apply. Expanding a universe does not grant feed entitlement or activate credentials.
-
-## Stock Kumo target, runtime and evaluation
-
-The target is a positive **15-minute beta-adjusted log return after the existing 20 bp plus entry-spread cost scenario**, conditional on an eligible detected setup. It is not a prediction for every stock on every trade. The model uses frozen detection features and publisher/age relationships for reporting already attached at detection. It does not call a generated explanation to detect or score a setup.
-
-Install the pinned engine on a persistent Python 3.12 CPU or GPU host:
-
-```bash
-python -m pip install -r scripts/kumo-stocks/requirements.txt
-python scripts/kumo-stocks/predict.py --output /data/rarebird-stock-model --watch --publish
-```
-
-The worker reads `/api/v2/stock-model?dataset=1`. Publication uses the dedicated `RAREBIRD_STOCK_MODEL_SECRET`, with `CRON_SECRET` as a compatibility fallback, and posts only to the authenticated `/api/cron/stock-kumo` route. Keep the secret server-side. Fitting requires at least 120 observed setups across six UTC trading dates, both target classes, and four chronological cohorts. Entire cross sections stay on one side of each split. Label availability plus its observation grace is purged at the boundaries. Held-out rows and context enter the scoring snapshot after fitting. Current pending setup labels never enter the training graph.
-
-Fitting runs separately from immediate detection. The worker refreshes the setup population after fitting, scores current unscored episodes every 30 seconds, and checks hourly for changed fitting data. Unchanged data does not trigger another fit until the model needs refreshing before its publication age limit. Store its model bundles and reports on retained disk. Vercel hosts the read and publication endpoints; it does not run this persistent Python process. The existing BTC Kumo workflow remains separate.
-
-`model.worker` is separate from accuracy. Authenticated heartbeats use server timestamps, continue during fitting, and become stale after three minutes without contact. Worker states distinguish an absent process, observation warm-up, fitting, scoring, a blocked feed and failure recovery. `model.training` counts correctly observed, matured setup outcomes and UTC trading dates. A successful heartbeat cannot create a prediction or improve a scorecard. The [activation and container guide](STOCK-OPERATIONS.md) includes a read-only `stocks:doctor` check and the exact deployment manifest verified by CI.
-
-Each accepted prediction freezes model ID, training cutoff, universe version, feed, issue time, original validity deadline and training-only base-rate probability. Publication rejects expired or held setups, mismatched cohorts, invalid probabilities and non-prospective cutoffs. The first prediction for an episode is immutable. An acknowledged upload does not extend the setup validity.
-
-The API and app show model status and paired forward Brier scores for the same recorded predictions against the frozen base rate. Missing and negative outcomes stay visible. Aggregate scores are withheld before 20 observations. Holdout metrics in the worker report are retrospective. Forward scores come only from probabilities accepted before their outcome. No automatic promotion or claimed predictive advantage follows from a successful fit.
-
-The export is bounded to 10,000 retained setups and explicitly marks truncation. The worker refuses a truncated dataset. Provide a paginated archive before increasing that budget. No live model can be trained until the market feed has accumulated enough correctly observed setups.

@@ -8,19 +8,14 @@ Read `coverage_counts` for screened, warming and held constituents. Each `covera
 
 Use `rarebird_stock_screener` or `GET /api/v2/stock-screener` for developing setups across the observed S&P 500 security snapshot versus SPY. This is separate from the tokenized-equity pilot. Read source coverage (single-exchange IEX or entitled SIP), status and per-stock holds before interpreting results. Setups expire; never present a held/expired measurement as current. Save `next_cursor` after processing events, pass it as `after`, and page while `has_more`. Event IDs are stable; versions describe creation, hold, resumption, invalidation and expiry. Initial calls return a recent snapshot; `after: "0"` replays the retained 30-day journal. Reference measurements are frozen. Linked reporting is context, not proof of causality. Forward outcomes are observations, not filled trades or demonstrated profits.
 
-Read `universe_snapshot` for the membership source and version. The snapshot contains 503 securities observed on 26 November 2026 and is not historical index membership. Optional `prediction` fields contain an immutable Kumo Engine probability for a positive 15-minute beta-adjusted relative return after the stated cost scenario. Quote its target, model ID, training cutoff, issue time and validity. These are shadow estimates conditional on a detected setup. `model` reports paired forward Brier scores against the frozen training base rate once at least 20 matching outcomes are observed. A warming-up model has no published stock prediction. `GET /api/v2/stock-model` returns this scorecard and currently valid probabilities. Detection and lifecycle events continue independently of model training.
+Read `universe_snapshot` for the membership source and version. The snapshot contains 503 securities observed on 26 November 2026 and is not historical index membership.
 
 Public reads do not start the worker or configure notifications. Signed webhook delivery is an explicitly configured operator feature; deduplicate event IDs, retain the greatest alert version and check current status/expiry before downstream use. The source can be `not_configured` until the operator connects US-share market data. [Stock setup and notification guide](docs/STOCK-SCREENER.md).
 
-Read `model.worker` separately from `model.status`. A recorded prediction can outlive its scoring process. Worker liveness is `not_connected` until an authenticated heartbeat arrives, and becomes `stale` after three minutes. `model.training` reports matured observed setup counts and UTC trading dates against the minimums; these counts do not claim a completed fit. A blocked, stale or degraded worker must not be described as currently scoring. Operators can use the [activation guide](docs/STOCK-OPERATIONS.md) and `npm run stocks:doctor` without generating signals or sending notifications.
 
 ## Catalog discovery
 
 Call `rarebird_discovery` or `GET /api/v2/discovery` to read developments recorded by the scheduled stock and token scan. Optional inputs are `asset` (`equity` or `crypto`), `beat_id` and `limit` (1–20). Link the evidence and keep its timestamps. A press publication timestamp describes the article. A filing acceptance timestamp describes the official disclosure. `first_recorded_at` measures when the discovery worker recorded qualifying evidence. Catalog news checks cover 2,030 assets and direct filing checks cover four pilot issuers.
-
-## Hourly BTC and ETH forecasts
-
-Read `GET /api/v2/forecasts` or the `forecasts` field from `rarebird_market_briefing`. Rarebird estimates the chance that the next Kraken hour closes at least 1% away from the reference in either direction under `assets[].move_risk`. The existing directional forecast and its scorecard are reported separately. Quote the target, base rate, matching sample count and source. A null forecast means the current hour has no recorded call. The forward scorecard compares the model and historical base rate on the same resolved observations. Historical matches are descriptive and the probabilities are experimental.
 
 ## Question-driven research
 
@@ -116,8 +111,7 @@ Base: `https://www.rarebird.network/api`
 
 | Route | Returns |
 | --- | --- |
-| `GET /v2/stock-screener` | S&P 500 setup records, evidence, expiry, lifecycle events and optional recorded Kumo probabilities |
-| `GET /v2/stock-model` | Kumo shadow predictions and matched forward evaluation |
+| `GET /v2/stock-screener` | S&P 500 setup records, evidence, expiry, lifecycle events and observed outcomes |
 | `GET /v2/collection?beat_id=` | Read fast-collection status without starting it |
 | `POST /v2/collection` | Explicit start or token-protected stop of a 15-minute one-minute collection session |
 | `GET /v2/topics` | The catalog: `beat_id`, `label`, `status`, `last_success_at` |
@@ -237,7 +231,7 @@ Read `freshness.status` before quoting a number, and quote the time with the pri
 Prices take CoinGecko ids (`bitcoin`, `ethereum`, `solana`), not tickers, because a
 ticker is ambiguous across chains. These are public endpoints read through a cache, so
 a value may be a few minutes old; `refresh_in_seconds` says when it will be re-read.
-These market readings are reference data. Hourly BTC/USD and ETH/USD forecasts are available separately.
+These market readings are reference data.
 
 `GET /v2/markets` returns the Rarebird market board. Read `data.coverage` before interpreting ranks. A `tracked_basket` response has null ranks and no seven-day series. Each coin includes an observation timestamp when the provider supplies one.
 

@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
-import type { BriefingSource, MarketBriefing, MarketForecasts } from "@rarebird/contracts";
-import { MarketForecastPanel } from "./market-forecast";
+import type { BriefingSource, MarketBriefing } from "@rarebird/contracts";
 import { API_BASE } from "./content";
 import "./market-briefing.css";
 
@@ -57,14 +56,7 @@ function useMarketSnapshot<T>(path: string) {
   return { snapshot, failed, now };
 }
 
-export function ForecastWorkspace({ compact = false, ticker }: { compact?: boolean; ticker?: "BTC" | "ETH" }) {
-  const { snapshot, failed, now } = useMarketSnapshot<MarketForecasts>("/v2/forecasts");
-  return <div className="rb-brief rb-brief-forecast">
-    <MarketForecastPanel outlook={snapshot ?? undefined} now={now} unavailable={failed} compact={compact} ticker={ticker} />
-  </div>;
-}
-
-export default function MarketBriefingCard({ compact = false, showForecasts = true }: { compact?: boolean; showForecasts?: boolean }) {
+export default function MarketBriefingCard({ compact = false }: { compact?: boolean }) {
   const { snapshot: brief, failed, now } = useMarketSnapshot<MarketBriefing>("/v2/briefing");
   const market = brief?.market;
   const reporting = brief?.reporting;
@@ -75,7 +67,6 @@ export default function MarketBriefingCard({ compact = false, showForecasts = tr
   const measured = current ? current.up + current.down + current.flat : 0;
   const latest = reporting?.lead && now - Date.parse(reporting.lead.source.observed_at) <= 86400000 ? reporting.lead : null;
   return <section className="rb-brief" aria-labelledby="rb-market-brief-title">
-    {showForecasts && <MarketForecastPanel outlook={brief?.forecasts} now={now} unavailable={failed || !!brief} />}
     <header aria-live="polite">
       <p>Live market briefing</p>
       <h2 id="rb-market-brief-title">{activeWatch

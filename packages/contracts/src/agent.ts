@@ -1,10 +1,9 @@
 import { z } from "zod";
-import type { MarketForecasts } from "./market-briefing.js";
 import type { ResearchResponse } from "./research.js";
 
 const beatIds = z.array(z.string().regex(/^b_[0-9a-f]{12}$/)).max(3);
 export const AgentToolSchema = z.enum([
-  "research", "discovery", "reporting", "forecasts", "opportunities", "indicators",
+  "research", "discovery", "reporting", "opportunities", "indicators",
   "market", "chain", "token", "filings", "investment", "connections",
 ]);
 export type AgentTool = z.infer<typeof AgentToolSchema>;
@@ -28,6 +27,5 @@ export interface AgentResponse extends ResearchResponse {
   agent_version: "market-agent-v1";
   tools: Array<{ id: AgentTool; label: string; status: "complete" | "limited" | "unavailable" }>;
   suggestions: string[];
-  forecasts?: MarketForecasts;
   token_asset?: string;
 }

@@ -9,11 +9,3 @@ export function terminalAlert(alert: StockAlert, feed: StockScreenerFeed, now: n
   }
   return alert;
 }
-export function terminalPrediction(alert: StockAlert | undefined, now: number) {
-  return alert?.state === "active" && alert.prediction && now < Date.parse(alert.prediction.valid_until) ? alert.prediction : null;
-}
-export function terminalWorker(feed: StockScreenerFeed | null, now: number) {
-  const worker = feed?.model?.worker;
-  if (!worker?.last_seen_at || !now || now - Date.parse(worker.last_seen_at) > 180000) return "Not scoring";
-  return ({ scoring: "Scoring", training: "Training", warming_up: "Collecting observations", blocked: "Waiting for data", degraded: "Recovering", stopped: "Stopped", stale: "Not scoring", unavailable: "Unavailable", not_connected: "Not connected" })[worker.state];
-}

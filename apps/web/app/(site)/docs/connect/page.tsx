@@ -10,7 +10,7 @@ export const metadata = {
 const API = RAREBIRD_API_URL;
 const MCP_CONFIG = RAREBIRD_MCP_CONFIG;
 const TOOLS = [
-  ["rarebird_stock_screener", "Read S&P 500 setup records, lifecycle events, forward outcomes and optional Kumo probabilities. Check source coverage, worker status and expiry.", "GET /v2/stock-screener"],
+  ["rarebird_stock_screener", "Read S&P 500 setup records, lifecycle events, forward outcomes. Check source coverage, scan time and expiry.", "GET /v2/stock-screener"],
   ["rarebird_catalysts", "Inspect official filings and comparable reported figures for the four pilot issuers.", "GET /v2/catalysts"],
   ["rarebird_investment", "Get the same ticker brief shown on Ask Rarebird, with a stance and its evidence.", "POST /v2/investment"],
   ["rarebird_research", "Answer a question with asset-specific evidence, conditional reasoning, unknowns and next checks.", "POST /v2/research"],
@@ -78,7 +78,7 @@ export default function DocsConnect() {
         <li><code>GET /v2/markets</code> returns the crypto market board. Check <code>data.coverage</code>: a tracked-basket fallback has no market-cap ranks or seven-day series.</li>
         <li><code>GET /v2/tvl?limit=12</code> returns chain DeFi total value locked and 24-hour changes. Keep the source and fetch time with each reading.</li>
       </ul></details>
-      <p className="docs-small">The full function schemas are available at <a href="/api/v2/tools"><code>/api/v2/tools</code></a>. Forecasts also have a REST read at <code>GET /api/v2/forecasts</code>.</p>
+      <p className="docs-small">The full function schemas are available at <a href="/api/v2/tools"><code>/api/v2/tools</code></a>.</p>
     </section>
 
     <section className="docs-section" aria-labelledby="stock-screener">
@@ -86,11 +86,9 @@ export default function DocsConnect() {
       <p>Open the <a href="/app/screener">stock screener</a> or call <code>rarebird_stock_screener</code> with <code>{"{}"}</code>. The screen follows the observed S&P 500 constituent snapshot against SPY. Check the snapshot date and each stock’s source status.</p>
       <ol><li><strong>Connect once.</strong> Use the MCP URL above. No separate screener connection is needed.</li><li><strong>Check the result.</strong> Read <code>status</code>, source coverage, <code>active</code> setups and each setup’s <code>valid_until</code>. An empty result with <code>not_configured</code> or <code>data_hold</code> means missing measurements, not a quiet market.</li><li><strong>Follow changes.</strong> After processing the initial events, save <code>next_cursor</code>. Pass it as <code>after</code> on the next call; keep paging while <code>has_more</code>. Use <code>{'{"after":"0","limit":20}'}</code> to replay retained events from the beginning.</li></ol>
       <div className="code"><div className="code-bar"><span>REST · read current setups</span><CopyButton text="curl 'https://www.rarebird.network/api/v2/stock-screener'" label="Copy stock screener request" /></div><pre><code>{"curl 'https://www.rarebird.network/api/v2/stock-screener'"}</code></pre></div>
-      <p><code>GET /v2/stock-model</code> returns stock Kumo model status, recorded current probabilities and paired forward Brier scores. Add <code>dataset=1</code> to read the bounded training export. The target is a positive 15-minute beta-adjusted relative move after the 20 bp plus entry-spread cost scenario. Fitting requires observed forward outcomes and runs on a separate persistent Python worker. A probability has its own issue time, expiry, universe version and training cutoff. Check <code>model.status</code> and keep experimental scores qualified by the measured sample.</p>
-      <p><code>model.worker</code> tells you whether the prediction process is connected, training, scoring or recovering. A heartbeat older than three minutes is stale. <code>model.training</code> shows observed setup counts and trading dates against the training minimums. A running worker does not establish model accuracy. Operators can follow the <a href="https://github.com/thepeternemec/rarebird/blob/main/docs/STOCK-OPERATIONS.md">activation and container deployment guide</a> and run <code>npm run stocks:doctor</code> without generating signals or sending notifications.</p>
       <p>Events are <code>created</code>, <code>updated</code> (continuation or resumption after a hold), <code>data_hold</code>, <code>invalidated</code>, <code>expired</code> and <code>measured</code>. The same alert ID keeps its original reference price. Outcome measurements stay attached after expiry. Deduplicate by event ID and retain the greatest alert version.</p>
       <details className="docs-disclosure"><summary>Receive notifications in your own agent</summary><p>MCP reads return stored results; they do not create a background subscription in your assistant. The operator can configure one HTTPS webhook destination for signed lifecycle events. Feed and delivery status are visible in every response. See the <a href="https://github.com/thepeternemec/rarebird/blob/main/docs/STOCK-SCREENER.md">stock feed, worker and webhook setup</a> for credentials, signing verification, retry behavior and market-data entitlements.</p></details>
-      <p className="docs-small">The screen uses closed one-minute bars during the regular US session and requires 66 aligned minutes for its intraday baseline. IEX is single-exchange coverage; SIP requires entitlement. Setup outcomes are 15/60-minute price observations. Optional Kumo probabilities have a separate experimental forward record. Recent reporting is context and does not prove the cause of a move.</p>
+      <p className="docs-small">The screen uses closed one-minute bars during the regular US session and requires 66 aligned minutes for its intraday baseline. IEX is single-exchange coverage; SIP requires entitlement. Setup outcomes are 15/60-minute price observations. Recent reporting is context and does not prove the cause of a move.</p>
     </section>
 
     <section className="docs-section" aria-labelledby="first-rest-requests">
@@ -186,7 +184,7 @@ export default function DocsConnect() {
         succeeds or fails independently. This checks the list once; your host must manage any schedule.
       </p>
       </div></details>
-      <details className="docs-disclosure docs-advanced-guide"><summary>Research, filings, forecasts and tokens</summary><div>
+      <details className="docs-disclosure docs-advanced-guide"><summary>Research, filings and tokens</summary><div>
 <h3 id="investment-briefs">Investment briefs by ticker</h3>
       <p>Open <a href="/app/research">Research</a>, select a ticker and expand <strong>Ticker research</strong> to run a live lookup. Agents can call <code>rarebird_investment</code> or send <code>{'{"ticker":"BTC"}'}</code> to <code>POST /v2/investment</code>. When a ticker is ambiguous, choose a returned candidate and send its <code>beat_id</code> with the ticker. The stance reflects Rarebird’s current asset-level research and short-horizon review checks. Time horizon, risk tolerance and portfolio fit remain individual decisions.</p>
 <h3 id="official-filings">Official filings and reported results</h3>
@@ -195,14 +193,13 @@ export default function DocsConnect() {
       <p>Use <code>rarebird_discovery</code> or <code>GET /v2/discovery</code> for ranked stock and token developments. Supply an optional <code>asset</code> (<code>equity</code> or <code>crypto</code>), <code>beat_id</code>, or <code>limit</code> (1–20). Each card links its evidence and records publication or filing acceptance, indexing or source-check time, and when the discovery worker first recorded the event. Direct filing checks span four issuers. Use the coverage fields when interpreting sparse results.</p>
 <h3 id="market-briefing">Market briefing</h3>
       <p>Use <code>rarebird_market_briefing</code> or <code>GET /v2/briefing</code> when a visitor needs the latest crypto picture without a question. It combines current readings from a 12-asset basket, a selected recent headline from Bitcoin, Ethereum or Solana, and any active watch from the six-asset pilot. Check the coverage counts and the watch’s <code>valid_until</code> before presenting it.</p>
-      <p>For hourly Bitcoin and Ethereum forecasts, use <code>GET /v2/forecasts</code> or read <code>forecasts</code> in the market briefing. Read <code>assets[].move_risk</code> for the estimated chance of closing at least 1% away from the reference in either direction. Include the target time, historical base rate and sample size with the probability. Move risk and direction each have a separate live scorecard.</p>
 <h3 id="token-intelligence">Token intelligence</h3>
       <p>Open <a href="/tokens">Token intelligence</a> or call <code>rarebird_token_intelligence</code> with <code>asset</code> in the form <code>chain:address</code>. The REST equivalent is <code>GET /v2/tokens?asset=…</code>. Supported chains are Solana, Ethereum, Base and Arbitrum.</p>
       <p>Pool readings include DEX Screener fetch time, venue links, and coverage status. The issuer pilot links exact native deployments of NVIDIA, Apple and Robinhood xStocks to underlying company reporting. Review the issuer link and keep the token’s pool price separate from the underlying security’s price.</p>
       </div></details>
       <details className="docs-disclosure docs-advanced-guide"><summary>Conversation API, function calling and Telegram</summary><div>
 <h3 id="market-agent">Agent conversations</h3>
-      <p>To run a conversation across Rarebird’s tools through the API, send a <code>question</code> and up to four recent <code>history</code> turns to <code>POST /v2/agent</code>. The response includes the selected tools, source evidence, coverage, suggested next questions and relevant forecast results. Optional <code>beat_ids</code> and <code>market</code> narrow the scope.</p>
+      <p>To run a conversation across Rarebird’s tools through the API, send a <code>question</code> and up to four recent <code>history</code> turns to <code>POST /v2/agent</code>. The response includes the selected tools, source evidence, coverage, suggested next questions. Optional <code>beat_ids</code> and <code>market</code> narrow the scope.</p>
       <p><code>GET /v2/agent</code> returns a proactive briefing using existing reads, without planning or answer generation. Conversation history identifies the task; each answer checks current evidence. See the <a href="https://github.com/thepeternemec/rarebird/blob/main/docs/AGENT.md">conversation API contract</a> for the bounded history format and failure behavior.</p>
 <h3 id="function-calling">Function calling</h3>
       <p>
@@ -213,17 +210,15 @@ export default function DocsConnect() {
 <h3 id="telegram">Telegram groups</h3>
       <p>Use <strong>Share to Telegram</strong> on a live brief to open Telegram’s chat picker. In a configured group, send <code>/ask BTC</code> or address the bot with <code>/ask@YourBot BTC</code>. The reply includes the stance, reasoning, sources and a link to open the full ticker view. A group admin can configure the daily ticker feed using the <a href="https://github.com/thepeternemec/rarebird/blob/main/docs/TELEGRAM.md">Telegram setup guide</a>.</p>
       </div></details>
-      <details className="docs-disclosure docs-advanced-guide"><summary>BTC model experiment and training exports</summary><div>
-<h3 id="btc-experiment">BTC model experiment</h3>
-      <p><code>GET /api/v2/btc-pilot</code> exports a bounded BTC dataset for the Kumo shadow pilot. It includes closed market candles, BTC headlines, news availability times and recorded forecast outcomes. The hourly experiment reports Brier score, log loss and calibration in its GitHub workflow results.</p>
-      <p><code>GET /api/v2/kumo-feeds?kind=news</code> exports shared feed records across the catalog. Select a feed kind, follow <code>next_cursor</code>, and preserve the returned time window. The model uses <code>sampling=hourly</code> to retain older training context within its record budget. Records include source, entity identity, text or measurements, first availability and expiry. Fourteen feed types connect to the BTC experiment; source coverage and sampling limits are reported separately. Cached market feeds are journaled by the authenticated ten-minute collector</p>
-      <p><a href="https://github.com/thepeternemec/rarebird/blob/main/docs/BTC-KUMO.md">Read the experiment method and measurement limits</a>.</p>
-      </div></details>
+    </section>
+    <section className="docs-section" aria-labelledby="removed-predictions">
+      <h2 id="removed-predictions">Removed prediction APIs</h2>
+      <p>Prediction and forecasting features have been removed. Legacy reads at <code>GET /v2/forecasts</code>, <code>GET /v2/btc-pilot</code>, <code>GET /v2/kumo-feeds</code> and <code>GET /v2/stock-model</code> return HTTP 410 with <code>feature_removed</code>. Stock screening, prices, reporting and observed outcomes remain available.</p>
     </section>
     <section className="docs-section" aria-labelledby="stock-quotes">
       <h2 id="stock-quotes">Alpaca stock quotes</h2>
-      <p>Research uses <code>GET /v2/stock-quotes?beats=b_bb964843350e</code>. Pass 1–20 stock catalog IDs separated by commas. Each available quote includes <code>bid</code>, <code>ask</code>, <code>midpoint</code> and <code>observed_at</code>, with the configured feed and coverage. The midpoint is not a last-trade price or an execution guarantee.</p>
-      <p>IEX covers a single exchange. Quotes older than 90 seconds, or retained after a failed refresh, display as last available in the app. Missing or invalid quotes are omitted. This REST read is independent of screener warmup and does not run Kumo or place trades.</p>
+      <p>Research uses <code>GET /v2/stock-quotes?beats=b_bb964843350e</code>. Pass 1–100 stock catalog IDs separated by commas. Each available quote includes <code>bid</code>, <code>ask</code>, <code>midpoint</code> and <code>observed_at</code>, with the configured feed and coverage. The midpoint is not a last-trade price or an execution guarantee.</p>
+      <p>IEX covers a single exchange. Quotes older than 90 seconds, or retained after a failed refresh, display as last available in the app. Missing or invalid quotes are omitted. This REST read is independent of screener warmup and does not place trades.</p>
     </section>
   </div>;
 }

@@ -8,7 +8,7 @@ export const AGENT_SETUP_HREF = "/docs/quickstart";
 
 export const WORKSPACE_LINKS = [
   { href: STOCKS_HREF, label: "Stocks", description: "Stock coverage, setups, reporting and evidence in one workspace" },
-  { href: CRYPTO_HREF, label: "Crypto", description: "Crypto prices, reporting and recorded forecasts" },
+  { href: CRYPTO_HREF, label: "Crypto", description: "Crypto prices, reporting and market evidence" },
 ] as const;
 
 export const SITE_LINKS = [

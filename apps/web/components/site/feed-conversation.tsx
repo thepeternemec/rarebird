@@ -121,7 +121,7 @@ export default function FeedConversation({ asset, market, onFollow, followedIds,
         <label className="rb-feed-visually-hidden" htmlFor={id}>{asset ? "Ask about " + asset.label : "Ask a market question"}</label>
         <textarea ref={input} id={id} rows={2} minLength={3} maxLength={600} required enterKeyHint="send"
           value={question} onChange={event => setQuestion(event.target.value)}
-          placeholder={asset ? "Ask anything about " + asset.label + " or the market…" : "Ask Rarebird anything about stocks, crypto, risks or forecasts…"}
+          placeholder={asset ? "Ask anything about " + asset.label + " or the market…" : "Ask Rarebird anything about stocks, crypto, news or risks…"}
           onKeyDown={event => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault();

@@ -106,22 +106,15 @@ test("crypto identities route to crypto even when linked from a stock view", () 
   assert.equal(selection.workspaceSelection({ market: "equity", beat: "b_06c91290de1c" }).market, "crypto");
 });
 
-test("unified agent preview applies expiry and data holds before exposing a prediction", () => {
-  const { terminalAlert, terminalPrediction, terminalWorker } = load("lib/market-terminal-data.ts");
+test("unified agent preview applies expiry and data holds to retained setups", () => {
+  const { terminalAlert } = load("lib/market-terminal-data.ts");
   const now = Date.parse("2026-11-29T16:00:00Z");
-  const alert = { state: "active", closed_at: null, valid_until: "2026-11-29T16:01:00Z", expires_at: "2026-11-29T16:05:00Z", prediction: { probability: .7, valid_until: "2026-11-29T16:01:00Z" } };
+  const alert = { state: "active", closed_at: null, valid_until: "2026-11-29T16:01:00Z", expires_at: "2026-11-29T16:05:00Z" };
   const feed = { status: "monitoring" };
-  assert.equal(terminalPrediction(terminalAlert(alert, feed, now, false), now).probability, .7);
-  for (const held of [terminalAlert(alert, feed, now, true), terminalAlert(alert, { status: "market_closed" }, now, false), terminalAlert(alert, feed, now + 61000, false)]) {
-    assert.equal(held.state, "data_hold");
-    assert.equal(terminalPrediction(held, now), null);
-  }
+  assert.equal(terminalAlert(alert, feed, now, false).state, "active");
+  for (const held of [terminalAlert(alert, feed, now, true), terminalAlert(alert, { status: "market_closed" }, now, false), terminalAlert(alert, feed, now + 61000, false)]) assert.equal(held.state, "data_hold");
   assert.equal(terminalAlert(alert, feed, now + 301000, false).state, "expired");
-  assert.equal(terminalPrediction({ ...alert, prediction: { ...alert.prediction, valid_until: "2026-11-29T15:59:00Z" } }, now), null);
-  assert.equal(terminalWorker({ model: { worker: { state: "scoring", last_seen_at: "2026-11-29T15:55:00Z" } } }, now), "Not scoring");
-  assert.equal(terminalWorker({ model: { worker: { state: "stopped", last_seen_at: "2026-11-29T16:00:00Z" } } }, now), "Stopped");
 });
-
 
 test("coverage rows without a catalog id open the correct stock directly", () => {
   const href = links.workspaceStockHref("MMM", "");

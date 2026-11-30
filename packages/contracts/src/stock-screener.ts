@@ -60,7 +60,6 @@ export interface StockAlert {
   version: number; state: StockAlertState; created_at: string; updated_at: string;
   last_event_at?: string;
   universe_version?: string;
-  prediction?: StockPrediction;
   valid_until: string; expires_at: string; closed_at: string | null; reason: string;
   feed: StockFeed; reference: ScreenMetrics; latest: ScreenMetrics;
   evidence: ScreenerEvidence[];
@@ -87,7 +86,6 @@ export interface StockScreenerFeed {
   source: { provider: "alpaca"; feed: StockFeed; coverage: string; mode: "scheduled" | "streaming"; last_scan_at: string | null };
   delivery: { configured: boolean; pending: number; delivered: number; failed: number; skipped?: number };
   universe_snapshot?: typeof SP500_SNAPSHOT;
-  model?: StockModelStatus;
   universe: readonly { symbol: string; label: string; beat_id: string }[];
   coverage: StockScreenResult[]; active: StockAlert[]; recent: StockAlert[]; events: StockScreenEvent[];
   coverage_counts?: { screened: number; warming_up: number; held: number; with_measurement: number };
@@ -97,23 +95,4 @@ export interface StockScreenerFeed {
     cohort?: { feed: StockFeed; policy: string; horizon_minutes: 15; retention_days: 30; from: string; to: string };
   };
   limitations: string[];
-}
-
-export interface StockPrediction {
-  model_id: string; engine: "kumo-engine"; probability: number; baseline_probability: number;
-  issued_at: string; valid_until: string; target: "positive_15m_cost_adjusted_relative_return";
-  training_cutoff: string; universe_version: string;
-}
-export interface StockModelStatus {
-  status: "warming_up" | "shadow" | "unavailable";
-  target: StockPrediction["target"];
-  issued: number; observed: number; missing: number;
-  brier: number | null; baseline_brier: number | null;
-  training?: { observed: number; trading_dates: number; minimum_observed: number; minimum_trading_dates: number };
-  worker?: {
-    state: "not_connected" | "warming_up" | "training" | "scoring" | "blocked" | "degraded" | "stopped" | "stale" | "unavailable";
-    last_seen_at: string | null;
-    model_id: string | null;
-    error_code: string | null;
-  };
 }

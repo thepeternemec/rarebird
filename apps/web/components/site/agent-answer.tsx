@@ -1,11 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import type { AgentResponse } from "@rarebird/contracts";
 import type { LookupAsset } from "./landing-lookup-data";
 import { ResearchDetails } from "./research-question";
-import { MarketForecastPanel } from "./market-forecast";
 import "./market-briefing.css";
 
 export default function AgentAnswer({ result, disabled = false, proactive = false, onAsk, onSelect, onFollow, followedIds = [] }: {
@@ -17,13 +15,7 @@ export default function AgentAnswer({ result, disabled = false, proactive = fals
   onFollow?: (asset: LookupAsset) => void;
   followedIds?: string[];
 }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!result.forecasts) return;
-    const clock = window.setInterval(() => setNow(Date.now()), 15_000);
-    return () => window.clearInterval(clock);
-  }, [result.forecasts]);
-  const highlights = result.evidence.filter(item => item.freshness === "fresh" && !item.id.startsWith("agent:forecast:") && !item.id.startsWith("agent:scorecard:"))
+  const highlights = result.evidence.filter(item => item.freshness === "fresh")
     .filter((item, index, items) => items.findIndex(other => other.url === item.url && other.text === item.text) === index).slice(0, proactive ? 3 : 2);
   const citations = [...new Map((result.answer?.reasoning.flatMap(reason => reason.evidence_ids) ?? [])
     .flatMap(id => { const item = result.evidence.find(item => item.id === id); return item ? [[item.url, item] as const] : []; })).values()].slice(0, 4);
@@ -41,9 +33,6 @@ export default function AgentAnswer({ result, disabled = false, proactive = fals
       <a href={item.url} target="_blank" rel="noreferrer">{item.source}<ArrowUpRight size={13} aria-hidden="true" /></a>
       <time dateTime={item.observed_at}>{new Date(item.observed_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>
     </article>)}</div>}
-    {!!result.forecasts?.assets.length && <div className="rb-agent-forecast rb-brief">
-      <MarketForecastPanel outlook={result.forecasts} now={now} unavailable={result.forecasts.status === "unavailable"} />
-    </div>}
     {!!result.assets.length && onFollow && <div className="rb-agent-follow" aria-label="Follow assets from this answer">{result.assets.map(asset => <button key={asset.beat_id} type="button"
       className="rb-feed-button" aria-pressed={followedIds.includes(asset.beat_id)} onClick={() => onFollow(asset)}>
       {followedIds.includes(asset.beat_id) ? "Following " : "Follow "}{asset.ticker}

@@ -109,4 +109,4 @@ CI runs the same build and standard suite, plus persistence checks in a disposab
 
 ## Stock screening and predictions
 
-For Alpaca credentials, the stock detector, signed delivery, the Python 3.12 Kumo worker and activation checks, follow [STOCK-OPERATIONS.md](STOCK-OPERATIONS.md). The shared [feed catalog](DATA-FEEDS.md) distinguishes source availability from model inputs.
+For Alpaca credentials, the stock detector, signed delivery and activation checks, follow [STOCK-OPERATIONS.md](STOCK-OPERATIONS.md).

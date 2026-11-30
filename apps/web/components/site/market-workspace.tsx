@@ -4,14 +4,13 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight } from "lucide-react";
 import { PRIORITY_BEAT_IDS, type CryptoMarketRow } from "@rarebird/contracts";
-import { forecastTickerFor, workspaceAssetHref, workspaceCoinHref, workspaceMarketHref, type WorkspaceMarket } from "@/lib/workspace-links";
+import { workspaceAssetHref, workspaceCoinHref, workspaceMarketHref, type WorkspaceMarket } from "@/lib/workspace-links";
 import AssetReporting from "./asset-reporting";
 import { API_BASE } from "./content";
 import CryptoMarketBoard, { CryptoCoinHeading, CryptoPricePanels, useCryptoMarkets } from "./crypto-market-board";
 import DeferredDetails from "./deferred-details";
 import TickerBrief from "./investment-lookup";
 import { findAssets, matchesCatalogCoin, type LookupAsset } from "./landing-lookup-data";
-import { ForecastWorkspace } from "./market-briefing";
 import MarketDiscovery from "./market-discovery";
 import OpportunityBrief from "./opportunity-brief";
 import SignalInspector from "./signal-inspector";
@@ -45,7 +44,6 @@ export function AssetWorkspace({ asset, coin, crypto, identityNotice }: {
   const market = asset?.asset === "equity" ? "equity" : "crypto";
   const beatId = asset?.beat_id;
   const isPilot = PRIORITY_BEAT_IDS.some(id => id === beatId);
-  const forecast = beatId ? forecastTickerFor(beatId) : undefined;
   return <article className="rb-workspace-flow rb-asset-workspace">
     <header>
       <Link className="rb-workspace-back" href={workspaceMarketHref(market)}>
@@ -75,9 +73,6 @@ export function AssetWorkspace({ asset, coin, crypto, identityNotice }: {
         </DeferredDetails>}
         {isPilot && <DeferredDetails id="evidence" title="Market evidence">
           <SignalInspector beatId={asset.beat_id} />
-        </DeferredDetails>}
-        {forecast && <DeferredDetails id="forecasts" title={forecast + " hourly forecast"}>
-          <ForecastWorkspace ticker={forecast} />
         </DeferredDetails>}
         <DeferredDetails id="brief" title="Ticker research">
           <TickerBrief asset={asset} />

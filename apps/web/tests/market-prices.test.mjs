@@ -32,6 +32,7 @@ test("stock price detail retains last trade and its date after hours and during 
   const html = renderToStaticMarkup(createElement(prices.SignalPrice, { asset, prices: { stocks: { data, failed: true }, now: Date.parse("2026-11-29T12:00:00Z") } }));
   for (const text of ["$110", "+10%", "vs prior close", "Last trade", observed, "Refresh unavailable", "IEX"]) assert.ok(html.includes(text), text);
   assert.ok(!html.includes("Market closed"));
+  assert.ok(!/Kumo|forecast record|Forecast coverage|Kumo prediction/.test(html));
   assert.equal(prices.stockPriceFor({ ...data, prices: undefined, quotes: { id: { symbol: "AAPL", midpoint: 200, observed_at: observed } } }, "id").kind, "midpoint");
 });
 
@@ -45,7 +46,7 @@ function renderDesk(market = "equity", failed = false) {
     "next/link": { default: ({ href, scroll, children, ...rest }) => createElement("a", { href, ...rest }, children) },
     "./catalog-search": { default: empty }, "./market-workspace": { AssetWorkspace: empty, CoinWorkspace: empty },
     "./crypto-market-board": { useCryptoMarkets: () => crypto }, "./market-discovery": { default: empty },
-    "./market-briefing": { ForecastWorkspace: empty }, "./stock-screener": { default: empty },
+    "./stock-screener": { default: empty },
     "./stock-setup-record": { default: empty }, "./use-stock-screen": { useStockScreen: () => screen },
     "./connection-details": { RAREBIRD_MCP_URL: "https://www.rarebird.network/mcp" },
     "./signal-prices": { ...prices, useSignalPrices: () => ({ stocks: { data, failed }, refresh() {} }) },
@@ -57,6 +58,7 @@ test("stock desk shows real prices with an inactive detector and removes the mar
   const html = renderDesk();
   for (const text of ["Featured stock prices", "$110", "+10.00%", "Price / change", "Latest available prices", observed, "No active setups to review"]) assert.ok(html.includes(text), text);
   assert.ok(!html.includes("Market closed"));
+  assert.ok(!/Kumo|forecast record|Forecast coverage|Kumo prediction/.test(html));
   assert.match(html, /data-direction="up"/);
   assert.ok(renderDesk("equity", true).includes("Refresh unavailable"));
 });
@@ -65,4 +67,5 @@ test("crypto desk retains coin prices, daily changes and crypto links", () => {
   const html = renderDesk("crypto");
   for (const text of ["Featured crypto prices", "$95,000", "-2.00%", "/app/crypto?coin=bitcoin"]) assert.ok(html.includes(text), text);
   assert.match(html, /data-direction="down"/);
+  assert.ok(!/Hourly forecast|Forecast coverage|Kumo/.test(html));
 });
