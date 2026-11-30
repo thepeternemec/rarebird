@@ -42,7 +42,7 @@ const links = [
   },
 ] as const;
 
-export default function SiteFooter({ landing = false, compact = false, workspace = false }: { landing?: boolean; compact?: boolean; workspace?: boolean }) {
+export default function SiteFooter({ landing = false, compact = false, workspace = false, description }: { landing?: boolean; compact?: boolean; workspace?: boolean; description?: string }) {
   return <footer className={`site rb-site-footer${landing ? " rb-site-footer-landing" : ""}${workspace ? " rb-site-footer-workspace" : ""}`}>
     <div className="wrap">
       {landing && (
@@ -70,7 +70,7 @@ export default function SiteFooter({ landing = false, compact = false, workspace
             <BrandMark className="rb-footer-emblem" size={compact && !workspace ? 38 : 44} />
             {compact && !workspace ? <span>Rarebird</span> : <BrandWordmark width={116} />}
           </a>
-          <p>{compact && !workspace ? "Stock setups. Agent alerts." : "Your agent’s eyes on the stock market."}</p>
+          <p>{description ?? (compact && !workspace ? "Stock setups. Agent alerts." : "Your agent’s eyes on the stock market.")}</p>
         </div>
         <div className="rb-footer-links">
           {links.map(group => <nav key={group.title} aria-label={"Footer " + group.title}>

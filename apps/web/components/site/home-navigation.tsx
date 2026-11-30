@@ -1,21 +1,37 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowUpRight, ChevronDown, GitFork } from "lucide-react";
-import BrandMark from "./brand-mark";
+import { ArrowRight, ArrowUpRight, BookOpen, Braces, ChartNoAxesCombined, ChevronDown, CircleHelp, Code2, GitFork, Layers3, Radio, Sparkles } from "lucide-react";
+import { BrandWordmark } from "./brand-mark";
 import MobileNavigation from "./mobile-navigation";
 import "./mobile-navigation.css";
 
-const MARKETS = [
-  { href: "/app/stocks", label: "Stocks", description: "Prices, reporting and developing setups" },
-  { href: "/app/crypto", label: "Crypto", description: "Coins, market context and original sources" },
+const REPO = "https://github.com/thepeternemec/rarebird";
+const GROUPS = [
+  { label: "Product", eyebrow: "A clearer view of what comes next", description: "Explore the engine. Stay close to the evidence.", links: [
+    { href: "/#prediction-engine", label: "Prediction engine", description: "Questions, evidence and Jev estimates", icon: Sparkles },
+    { href: "/app/stocks", label: "Stocks", description: "Prices, reporting and stock setups", icon: ChartNoAxesCombined },
+    { href: "/app/crypto", label: "Crypto", description: "Coins, market context and original sources", icon: Layers3 },
+    { href: "/#how-it-works", label: "How it works", description: "Follow a question through the engine", icon: Radio },
+  ] },
+  { label: "Developers", eyebrow: "Build on the same evidence", description: "Open source. Typed answers. Your workflow.", links: [
+    { href: "/docs/connect#jev-predictions", label: "Jev API", description: "Set up TypeSafe and send a question", icon: Braces },
+    { href: "/docs/quickstart", label: "Connect your agent", description: "Read news and market evidence over MCP", icon: Code2 },
+    { href: "/docs", label: "Documentation", description: "Guides, coverage and API examples", icon: BookOpen },
+    { href: REPO, label: "Source code", description: "Inspect the engine. Make it better.", icon: GitFork },
+  ] },
+  { label: "Resources", eyebrow: "Look under the hood", description: "Know what is available, and what is still being built.", links: [
+    { href: "/status", label: "Service status", description: "Coverage, freshness and recent checks", icon: Radio },
+    { href: "/faq", label: "Help & FAQ", description: "Answers to a few good questions", icon: CircleHelp },
+    { href: REPO + "/commits/main/", label: "Build history", description: "Follow the latest changes", icon: GitFork },
+    { href: "/docs/data", label: "Data coverage", description: "Providers, assets and evidence boundaries", icon: Layers3 },
+  ] },
 ];
-const DEVELOPERS = [
-  { href: "/docs/quickstart", label: "Connect your agent", description: "Start with the remote MCP server" },
-  { href: "/docs", label: "Documentation", description: "Explore tools, data and REST endpoints" },
-  { href: "https://github.com/thepeternemec/rarebird", label: "Source code", description: "Read the code. Help build what comes next." },
+const MOBILE_LINKS = [
+  ...GROUPS[0]!.links, ...GROUPS[1]!.links,
+  { href: "/pricing", label: "Pricing", description: "Early access and planned membership" },
+  { href: "/status", label: "Service status", description: "Coverage, freshness and recent checks" },
 ];
-const LINKS = [...MARKETS, ...DEVELOPERS, { href: "/pricing", label: "Pricing", description: "Access and usage details" }];
 
 export default function HomeNavigation() {
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -45,19 +61,19 @@ export default function HomeNavigation() {
     <nav ref={nav} className="rb-home-nav" aria-label="Main navigation" onBlur={event => {
       if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setExpanded(null);
     }}>
-      <a className="rb-home-logo" href="/" aria-label="Rarebird home"><BrandMark size={28} /><span>rarebird</span></a>
+      <a className="rb-home-logo" href="/" aria-label="Rarebird home"><BrandWordmark width={151} /></a>
       <div className="rb-home-nav-links">
-        {[{ label: "Markets", links: MARKETS }, { label: "Developers", links: DEVELOPERS }].map(group => <div className="rb-home-nav-group" key={group.label}>
-          <button type="button" aria-expanded={expanded === group.label} aria-controls={`${id}-${group.label}`} onClick={() => setExpanded(expanded === group.label ? null : group.label)}>{group.label}<ChevronDown size={13} /></button>
+        {GROUPS.map(group => <div className="rb-home-nav-group" key={group.label}>
+          <button type="button" aria-expanded={expanded === group.label} aria-controls={`${id}-${group.label}`} onClick={() => setExpanded(expanded === group.label ? null : group.label)}>{group.label}<ChevronDown size={12} aria-hidden="true" /></button>
           <div className="rb-home-nav-popover" id={`${id}-${group.label}`} hidden={expanded !== group.label}>
-            {group.links.map(link => <a key={link.href} href={link.href}><span><strong>{link.label}</strong><small>{link.description}</small></span><ArrowUpRight size={16} /></a>)}
+            <div className="rb-home-nav-intro"><span className="rb-home-nav-kicker">{group.label}</span><strong>{group.eyebrow}</strong><p>{group.description}</p><a href="/#prediction-engine" onClick={() => setExpanded(null)}>Meet Rarebird <ArrowRight size={15} /></a></div>
+            <div className="rb-home-nav-options">{group.links.map(link => <a key={link.href} href={link.href} onClick={() => setExpanded(null)}><span className="rb-home-nav-link-icon"><link.icon size={20} strokeWidth={1.5} aria-hidden="true" /></span><span><strong>{link.label}</strong><small>{link.description}</small></span><ArrowUpRight size={14} aria-hidden="true" /></a>)}</div>
           </div>
         </div>)}
-        <a href="#how-it-works">How it works</a>
         <a href="/pricing">Pricing</a>
       </div>
-      <div className="rb-home-nav-actions"><a className="rb-home-github" href="https://github.com/thepeternemec/rarebird" aria-label="Rarebird on GitHub"><GitFork size={20} /></a><a className="rb-home-nav-open" href="/app/stocks">Open app <ArrowUpRight size={14} /></a></div>
-      <MobileNavigation links={LINKS} variant="landing" />
+      <div className="rb-home-nav-actions"><a className="rb-home-github" href={REPO} aria-label="Rarebird on GitHub"><GitFork size={19} aria-hidden="true" /></a><a className="rb-home-nav-docs" href="/docs">Docs</a><a className="rb-home-nav-open" href="/app/stocks">Open app <ArrowUpRight size={14} aria-hidden="true" /></a></div>
+      <MobileNavigation links={MOBILE_LINKS} variant="landing" />
     </nav>
   </header>;
 }
