@@ -15,6 +15,8 @@ Call `rarebird_discovery` or `GET /api/v2/discovery` to read developments record
 
 ## Question-driven research
 
+The optional Jev engine is REST-only: `GET /api/v2/predictions` returns configuration status and unevaluated example requests; `POST /api/v2/predictions` evaluates a binary future-event question against fresh collected headlines. Include `question`, `horizon_hours` (1–720), and observable `resolution.yes`/`resolution.no` criteria; optional `beat_ids` select up to three catalog assets. The operator must configure `TYPESAFE_API_KEY`. Explicit POSTs send headline metadata to TypeSafe and consume provider credits. Read `status` before `estimate`; missing evidence, clarification and configuration states contain no estimate. These are unvalidated model judgments, separate from screening. See [setup and limits](https://github.com/thepeternemec/rarebird/blob/main/docs/PREDICTIONS.md).
+
 For an investment brief by ticker, call `rarebird_investment` with `ticker`. A shared symbol returns candidates for selection by `beat_id`. Preserve the stance, cited evidence, expiry and coverage gaps when sharing the brief.
 
 Start with `rarebird_research` or `POST /api/v2/research` and pass the user's actual `question`. Optionally supply one to three resolved `beat_ids` and `context` (`fundamentals`, `liquidity` or `risk`). The flow resolves the asset, retrieves relevant reporting, checks available market measurements, and returns a direct answer, cited reasoning, unknowns and observable next checks. It is available across the 2,030-asset news catalog; measured quantitative coverage remains the six-asset pilot. Comparisons are bounded to three assets.

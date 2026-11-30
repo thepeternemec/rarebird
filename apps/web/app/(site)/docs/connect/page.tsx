@@ -135,6 +135,14 @@ export default function DocsConnect() {
     <section className="docs-section" aria-labelledby="advanced-guides">
       <h2 id="advanced-guides">Advanced guides</h2>
       <p>Open only the details your integration needs. Model experiments and data exports are separate from connecting an agent.</p>
+      <details className="docs-disclosure docs-advanced-guide"><summary>Experimental Jev predictions (REST)</summary><div>
+        <p><code>GET /v2/predictions</code> returns engine configuration status and three example requests without running a model.
+          Send a binary future-event <code>question</code>, <code>horizon_hours</code> (1–720), and observable <code>resolution.yes</code> and <code>resolution.no</code> criteria to <code>POST /v2/predictions</code>.
+          Optional <code>beat_ids</code> select up to three catalog assets.</p>
+        <p>The operator must configure TypeSafe first. Explicit requests send fresh headline metadata to Jev and consume provider credits.
+          Read the returned status, source timestamps and evidence limits. An estimate is an experimental model judgment; future-event accuracy has not been validated for this feed.
+          The engine is separate from stock screening and does not automatically resolve outcomes. <a href="https://github.com/thepeternemec/rarebird/blob/main/docs/PREDICTIONS.md">Setup and examples</a>.</p>
+      </div></details>
       <details className="docs-disclosure docs-advanced-guide"><summary>News history and follow-up checks</summary><div>
 <h3 id="grouped-feed">Grouped feed</h3>
       <p>Use <code>rarebird_research</code> with the actual question and optionally up to three resolved <code>beat_ids</code>.
@@ -213,7 +221,7 @@ export default function DocsConnect() {
     </section>
     <section className="docs-section" aria-labelledby="removed-predictions">
       <h2 id="removed-predictions">Removed prediction APIs</h2>
-      <p>Prediction and forecasting features have been removed. Legacy reads at <code>GET /v2/forecasts</code>, <code>GET /v2/btc-pilot</code>, <code>GET /v2/kumo-feeds</code> and <code>GET /v2/stock-model</code> return HTTP 410 with <code>feature_removed</code>. Stock screening, prices, reporting and observed outcomes remain available.</p>
+      <p>Legacy reads at <code>GET /v2/forecasts</code>, <code>GET /v2/btc-pilot</code>, <code>GET /v2/kumo-feeds</code> and <code>GET /v2/stock-model</code> remain removed and return HTTP 410 with <code>feature_removed</code>. The optional Jev experiment uses the separate <code>/v2/predictions</code> endpoint described above.</p>
     </section>
     <section className="docs-section" aria-labelledby="stock-quotes">
       <h2 id="stock-quotes">Alpaca stock quotes</h2>
