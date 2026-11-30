@@ -135,7 +135,7 @@ export default function DocsConnect() {
     <section className="docs-section" aria-labelledby="advanced-guides">
       <h2 id="advanced-guides">Advanced guides</h2>
       <p>Open only the details your integration needs. Model experiments and data exports are separate from connecting an agent.</p>
-      <details className="docs-disclosure docs-advanced-guide"><summary>Experimental Jev predictions (REST)</summary><div>
+      <details id="jev-predictions" className="docs-disclosure docs-advanced-guide" open style={{ scrollMarginTop: 110 }}><summary>Experimental Jev predictions (REST)</summary><div>
         <p><code>GET /v2/predictions</code> returns engine configuration status and three example requests without running a model.
           Send a binary future-event <code>question</code>, <code>horizon_hours</code> (1–720), and observable <code>resolution.yes</code> and <code>resolution.no</code> criteria to <code>POST /v2/predictions</code>.
           Optional <code>beat_ids</code> select up to three catalog assets.</p>
