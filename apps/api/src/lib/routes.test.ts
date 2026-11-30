@@ -192,6 +192,7 @@ test("stored reads stay GET; research, conversation generation and collection co
   for (const route of served()) {
     if (!route.path.startsWith("/v2/")) continue;
     if (route.path === "/v2/research") { assert.ok(["GET", "POST"].includes(route.method)); continue; }
+    if (route.path === "/v2/predictions") { assert.ok(["GET", "POST"].includes(route.method)); continue; }
     if (route.path === "/v2/agent") { assert.ok(["GET", "POST"].includes(route.method)); continue; }
     if (route.path === "/v2/collection") { assert.ok(["GET", "POST"].includes(route.method)); continue; }
     if (POST_READS.has(route.path)) {

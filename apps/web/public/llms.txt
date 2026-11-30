@@ -1,5 +1,7 @@
 # Rarebird
 
+Optional REST-only Jev experiment: GET /api/v2/predictions returns configuration status and unevaluated example requests. Explicit POST /api/v2/predictions accepts a binary future-event question, horizon_hours, resolution.yes/no criteria and optional beat_ids. Requires operator TypeSafe configuration. Estimates are unvalidated model judgments, with source evidence and uncertainty; see https://github.com/thepeternemec/rarebird/blob/main/docs/PREDICTIONS.md.
+
 > Source-linked stock and crypto feeds for AI agents. Resolve an asset, read its feed,
 > check freshness and retrieve later arrivals with a saved cursor. No credential required.
 

@@ -23,3 +23,4 @@ export * from "./agent.js";
 
 
 export * from "./stock-screener.js";
+export * from "./prediction.js";

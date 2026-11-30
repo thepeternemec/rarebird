@@ -62,7 +62,7 @@ The [build roadmap](https://github.com/thepeternemec/rarebird/issues/189) focuse
 - Consistent freshness, explicit missing data and stable incremental reads for agents.
 - Measured collection delay, source failures and operational readiness.
 
-These are development priorities, not promises that every source is continuously streamed or every catalog asset has complete market coverage. Prediction models and price forecasts are outside the project direction.
+These are development priorities, not promises that every source is continuously streamed or every catalog asset has complete market coverage. An optional [TypeSafe Jev backend](docs/PREDICTIONS.md) evaluates explicit future-event questions against collected headlines. Its estimates are experimental and have not been validated as market forecasts; it is separate from the stock screener.
 
 ## Supporting research and stock screening
 
