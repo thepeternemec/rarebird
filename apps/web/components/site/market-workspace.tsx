@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { PRIORITY_BEAT_IDS, type CryptoMarketRow } from "@rarebird/contracts";
-import { workspaceAssetHref, workspaceCoinHref, workspaceMarketHref, type WorkspaceMarket } from "@/lib/workspace-links";
+import { workspaceAssetHref, workspaceMarketHref } from "@/lib/workspace-links";
 import AssetReporting from "./asset-reporting";
 import { API_BASE } from "./content";
-import CryptoMarketBoard, { CryptoCoinHeading, CryptoPricePanels, useCryptoMarkets } from "./crypto-market-board";
+import { CryptoCoinHeading, CryptoPricePanels, useCryptoMarkets } from "./crypto-market-board";
 import DeferredDetails from "./deferred-details";
 import TickerBrief from "./investment-lookup";
 import { findAssets, matchesCatalogCoin, type LookupAsset } from "./landing-lookup-data";
@@ -50,7 +50,7 @@ export function AssetWorkspace({ asset, coin, crypto, identityNotice }: {
         <ArrowLeft size={16} aria-hidden="true" /> {market === "equity" ? "All stocks" : "All crypto"}
       </Link>
       {coin ? <CryptoCoinHeading coin={coin} /> : asset && <div className="rb-workspace-heading rb-asset-heading">
-        <h1>{asset.label}</h1><span>{asset.ticker}</span>
+        <h2 className="rb-asset-name">{asset.label}</h2><span>{asset.ticker}</span>
       </div>}
     </header>
 

@@ -1,176 +1,66 @@
-/* Shared presentation: native typography, quiet surfaces and room to read.
-   Product-specific charts and the Intelligence workspace retain their layouts. */
-body {
-  font-family: var(--font-sans);
-  font-size: 17px;
-  line-height: 1.6;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+/* Shared enterprise-style navigation. No page-specific palette or overrides. */
+.brand-wordmark { display: block; max-width: 100%; height: auto; }
+.brand-wordmark-light { display: block; font: 400 23px/1 var(--font-sans); letter-spacing: -.065em; white-space: nowrap; }
+.rb-home-header { position: fixed; z-index: 70; inset: calc(12px + env(safe-area-inset-top)) 0 auto; padding-inline: clamp(16px, 3.34vw, 48px); pointer-events: none; }
+.rb-home-nav { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; max-width: 1440px; min-height: 50px; margin-inline: auto; padding: 3px 4px 3px 28px; border: 0; border-radius: 9999px; background: var(--rb-wash); color: var(--rb-ink); pointer-events: auto; }
+.rb-home-logo { display: inline-flex; align-items: center; flex: none; min-height: 44px; margin-right: auto; color: var(--rb-ink); }
+.rb-home-nav-links { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.rb-home-nav-links > a, .rb-home-nav-group > button, .rb-home-nav-docs {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 10px 14px;
+  border: 0; border-radius: 9999px; background: transparent; color: var(--rb-ink);
+  font: 400 13px/1.3 var(--font-mono); letter-spacing: .02em; text-transform: uppercase; white-space: nowrap;
+  transition: background .18s, color .18s;
 }
+.rb-home-nav-links > a:hover, .rb-home-nav-group > button:hover, .rb-home-nav-group > button[aria-expanded="true"], .rb-home-nav-docs:hover { background: var(--rb-hover); }
+.rb-home-nav-links > a[aria-current="page"], .rb-home-nav-docs[aria-current="page"] { color: var(--rb-brand); }
+.rb-home-nav-group > button > svg { transition: transform .2s var(--rb-ease); }
+.rb-home-nav-group > button[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.rb-home-nav-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.rb-home-github { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; color: var(--rb-ink); }
+.rb-home-github:hover { background: var(--rb-hover); }
+.rb-home-nav-actions > .theme-toggle { width: 40px; height: 40px; }
+.rb-home-nav-open { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 42px; padding: 12px 16px; margin-left: 4px; border-radius: 9999px; background: var(--rb-action); color: var(--rb-action-ink); font: 400 14px/1.25 var(--font-mono); letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; transition: background .18s; }
+.rb-home-nav-open:hover { background: var(--rb-action-hover); color: var(--rb-action-ink); }
+.rb-home-nav-open svg { transition: transform .2s var(--rb-ease); }
+.rb-home-nav-open:hover svg { transform: translate(2px, -2px); }
+.rb-home-skip { position: absolute; z-index: 3; inset: 0 auto auto 24px; padding: 12px 18px; border-radius: 9999px; background: var(--rb-action); color: var(--rb-action-ink); pointer-events: auto; transform: translateY(-180%); }
+.rb-home-skip:focus { transform: none; }
 
-/* A single unobtrusive navigation bar, with the same actions on every page. */
-html .nav.nav-site {
-  top: 0;
-  min-height: 64px;
-  padding: 0;
-  background: color-mix(in srgb, var(--bg-base) 90%, transparent);
-  border-bottom: 1px solid var(--border-subtle);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-}
-html .nav.nav-site .nav-pill {
-  width: 100%;
-  max-width: 1240px;
-  min-height: 64px;
-  gap: 10px;
-  padding: 8px 32px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-html .nav.nav-site .nav-logo {
-  margin-right: auto;
-  padding: 0;
-  gap: 10px;
-  font-family: var(--font-sans);
-  font-size: 13px;
-  letter-spacing: .09em;
-}
-.brand-wordmark { display: block; max-width: 100%; min-width: 0; height: auto; }
-html .nav.nav-site .nav-link {
-  min-height: 44px;
-  padding: 10px 11px;
-  font-size: 13px;
-  font-weight: 400;
-  letter-spacing: 0;
-  color: var(--text-secondary);
-  background: transparent;
-}
-html .nav.nav-site .nav-link:hover,
-html .nav.nav-site .nav-link[aria-current="page"] { color: var(--text-primary); }
-html .nav.nav-site .nav-link[aria-current="page"] { font-weight: 600; }
-html .nav.nav-site .nav-cta {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 36px;
-  margin-left: 0;
-  padding: 8px 18px;
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-html .nav.nav-site .nav-desktop-theme .theme-toggle { width: 36px; height: 36px; margin: 0; }
-html :is(.bs-home, .nb-product-page, .interior-page) .btn-primary {
-  min-height: 48px;
-  border-radius: 999px;
-  font-size: 16px;
-  font-weight: 500;
-  box-shadow: none;
-}
-html .bs-home .bs-kicker,
-html .nb-product-page .nb-product-eyebrow {
-  font-family: var(--font-sans);
-  font-size: 12px;
-  line-height: 1.6;
-  font-weight: 500;
-  letter-spacing: .05em;
-}
-
-/* White remains white. Grey belongs to quiet sections and secondary surfaces. */
-html[data-theme="light"] .noise-overlay { opacity: .004; }
-html[data-theme="light"] .grid-field { opacity: .2; }
-html[data-theme="light"] body:has(.nb-home.ni-home) .aurora-layer { opacity: .38; }
-html[data-theme="light"] .interior-page {
-  --interior-panel: color-mix(in srgb, #ffffff 94%, transparent);
-  --interior-shadow: 0 20px 60px -40px rgba(29, 29, 31, .12);
-}
-
-/* Feature pages use larger reading type without enlarging data or code. */
-html .nb-product-page { padding-top: 180px; padding-bottom: 128px; }
-html .nb-product-page .nb-product-hero { gap: 80px; padding-bottom: 128px; }
-html .nb-product-page h1 {
-  font-size: clamp(48px, 5vw, 72px);
-  font-weight: 600;
-  line-height: 1.08;
-  letter-spacing: -.04em;
-  margin-block: 28px;
-}
-html .nb-product-page h2 {
-  font-size: clamp(34px, 3.5vw, 48px);
-  line-height: 1.15;
-  font-weight: 600;
-  letter-spacing: -.035em;
-  margin-bottom: 36px;
-}
-html .nb-product-page p { font-size: 18px; line-height: 1.75; }
-html .nb-product-page .nb-product-small { font-size: 13px; }
-html .nb-product-page .nb-product-cards { gap: 24px; }
-html .nb-product-page .nb-product-cards article { padding: 36px 30px; border-radius: 24px; }
-html .nb-product-page .nb-product-cards p,
-html .nb-product-page .nb-product-details p { font-size: 16px; line-height: 1.75; }
-html .nb-product-page .nb-product-cards h3 { font-size: 24px; }
-html .nb-product-page .nb-checks-section { padding-top: 64px; padding-bottom: 104px; }
-html .nb-product-page .nb-product-details { padding-top: 80px; gap: 80px; }
-html .nb-product-page :is(.nb-agent-connection, .nb-market-illustration, .nb-check-record) { padding: 36px; }
-html .nb-product-page .nb-agent-connection h2 { font-size: 30px; }
-html .nb-product-page .nb-market-illustration > p { font-size: 14px; }
-
-/* Documentation keeps its bounded reading column and scrollable code. */
-html .documentation-page .docs-head h1 { letter-spacing: -.035em; line-height: 1.12; }
-html .documentation-page .docs-body :is(p, li) { font-size: 16px; line-height: 1.8; }
-html .documentation-page .docs-body .docs-lead { font-size: 19px; line-height: 1.65; }
-html .documentation-page .docs-body h2 { margin-bottom: 22px; }
-html .documentation-page .docs-body h3 { line-height: 1.4; }
-html .documentation-page .docs-link { font-size: 14px; line-height: 1.5; padding-block: 10px; }
-html .documentation-page .docs-head { padding-bottom: 40px; margin-bottom: 40px; }
-html .documentation-page .docs-section + .docs-section { margin-top: 56px; padding-top: 40px; }
-html .documentation-page .docs-start-grid { gap: 20px; }
-html .documentation-page .docs-path-card { padding: 28px; border-radius: 20px; }
-html .documentation-page .docs-body .docs-caption { font-size: 13px; }
-
-/* More breathing room around status, with its availability chart unchanged. */
-html .status-page { padding-top: 150px; padding-bottom: 88px; }
-html .status-page .status-heading { margin-bottom: 40px; }
-html .status-page .status-heading h1 { font-size: clamp(36px, 4.3vw, 52px); letter-spacing: -.035em; }
-html .status-page .status-heading p { font-size: 16px; }
-html .status-page .status-components { gap: 18px; }
-html .status-page .status-component { padding: 24px; border-radius: 16px; }
-html .status-page .status-service-identity h3 { font-size: 17px; }
-
-@media (max-width: 1000px) {
-  html .nb-product-page .nb-product-hero,
-  html .nb-product-page .nb-product-details { gap: 40px; }
-  html .nb-product-page .nb-product-cards article { padding: 28px 24px; }
+/* The popup belongs to the whole header, not a small link-sized hover target. */
+.rb-home-nav-popover { position: absolute; inset: calc(100% + 10px) 0 auto; display: grid; grid-template-columns: minmax(220px, .7fr) minmax(0, 1.8fr); gap: 12px; padding: 12px; border: 1px solid var(--rb-line); border-radius: 24px; background: var(--rb-surface); box-shadow: var(--rb-shadow-overlay); animation: rb-nav-enter .18s var(--rb-ease); }
+.rb-home-nav-intro { display: flex; flex-direction: column; align-items: flex-start; padding: 28px; border-radius: 16px; background: var(--rb-wash); }
+.rb-home-nav-kicker { margin-bottom: 24px; color: var(--rb-muted); font: 400 12px/1.5 var(--font-mono); text-transform: uppercase; letter-spacing: .05em; }
+.rb-home-nav-intro strong { max-width: 18ch; color: var(--rb-ink); font-size: 27px; line-height: 1.15; font-weight: 500; letter-spacing: -.035em; }
+.rb-home-nav-intro p { margin: 16px 0 24px; color: var(--rb-muted); font-size: 14px; }
+.rb-home-nav-intro > a { display: inline-flex; align-items: center; gap: 12px; margin-top: auto; min-height: 44px; color: var(--rb-ink); font-size: 14px; }
+.rb-home-nav-intro > a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.rb-home-nav-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 8px; }
+.rb-home-nav-options > a { display: grid; grid-template-columns: 42px minmax(0, 1fr) 16px; gap: 14px; align-items: start; padding: 20px 14px; border-radius: 16px; }
+.rb-home-nav-options > a:hover { background: var(--rb-wash); }
+.rb-home-nav-link-icon { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--rb-line); border-radius: 12px; background: var(--rb-surface); color: var(--rb-brand); }
+.rb-home-nav-options strong { display: block; margin: 0 0 6px; color: var(--rb-ink); font-size: 16px; line-height: 1.3; font-weight: 500; }
+.rb-home-nav-options small { display: block; color: var(--rb-muted); font-size: 13px; line-height: 1.6; }
+.rb-home-nav-options > a > svg { margin-top: 4px; color: var(--rb-muted); }
+@keyframes rb-nav-enter { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (min-width: 1600px) { .rb-home-nav { max-width: 1536px; } }
+@media (max-width: 1120px) {
+  .rb-home-nav { padding-left: 22px; gap: 8px; }
+  .rb-home-nav-links > a, .rb-home-nav-group > button { padding-inline: 10px; font-size: 12px; }
+  .rb-home-nav-docs { display: none; }
 }
 @media (max-width: 900px) {
-  html .nav.nav-site { padding-top: env(safe-area-inset-top); }
-  html .nav.nav-site .nav-pill { gap: 8px; padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
-  html .nav.nav-site .nav-logo { flex: 1; min-width: 0; min-height: 44px; }
-  html .nav.nav-site .nav-logo .brand-wordmark { width: 120px; }
-  html .nav.nav-site :is(.nav-links, .nav-desktop-theme, .nav-cta-wide) { display: none; }
-  html .nav.nav-site .nav-cta-compact { display: inline; }
-  html .nav.nav-site .nav-menu-toggle { display: inline-flex; border: 0; border-radius: 50%; }
-  html .nav.nav-site .nav-cta { min-height: 44px; padding: 10px 16px; }
+  .rb-home-header { padding-inline: 12px; }
+  .rb-home-nav { min-height: 56px; padding: 4px 6px 4px 20px; gap: 6px; }
+  .rb-home-nav-links, .rb-home-github, .rb-home-nav-docs { display: none; }
+  .rb-home-nav-actions { margin-left: auto; gap: 4px; }
+  .rb-home-nav-open { min-height: 44px; font-size: 12px; padding-inline: 14px; }
+  .rb-home-nav .nav-menu-toggle { display: inline-flex; }
+  .brand-wordmark-light { font-size: 22px; }
 }
-@media (max-width: 700px) {
-  html .nb-product-page { padding-top: 128px; padding-bottom: 80px; }
-  html .nb-product-page h1 { font-size: clamp(42px, 10vw, 60px); }
-  html .nb-product-page h2 { font-size: 34px; }
-  html .nb-product-page .nb-product-hero { padding-bottom: 80px; }
-  html .nb-product-page .nb-checks-section { padding-top: 48px; padding-bottom: 64px; }
-  html .nb-product-page .nb-product-details { padding-top: 56px; }
-  html .nb-product-page :is(.nb-agent-connection, .nb-market-illustration, .nb-check-record) { padding: 28px; }
-  html .documentation-page .docs-body :is(p, li) { font-size: 16px; }
-  html .documentation-page .docs-body .docs-lead { font-size: 18px; }
-  html .documentation-page .docs-path-card { padding: 24px; }
-  html .documentation-page .docs-section + .docs-section { margin-top: 40px; padding-top: 32px; }
-  html .status-page { padding-top: 124px; padding-bottom: 64px; }
-  html .status-page .status-heading { margin-bottom: 28px; }
-  html .status-page .status-component { padding: 20px; }
+@media (max-width: 390px) {
+  .rb-home-nav { padding-left: 16px; gap: 0; }
+  .rb-home-nav-actions { gap: 0; }
+  .rb-home-nav-open { margin-left: 0; padding-inline: 12px; }
+  .rb-home-nav-open svg { display: none; }
+  .rb-home-nav-actions > .theme-toggle { width: 36px; }
 }
-

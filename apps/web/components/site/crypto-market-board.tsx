@@ -5,14 +5,14 @@ import Link from "next/link";
 import { ArrowDown, ArrowDownUp, ArrowRight, ArrowUp, ArrowUpRight, RefreshCw, Search, Star } from "lucide-react";
 import type { CryptoMarketRow, CryptoMarketsPayload, Sourced } from "@rarebird/contracts";
 import { API_BASE } from "./content";
-import { coinIdPattern, workspaceCoinHref } from "@/lib/workspace-links";
+import { workspaceCoinHref } from "@/lib/workspace-links";
+import { useWorkspaceWatchlist } from "@/lib/use-workspace-watchlist";
 import "./crypto-market-board.css";
 
 type Markets = Sourced<CryptoMarketsPayload>;
 type MarketState = { snapshot: Markets | null; loading: boolean; failed: boolean; now: number };
 const refreshMs = 120_000;
 const freshnessMs = 10 * 60_000;
-const watchlistKey = "rarebird:crypto-watchlist";
 
 export function useCryptoMarkets(enabled: boolean) {
   const [revision, setRevision] = useState(0);
@@ -53,35 +53,6 @@ export function useCryptoMarkets(enabled: boolean) {
   return { ...state, refresh: () => setRevision(previous => previous + 1) };
 }
 
-function readWatchlist(): string[] | null {
-  try {
-    const values: unknown = JSON.parse(window.localStorage.getItem(watchlistKey) ?? "[]");
-    return Array.isArray(values)
-      ? Array.from(new Set(values.filter((id): id is string => typeof id === "string" && coinIdPattern.test(id))))
-      : [];
-  } catch { return null; }
-}
-
-function useWatchlist() {
-  const [saved, setSaved] = useState<string[]>([]);
-  useEffect(() => {
-    const sync = () => setSaved(previous => readWatchlist() ?? previous);
-    sync();
-    function onStorage(event: StorageEvent) {
-      if (event.key === watchlistKey || event.key === null) sync();
-    }
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, []);
-  function toggle(id: string) {
-    const previous = readWatchlist() ?? saved;
-    const next = previous.includes(id) ? previous.filter(coin => coin !== id) : [...previous, id];
-    setSaved(next);
-    try { window.localStorage.setItem(watchlistKey, JSON.stringify(next)); } catch { /* Keep the current view usable. */ }
-  }
-  return { saved, toggle };
-}
-
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumSignificantDigits: 7 });
 const compact = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 2 });
 const percent = new Intl.NumberFormat("en-US", { style: "percent", signDisplay: "exceptZero", minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -110,15 +81,15 @@ function WatchButton({ coin, saved, toggle }: { coin: CryptoMarketRow; saved: bo
 }
 
 function Change({ change }: { change: number | null }) {
-  return <span className="rb-coin-change" data-sign={change !== null && change < 0 ? "down" : undefined}>
+  return <span className="rb-coin-change" data-sign={change === null || change === 0 ? "flat" : change < 0 ? "down" : "up"}>
     {change !== null && change > 0 && <ArrowUp size={12} aria-hidden="true" />}
     {change !== null && change < 0 && <ArrowDown size={12} aria-hidden="true" />}
     {value(change, percent)}
   </span>;
 }
 
-function Sparkline({ points, large = false }: { points: number[]; large?: boolean }) {
-  if (points.length < 2) return <span className="rb-coin-no-chart">{large ? "7-day price history unavailable" : "—"}</span>;
+function Sparkline({ points, large = false, label = "7-day price history" }: { points: number[]; large?: boolean; label?: string }) {
+  if (points.length < 2 || !points.every(Number.isFinite)) return <span className="rb-coin-no-chart">{large ? "7-day price history unavailable" : "—"}</span>;
   const width = large ? 560 : 104;
   const height = large ? 145 : 34;
   const low = Math.min(...points);
@@ -128,7 +99,7 @@ function Sparkline({ points, large = false }: { points: number[]; large?: boolea
     range ? height - 3 - (point - low) / range * (height - 6) : height / 2,
   ].map(value => value.toFixed(1)).join(",")).join(" ");
   return <svg className={large ? "rb-coin-chart-large" : "rb-coin-chart"} viewBox={"0 0 " + width + " " + height}
-    preserveAspectRatio="none" role="img" aria-label="7-day price history">
+    preserveAspectRatio="none" role="img" aria-label={label}>
     {large && <line x1="0" y1={height / 2} x2={width} y2={height / 2} stroke="currentColor" opacity=".15" />}
     <polyline fill="none" stroke="currentColor" strokeWidth={large ? 2 : 1.5} strokeLinecap="round" strokeLinejoin="round"
       vectorEffect="non-scaling-stroke" points={coordinates} />
@@ -171,7 +142,7 @@ function sortedCoins(assets: CryptoMarketRow[], sort: Sort) {
 }
 
 export default function CryptoMarketBoard({ market }: { market: ReturnType<typeof useCryptoMarkets> }) {
-  const { saved, toggle } = useWatchlist();
+  const { saved, toggle, notice } = useWorkspaceWatchlist("crypto");
   const [view, setView] = useState<View>("All coins");
   const [sort, setSort] = useState<Sort>(defaultSort);
   const [query, setQuery] = useState("");
@@ -259,6 +230,7 @@ export default function CryptoMarketBoard({ market }: { market: ReturnType<typeo
           : "Rankings unavailable · " + assets.length + " tracked coins"} · USD</p>}
         {market.snapshot && <MarketSource snapshot={market.snapshot} now={market.now} />}
       </div>
+      {notice && <p className="rb-coin-watch-note" role="status">{notice}</p>}
       {market.failed && <p className="rb-coin-empty" role="status">{market.snapshot
         ? "Refresh interrupted. Showing the last received snapshot." : "Market prices are temporarily unavailable."}</p>}
       {!market.snapshot && market.loading && <p className="rb-coin-empty" role="status">Loading market prices…</p>}
@@ -301,28 +273,32 @@ export default function CryptoMarketBoard({ market }: { market: ReturnType<typeo
 }
 
 export function CryptoCoinHeading({ coin }: { coin: CryptoMarketRow }) {
-  const { saved, toggle } = useWatchlist();
+  const { saved, toggle, notice } = useWorkspaceWatchlist("crypto");
   return <div className="rb-coin-page-heading">
     <CoinIcon coin={coin} />
-    <h1>{coin.name} <small>{coin.symbol}</small></h1>
+    <h2 className="rb-asset-name">{coin.name} <small>{coin.symbol}</small></h2>
     <WatchButton coin={coin} saved={saved.includes(coin.id)} toggle={() => toggle(coin.id)} />
+    {notice && <p className="rb-coin-watch-notice" role="status">{notice}</p>}
   </div>;
 }
 
 export function CryptoPricePanels({ coin, snapshot, now }: { coin: CryptoMarketRow; snapshot: Markets; now: number }) {
+  const hasHistory = coin.sparkline_7d.length > 1 && coin.sparkline_7d.every(Number.isFinite);
   return <div className="rb-coin-detail-grid">
     <section className="rb-coin-price">
       <h2>Price</h2>
-      <p className="rb-coin-large-price">{value(coin.price_usd, money)} <Change change={coin.change_24h} /></p>
+      <p className="rb-coin-large-price">{value(coin.price_usd, money)} <span className="rb-coin-daily-change"><Change change={coin.change_24h} /><small>24h</small></span></p>
       <p className="rb-coin-observed">{coin.observed_at
-        ? <>{recent(coin, now) ? "Observed" : "Stale observation"} · <time dateTime={coin.observed_at}>{stamp(coin.observed_at)}</time></>
+        ? <>{recent(coin, now) && snapshot.freshness.status === "fresh" ? "Observed" : "Last available observation"} · <time dateTime={coin.observed_at}>{stamp(coin.observed_at)}</time></>
         : "Observation time unavailable"}</p>
-      <h3>Last 7 days</h3>
-      <Sparkline points={coin.sparkline_7d} large />
+      <div className="rb-coin-chart-heading"><h3>Last 7 days</h3>{hasHistory && <span>USD · {money.format(Math.min(...coin.sparkline_7d))}–{money.format(Math.max(...coin.sparkline_7d))}</span>}</div>
+      <Sparkline points={coin.sparkline_7d} large label={`${coin.name} · 7-day price history in USD`} />
+      {hasHistory && <div className="rb-coin-chart-range"><span>7 days ago</span><span>Latest available</span></div>}
       <MarketSource snapshot={snapshot} now={now} />
     </section>
     <section className="rb-coin-stat">
       <h2>Market data</h2>
+      <p className="rb-coin-coverage">{snapshot.data.coverage === "tracked_basket" ? "Tracked basket · no global market-cap rank or 7-day series is supplied." : "Market-cap ranked coverage from the source snapshot."}</p>
       <dl>
         <div><dt>Market cap rank</dt><dd>{coin.rank ?? "—"}</dd></div>
         <div><dt>Market cap</dt><dd>{value(coin.market_cap_usd, compact)}</dd></div>

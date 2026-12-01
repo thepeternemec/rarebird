@@ -142,6 +142,8 @@ npm run dev
 
 Open <http://localhost:3000>. The interface and standard tests can run without provider credentials. Live Jev predictions require `TYPESAFE_API_KEY`; populated feeds and operational collectors require their own configuration. [Local setup](docs/DEVELOPMENT.md).
 
+The refreshed website and market app share accessible dark/light tokens, self-hosted Geist fonts and a compact evidence-first workspace. See the [interface system and migration notes](docs/UI-REFRESH.md) and [rendered browser regression suite](apps/web/e2e/README.md) for styling ownership, asset licenses and local UI checks.
+
 Contributions are welcome in prediction evaluation, question design, market-data integration, provider adapters, collection reliability and agent interoperability.
 
 [Contribution guide](CONTRIBUTING.md) · [Report an issue](https://github.com/thepeternemec/rarebird/issues) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [MIT license](LICENSE)

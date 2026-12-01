@@ -1,356 +1,365 @@
-/* This is a landing-only palette. The app and saved appearance preference stay unchanged. */
-:root body:has(> main.rb-home) {
-  --home-paper: #f8f9fb;
-  --home-ink: #191c22;
-  --home-muted: #616875;
-  --home-line: #dfe3e9;
-  --home-pink: #f4c6d4;
-  --bg-base: var(--home-paper);
-  --text-primary: var(--home-ink);
-  --text-secondary: var(--home-muted);
-  --border-default: var(--home-line);
-  --site-panel: #f0efeb;
-  --site-action: var(--home-pink);
-  --site-action-ink: var(--home-ink);
-  --site-green: var(--home-ink);
-  --site-line: var(--home-line);
-  background: var(--home-paper);
-  color: var(--home-ink);
-}
-body:has(> .rb-home) > :is(.grid-field, .aurora-layer, .noise-overlay) { display: none; }
-.rb-home { overflow: clip; background: var(--home-paper); color: var(--home-ink); }
-.rb-home, .rb-home-header { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
-.rb-home *, .rb-home-header * { box-sizing: border-box; }
-.rb-home :where(h1,h2,h3,p) { margin: 0; }
-.rb-home a, .rb-home-header a { color: inherit; text-decoration: none; }
-.rb-home :is(a,button,summary,input):focus-visible, .rb-home-header :is(a,button):focus-visible { outline: 2px solid #9b3555; outline-offset: 5px; }
-.rb-home button, .rb-home-header button { font-family: inherit; cursor: pointer; }
-.rb-home-width { width: min(100% - 96px, 1248px); margin-inline: auto; }
-.rb-home-section { padding-block: 90px; scroll-margin-top: 105px; }
-.rb-home-label { display: block; font: 11px/1.7 var(--font-mono); text-transform: uppercase; letter-spacing: .045em; }
-.rb-home h2 { font-size: clamp(35px, 4vw, 54px); line-height: 1.04; letter-spacing: -.035em; font-weight: 500; text-wrap: balance; }
-.rb-home h2 > span { color: var(--home-muted); }
-.rb-home h3 { font-weight: 550; }
-.rb-home-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.rb-home .rb-home-button, .rb-home-nav-open { display: inline-flex; justify-content: center; align-items: center; gap: 12px; min-height: 46px; padding: 13px 20px; border: 0; border-radius: 99px; background: var(--home-pink); color: var(--home-ink); font: 12px/1.6 var(--font-mono); letter-spacing: .015em; text-transform: uppercase; transition: background .18s, transform .18s; }
-.rb-home .rb-home-button:hover, .rb-home-nav-open:hover { background: #edafc3; transform: translateY(-2px); }
-.rb-home .rb-home-button-secondary { background: #e8ebf0; }
-.rb-home .rb-home-button-secondary:hover { background: #dce1e8; }
-.rb-home-text-link { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 13px; font-weight: 500; }
+/* Landing composition. Theme, typefaces and navigation live in the shared system.
+   The rb-home helpers below are also used by the pricing page. */
+.rb-home { overflow: clip; background: var(--rb-canvas); color: var(--rb-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+.rb-home *, .rb-home *::before, .rb-home *::after { box-sizing: border-box; }
+.rb-home :where(h1, h2, h3, p) { margin: 0; }
+.rb-home a { color: inherit; text-decoration: none; }
+.rb-home :is(a, button, summary, input):focus-visible { outline: 2px solid var(--rb-brand); outline-offset: 5px; }
+.rb-home button { font-family: inherit; cursor: pointer; }
+.rb-home [id] { scroll-margin-top: 106px; }
+.rb-home-width { width: min(calc(100% - 96px), 1190px); margin-inline: auto; }
+.rb-home-section { padding-block: 112px; }
+.rb-home h1, .rb-home h2 { font-weight: 500; line-height: 1; letter-spacing: -.01em; text-wrap: balance; }
+.rb-home h1 { font-size: 56px; }
+.rb-home h2 { font-size: 48px; }
+.rb-home h2 > span { color: var(--rb-muted); }
+.rb-home h3 { font-weight: 500; letter-spacing: -.015em; }
+.rb-home-label { display: block; font: 400 12px/18px var(--font-mono); letter-spacing: .02em; text-transform: uppercase; }
+.rb-home-capsule { position: relative; display: inline-flex; align-items: center; min-height: 26px; padding: 4px 12px; border-radius: 999px; background: var(--rb-line); color: var(--rb-ink); }
+.rb-home-capsule::before, .rb-home-capsule::after { position: absolute; top: calc(50% - 3px); width: 6px; height: 6px; border-radius: 50%; background: var(--rb-brand); content: ""; }
+.rb-home-capsule::before { left: -3px; }
+.rb-home-capsule::after { right: -3px; }
+.rb-home-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
+.rb-home .rb-home-button { display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 10px; min-height: 44px; padding: 12px 18px; border: 1px solid transparent; border-radius: 999px; background: var(--rb-action); color: var(--rb-action-ink); font: 400 14px/18px var(--font-mono); letter-spacing: .02em; text-align: center; text-transform: uppercase; transition: background .18s ease, transform .18s ease; }
+.rb-home .rb-home-button:hover { background: var(--rb-action-hover); transform: translateY(-2px); }
+.rb-home .rb-home-button-secondary { border-color: var(--rb-line); background: var(--rb-surface); color: var(--rb-ink); }
+.rb-home .rb-home-button-secondary:hover { background: var(--rb-wash); }
+.rb-home-text-link { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; font-size: 14px; font-weight: 500; line-height: 20px; }
+.rb-home-text-link > svg { flex: none; transition: transform .18s ease; }
 .rb-home-text-link:hover { text-decoration: underline; text-underline-offset: 5px; }
-.rb-home-header { position: fixed; inset: 18px 0 auto; z-index: 50; padding-inline: 28px; color: var(--home-ink); }
-.rb-home-nav { position: relative; display: flex; align-items: center; gap: 22px; max-width: 1360px; min-height: 64px; margin: auto; padding: 7px 8px 7px 26px; border: 1px solid #e0e4e9; border-radius: 36px; background: #eceef2f5; box-shadow: 0 4px 18px #17203404; backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
-.rb-home-logo { display: inline-flex; align-items: center; min-height: 44px; flex: none; }
-.rb-home-logo svg { display: block; flex: none; width: 122px; height: auto; }
-.rb-home-nav-links { display: flex; justify-content: center; align-items: center; gap: 5px; flex: 1; }
-.rb-home-nav-links > a, .rb-home-nav-group > button { display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 10px 13px; border: 0; border-radius: 24px; background: none; color: inherit; font: 11px/1.6 var(--font-mono); text-transform: uppercase; letter-spacing: .025em; transition: background .15s; }
-.rb-home-nav-group > button[aria-expanded="true"], .rb-home-nav-links > a[aria-current="page"] { background: #fff; }
-.rb-home-nav-group > button[aria-expanded="true"] > svg { transform: rotate(180deg); }
-.rb-home-nav-links > a:hover, .rb-home-nav-group > button:hover { background: #ffffffa6; }
-.rb-home-nav-popover { position: absolute; display: grid; grid-template-columns: .85fr 2fr; gap: 26px; top: calc(100% + 10px); left: 0; right: 0; padding: 28px; background: var(--home-paper); border: 1px solid var(--home-line); border-radius: 24px; box-shadow: 0 24px 65px #1d243326; }
-.rb-home-nav-popover[hidden] { display: none; }
-.rb-home-nav-intro { padding: 9px 28px 6px 7px; border-right: 1px solid var(--home-line); }
-.rb-home-nav-kicker { display: block; margin-bottom: 18px; color: var(--home-muted); font: 10px var(--font-mono); text-transform: uppercase; letter-spacing: .06em; }
-.rb-home-nav-intro > strong { display: block; max-width: 250px; font-size: 27px; font-weight: 500; letter-spacing: -.8px; line-height: 1.15; }
-.rb-home-nav-intro p { max-width: 230px; margin: 14px 0 18px; color: var(--home-muted); font-size: 12px; line-height: 1.7; }
-.rb-home-nav-intro > a { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 12px; }
-.rb-home-nav-options { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.rb-home-nav-options > a { display: flex; align-items: center; gap: 13px; min-height: 96px; padding: 16px; border-radius: 14px; transition: background .15s; }
-.rb-home-nav-options > a:hover { background: #eceff4; }
-.rb-home-nav-link-icon { display: grid; place-items: center; width: 42px; height: 42px; flex: none; border: 1px solid var(--home-line); border-radius: 11px; background: #fff; }
-.rb-home-nav-options strong { display: block; font-size: 14px; font-weight: 550; }
-.rb-home-nav-options small { display: block; max-width: 210px; margin-top: 6px; color: var(--home-muted); font-size: 11px; line-height: 1.5; }
-.rb-home-nav-options > a > svg { margin-left: auto; flex: none; color: var(--home-muted); }
-.rb-home-nav-actions { display: flex; align-items: center; gap: 9px; flex: none; }
-.rb-home-github { display: grid; place-items: center; width: 40px; min-height: 44px; }
-.rb-home-nav-docs { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 10px; font: 11px var(--font-mono); text-transform: uppercase; }
-.rb-home-nav-open { min-height: 46px; padding-inline: 19px; font-size: 11px; }
-.rb-home-skip { position: fixed; top: -100px; left: 24px; padding: 14px; background: var(--home-pink); border-radius: 8px; z-index: 100; }
-.rb-home-skip:focus { top: 18px; }
-.rb-home-header .nav-menu-toggle { display: none; }
-.rb-home-header .mobile-nav-panel { color: var(--home-ink); background: var(--home-paper); }
-.rb-home-header .mobile-nav-links :is(strong,svg), .rb-home-header .nav-menu-close { color: var(--home-ink); }
-.rb-home-header .mobile-nav-links span > span { color: var(--home-muted); }
-.rb-home-header .mobile-nav-primary { background: var(--home-pink); color: var(--home-ink); border: 0; border-radius: 99px; }
-.rb-home-header .mobile-nav-dialog { color: var(--home-ink); }
-.rb-home-header .mobile-nav-heading, .rb-home-header .mobile-nav-links > a + a { border-color: var(--home-line); }
+.rb-home-text-link:hover > svg { transform: translate(2px, -1px); }
+.rb-home-lede { max-width: 640px; margin-inline: auto; color: var(--rb-muted); font-size: 16px; line-height: 20px; }
+.rb-home-announcement { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 30px; padding: 5px 12px; border: 1px solid var(--rb-line); border-radius: 999px; background: var(--rb-surface); font: 400 12px/18px var(--font-mono); }
+.rb-home-status-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--rb-brand); }
 
-.rb-home-hero { padding: 151px 0 42px; background-image: radial-gradient(#d0d5de 1px, transparent 1px); background-size: 20px 20px; }
-.rb-home-hero-copy { text-align: center; }
-.rb-home-announcement { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: 10px/1.6 var(--font-mono); padding: 8px 13px; border: 1px solid #d8d6d0; border-radius: 99px; background: var(--home-paper); }
-.rb-home h1 { margin: 26px auto 22px; max-width: 1120px; font-size: clamp(48px, 5.3vw, 78px); line-height: 1.02; letter-spacing: -.04em; font-weight: 500; text-wrap: balance; scroll-margin-top: 100px; }
-.rb-home-lede { color: var(--home-muted); font-size: 17px; line-height: 1.55; max-width: 660px; margin-inline: auto !important; }
-.rb-home-hero-copy .rb-home-actions { justify-content: center; margin-top: 25px; }
-.rb-home-status-dot { width: 6px; height: 6px; border-radius: 50%; background: #bc6d89; }
-.rb-home-hero-note { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 17px !important; color: var(--home-muted); font-size: 10px; }
-.rb-home-hero-note > span { color: #a7adb7; }
-.rb-home-workflow { margin-top: 48px; scroll-margin-top: 105px; }
-.rb-home-workflow-tabs { display: flex; width: fit-content; max-width: 100%; margin: auto; gap: 3px; padding: 4px; border-radius: 99px; border: 1px solid var(--home-line); background: var(--home-paper); }
-.rb-home-workflow-tabs button { min-height: 36px; border: 0; border-radius: 99px; padding: 7px 16px; color: var(--home-muted); background: transparent; font-size: 12px; }
-.rb-home-workflow-tabs button[aria-selected="true"] { background: var(--home-ink); color: #fff; }
-.rb-home-workflow-prompt { display: flex; align-items: center; justify-content: center; gap: 9px; margin-top: 22px !important; font-size: 12px; color: #626977; text-align: center; }
-.rb-home-workflow-canvas { position: relative; height: 350px; margin-top: -8px; }
-.rb-home-wires { position: absolute; inset: 0; width: 100%; height: 100%; stroke: #bcc3ce; stroke-width: 1.6; }
-.rb-home-wire-input { stroke-dasharray: 4 5; }
-.rb-home-nodes { list-style: none; margin: 0; padding: 0; }
-.rb-home-node { position: absolute; top: 107px; width: 160px; transform: translateX(-50%); }
+/* The grid is a small rectangle behind the title, never a page texture. */
+.rb-home-hero { position: relative; padding-top: 192px; text-align: center; }
+.rb-home-hero::before { position: absolute; top: 144px; left: 50%; width: min(calc(100% - 96px), 880px); height: 152px; background-image: radial-gradient(circle, var(--rb-dot) 1.3px, transparent 1.6px); background-size: 18px 18px; transform: translateX(-50%); content: ""; pointer-events: none; }
+.rb-home-hero-copy { position: relative; }
+.rb-home-hero h1 { max-width: 1100px; margin-inline: auto; }
+.rb-home-hero .rb-home-lede { margin-top: 84px; }
+.rb-home-hero .rb-home-actions { justify-content: center; margin-top: 20px; }
+.rb-home-foundation { margin-top: 190px; }
+.rb-home-foundation > p { color: var(--rb-muted); font-size: 14px; line-height: 20px; text-align: center; }
+.rb-home-foundation-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: 32px; max-width: 1090px; margin: 36px auto 0; }
+.rb-home-foundation-grid > div { display: flex; align-items: center; justify-content: center; gap: 13px; }
+.rb-home-foundation-grid svg { flex: none; }
+.rb-home-foundation-grid span { font-size: 17px; font-weight: 500; line-height: 22px; letter-spacing: -.015em; }
+.rb-home-foundation-grid small { display: block; margin-top: 5px; color: var(--rb-muted); font-size: 13px; font-weight: 400; line-height: 18px; letter-spacing: 0; }
+
+/* Three generous narratives share a sticky illustration on larger screens. */
+.rb-home-problem { padding-top: 164px; }
+.rb-home-section-heading { text-align: center; }
+.rb-home-section-heading h2 { margin-top: 24px; }
+.rb-home-section-heading > p { max-width: 680px; margin: 24px auto 0; color: var(--rb-muted); font-size: 16px; line-height: 24px; text-wrap: pretty; }
+.rb-home-story-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 48px; margin-top: 112px; }
+.rb-home-story-sticky { position: sticky; top: max(112px, calc(50vh - 250px)); align-self: start; }
+.rb-home-story-stage { height: 500px; background-image: radial-gradient(circle, var(--rb-dot) 1.15px, transparent 1.5px); background-size: 18px 18px; }
+.rb-home-story-art { display: flex; height: 100%; flex-direction: column; align-items: center; justify-content: center; padding: 32px; text-align: center; }
+.rb-home-art-kicker { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: 400 12px/18px var(--font-mono); text-transform: uppercase; }
+.rb-home-catalog-art { gap: 24px; }
+.rb-home-catalog-art > strong { color: var(--rb-brand); font-size: clamp(96px, 9vw, 132px); font-weight: 500; line-height: 1; letter-spacing: -.045em; }
+.rb-home-art-caption { font-size: 28px; line-height: 32px; letter-spacing: -.02em; }
+.rb-home-art-footnote { display: block; max-width: 370px; color: var(--rb-muted); font-size: 13px; line-height: 20px; }
+.rb-home-art-question { width: min(100%, 360px); padding: 24px; border: 1px solid var(--rb-line); border-radius: 24px; background: var(--rb-canvas); text-align: left; }
+.rb-home-art-question > span { display: flex; align-items: center; gap: 7px; color: var(--rb-muted); font: 400 12px/18px var(--font-mono); text-transform: uppercase; }
+.rb-home-art-question > strong { display: block; margin-top: 20px; font-size: 26px; font-weight: 500; line-height: 30px; letter-spacing: -.02em; }
+.rb-home-art-question > small { display: flex; align-items: center; gap: 7px; margin-top: 18px; color: var(--rb-muted); font-size: 13px; line-height: 18px; }
+.rb-home-question-branches { width: 100%; max-width: 420px; height: 72px; flex: none; stroke: var(--rb-line); stroke-width: 1.5; }
+.rb-home-art-outcomes { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: 100%; max-width: 420px; }
+.rb-home-art-outcomes > div { padding: 16px; border: 1px solid var(--rb-line); border-radius: 16px; background: var(--rb-surface); }
+.rb-home-art-outcomes span { color: var(--rb-brand); font: 400 14px/20px var(--font-mono); }
+.rb-home-art-outcomes p { margin-top: 8px; font-size: 14px; line-height: 20px; }
+.rb-home-question-art > .rb-home-art-footnote { margin-top: 20px; }
+.rb-home-uncertainty-art > .rb-home-art-kicker { margin-bottom: 28px; }
+.rb-home-art-check { display: flex; align-items: center; gap: 12px; width: min(100%, 310px); margin-top: 10px; padding: 14px 16px; border: 1px solid var(--rb-line); border-radius: 14px; background: var(--rb-canvas); font-size: 14px; line-height: 20px; text-align: left; }
+.rb-home-art-check > svg { flex: none; }
+.rb-home-art-check > svg:last-child { margin-left: auto; color: var(--rb-positive); }
+.rb-home-art-hold { display: flex; align-items: center; justify-content: center; gap: 10px; width: min(100%, 310px); margin-top: 10px; padding: 14px; border: 1px solid var(--rb-line); border-radius: 14px; background: var(--rb-warning-soft); color: var(--rb-warning); font-size: 14px; line-height: 20px; }
+.rb-home-art-hold-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.rb-home-hold-line { width: 40px; height: 45px; flex: none; stroke: var(--rb-line); stroke-width: 1.5; }
+.rb-home-hold-line circle { fill: var(--rb-warning); stroke: none; }
+.rb-home-uncertainty-art > strong { margin-top: 12px; color: var(--rb-brand); font-size: 48px; font-weight: 500; line-height: 1; letter-spacing: -.03em; }
+.rb-home-uncertainty-art > .rb-home-art-footnote { margin-top: 20px; }
+.rb-home-story-progress { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 20px; }
+.rb-home-story-progress > a { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 2px; border-bottom: 1px solid transparent; color: var(--rb-muted); font: 400 12px/18px var(--font-mono); }
+.rb-home-story-progress > a[aria-current="step"] { border-bottom-color: var(--rb-brand); color: var(--rb-ink); }
+.rb-home-story-progress > a:hover { color: var(--rb-brand); }
+.rb-home-story-step { display: flex; align-items: center; min-height: 520px; }
+.rb-home-story-inline-art { display: none; }
+.rb-home-story-copy { width: 100%; max-width: 507px; }
+.rb-home-story-number { display: block; margin-bottom: 22px; color: var(--rb-muted); font: 400 12px/18px var(--font-mono); text-transform: uppercase; }
+.rb-home-story-copy h3 { font-size: 32px; line-height: 36px; }
+.rb-home-story-copy > p { margin-top: 18px; color: var(--rb-muted); font-size: 16px; line-height: 24px; text-wrap: pretty; }
+.rb-home-story-copy > a { margin-top: 16px; }
+
+/* Inset headline, offset copy card, and a real explorable workflow. */
+.rb-home-engine { padding-top: 144px; padding-bottom: 0; }
+.rb-home-platform-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 16px; }
+.rb-home-platform-copy > .rb-home-label { margin-bottom: 16px; }
+.rb-home-platform-heading { padding: 42px 24px 46px; border: 1px solid color-mix(in srgb, var(--rb-line) 45%, transparent); border-radius: 32px; box-shadow: inset 2px 2px 5px rgb(0 0 0 / .16), inset -1px -1px 3px rgb(255 255 255 / .035); }
+.rb-home-platform-description { width: min(100%, 345px); margin: 16px 0 0 auto; padding: 28px 32px 22px; border-radius: 32px; background: var(--rb-wash); }
+.rb-home-platform-description > p { font-size: 16px; line-height: 23px; }
+.rb-home-platform-description > a { margin-top: 12px; }
+.rb-home-engine-note { display: flex; align-items: flex-start; gap: 11px; max-width: 830px; margin: 28px auto 0; color: var(--rb-muted); }
+.rb-home-engine-note > svg { flex: none; margin-top: 2px; }
+.rb-home-engine-note p { font-size: 14px; line-height: 21px; }
+.rb-home-workflow { min-width: 0; }
+.rb-home-workflow-tabs { display: flex; justify-content: center; gap: 4px; width: fit-content; max-width: 100%; margin: 0 auto 16px; padding: 4px; border: 1px solid var(--rb-line); border-radius: 999px; background: var(--rb-canvas); }
+.rb-home-workflow-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 9px 16px; border: 0; border-radius: 999px; background: transparent; color: var(--rb-muted); font: 400 13px/18px var(--font-mono); text-transform: uppercase; transition: color .18s, background .18s; }
+.rb-home-workflow-tabs button[aria-selected="true"] { background: var(--rb-action); color: var(--rb-action-ink); }
+.rb-home-workflow-tabs button:hover:not([aria-selected="true"]) { background: var(--rb-wash); color: var(--rb-ink); }
+.rb-home-workflow [role="tabpanel"] { border-radius: 24px; }
+.rb-home-workflow-diagram { padding-top: 20px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--rb-line) 45%, transparent); border-radius: 24px; background-image: radial-gradient(circle, var(--rb-dot) 1px, transparent 1.3px); background-size: 14px 14px; }
+.rb-home-workflow-prompt { display: flex; align-items: flex-start; justify-content: center; gap: 9px; max-width: 470px; min-height: 40px; margin-inline: auto !important; padding-inline: 20px; color: var(--rb-muted); font-size: 14px; line-height: 20px; text-align: center; }
+.rb-home-workflow-prompt > svg { flex: none; margin-top: 2px; }
+.rb-home-workflow-canvas { position: relative; height: 294px; }
+.rb-home-wires { position: absolute; inset: 0; width: 100%; height: 100%; stroke: var(--rb-line); stroke-width: 1.5; }
+.rb-home-wire-input { stroke-dasharray: 3 4; }
+.rb-home .rb-home-flow-trace { stroke: var(--rb-brand); stroke-dasharray: 22 580; stroke-linecap: round; stroke-width: 1.6; animation: rb-home-flow 9s linear infinite; }
+.rb-home-nodes { margin: 0; padding: 0; list-style: none; }
+.rb-home-node { position: absolute; top: 88px; width: 110px; transform: translateX(-50%); }
 .rb-home-node-0 { left: 10%; }
-.rb-home-node-1 { left: 27.27%; top: 27px; }
-.rb-home-node-2 { left: 50%; }
-.rb-home-node-3 { left: 72.73%; }
+.rb-home-node-1 { top: 24px; left: 30%; }
+.rb-home-node-2 { left: 50%; width: 154px; }
+.rb-home-node-3 { left: 73%; }
 .rb-home-node-4 { left: 90%; }
-.rb-home-node button { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; padding: 0; border: 0; background: transparent; color: var(--home-ink); }
-.rb-home-node-icon { position: relative; display: flex; align-items: center; justify-content: center; gap: 14px; width: 76px; height: 76px; border: 1px solid #dbd9d2; border-radius: 15px; background: #eeede8; transition: background .18s, transform .18s, box-shadow .18s; }
-.rb-home-node-icon::before, .rb-home-node-icon::after { content: ""; position: absolute; top: calc(50% - 3px); width: 6px; height: 6px; border-radius: 50%; background: #817f78; }
+.rb-home-node button { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--rb-ink); }
+.rb-home-node-icon { position: relative; display: flex; align-items: center; justify-content: center; flex: none; gap: 10px; width: 56px; height: 56px; border: 1px solid var(--rb-line); border-radius: 13px; background: var(--rb-wash); transition: transform .18s ease, background .18s ease, box-shadow .18s ease; }
+.rb-home-node-icon::before, .rb-home-node-icon::after { position: absolute; top: calc(50% - 3px); width: 6px; height: 6px; border-radius: 50%; background: var(--rb-line); content: ""; }
 .rb-home-node-icon::before { left: -4px; }
 .rb-home-node-icon::after { right: -4px; }
-.rb-home-node button:hover .rb-home-node-icon { transform: translateY(-3px); background: #e4e2dc; }
-.rb-home-node button[aria-pressed="true"] .rb-home-node-icon { background: var(--home-pink); border-color: #e5a6b5; box-shadow: 0 0 0 5px #f4c6d438; }
-.rb-home-node-2 .rb-home-node-icon { width: 180px; }
-.rb-home-engine-name { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-.rb-home-engine-name small { font: 8px var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
-.rb-home-engine-name b { font-size: 22px; font-weight: 550; letter-spacing: -.6px; }
-.rb-home-node-title { font-size: 12px; line-height: 1.4; padding: 0 9px; max-width: 155px; background: var(--home-paper); }
-.rb-home-workflow-inputs { position: absolute; top: 267px; left: 25.5%; right: 25.5%; display: flex; justify-content: space-between; }
-.rb-home-workflow-inputs > div { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 120px; text-align: center; }
-.rb-home-workflow-inputs span { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: #e9edf2; }
-.rb-home-workflow-inputs small { background: var(--home-paper); font-size: 11px; line-height: 1.3; }
-.rb-home-workflow-detail { display: flex; align-items: center; justify-content: space-between; gap: 24px; max-width: 920px; margin: 24px auto 0; padding: 17px 22px; background: var(--home-paper); border: 1px solid var(--home-line); border-radius: 12px; min-height: 94px; }
-.rb-home-workflow-detail > div { display: flex; align-items: baseline; gap: 18px; }
-.rb-home-step { display: inline-flex; align-items: center; gap: 8px; font: 11px var(--font-mono); flex: none; }
-.rb-home-workflow-detail p { font-size: 12px; line-height: 1.7; color: var(--home-muted); max-width: 570px; }
-.rb-home-workflow-detail strong { font-weight: 550; color: var(--home-ink); }
-.rb-home-workflow-detail > a { display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-size: 11px; white-space: nowrap; min-height: 44px; }
-.rb-home-demo-note { margin-top: 13px !important; font-size: 10px; text-align: center; color: var(--home-muted); }
-.rb-home-foundation { display: grid; grid-template-columns: 1.25fr 1fr 1fr 1.2fr; align-items: center; gap: 36px; padding-block: 42px; border-bottom: 1px solid var(--home-line); }
-.rb-home-foundation > p { font-size: 12px; line-height: 1.7; color: var(--home-muted); }
-.rb-home-foundation strong { font-weight: 500; color: var(--home-ink); }
-.rb-home-foundation > div { display: flex; align-items: center; gap: 14px; }
-.rb-home-foundation span { font-size: 17px; font-weight: 550; letter-spacing: -.4px; }
-.rb-home-foundation small { display: block; margin-top: 5px; font-size: 11px; font-weight: 400; letter-spacing: 0; color: var(--home-muted); }
+.rb-home-node-2 .rb-home-node-icon { width: 132px; }
+.rb-home-node button:hover .rb-home-node-icon { transform: translateY(-3px); background: var(--rb-surface); }
+.rb-home-node button[aria-pressed="true"] .rb-home-node-icon { border-color: var(--rb-action); background: var(--rb-action); color: var(--rb-action-ink); box-shadow: 0 0 0 4px color-mix(in srgb, var(--rb-action) 15%, transparent); }
+.rb-home-engine-name { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.rb-home-engine-name small { font: 400 12px/14px var(--font-mono); text-transform: uppercase; }
+.rb-home-engine-name b { font-size: 20px; font-weight: 500; line-height: 22px; letter-spacing: -.025em; }
+.rb-home-node-title { max-width: 108px; padding: 1px 3px; border-radius: 4px; background: var(--rb-canvas); font-size: 13px; line-height: 18px; text-align: center; }
+.rb-home-node button[aria-pressed="true"] .rb-home-node-title { color: var(--rb-brand); }
+.rb-home-workflow-inputs { position: absolute; top: 198px; right: 27.5%; left: 27.5%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
+.rb-home-workflow-inputs > div { display: flex; flex-direction: column; align-items: center; gap: 7px; text-align: center; }
+.rb-home-workflow-inputs > div > span { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--rb-line); border-radius: 50%; background: var(--rb-wash); }
+.rb-home-workflow-inputs small { max-width: 90px; padding: 0 3px; border-radius: 4px; background: var(--rb-canvas); color: var(--rb-muted); font-size: 13px; line-height: 18px; }
+.rb-home-workflow-detail { margin-top: 16px; padding: 18px 20px 10px; border: 1px solid var(--rb-line); border-radius: 20px; background: var(--rb-surface); }
+.rb-home-workflow-detail > div { display: flex; align-items: baseline; gap: 13px; min-height: 100px; }
+.rb-home-step { display: inline-flex; align-items: center; flex: none; gap: 7px; font: 400 12px/20px var(--font-mono); }
+.rb-home-workflow-detail p { color: var(--rb-muted); font-size: 14px; line-height: 21px; }
+.rb-home-workflow-detail strong { color: var(--rb-ink); font-weight: 500; }
+.rb-home-workflow-detail > a { margin-left: 45px; }
+.rb-home-demo-note { max-width: 480px; margin: 12px auto 0 !important; color: var(--rb-muted); font-size: 13px; line-height: 20px; text-align: center; }
 
-.rb-home-research { display: grid; grid-template-columns: .9fr 1.1fr; gap: 54px; padding: 60px; border-radius: 22px; background: #20242c; color: #f9f8f4; }
-.rb-home-research-copy { display: flex; flex-direction: column; align-items: flex-start; }
-.rb-home-research .rb-home-label { color: #c5c6bd; font-size: 10px; }
-.rb-home-research h2 { margin-top: 28px; font-size: clamp(39px, 4.2vw, 59px); }
-.rb-home-research h2 > span { color: var(--home-pink); }
-.rb-home-research-copy > p { margin-top: 22px; max-width: 335px; color: #c5c6bd; font-size: 14px; line-height: 1.8; }
-.rb-home-research-copy .rb-home-button { margin-top: 30px; }
-.rb-home-dark-link { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 8px; font-size: 12px; }
-.rb-home-prediction-preview { min-width: 0; align-self: center; padding: 27px; border: 1px solid #4d525b; background: #f8f9fb; color: var(--home-ink); border-radius: 14px; box-shadow: 0 24px 50px #0002; transform: rotate(-1.2deg); }
-.rb-home-preview-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 18px; border-bottom: 1px solid var(--home-line); font: 8px/1.5 var(--font-mono); color: var(--home-muted); }
-.rb-home-preview-top > span:first-child { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--home-ink); }
-.rb-home-prediction-meta { display: flex; justify-content: space-between; align-items: center; margin-block: 25px 15px; font: 10px var(--font-mono); }
-.rb-home-prediction-meta > span:first-child { padding: 7px 9px; background: #e8ecf2; border-radius: 5px; }
-.rb-home-prediction-meta > span:last-child { display: inline-flex; align-items: center; gap: 6px; color: var(--home-muted); }
-.rb-home-prediction-preview h3 { font-size: clamp(24px, 2.2vw, 31px); font-weight: 500; line-height: 1.13; letter-spacing: -.9px; }
-.rb-home-prediction-sub { margin-top: 11px !important; font-size: 11px; color: var(--home-muted); }
-.rb-home-resolution { display: grid; gap: 10px; margin-top: 24px; }
-.rb-home-resolution > div { display: flex; align-items: flex-start; gap: 14px; padding: 14px; border: 1px solid var(--home-line); border-radius: 8px; }
-.rb-home-resolution > div > span { padding: 4px 6px; border-radius: 4px; background: #eee3eb; font: 9px var(--font-mono); }
-.rb-home-resolution > div:last-child > span { background: #e9edf2; }
-.rb-home-resolution p { font-size: 11px; color: var(--home-muted); line-height: 1.7; }
-.rb-home-prediction-evidence { display: flex; gap: 15px; flex-wrap: wrap; margin-top: 22px; }
-.rb-home-prediction-evidence > span { display: flex; align-items: center; gap: 6px; font-size: 9px; }
-.rb-home-preview-foot { margin-top: 18px !important; padding-top: 15px; border-top: 1px solid var(--home-line); font-size: 10px; line-height: 1.7; color: var(--home-muted); }
-.rb-home-engine-note { display: flex; align-items: flex-start; gap: 10px; max-width: 790px; margin: 22px auto 0; color: var(--home-muted); }
-.rb-home-engine-note > svg { flex: none; margin-top: 2px; }
-.rb-home-engine-note p { font-size: 11px; line-height: 1.7; }
-.rb-home-principles { padding-top: 28px; }
-.rb-home-principles > header { text-align: center; }
-.rb-home-principles h2 { margin-top: 20px; }
-.rb-home-principles header > p { max-width: 530px; margin: 23px auto 0; font-size: 15px; line-height: 1.7; color: var(--home-muted); }
-.rb-home-principle-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 32px; margin-top: 50px; }
-.rb-home-feature-number { display: block; margin-top: 25px; font: 9px/1.5 var(--font-mono); color: var(--home-muted); letter-spacing: .03em; }
-.rb-home-principle-grid h3 { margin-top: 12px; font-size: 20px; letter-spacing: -.6px; }
-.rb-home-principle-grid p { margin-top: 12px; font-size: 13px; line-height: 1.8; color: var(--home-muted); max-width: 35ch; }
-.rb-home-principle-art { display: flex; justify-content: center; align-items: center; height: 180px; border-radius: 12px; background: #e9edf2; }
-.rb-home-source-art { flex-direction: column; }
-.rb-home-source-art span { display: flex; align-items: center; gap: 12px; padding: 13px 16px; border: 1px solid #d5d3cb; background: #f8f9fb; border-radius: 7px; font-size: 11px; }
-.rb-home-source-art i { height: 25px; width: 1px; background: #aaa79e; }
-.rb-home-state-art { flex-direction: column; align-items: flex-start; gap: 9px; padding-left: 22%; background: #eee7e7; }
-.rb-home-state-art span { display: flex; align-items: center; gap: 9px; font-size: 11px; padding: 7px 12px; border: 1px solid #d8d1cd; border-radius: 99px; background: #f8f9fb; }
-.rb-home-state-art span:first-child { background: #e0e7d0; }
-.rb-home-state-art span:nth-child(2) { margin-left: 22px; }
-.rb-home-state-art span:nth-child(3) { margin-left: 44px; background: #ffe1e8; }
-.rb-home-record-art { background: #e6e9e0; padding-inline: 20px; }
-.rb-home-record-art span { display: grid; place-items: center; width: 65px; height: 65px; flex: none; border: 1px solid #ced2c4; border-radius: 50%; background: #f8f9fb; font: 9px var(--font-mono); }
-.rb-home-record-art i { height: 1px; width: 28px; background: #a4ad96; }
-.rb-home-connect { background: #eef1f5; }
-.rb-home-connect-grid { display: grid; grid-template-columns: .95fr 1.05fr; align-items: center; gap: 90px; }
+/* Recessed feature cells, not dashboard tiles. */
+.rb-home-feature-tray { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 112px; padding: 8px; border-radius: 32px; background: var(--rb-wash); }
+.rb-home-feature-cell { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; min-height: 366px; padding: 28px 24px 18px; border-radius: 24px; background: var(--rb-wash); box-shadow: inset 3px 3px 7px rgb(0 0 0 / .2), inset -1px -1px 4px rgb(255 255 255 / .04); }
+.rb-home-feature-top { display: flex; align-items: flex-start; justify-content: space-between; width: 100%; margin-bottom: 54px; }
+.rb-home-feature-top > span { color: var(--rb-muted); font: 400 12px/18px var(--font-mono); }
+.rb-home-feature-cell h3 { font-size: 24px; line-height: 27px; }
+.rb-home-feature-cell > p { margin-top: 16px; margin-bottom: 16px; color: var(--rb-muted); font-size: 14px; line-height: 21px; }
+.rb-home-feature-cell > a { margin-top: auto; font-size: 13px; line-height: 18px; }
+
+/* A functional connection terminal; its contents are selectable without JS. */
+.rb-home-connect { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); align-items: center; gap: 64px; }
 .rb-home-connect h2 { margin-top: 24px; }
-.rb-home-connect-grid > div:first-child > p { max-width: 370px; margin-top: 25px; font-size: 14px; line-height: 1.8; color: var(--home-muted); }
-.rb-home-connect .rb-home-text-link { margin-top: 20px; }
-.rb-home-connect-card { background: var(--home-paper); border: 1px solid #d7d6cc; border-radius: 14px; overflow: hidden; min-width: 0; box-shadow: 0 16px 30px #3c3a2e08; }
-.rb-home-code-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 20px 24px; border-bottom: 1px solid var(--home-line); }
-.rb-home-code-heading span:first-child { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 550; }
-.rb-home-code-heading span:last-child { font: 9px/1.4 var(--font-mono); color: var(--home-muted); }
-.rb-home-endpoint { margin: 24px; padding: 18px; border-radius: 8px; background: #eef1f5; }
-.rb-home-endpoint label { display: block; font-size: 11px; color: var(--home-muted); }
-.rb-home-endpoint input { display: block; width: 100%; min-height: 38px; margin-top: 7px; padding: 0; background: none; border: 0; border-radius: 0; color: var(--home-ink); font: 11px/1.7 var(--font-mono); }
-.rb-home-copy { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; margin-top: 8px; padding: 8px 12px; border: 1px solid #d3d0c7; border-radius: 99px; background: var(--home-paper); color: var(--home-ink); font-size: 11px; }
-.rb-home-copy:hover { background: var(--home-pink); }
-.rb-home-question { padding: 0 24px 25px; }
-.rb-home-question > span { font: 9px/1.7 var(--font-mono); color: var(--home-muted); }
-.rb-home-question p { margin-top: 10px; font-size: 19px; line-height: 1.5; letter-spacing: -.45px; }
-.rb-home-connect-foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 14px 24px; border-top: 1px solid var(--home-line); font-size: 10px; color: var(--home-muted); }
-.rb-home-connect-foot > :is(span,a) { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; }
-.rb-home-build { display: grid; grid-template-columns: .8fr 1.2fr; gap: 90px; align-items: center; padding-block: 110px; }
-.rb-home-open-mark { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px; aspect-ratio: 1.2; border-radius: 50%; background-image: radial-gradient(#c9c6bc 1px, transparent 1px); background-size: 12px 12px; }
-.rb-home-open-mark svg { width: 160px; height: 120px; padding: 22px; border-radius: 24px; background: var(--home-pink); transform: rotate(-8deg); }
-.rb-home-open-mark > span { font: 10px var(--font-mono); padding: 6px; background: var(--home-paper); }
-.rb-home-build h2 { margin-top: 22px; }
-.rb-home-build p { margin-top: 24px; max-width: 430px; color: var(--home-muted); font-size: 14px; line-height: 1.8; }
-.rb-home-build .rb-home-actions { margin-top: 26px; }
-.rb-home-questions { display: grid; grid-template-columns: .8fr 1.2fr; gap: 90px; border-top: 1px solid var(--home-line); }
-.rb-home-questions h2 { margin-top: 22px; }
-.rb-home-questions .rb-home-text-link { margin-top: 20px; }
-.rb-home-questions details { border-bottom: 1px solid var(--home-line); }
-.rb-home-questions summary { display: flex; justify-content: space-between; align-items: center; gap: 20px; min-height: 73px; padding-block: 20px; list-style: none; cursor: pointer; font-size: 15px; line-height: 1.5; }
+.rb-home-connect-copy > p { max-width: 405px; margin-top: 24px; color: var(--rb-muted); font-size: 16px; line-height: 24px; }
+.rb-home-connect-copy > .rb-home-button { margin-top: 28px; }
+.rb-home-connect-copy > .rb-home-text-link { display: flex; width: fit-content; margin-top: 12px; }
+.rb-home-connect-card { min-width: 0; overflow: hidden; border: 1px solid var(--rb-line); border-radius: 32px; background: var(--rb-surface); }
+.rb-home-code-heading { display: flex; align-items: center; gap: 14px; padding: 20px 24px; border-bottom: 1px solid var(--rb-line); }
+.rb-home-code-heading > span:nth-child(2) { color: var(--rb-muted); font: 400 12px/18px var(--font-mono); text-transform: uppercase; }
+.rb-home-code-heading > svg { flex: none; margin-left: auto; }
+.rb-home-terminal-dots { display: flex; align-items: center; flex: none; gap: 5px; }
+.rb-home-terminal-dots > i { width: 6px; height: 6px; border-radius: 50%; background: var(--rb-muted); }
+.rb-home-endpoint { margin: 24px; padding: 20px; border: 1px solid var(--rb-line); border-radius: 16px; background: var(--rb-canvas); }
+.rb-home-endpoint > label { display: block; color: var(--rb-muted); font-size: 13px; line-height: 20px; }
+.rb-home-endpoint > input { display: block; width: 100%; min-height: 44px; margin-top: 8px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--rb-ink); font: 400 13px/22px var(--font-mono); }
+.rb-home-copy { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin-top: 8px; padding: 11px 14px; border: 1px solid var(--rb-line); border-radius: 999px; background: var(--rb-surface); color: var(--rb-ink); font: 400 13px/20px var(--font-mono); transition: background .18s ease, color .18s ease; }
+.rb-home-copy:hover { background: var(--rb-action); color: var(--rb-action-ink); }
+.rb-home-question { padding: 2px 24px 28px; }
+.rb-home-question > span { color: var(--rb-muted); font: 400 12px/18px var(--font-mono); text-transform: uppercase; }
+.rb-home-question > p { margin-top: 14px; font-size: 21px; line-height: 29px; letter-spacing: -.02em; }
+.rb-home-connect-foot { display: flex; align-items: flex-start; gap: 10px; padding: 18px 24px; border-top: 1px solid var(--rb-line); color: var(--rb-muted); }
+.rb-home-connect-foot > svg { flex: none; margin-top: 3px; }
+.rb-home-connect-foot > p { font-size: 13px; line-height: 20px; }
+.rb-home-build { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; border-top: 1px solid var(--rb-line); }
+.rb-home-build h2 { margin-top: 24px; }
+.rb-home-build-copy { padding-top: 50px; }
+.rb-home-build-copy > p { max-width: 510px; color: var(--rb-muted); font-size: 16px; line-height: 24px; }
+.rb-home-build-copy > p + p { margin-top: 16px; }
+.rb-home-build-copy > .rb-home-actions { margin-top: 24px; }
+
+/* Native details remain useful before hydration, and on the pricing page. */
+.rb-home-questions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; padding-bottom: 128px; border-top: 1px solid var(--rb-line); }
+.rb-home-questions h2 { margin-top: 24px; }
+.rb-home-questions header > a { margin-top: 24px; }
+.rb-home-questions details { border-bottom: 1px solid var(--rb-line); }
+.rb-home-questions summary { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 76px; padding-block: 22px; font-size: 16px; line-height: 24px; list-style: none; cursor: pointer; }
 .rb-home-questions summary::-webkit-details-marker { display: none; }
-.rb-home-questions summary svg { flex: none; }
-.rb-home-questions details[open] summary svg { transform: rotate(180deg); }
-.rb-home-questions details p { padding: 0 25px 24px 0; font-size: 13px; line-height: 1.85; color: var(--home-muted); }
-.rb-home-questions details a { text-decoration: underline; text-underline-offset: 3px; }
-.rb-home-closing { padding-block: 80px; text-align: center; background: #f0e6ec; }
-.rb-home-closing h2 { margin-top: 24px; font-size: clamp(44px, 5vw, 72px); }
-.rb-home-closing .rb-home-actions { justify-content: center; margin-top: 28px; }
-.rb-home-closing p { margin-top: 25px; font-size: 11px; color: #6c6261; }
-.rb-home-closing p a { text-decoration: underline; text-underline-offset: 3px; }
+.rb-home-questions summary > svg { flex: none; transition: transform .2s ease; }
+.rb-home-questions details[open] summary > svg { transform: rotate(180deg); }
+.rb-home-questions details > p { padding: 0 32px 24px 0; color: var(--rb-muted); font-size: 14px; line-height: 24px; }
+.rb-home-questions details a { color: var(--rb-ink); text-decoration: underline; text-underline-offset: 3px; }
+
+@keyframes rb-home-flow { from { stroke-dashoffset: 602; } to { stroke-dashoffset: 0; } }
 
 @media (max-width: 1100px) {
-  .rb-home-nav-links { gap: 0; }
-  .rb-home-nav-links > a, .rb-home-nav-group > button { font-size: 10px; padding-inline: 10px; }
-  .rb-home-nav { gap: 12px; }
-  .rb-home-nav-docs { display: none; }
-  .rb-home-nav-intro > strong { font-size: 23px; }
-  .rb-home-nav-options > a { padding: 11px; }
-  .rb-home-research { padding: 40px; gap: 35px; }
-  .rb-home-connect-grid, .rb-home-build, .rb-home-questions { gap: 50px; }
-  .rb-home-foundation { gap: 22px; }
-  .rb-home-foundation span { font-size: 15px; }
-  .rb-home-record-art { padding-inline: 12px; }
-  .rb-home-record-art span { width: 57px; height: 57px; font-size: 8px; }
+  .rb-home-width { width: calc(100% - 64px); }
+  .rb-home-hero h1 { font-size: clamp(40px, 5.1vw, 56px); }
+  .rb-home-foundation-grid { gap: 20px; }
+  .rb-home-foundation-grid > div { gap: 10px; }
+  .rb-home-foundation-grid span { font-size: 15px; }
+  .rb-home-story-grid { gap: 40px; }
+  .rb-home-story-art { padding: 24px; }
+  .rb-home-story-copy h3 { font-size: 30px; line-height: 34px; }
+  .rb-home-story-progress { gap: 10px; }
+  .rb-home-story-progress > a { gap: 5px; font-size: 12px; }
+  .rb-home-platform-heading { padding-block: 34px; }
+  .rb-home-platform-heading h2 { font-size: 44px; }
+  .rb-home-platform-description { padding: 24px; }
+  .rb-home-node { width: 96px; }
+  .rb-home-node-2 { width: 138px; }
+  .rb-home-node-2 .rb-home-node-icon { width: 122px; }
+  .rb-home-node-title { max-width: 96px; }
+  .rb-home-feature-cell { padding-inline: 20px; }
+  .rb-home-feature-cell h3 { font-size: 22px; line-height: 26px; }
+  .rb-home-connect, .rb-home-build, .rb-home-questions { gap: 40px; }
 }
-@media (max-width: 900px) {
+
+@media (max-width: 1000px) {
+  .rb-home-platform-grid { grid-template-columns: minmax(0, 1fr); }
+  .rb-home-platform-copy { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: stretch; gap: 16px; }
+  .rb-home-platform-copy > .rb-home-label { justify-self: start; grid-column: 1 / -1; margin-bottom: 0; }
+  .rb-home-platform-heading h2 { font-size: 44px; }
+  .rb-home-platform-description { align-self: end; width: auto; margin: 0; }
+  .rb-home-workflow { width: 100%; max-width: 760px; margin: 40px auto 0; }
+  .rb-home-workflow-detail > div { min-height: 64px; }
+  .rb-home-feature-tray { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rb-home-feature-cell { min-height: 320px; padding: 28px 28px 18px; }
+  .rb-home-feature-cell h3 { font-size: 24px; line-height: 28px; }
+  .rb-home-feature-top { margin-bottom: 40px; }
+  .rb-home-connect { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .rb-home-endpoint { margin: 20px; padding: 16px; }
+  .rb-home-code-heading { gap: 10px; padding-inline: 20px; }
+  .rb-home-code-heading > span:nth-child(2) { font-size: 12px; }
+  .rb-home-question { padding-inline: 20px; }
+  .rb-home-question > p { font-size: 19px; line-height: 27px; }
+  .rb-home-connect-foot { padding-inline: 20px; }
+}
+
+@media (max-width: 760px) {
   .rb-home-width { width: calc(100% - 48px); }
-  .rb-home-header { padding-inline: 20px; }
-  .rb-home-nav { padding: 6px 10px 6px 18px; gap: 10px; }
-  .rb-home-nav-links, .rb-home-github { display: none; }
-  .rb-home-nav-actions { margin-left: auto; }
-  .rb-home-header .nav-menu-toggle { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; color: var(--home-ink); background: none; }
-  .rb-home-nav-open { min-height: 40px; padding: 10px 15px; font-size: 10px; }
-  .rb-home-hero { padding-top: 125px; }
-  .rb-home h1 { font-size: clamp(44px, 7.6vw, 65px); }
-  .rb-home-section { padding-block: 64px; }
-  .rb-home-research { gap: 30px; padding: 30px; }
-  .rb-home-research h2 { font-size: 39px; }
-  .rb-home-research .rb-home-label { font-size: 9px; }
-  .rb-home-foundation { grid-template-columns: 1fr 1fr; gap: 28px; }
-  .rb-home-principle-grid { gap: 20px; }
-  .rb-home-principle-grid h3 { font-size: 18px; }
-  .rb-home-state-art { padding-left: 12%; }
-  .rb-home-state-art span:nth-child(3) { margin-left: 20px; }
-  .rb-home-record-art span { width: 50px; height: 50px; }
-  .rb-home-connect-grid { gap: 30px; }
-  .rb-home-code-heading { padding: 17px; }
-  .rb-home-code-heading span:last-child { display: none; }
-  .rb-home-endpoint { margin: 17px; padding: 14px; }
-  .rb-home-endpoint input { font-size: 10px; }
-  .rb-home-question { padding: 0 17px 20px; }
-  .rb-home-question p { font-size: 16px; }
-  .rb-home-connect-foot { padding: 12px 17px; }
-  .rb-home-node-2 .rb-home-node-icon { width: 150px; }
-  .rb-home-node-title { max-width: 125px; font-size: 11px; }
-  .rb-home-workflow-detail { gap: 15px; padding: 15px; }
-}
-@media (max-width: 640px) {
-  .rb-home-width { width: calc(100% - 40px); }
-  .rb-home-header { top: 12px; padding-inline: 12px; }
-  .rb-home-nav { min-height: 58px; padding-left: 17px; gap: 5px; }
-  .rb-home-logo svg { width: 104px; height: auto; }
-  .rb-home-hero { padding-top: 112px; padding-bottom: 24px; background-size: 18px 18px; }
-  .rb-home-announcement { font-size: 9px; gap: 6px; }
-  .rb-home h1 { font-size: clamp(35px, 9.6vw, 58px); letter-spacing: -.04em; line-height: 1.04; margin-block: 24px 20px; }
+  .rb-home-section { padding-block: 72px; }
+  .rb-home h1 { font-size: 40px; }
+  .rb-home h2 { font-size: 36px; line-height: 1; }
+  .rb-home [id] { scroll-margin-top: 88px; }
   .rb-home-desktop-break { display: none; }
-  .rb-home-lede { font-size: 15px; line-height: 1.6; max-width: 360px; }
-  .rb-home-hero-copy .rb-home-actions { gap: 8px; }
-  .rb-home .rb-home-button { font-size: 10px; padding: 12px 15px; gap: 8px; }
-  .rb-home-workflow { margin-top: 38px; }
-  .rb-home-workflow-tabs { width: 100%; justify-content: center; }
-  .rb-home-workflow-tabs button { flex: 1; padding-inline: 8px; font-size: 10px; }
-  .rb-home-workflow-prompt { font-size: 11px; padding-inline: 5px; min-height: 32px; margin-top: 18px !important; }
-  .rb-home-workflow-prompt svg { flex: none; }
-  .rb-home-workflow-canvas { height: auto; margin-top: 22px; }
+  .rb-home-hero { padding-top: 112px; }
+  .rb-home-hero::before { top: 80px; width: min(calc(100% - 48px), 420px); height: 144px; }
+  .rb-home-hero h1 { max-width: 370px; }
+  .rb-home-hero .rb-home-lede { max-width: 440px; margin-top: 56px; color: var(--rb-ink); font-size: 16px; line-height: 20px; text-wrap: balance; }
+  .rb-home-hero .rb-home-actions { margin-top: 24px; }
+  .rb-home-foundation { margin-top: 84px; }
+  .rb-home-foundation > p { max-width: 290px; margin-inline: auto; text-wrap: balance; }
+  .rb-home-foundation-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
+  .rb-home-foundation-grid > div { flex-direction: column; gap: 12px; text-align: center; }
+  .rb-home-foundation-grid span { font-size: 13px; line-height: 18px; }
+  .rb-home-foundation-grid small { display: none; }
+  .rb-home-problem { padding-top: 64px; }
+  .rb-home-section-heading > p { margin-top: 24px; font-size: 15px; line-height: 22px; }
+  .rb-home-story-grid { display: block; margin-top: 56px; }
+  .rb-home-story-sticky { display: none; }
+  .rb-home-story-step { display: block; min-height: 0; }
+  .rb-home-story-step + .rb-home-story-step { margin-top: 64px; }
+  .rb-home-story-inline-art { display: block; height: 370px; background-image: radial-gradient(circle, var(--rb-dot) 1.1px, transparent 1.5px); background-size: 18px 18px; }
+  .rb-home-story-art { padding: 24px 16px; }
+  .rb-home-catalog-art { gap: 20px; }
+  .rb-home-catalog-art > strong { font-size: clamp(72px, 24vw, 104px); }
+  .rb-home-art-caption { font-size: 25px; line-height: 29px; }
+  .rb-home-art-footnote { max-width: 300px; }
+  .rb-home-art-question { max-width: 330px; padding: 20px; border-radius: 20px; }
+  .rb-home-art-question > span { font-size: 12px; line-height: 16px; }
+  .rb-home-art-question > strong { margin-top: 16px; font-size: 24px; line-height: 27px; }
+  .rb-home-art-question > small { margin-top: 14px; }
+  .rb-home-question-branches { height: 56px; }
+  .rb-home-art-outcomes { max-width: 360px; gap: 12px; }
+  .rb-home-art-outcomes > div { padding: 12px; border-radius: 12px; }
+  .rb-home-art-outcomes p { font-size: 13px; line-height: 18px; }
+  .rb-home-question-art > .rb-home-art-footnote { margin-top: 16px; }
+  .rb-home-uncertainty-art > .rb-home-art-kicker { margin-bottom: 16px; }
+  .rb-home-uncertainty-art > strong { font-size: 42px; }
+  .rb-home-story-copy { max-width: none; margin-top: 32px; }
+  .rb-home-story-number { margin-bottom: 16px; }
+  .rb-home-story-copy h3 { font-size: 28px; line-height: 32px; }
+  .rb-home-story-copy h3 br { display: none; }
+  .rb-home-story-copy > p { margin-top: 16px; font-size: 15px; line-height: 23px; }
+  .rb-home-story-copy > a { margin-top: 12px; }
+  .rb-home-engine { padding-top: 88px; padding-bottom: 0; }
+  .rb-home-platform-copy { display: block; }
+  .rb-home-platform-copy > .rb-home-label { margin-bottom: 16px; }
+  .rb-home-platform-heading { padding: 28px 24px 32px; border-radius: 24px; }
+  .rb-home-platform-heading h2 { font-size: 36px; }
+  .rb-home-platform-description { width: 100%; margin-top: 16px; padding: 24px; border-radius: 24px; }
+  .rb-home-platform-description > p { font-size: 15px; line-height: 22px; }
+  .rb-home-workflow { margin-top: 32px; }
+  .rb-home-workflow-tabs { width: 100%; max-width: 420px; gap: 3px; margin-bottom: 16px; }
+  .rb-home-workflow-tabs button { flex: 1; min-height: 44px; padding-inline: 8px; font-size: 13px; }
+  .rb-home-workflow-tabs button > svg { display: none; }
+  .rb-home-workflow-diagram { padding: 20px 16px; border-radius: 24px; }
+  .rb-home-workflow-prompt { min-height: 0; padding-inline: 0; }
+  .rb-home-workflow-canvas { height: auto; margin-top: 24px; }
   .rb-home-wires { display: none; }
-  .rb-home-nodes { display: grid; gap: 13px; padding: 0; }
-  .rb-home-node { position: relative; inset: auto; transform: none; width: 100%; }
-  .rb-home-node:not(:last-child)::after { content: ""; position: absolute; left: 24px; bottom: -13px; width: 1px; height: 13px; background: #b6b3a9; }
-  .rb-home-node button { flex-direction: row; gap: 15px; text-align: left; border-radius: 12px; }
-  .rb-home-node-icon, .rb-home-node-2 .rb-home-node-icon { width: 50px; height: 50px; flex: none; border-radius: 11px; }
-  .rb-home-node-icon svg { width: 24px; height: 24px; }
-  .rb-home-engine-name, .rb-home-node-icon::before, .rb-home-node-icon::after { display: none; }
-  .rb-home-node-title { padding: 5px 8px; max-width: none; font-size: 12px; border-radius: 4px; }
-  .rb-home-node button[aria-pressed="true"] .rb-home-node-title { font-weight: 600; }
-  .rb-home-workflow-inputs { position: static; justify-content: space-around; margin: 23px 0; gap: 8px; padding: 18px 0 0; border-top: 1px solid var(--home-line); }
-  .rb-home-workflow-inputs span { width: 40px; height: 40px; }
-  .rb-home-workflow-inputs svg { width: 19px; height: 19px; }
-  .rb-home-workflow-inputs small { font-size: 9px; }
-  .rb-home-workflow-detail { display: block; min-height: 170px; margin-top: 18px; padding: 15px 16px 6px; }
-  .rb-home-workflow-detail > div { gap: 11px; }
-  .rb-home-workflow-detail p { font-size: 11px; }
-  .rb-home-workflow-detail > a { margin-left: 41px; font-size: 11px; }
-  .rb-home-demo-note { font-size: 9px; line-height: 1.5; max-width: 280px; margin-inline: auto !important; }
-  .rb-home-foundation { padding-block: 30px; gap: 26px 15px; }
-  .rb-home-foundation > p { font-size: 11px; }
-  .rb-home-foundation > div { gap: 9px; }
-  .rb-home-foundation svg { width: 20px; }
-  .rb-home-foundation span { font-size: 13px; }
-  .rb-home-foundation small { font-size: 9px; line-height: 1.5; }
-  .rb-home-section { padding-block: 48px; scroll-margin-top: 85px; }
-  .rb-home h2 { font-size: 37px; }
-  .rb-home-label { font-size: 10px; }
-  .rb-home-research { grid-template-columns: minmax(0,1fr); gap: 34px; padding: 27px 20px; border-radius: 15px; }
-  .rb-home-research h2 { margin-top: 22px; font-size: 41px; }
-  .rb-home-prediction-preview { transform: none; padding: 20px; }
-  .rb-home-prediction-preview h3 { font-size: 27px; }
-  .rb-home-preview-top { align-items: flex-start; flex-direction: column; gap: 7px; }
-  .rb-home-engine-note p { font-size: 10px; }
-  .rb-home-research-copy > p { font-size: 13px; margin-top: 20px; }
-  .rb-home-research-copy .rb-home-button { margin-top: 22px; }
-  .rb-home-preview-foot { font-size: 9px; }
-  .rb-home-principles { padding-top: 12px; }
-  .rb-home-principles header > p { font-size: 14px; }
-  .rb-home-principle-grid { grid-template-columns: minmax(0,1fr); gap: 34px; margin-top: 30px; }
-  .rb-home-principle-art { height: 170px; }
-  .rb-home-principle-grid h3 { margin-top: 19px; font-size: 22px; }
-  .rb-home-principle-grid p { max-width: none; margin-top: 10px; }
-  .rb-home-state-art { align-items: center; padding-left: 0; }
-  .rb-home-state-art span:nth-child(3) { margin-left: 44px; }
-  .rb-home-record-art span { width: 68px; height: 68px; font-size: 10px; }
-  .rb-home-record-art i { width: 34px; }
-  .rb-home-connect-grid, .rb-home-build, .rb-home-questions { grid-template-columns: minmax(0,1fr); gap: 32px; }
-  .rb-home-connect h2 { margin-top: 20px; }
-  .rb-home-connect h2 br:last-child { display: none; }
-  .rb-home-connect-grid > div:first-child > p { margin-top: 20px; }
-  .rb-home-connect .rb-home-text-link { margin-top: 10px; }
-  .rb-home-code-heading { padding: 19px; }
-  .rb-home-endpoint { margin: 19px; }
-  .rb-home-endpoint input { font-size: 10px; }
-  .rb-home-question { padding: 0 19px 24px; }
-  .rb-home-question p { font-size: 18px; }
-  .rb-home-connect-foot { padding-inline: 19px; }
-  .rb-home-open-mark { max-height: 220px; aspect-ratio: auto; padding-block: 24px; gap: 17px; }
-  .rb-home-open-mark svg { width: 130px; height: 100px; }
-  .rb-home-build .rb-home-actions { gap: 9px; }
-  .rb-home-questions { gap: 20px; }
-  .rb-home-questions summary { min-height: 68px; font-size: 14px; }
-  .rb-home-questions details p { padding-right: 0; font-size: 13px; }
-  .rb-home-closing { padding-block: 55px; }
-  .rb-home-closing h2 { font-size: 44px; }
-  .rb-home-hero-note { font-size: 9px; gap: 7px; }
-  .rb-home-closing p { max-width: 250px; margin-inline: auto; line-height: 1.7; }
+  .rb-home-nodes { display: grid; gap: 12px; }
+  .rb-home-node, .rb-home-node-2 { position: relative; inset: auto; width: 100%; transform: none; }
+  .rb-home-node:not(:last-child)::after { position: absolute; bottom: -12px; left: 35px; width: 1px; height: 12px; background: var(--rb-line); content: ""; }
+  .rb-home-node button { flex-direction: row; gap: 14px; min-height: 72px; padding: 8px; border: 1px solid var(--rb-line); border-radius: 16px; background: var(--rb-canvas); text-align: left; }
+  .rb-home-node-icon, .rb-home-node-2 .rb-home-node-icon { width: 54px; height: 54px; border-radius: 12px; }
+  .rb-home-node-icon::before, .rb-home-node-icon::after, .rb-home-engine-name { display: none; }
+  .rb-home-node-title { max-width: none; padding: 0; background: transparent; font-size: 14px; line-height: 20px; text-align: left; }
+  .rb-home-node button[aria-pressed="true"] { border-color: var(--rb-brand); }
+  .rb-home-workflow-inputs { position: static; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--rb-line); }
+  .rb-home-workflow-inputs small { max-width: none; font-size: 13px; }
+  .rb-home-workflow-detail { padding: 18px 16px 10px; }
+  .rb-home-workflow-detail > div { min-height: 146px; gap: 10px; }
+  .rb-home-workflow-detail > a { margin-left: 42px; }
+  .rb-home-demo-note { padding-inline: 8px; }
+  .rb-home-engine-note { margin-top: 24px; }
+  .rb-home-feature-tray { grid-template-columns: minmax(0, 1fr); margin-top: 64px; border-radius: 24px; }
+  .rb-home-feature-cell { min-height: 310px; padding: 24px 24px 16px; border-radius: 16px; }
+  .rb-home-feature-top { margin-bottom: 40px; }
+  .rb-home-feature-cell > p { max-width: 480px; font-size: 15px; line-height: 22px; }
+  .rb-home-feature-cell > a { font-size: 14px; line-height: 20px; }
+  .rb-home-connect, .rb-home-build, .rb-home-questions { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .rb-home-connect-copy > p { max-width: 520px; font-size: 15px; line-height: 23px; }
+  .rb-home-connect-card { border-radius: 24px; }
+  .rb-home-code-heading { padding: 18px 20px; }
+  .rb-home-code-heading > span:nth-child(2) { font-size: 12px; }
+  .rb-home-code-heading > svg { display: none; }
+  .rb-home-endpoint { margin: 20px; padding: 16px; }
+  .rb-home-question > p { font-size: 20px; line-height: 28px; }
+  .rb-home-build-copy { padding-top: 0; }
+  .rb-home-build-copy > p { font-size: 15px; line-height: 23px; }
+  .rb-home-build-copy > .rb-home-actions { align-items: flex-start; gap: 12px; }
+  .rb-home-questions { padding-bottom: 80px; }
+  .rb-home-questions header > a { margin-top: 16px; }
+  .rb-home-questions summary { min-height: 72px; gap: 16px; font-size: 15px; line-height: 22px; }
+  .rb-home-questions details > p { padding-right: 0; }
 }
+
+@media (max-width: 360px) {
+  .rb-home h1 { font-size: 36px; }
+  .rb-home-hero .rb-home-lede { margin-top: 48px; }
+  .rb-home-code-heading { gap: 10px; padding-inline: 16px; }
+  .rb-home-code-heading > span:nth-child(2) { font-size: 12px; }
+  .rb-home-endpoint { margin: 16px; padding: 12px; }
+  .rb-home-question { padding-inline: 16px; }
+  .rb-home-connect-foot { padding-inline: 16px; }
+  .rb-home-art-question { padding: 16px; }
+  .rb-home-art-question > strong { font-size: 22px; line-height: 25px; }
+  .rb-home-art-kicker { font-size: 12px; }
+  .rb-home-story-art { padding-inline: 8px; }
+  .rb-home-art-hold { gap: 7px; padding-inline: 10px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .rb-home *, .rb-home-header * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .rb-home *, .rb-home *::before, .rb-home *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }

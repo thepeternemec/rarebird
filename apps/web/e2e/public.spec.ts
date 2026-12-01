@@ -1,0 +1,159 @@
+import { test, expect } from "./fixtures";
+import { expectNoHorizontalOverflow, expectReadable, expectWithinViewportX } from "./assertions";
+
+// These tests exercise existing interactions with no models, notifications or paid POSTs.
+test("the chosen theme changes rendered surfaces and persists across reload and navigation", async ({ page }, testInfo) => {
+  const initial = testInfo.project.use.colorScheme === "light" ? "light" : "dark";
+  const next = initial === "light" ? "dark" : "light";
+  const expectedCanvas = { dark: "rgb(33, 33, 33)", light: "rgb(250, 250, 250)" };
+  const body = page.locator("body");
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", initial);
+  await expect(body).toHaveCSS("background-color", expectedCanvas[initial]);
+  const before = await body.evaluate(element => getComputedStyle(element).backgroundColor);
+  let toggle = page.getByRole("button", { name: `Switch to ${next} theme`, exact: true });
+  if (!await toggle.isVisible()) {
+    await page.getByRole("button", { name: "Open navigation menu", exact: true }).click();
+    toggle = page.getByRole("dialog").getByRole("button", { name: `Switch to ${next} theme`, exact: true });
+  }
+  await toggle.focus();
+  await page.keyboard.press("Space");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", next);
+  expect(await page.evaluate(() => localStorage.getItem("rarebird-theme"))).toBe(next);
+  // Attribute changes do not guarantee that CSS transitions/painting have settled.
+  // Retry the rendered surface, then require the exact destination palette, not an intermediate tint.
+  await expect.poll(() => body.evaluate(element => getComputedStyle(element).backgroundColor), {
+    message: "The choice changes an actual painted surface, not just an attribute/token",
+  }).not.toBe(before);
+  await expect(body).toHaveCSS("background-color", expectedCanvas[next]);
+  if (await page.getByRole("dialog").isVisible()) await page.keyboard.press("Escape");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", next);
+  await expect(body).toHaveCSS("background-color", expectedCanvas[next]);
+  await page.goto("/pricing");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", next);
+  await expect(body).toHaveCSS("background-color", expectedCanvas[next]);
+  await expect(page.getByRole("heading", { name: "Rarebird Pro", exact: true })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+});
+
+test("desktop navigation dropdown is keyboard reachable and Escape restores the trigger", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) < 1000, "The desktop dropdown is replaced by a native modal on mobile.");
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Main navigation", exact: true });
+  const product = nav.getByRole("button", { name: "Product", exact: true });
+  await product.focus();
+  await page.keyboard.press("Enter");
+  await expect(product).toHaveAttribute("aria-expanded", "true");
+  const panelId = await product.getAttribute("aria-controls");
+  const panel = page.locator(`[id='${panelId}']`);
+  await expect(panel.getByRole("link", { name: /Stocks/ })).toHaveAttribute("href", "/app/stocks");
+  await expect(panel.getByRole("link", { name: /Crypto/ })).toHaveAttribute("href", "/app/crypto");
+  await page.keyboard.press("Tab");
+  expect(await panel.evaluate(element => element.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(product).toHaveAttribute("aria-expanded", "false");
+  await expect(product).toBeFocused();
+  await expect(panel).toBeHidden();
+  await expectNoHorizontalOverflow(page);
+});
+
+test("mobile navigation is a real keyboard-trapped dialog with Escape, scroll lock and focus return", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) >= 1000, "Mobile dialog interaction is covered at both 390px and 320px.");
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: "Open navigation menu", exact: true });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Navigation", exact: true });
+  await expect(dialog).toBeVisible();
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("body")).toHaveCSS("overflow", "hidden");
+  await expect(dialog.getByRole("button", { name: "Close navigation menu", exact: true })).toBeFocused();
+  await expectWithinViewportX(dialog);
+  // Traverse more controls than the dialog contains; native modality must never leak focus behind it.
+  const count = await dialog.locator("a[href], button").count();
+  for (let index = 0; index < count + 2; index++) {
+    await page.keyboard.press("Tab");
+    expect(await dialog.evaluate(element => element.contains(document.activeElement)), `Focus remains in the modal after Tab ${index + 1}`).toBe(true);
+  }
+  await page.keyboard.press("Shift+Tab");
+  expect(await dialog.evaluate(element => element.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await expect(trigger).toBeFocused();
+  await expect(page.locator("body")).not.toHaveCSS("overflow", "hidden");
+  await expectNoHorizontalOverflow(page);
+});
+
+test("workflow roving tabs, wrapping arrows, Home/End and step buttons work without submitting requests", async ({ page }) => {
+  await page.goto("/");
+  const tabs = page.getByRole("tablist", { name: "Example workflows", exact: true });
+  const predict = tabs.getByRole("tab", { name: "Event prediction", exact: true });
+  const research = tabs.getByRole("tab", { name: "Market research", exact: true });
+  const connect = tabs.getByRole("tab", { name: "Agent workflow", exact: true });
+  const panel = page.getByRole("tabpanel");
+  await expect(predict).toHaveAttribute("aria-selected", "true");
+  await expect(panel.getByRole("button", { name: "Step 3 of 5: Evaluate with Jev", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await predict.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(research).toBeFocused();
+  await expect(research).toHaveAttribute("aria-selected", "true");
+  await expect(research).toHaveAttribute("tabindex", "0");
+  await expect(predict).toHaveAttribute("tabindex", "-1");
+  await expect(panel).toHaveAttribute("aria-labelledby", await research.getAttribute("id") as string);
+  await expect(panel.getByRole("button", { name: "Step 3 of 5: Add market context", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await research.press("End");
+  await expect(connect).toBeFocused();
+  await expect(connect).toHaveAttribute("aria-selected", "true");
+  const step = panel.getByRole("button", { name: "Step 1 of 5: Ask your agent", exact: true });
+  await step.focus();
+  await page.keyboard.press("Space");
+  await expect(step).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.locator("[aria-live='polite']")).toContainText("Connect the remote MCP server");
+  await connect.focus();
+  await page.keyboard.press("Home");
+  await expect(predict).toBeFocused();
+  await expect(predict).toHaveAttribute("aria-selected", "true");
+  await expect(panel.getByRole("button", { name: "Step 3 of 5: Evaluate with Jev", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await predict.press("ArrowLeft");
+  await expect(connect).toBeFocused();
+  await connect.press("ArrowRight");
+  await expect(predict).toBeFocused();
+  await research.focus();
+  await page.keyboard.press("Space");
+  await expect(research).toHaveAttribute("aria-selected", "true");
+  await expect(panel.getByRole("link", { name: "Explore the markets", exact: true })).toHaveAttribute("href", "/app/stocks");
+  await expect(panel).toContainText("Illustrative workflow, not live market data");
+  await expectWithinViewportX(panel);
+  await expectNoHorizontalOverflow(page);
+});
+
+test("pricing remains legible on its real dark/light card backgrounds and distinguishes planned checkout", async ({ page }) => {
+  await page.goto("/pricing");
+  const early = page.getByRole("article", { name: "Early access", exact: true });
+  const pro = page.getByRole("article", { name: "Rarebird Pro", exact: true });
+  const currentPrice = early.getByText("$0", { exact: true });
+  const plannedPrice = pro.getByText("$8.99", { exact: true });
+  await expect(currentPrice).toBeVisible();
+  await expect(plannedPrice).toBeVisible();
+  await expect(early).toContainText("December 31, 2026");
+  await expect(early.getByRole("link", { name: "Open the app", exact: true })).toHaveAttribute("href", "/app/stocks");
+  await expect(pro.getByRole("button")).toHaveCount(0);
+  const note = pro.getByText("Paid membership checkout is not available yet.", { exact: true });
+  await expectReadable(currentPrice);
+  await expectReadable(plannedPrice);
+  await expectReadable(pro.getByText("USD / month", { exact: true }));
+  await expectReadable(pro.getByText("Planned price after early access.", { exact: true }));
+  await expectReadable(note);
+  await expectReadable(early.getByText("App and agent free through December 31, 2026.", { exact: true }));
+  await expectWithinViewportX(early);
+  await expectWithinViewportX(pro);
+  const question = page.locator("summary").filter({ hasText: "Are Jev model credits included?" });
+  await question.focus();
+  await page.keyboard.press("Enter");
+  const answer = question.locator("..").locator("p");
+  await expect(answer).toContainText("separate TypeSafe provider credits");
+  await expectReadable(answer);
+  await expectNoHorizontalOverflow(page);
+});

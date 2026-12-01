@@ -16,6 +16,10 @@ out/
 *.log
 .DS_Store
 
+# browser regression artifacts
+playwright-report/
+test-results/
+
 # vercel
 .vercel/
 .vercel

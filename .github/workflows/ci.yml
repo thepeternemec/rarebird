@@ -27,6 +27,31 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Install Chromium for interface regressions
+        run: npm exec -w rarebird-web -- playwright install --with-deps chromium
+
+      - name: Verify rendered desktop and mobile interfaces
+        env:
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:3012
+          PLAYWRIGHT_OUTPUT_DIR: ${{ runner.temp }}/rarebird-playwright-results
+        run: |
+          npm run start -w rarebird-web -- --hostname 127.0.0.1 --port 3012 > "$RUNNER_TEMP/rarebird-web.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 --max-time 5 http://127.0.0.1:3012/ -o /dev/null
+          npm run test:ui -w rarebird-web
+
+      - name: Retain failed interface diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: interface-regression-diagnostics
+          path: |
+            ${{ runner.temp }}/rarebird-playwright-results
+            ${{ runner.temp }}/rarebird-web.log
+          if-no-files-found: ignore
+          retention-days: 7
+
   intelligence-database:
     runs-on: ubuntu-latest
     permissions:

@@ -1,5 +1,4 @@
 import InteriorPage from "@/components/site/interior-page";
-import PageVisual from "@/components/site/page-visual";
 import SiteNav from "@/components/site/site-nav";
 import SiteFooter from "@/components/site/site-footer";
 
@@ -29,9 +28,8 @@ export default function Cookies() {
               Rarebird sets no cookies. Not for sessions, not for preferences, not for
               advertising. There is nothing to consent to, so there is no banner.
             </p>
-            <p className="hero-tiny">Last updated 20 October 2026</p>
+            <p className="hero-tiny">Last updated 1 December 2026</p>
             </div>
-            <PageVisual kind="legal" />
           </div>
         </div>
 
@@ -39,9 +37,11 @@ export default function Cookies() {
           <div className="wrap-tight docs-body">
             <h2>What we store in your browser</h2>
             <p>
-              Nothing. The site does not write cookies, <code>localStorage</code> or{" "}
-              <code>sessionStorage</code>. There is no login session to keep, because the API
-              requires no account to read.
+              The interface uses <code>localStorage</code> to remember your dark or light
+              appearance, saved assets and the last discovery snapshot you viewed. These
+              preferences stay in your browser; they are not sent as advertising identifiers.
+              You can remove them by clearing this site’s browser storage. Public evidence
+              reads do not require an account.
             </p>
 
             <h2>Analytics</h2>

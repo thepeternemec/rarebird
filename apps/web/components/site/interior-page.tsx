@@ -59,7 +59,7 @@ export default function InteriorPage({ children, className = "" }: { children: R
     };
   }, []);
 
-  return <main ref={root} className={`interior-page ${className}`}>
+  return <main ref={root} id="main-content" tabIndex={-1} className={`interior-page ${className}`}>
     {className.includes("documentation-page") && <span ref={progress} className="reading-progress" aria-hidden="true" />}
     {children}
   </main>;

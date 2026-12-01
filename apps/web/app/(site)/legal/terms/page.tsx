@@ -1,5 +1,4 @@
 import InteriorPage from "@/components/site/interior-page";
-import PageVisual from "@/components/site/page-visual";
 import SiteNav from "@/components/site/site-nav";
 import SiteFooter from "@/components/site/site-footer";
 
@@ -36,7 +35,6 @@ export default function Terms() {
             </p>
             <p className="hero-tiny">Last updated 20 October 2026</p>
             </div>
-            <PageVisual kind="legal" />
           </div>
         </div>
 

@@ -1,5 +1,4 @@
 import InteriorPage from "@/components/site/interior-page";
-import PageVisual from "@/components/site/page-visual";
 import fs from "node:fs/promises";
 import path from "node:path";
 import SiteNav from "@/components/site/site-nav";
@@ -25,7 +24,7 @@ export default async function Llms() {
 
   return (
     <>
-      <SiteNav active="/docs" />
+      <SiteNav active="/llms" />
       <InteriorPage className="llms-page">
         <div className="page-head">
           <div className="wrap intro-grid">
@@ -38,7 +37,6 @@ export default async function Llms() {
               <a href="/llms.txt">/llms.txt</a> — this is the same file, rendered.
             </p>
             </div>
-            <PageVisual kind="reference" />
           </div>
         </div>
 

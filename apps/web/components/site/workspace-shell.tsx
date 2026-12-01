@@ -20,7 +20,7 @@ export default function WorkspaceShell({ active, title, description, children }:
       <a className="rb-app-skip" href="#workspace-content">Skip to workspace content</a>
       <header className="rb-workspace-header">
         <div className="rb-workspace-header-inner">
-          <a className="rb-workspace-brand" href="/" aria-label="Rarebird home"><BrandWordmark className="brand-wordmark" width={122} /></a>
+          <a className="rb-workspace-brand" href="/" aria-label="Rarebird home"><BrandWordmark lightweight /></a>
           <nav className="rb-app-nav" aria-label="Rarebird workspace">
             {WORKSPACE_LINKS.map(link => <Link key={link.href} href={link.href} aria-current={active === link.href ? "page" : undefined}>{link.label}</Link>)}
           </nav>

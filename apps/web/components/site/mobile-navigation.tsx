@@ -8,7 +8,7 @@ import { SCREENER_HREF } from "@/lib/navigation";
 
 type NavigationLink = { href: string; label: string; description: string };
 
-/** Native modal behavior keeps focus and scrolling inside the mobile menu. */
+/** Native modality plus a Tab boundary loop keep the mobile menu self-contained. */
 export default function MobileNavigation({ links, active, variant = "site" }: {
   links: readonly NavigationLink[];
   active?: string;
@@ -28,9 +28,33 @@ export default function MobileNavigation({ links, active, variant = "site" }: {
     const previousOverflow = document.body.style.overflow;
     panel.showModal();
     document.body.style.overflow = "hidden";
+    // showModal makes the page inert, but some browsers still Tab into their
+    // chrome after the final control. Wrap both boundaries before that happens.
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return;
+      const controls = Array.from(panel.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, [tabindex]"))
+        .filter(element => element.tabIndex >= 0 && !element.matches(":disabled")
+          && !element.closest("[hidden], [inert]") && element.getClientRects().length > 0
+          && getComputedStyle(element).visibility !== "hidden");
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      const focused = document.activeElement;
+      if (!first || !last) {
+        event.preventDefault();
+        panel.focus();
+      } else if (event.shiftKey && (focused === first || focused === panel || !panel.contains(focused))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (focused === last || focused === panel || !panel.contains(focused))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
     const onResize = () => { if (!workspace && desktop.matches) setOpen(false); };
+    panel.addEventListener("keydown", onKeyDown);
     desktop.addEventListener("change", onResize);
     return () => {
+      panel.removeEventListener("keydown", onKeyDown);
       desktop.removeEventListener("change", onResize);
       document.body.style.overflow = previousOverflow;
       panel.close();
@@ -47,7 +71,7 @@ export default function MobileNavigation({ links, active, variant = "site" }: {
         <div className="mobile-nav-panel">
           <div className="mobile-nav-heading">
             <a className="nav-logo" href="/" aria-label="Rarebird home" onClick={() => setOpen(false)}>
-              <BrandWordmark className="brand-wordmark" />
+              <BrandWordmark lightweight />
             </a>
             <h2 id={id + "-title"} className="mobile-nav-title">{workspace ? "Workspace navigation" : "Navigation"}</h2>
             <button type="button" className="nav-menu-close" aria-label="Close navigation menu" onClick={() => setOpen(false)} autoFocus><X size={20} aria-hidden="true" /></button>
@@ -61,7 +85,7 @@ export default function MobileNavigation({ links, active, variant = "site" }: {
           </nav>
           <div className="mobile-nav-bottom">
             {!workspace && <a className="mobile-nav-primary" href={SCREENER_HREF} onClick={() => setOpen(false)}>Open app<ArrowRight size={16} aria-hidden="true" /></a>}
-            {variant !== "landing" && <div className="mobile-nav-appearance"><span>Appearance</span><ThemeToggle /></div>}
+            <div className="mobile-nav-appearance"><span>Appearance</span><ThemeToggle /></div>
           </div>
         </div>
       </dialog>

@@ -8,7 +8,6 @@ import CopyButton from "@/components/site/copy-button";
 import { ArrowRight } from "lucide-react";
 import SiteNav from "@/components/site/site-nav";
 import SiteFooter from "@/components/site/site-footer";
-import LiveResponse from "@/components/site/live-response";
 
 const API_BASE = "https://www.rarebird.network/api";
 
@@ -143,7 +142,7 @@ export default function Connect() {
               <a className="btn-primary" href="/docs/quickstart">
                 Read the quickstart <ArrowRight size={14} />
               </a>
-              <LiveResponse />
+              <a className="btn-ghost" href="/for-agents#tool-explorer">Try a live request</a>
             </div>
             <div className="code"><div className="code-bar">MCP server URL <CopyButton text={`${API_BASE}/mcp`} label="Copy MCP connection URL" copiedLabel="MCP URL copied" /></div><pre>{API_BASE}/mcp</pre></div>
             <p className="hero-tiny">In your assistant’s settings, add a custom remote MCP server named Rarebird. Paste this URL into the server URL field, save, and enable its tools.</p>

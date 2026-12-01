@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
 import type { LookupAsset } from "./landing-lookup-data";
@@ -10,7 +9,6 @@ import DeferredDetails from "./deferred-details";
 import { loadStoryFeed } from "./story-feed";
 import { API_BASE } from "./content";
 
-const SignalField = dynamic(() => import("@/components/signal-field"), { ssr: false });
 const stamp = (value: string) => new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 const pageSize = 6;
 
@@ -68,11 +66,11 @@ export default function AssetReporting({ asset }: { asset: LookupAsset }) {
       <h2 id="rb-asset-news-heading">Latest news</h2>
       <button type="button" className="rb-workspace-action" onClick={reload} disabled={state === "loading"}>Refresh news</button>
     </div>
-    {notice && <p className="rb-workspace-meta" role="status">{notice}</p>}
+    {notice && <p className="rb-discovery-state" role="status">{notice}</p>}
     {current && <p className="rb-workspace-meta">Grouped reports from the last 24 hours{checkedAt && <>
       {" · "}Last collected <time dateTime={checkedAt}>{stamp(checkedAt)}</time>
     </>}{current.coverage_truncated && " · Based on the latest 200 reports"}</p>}
-    {current && !items.length && <p className="rb-workspace-meta">No recent reports in this snapshot.</p>}
+    {current && !items.length && <p className="rb-discovery-state">No recent reports in this snapshot. Collection freshness is shown above.</p>}
     {items.length > 0 && <>
       <ol className="rb-discovery-list">
         {items.slice(0, visible).map(item => {
@@ -92,14 +90,6 @@ export default function AssetReporting({ asset }: { asset: LookupAsset }) {
       </ol>
       {items.length > visible && <button type="button" className="rb-workspace-action" onClick={() => setVisible(count => count + pageSize)}>Show more news</button>}
       <div className="rb-asset-news-tools">
-        <DeferredDetails title="News map">
-          <div className="rb-asset-news-map" data-lenis-prevent>
-            <SignalField items={items.map(item => ({
-              beat_label: asset.ticker, lede: item.title, url: item.url, source: item.source,
-              published_at: item.published_at, corroboration: item.source_count > 1 ? item.source_count : undefined,
-            }))} />
-          </div>
-        </DeferredDetails>
         <DeferredDetails title="Export news evidence">
           <AgentContextPanel topic={asset} snapshot={current} notice={notice} onRefresh={reload} loading={state === "loading"} />
         </DeferredDetails>

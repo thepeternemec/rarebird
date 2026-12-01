@@ -3,7 +3,6 @@ import WorkspaceShell from "@/components/site/workspace-shell";
 import MarketTerminal from "@/components/site/market-terminal";
 import { workspaceSelection, type WorkspaceQuery } from "@/lib/workspace-selection";
 import { workspaceAssetHref, workspaceCoinHref } from "@/lib/workspace-links";
-import "../../crypto/crypto.css";
 
 export const metadata = {
   title: "Stocks workspace | Rarebird",

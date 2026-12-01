@@ -6,11 +6,16 @@ export function BrandWordmark({
   className,
   width = 122,
   color = "currentColor",
+  lightweight = false,
 }: {
   className?: string;
   width?: number;
   color?: string;
+  lightweight?: boolean;
 }) {
+  if (lightweight) {
+    return <span className={["brand-wordmark-light", className].filter(Boolean).join(" ")} style={{ color }} aria-hidden="true">rarebird</span>;
+  }
   return (
     <svg className={className} width={width} height={width * 34 / 117.74} viewBox="0 0 117.74 34" aria-hidden="true" focusable="false">
       <path d={wordmark} fill={color} />

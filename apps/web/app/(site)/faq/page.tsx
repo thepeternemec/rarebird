@@ -1,5 +1,4 @@
 import InteriorPage from "@/components/site/interior-page";
-import PageVisual from "@/components/site/page-visual";
 import SiteNav from "@/components/site/site-nav";
 import SiteFooter from "@/components/site/site-footer";
 import { FAQ, ROADMAP } from "@/components/site/content";
@@ -22,7 +21,6 @@ export default function Page() {
               <a className="btn-ghost" href="/app/research#news">Explore news first</a>
             </div>
             </div>
-            <PageVisual kind="faq" />
           </div>
         </div>
         {/* FAQ */}

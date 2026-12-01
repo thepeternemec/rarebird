@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, ChevronDown } from "lucide-react";
+import { ArrowUpRight, ChevronDown, RefreshCw } from "lucide-react";
 import type { DiscoveryFeed } from "@rarebird/contracts";
 import { workspaceAssetHref, type WorkspaceMarket } from "@/lib/workspace-links";
 import { API_BASE } from "./content";
@@ -21,6 +21,7 @@ export default function MarketDiscovery({ market, beatId, id }: { market: Worksp
   const feed = snapshot?.scope === scope ? snapshot.feed : null;
   const failed = snapshot?.scope === scope && snapshot.failed;
   const [visible, setVisible] = useState(batchSize);
+  const [revision, setRevision] = useState(0);
   const events = feed?.events.slice(0, visible) ?? [];
   const [priorVisit, setPriorVisit] = useState(0);
   useEffect(() => {
@@ -68,7 +69,7 @@ export default function MarketDiscovery({ market, beatId, id }: { market: Worksp
       document.removeEventListener("visibilitychange", load);
       request?.abort();
     };
-  }, [market, beatId, scope]);
+  }, [market, beatId, scope, revision]);
 
   const state = failed ? feed ? "Refresh interrupted. Showing the last scan." : "The signal feed is temporarily unavailable."
     : !feed ? "Loading the latest signals…"
@@ -77,9 +78,10 @@ export default function MarketDiscovery({ market, beatId, id }: { market: Worksp
     : feed.status === "partial" ? "Some news sources are delayed." : null;
   const empty = !failed && feed && (feed.status === "ready" || feed.status === "partial") && !feed.events.length;
   return <section id={id} className="rb-discovery" aria-labelledby={heading}>
-    <h2 id={heading}>{beatId ? "Signals" : "News signals"}</h2>
-    {state && <p className="rb-discovery-meta" role="status">{state}</p>}
-    {empty && <p className="rb-discovery-meta">No recent developments met the signal checks.</p>}
+    <div className="rb-discovery-heading"><h2 id={heading}>{beatId ? "Recorded signals" : "News signals"}</h2><button className="rb-discovery-refresh" type="button" aria-label="Refresh news signals" onClick={() => setRevision(value => value + 1)}><RefreshCw size={15} aria-hidden="true" /><span>Refresh</span></button></div>
+    <p className="rb-discovery-description">{beatId ? "Developments that met the discovery checks, separate from the grouped reporting feed." : "Recorded developments across the catalog. Select an asset for its grouped recent reporting."}</p>
+    {state && <div className="rb-discovery-state" role="status"><span className="rb-discovery-state-mark" aria-hidden="true" /><p>{state}</p></div>}
+    {empty && <p className="rb-discovery-state">No recent developments met the signal checks. This is not the same as no news.</p>}
     {!!events.length && <ol className="rb-discovery-list">
       {events.map(event => {
         const lead = event.evidence[0];

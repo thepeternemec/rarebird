@@ -1,20 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
-import "./motion.css";
-import "./motion-components.css";
-import "./theme.css";
+import "./design-system.css";
 import "./interior.css";
-import "./refinement.css";
-import "./rarebird-brand.css";
 import "./site-chrome.css";
-import "./public-site.css";
-import SoftAurora from "@/components/soft-aurora";
-import ScrollReveal from "@/components/scroll-reveal";
-import SmoothScroll from "@/components/smooth-scroll";
-import MotionEnhance from "@/components/motion";
-import Noise from "@/components/motion/noise";
-import GridField from "@/components/site/grid-field";
+import UIMotion from "@/components/site/ui-motion";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.rarebird.network"),
@@ -54,17 +44,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" data-theme="dark" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
+        <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/geist-mono-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
       </head>
-      <body className="antialiased">
-        <GridField />
-        <div className="aurora-layer" aria-hidden="true">
-          {/* Neutral: the aurora reads as soft light, not colour. */}
-          <SoftAurora color1="#ffffff" color2="#6f6f6f" brightness={0.85} />
-        </div>
-        <Noise />
-        <ScrollReveal />
-        <SmoothScroll />
-        <MotionEnhance />
+      <body>
+        <UIMotion />
         {children}
         {/* Page views. Mounted at the root so every route is counted, including
             the docs and the dashboard. */}

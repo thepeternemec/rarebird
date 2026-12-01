@@ -1,11 +1,12 @@
 import { redirect } from "next/navigation";
 import { legacyMarketDestination } from "@/lib/legacy-market-link";
-import { ArrowRight, ArrowUpRight, Braces, Check, ChevronDown, Clock3, Code2, Cpu, Fingerprint, GitFork, Globe, Newspaper, Radio, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Braces, Check, ChevronDown, CircleHelp, Cpu, Fingerprint, GitFork, Newspaper, ShieldCheck } from "lucide-react";
 import HomeNavigation from "@/components/site/home-navigation";
 import HomeWorkflow from "@/components/site/home-workflow";
+import LandingNarrative from "@/components/site/enterprise-landing/landing-narrative";
+import SiteFooter from "@/components/site/site-footer";
 import CopyButton from "@/components/site/copy-button";
 import { RAREBIRD_MCP_URL } from "@/components/site/connection-details";
-import { EARLY_ACCESS_END } from "@/components/site/access-offer";
 import "./rarebird-home.css";
 
 const TITLE = "Rarebird — A prediction engine for markets";
@@ -18,10 +19,17 @@ export const metadata = {
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
 };
 
+const FEATURES = [
+  { icon: Fingerprint, title: "Keep the sources in view", description: "Original headline links, publishers and timestamps. The evidence stays inspectable, not buried behind an answer.", href: "/app/stocks", action: "Explore the evidence" },
+  { icon: GitFork, title: "Give every question a window", description: "One future event. A fixed deadline. Observable yes/no criteria, defined before Jev evaluates the headlines.", href: "/docs/connect#jev-predictions", action: "See the request format" },
+  { icon: CircleHelp, title: "Make room for unknowns", description: "Missing or unrelated evidence means no estimate. Experimental probabilities are not validated future-event frequencies.", href: REPO + "/blob/main/docs/PREDICTIONS.md", action: "Read the methodology" },
+  { icon: Braces, title: "Build your own workflow", description: "Read news and market evidence over MCP or REST. Make explicit Jev prediction requests through the REST API.", href: "/docs/quickstart", action: "Connect your agent" },
+];
+
 const QUESTIONS = [
   { question: "What is Rarebird?", answer: "Rarebird is an open-source prediction engine for markets, built on TypeSafe AI. It brings together a Jev event-prediction backend and source-linked stock and crypto evidence. The first Jev integration evaluates fresh headlines; market-data inputs for Jev are planned." },
   { question: "Can I ask my own prediction question?", answer: <>The <a href="/docs/connect#jev-predictions">Jev REST API</a> accepts a binary future-event question, a time horizon and observable yes/no criteria. It requires operator TypeSafe configuration. The browser question interface and prediction cards are being built; you can explore the existing market workspace today.</> },
-  { question: "What does the probability mean?", answer: "It is an experimental model estimate based on the supplied evidence. Future-event accuracy has not been validated for this feed. Missing or unrelated evidence produces no published estimate. Rarebird does not place trades." },
+  { question: "What does the probability mean?", answer: "It is an experimental model estimate based on the supplied evidence. Future-event accuracy has not been validated for this feed. Missing or unrelated evidence produces no published estimate. Automatic outcome resolution is not connected. Rarebird does not place trades." },
   { question: "Can my agent use Rarebird?", answer: <>Yes. Connect over MCP to read news and market evidence, or use REST. Jev prediction requests currently use REST only. Public evidence reads need no account key. <a href="/docs/quickstart">Connect your agent</a>.</> },
   { question: "Is Rarebird open source?", answer: <>Yes, under the MIT license. Explore the <a href={REPO}>source code</a>, inspect the question definitions and thresholds, or contribute. Populated feeds and live model requests require the relevant provider configuration.</> },
 ];
@@ -29,64 +37,93 @@ const QUESTIONS = [
 export default async function Home({ searchParams }: { searchParams: Promise<{ beat?: string; market?: string }> }) {
   const { beat, market } = await searchParams;
   if (typeof beat === "string" || typeof market === "string") redirect(legacyMarketDestination(beat, market));
+
   return <>
     <HomeNavigation />
-    <main className="rb-home">
+    <main className="rb-home rb-landing">
       <section className="rb-home-hero" aria-labelledby="home-title">
-        <div className="rb-home-width">
-          <div className="rb-home-hero-copy">
-            <a className="rb-home-announcement" href="#prediction-engine"><span className="rb-home-status-dot" /> A prediction engine for markets <ArrowUpRight size={13} aria-hidden="true" /></a>
-            <h1 id="home-title" tabIndex={-1}>Follow the evidence.<br /><span>Question what comes next.</span></h1>
-            <p className="rb-home-lede">News. Market data. A clearer view of the possibilities.<br className="rb-home-desktop-break" /> Explore market predictions built on TypeSafe AI.</p>
-            <div className="rb-home-actions"><a className="rb-home-button" href="#prediction-engine">Explore the engine <ArrowUpRight size={16} aria-hidden="true" /></a><a className="rb-home-button rb-home-button-secondary" href="/app/stocks">Open the markets <ArrowRight size={16} aria-hidden="true" /></a></div>
-            <p className="rb-home-hero-note"><GitFork size={12} aria-hidden="true" /> Open source <span>·</span> Built on TypeSafe AI <span>·</span> Stocks + crypto</p>
+        <div className="rb-home-width rb-home-hero-copy">
+          <h1 id="home-title" tabIndex={-1}>Question what comes next.</h1>
+          <p className="rb-home-lede">Experimental predictions. Evidence first.<br className="rb-home-desktop-break" /> Built on TypeSafe AI for stocks and crypto.</p>
+          <div className="rb-home-actions">
+            <a className="rb-home-button" href="#prediction-engine">Explore the engine <ArrowUpRight size={16} aria-hidden="true" /></a>
           </div>
-          <HomeWorkflow />
         </div>
       </section>
 
       <section className="rb-home-foundation rb-home-width" aria-label="The Rarebird foundation">
-        <p>One engine.<br /><strong>Evidence you can inspect.</strong></p>
-        <div><Cpu size={25} aria-hidden="true" /><span>TypeSafe AI<small>Jev prediction layer</small></span></div>
-        <div><Newspaper size={24} aria-hidden="true" /><span>Source-linked news<small>Fresh headlines. Original links.</small></span></div>
-        <div><Braces size={25} aria-hidden="true" /><span>Built in the open<small>MIT licensed · MCP + REST</small></span></div>
+        <p>Built on open evidence. Designed to be inspected.</p>
+        <div className="rb-home-foundation-grid">
+          <div><Cpu size={27} strokeWidth={1.5} aria-hidden="true" /><span>TypeSafe AI<small>Experimental Jev engine</small></span></div>
+          <div><Newspaper size={27} strokeWidth={1.5} aria-hidden="true" /><span>Source-linked news<small>Stocks + crypto</small></span></div>
+          <div><Braces size={27} strokeWidth={1.5} aria-hidden="true" /><span>MCP + REST<small>Your agent. Your workflow.</small></span></div>
+          <div><GitFork size={27} strokeWidth={1.5} aria-hidden="true" /><span>Open source<small>MIT licensed</small></span></div>
+        </div>
       </section>
 
-      <section className="rb-home-width rb-home-section" id="prediction-engine" aria-labelledby="prediction-title">
-        <div className="rb-home-research">
-          <div className="rb-home-research-copy"><span className="rb-home-label">A question. A window. An estimate.</span><h2 id="prediction-title">A market question.<br /><span>With the evidence<br />left in view.</span></h2><p>Define what might happen. Give it a deadline. Let Jev evaluate the headline evidence and return a probability, with uncertainty kept visible.</p><a className="rb-home-button" href="/docs/connect#jev-predictions">Meet the prediction engine <ArrowUpRight size={16} aria-hidden="true" /></a><a className="rb-home-dark-link" href={REPO + "/blob/main/docs/PREDICTIONS.md"}>See how it is built <ArrowRight size={15} aria-hidden="true" /></a></div>
-          <div className="rb-home-prediction-preview">
-            <div className="rb-home-preview-top"><span><Sparkles size={14} aria-hidden="true" /> Prediction brief</span><span>EXAMPLE / NOT EVALUATED</span></div>
-            <div className="rb-home-prediction-meta"><span>NVDA</span><span><Clock3 size={12} aria-hidden="true" /> 30-day horizon</span></div>
-            <h3>Will NVIDIA raise its<br />revenue guidance?</h3>
-            <p className="rb-home-prediction-sub">One event. Two observable outcomes.</p>
-            <div className="rb-home-resolution"><div><span>YES</span><p>NVIDIA publicly raises its revenue guidance within the forecast window.</p></div><div><span>NO</span><p>No such increase is announced before the deadline.</p></div></div>
-            <div className="rb-home-prediction-evidence"><span><Newspaper size={15} aria-hidden="true" /> Fresh reporting</span><span><Fingerprint size={15} aria-hidden="true" /> Source links</span><span><Cpu size={15} aria-hidden="true" /> Jev</span></div>
-            <p className="rb-home-preview-foot">A model estimate is returned only after an explicit request with relevant evidence.</p>
+      <section className="rb-home-width rb-home-problem" aria-labelledby="evidence-title">
+        <header className="rb-home-section-heading" data-reveal>
+          <span className="rb-home-label rb-home-capsule">The problem</span>
+          <h2 id="evidence-title">More information.<br />Not more clarity.</h2>
+          <p>Markets don’t lack opinions. What matters is knowing what was reported,<br className="rb-home-desktop-break" /> what is a model judgment, and what is still unknown.</p>
+        </header>
+        <LandingNarrative />
+      </section>
+
+      <section className="rb-home-width rb-home-section rb-home-engine" id="prediction-engine" aria-labelledby="prediction-title">
+        <div className="rb-home-platform-grid">
+          <div className="rb-home-platform-copy" data-reveal>
+            <span className="rb-home-label rb-home-capsule">The engine</span>
+            <div className="rb-home-platform-heading"><h2 id="prediction-title">A market question.<br />With the evidence<br />left in view.</h2></div>
+            <div className="rb-home-platform-description">
+              <p>Define what might happen. Give it a deadline. Let Jev evaluate the headlines through TypeSafe AI, with uncertainty kept visible.</p>
+              <a className="rb-home-text-link" href="/docs/connect#jev-predictions">Meet the Jev API <ArrowUpRight size={16} aria-hidden="true" /></a>
+            </div>
           </div>
+          <HomeWorkflow />
         </div>
-        <div className="rb-home-engine-note"><ShieldCheck size={16} aria-hidden="true" /><p>The first Jev integration uses collected headlines. Market observations are available in the workspace; adding them to Jev is next. Forecast accuracy has not yet been validated.</p></div>
+        <div className="rb-home-engine-note"><ShieldCheck size={17} aria-hidden="true" /><p>The first Jev integration uses collected headlines, not market-data inputs. Operator TypeSafe configuration is required. Forecast accuracy has not yet been validated.</p></div>
+
+        <div className="rb-home-feature-tray" aria-label="What stays with every market question" data-reveal>
+          {FEATURES.map((feature, index) => <article className="rb-home-feature-cell" key={feature.title}>
+            <div className="rb-home-feature-top"><feature.icon size={42} strokeWidth={1.25} aria-hidden="true" /><span>0{index + 1}</span></div>
+            <h3>{feature.title}</h3>
+            <p>{feature.description}</p>
+            <a className="rb-home-text-link" href={feature.href}>{feature.action}<ArrowUpRight size={15} aria-hidden="true" /></a>
+          </article>)}
+        </div>
       </section>
 
-      <section className="rb-home-section rb-home-width rb-home-principles" aria-labelledby="evidence-title">
-        <header><span className="rb-home-label">Open every part of the picture</span><h2 id="evidence-title">More than a probability.<br /><span>A view you can examine.</span></h2><p>Keep the question, the evidence and the uncertainty together. A useful market view should let you look closer.</p></header>
-        <div className="rb-home-principle-grid">
-          <article><div className="rb-home-principle-art rb-home-source-art" aria-hidden="true"><span><Newspaper size={20} /> Original reporting</span><i /><span><Globe size={20} /> Publisher + timestamp</span></div><span className="rb-home-feature-number">01 / THE EVIDENCE</span><h3>Keep the sources close.</h3><p>Open the original report. Check when it was published. Know exactly which headlines were supplied to the model.</p></article>
-          <article><div className="rb-home-principle-art rb-home-state-art" aria-hidden="true"><span><Check size={16} /> Relevant evidence</span><span><Clock3 size={16} /> Uncertain estimate</span><span><Radio size={16} /> Missing coverage</span></div><span className="rb-home-feature-number">02 / THE UNCERTAINTY</span><h3>Leave room for unknowns.</h3><p>A borderline estimate stays uncertain. Missing or unrelated evidence produces no prediction, with the coverage limits kept visible.</p></article>
-          <article><div className="rb-home-principle-art rb-home-record-art" aria-hidden="true"><span>Question</span><i /><span>Deadline</span><i /><span>Outcome</span></div><span className="rb-home-feature-number">03 / THE QUESTION</span><h3>Make the outcome testable.</h3><p>Give every question a fixed window and clear yes/no criteria. Automatic outcome tracking and calibration evaluation are planned.</p></article>
+      <section className="rb-home-width rb-home-section rb-home-connect" id="connect-agent" aria-labelledby="connect-title">
+        <div className="rb-home-connect-copy" data-reveal>
+          <span className="rb-home-label rb-home-capsule">Fits your workflow</span>
+          <h2 id="connect-title">Your agent.<br />The same evidence.</h2>
+          <p>Bring source-linked news and available market observations into a compatible assistant. Keep the asset identity, timestamps and coverage attached.</p>
+          <a className="rb-home-button" href="/docs/quickstart">Connect your agent <ArrowUpRight size={16} aria-hidden="true" /></a>
+          <a className="rb-home-text-link" href="/docs/connect#jev-predictions">Building with predictions? Explore Jev REST <ArrowRight size={16} aria-hidden="true" /></a>
+        </div>
+        <div className="rb-home-connect-card" data-reveal>
+          <div className="rb-home-code-heading"><span className="rb-home-terminal-dots" aria-hidden="true"><i /><i /><i /></span><span>Rarebird / MCP connection</span><Braces size={19} aria-hidden="true" /></div>
+          <div className="rb-home-endpoint">
+            <label htmlFor="home-mcp-url">News and market evidence endpoint</label>
+            <input id="home-mcp-url" value={RAREBIRD_MCP_URL} readOnly spellCheck={false} aria-describedby="home-endpoint-note" />
+            <CopyButton text={RAREBIRD_MCP_URL} label="Copy MCP URL" className="rb-home-copy" />
+          </div>
+          <div className="rb-home-question"><span>A useful first question</span><p>“What changed with NVIDIA?<br />Show me the sources and timestamps.”</p></div>
+          <div className="rb-home-connect-foot" id="home-endpoint-note"><Check size={15} aria-hidden="true" /><p>Public evidence reads need no account key.<br />Jev requests use a separate, operator-configured REST endpoint.</p></div>
         </div>
       </section>
 
-      <section className="rb-home-section rb-home-connect" id="connect-agent" aria-labelledby="connect-title"><div className="rb-home-width rb-home-connect-grid">
-        <div><span className="rb-home-label">Fits into your workflow</span><h2 id="connect-title">Your agent.<br /><span>A richer view<br />of the markets.</span></h2><p>Connect the evidence to a compatible assistant over MCP. Build explicit Jev prediction requests into your own workflow over REST.</p><a className="rb-home-text-link" href="/docs/quickstart">Connect your agent <ArrowRight size={17} aria-hidden="true" /></a></div>
-        <div className="rb-home-connect-card"><div className="rb-home-code-heading"><span><Braces size={19} aria-hidden="true" /> Rarebird for agents</span><span>MCP + REST</span></div><div className="rb-home-endpoint"><label htmlFor="home-mcp-url">MCP connection URL · news and market evidence</label><input id="home-mcp-url" value={RAREBIRD_MCP_URL} readOnly spellCheck={false} /><CopyButton text={RAREBIRD_MCP_URL} label="Copy MCP URL" className="rb-home-copy" /></div><div className="rb-home-question"><span>START WITH THE EVIDENCE</span><p>&ldquo;What changed with NVIDIA?<br />Show me the sources and timestamps.&rdquo;</p></div><div className="rb-home-connect-foot"><span><Check size={14} aria-hidden="true" /> Public evidence reads need no key</span><a href="/docs/connect#jev-predictions">Explore Jev REST <ArrowUpRight size={14} aria-hidden="true" /></a></div></div>
-      </div></section>
+      <section className="rb-home-width rb-home-section rb-home-build" id="build-history" aria-labelledby="build-title">
+        <div data-reveal><span className="rb-home-label rb-home-capsule">Built in the open</span><h2 id="build-title">No black box.<br />Look under the hood.</h2></div>
+        <div className="rb-home-build-copy" data-reveal><p>Inspect the questions, the thresholds and the code. Help connect better evidence and make future estimates measurable.</p><p>Outcome tracking and calibration evaluation are planned. The source shows what the engine does today—and what it doesn’t.</p><div className="rb-home-actions"><a className="rb-home-button rb-home-button-secondary" href={REPO}><GitFork size={16} aria-hidden="true" /> Explore GitHub <ArrowUpRight size={15} aria-hidden="true" /></a><a className="rb-home-text-link" href={REPO + "/blob/main/docs/PREDICTIONS.md"}>Engine methodology <ArrowUpRight size={15} aria-hidden="true" /></a></div></div>
+      </section>
 
-      <section className="rb-home-section rb-home-width rb-home-build" id="build-history" aria-labelledby="build-title"><div className="rb-home-open-mark" aria-hidden="true"><Code2 size={66} strokeWidth={1} /><span>OPEN SOURCE / MIT LICENSED</span></div><div><span className="rb-home-label">Built in the open</span><h2 id="build-title">Inspect the engine.<br /><span>Help shape what’s next.</span></h2><p>Read the questions, the thresholds and the code. Help connect better evidence and make future estimates measurable.</p><div className="rb-home-actions"><a className="rb-home-button rb-home-button-secondary" href={REPO}><GitFork size={16} aria-hidden="true" /> Explore GitHub <ArrowUpRight size={15} aria-hidden="true" /></a><a className="rb-home-text-link" href={REPO + "/blob/main/docs/PREDICTIONS.md"}>Engine methodology <ArrowUpRight size={15} aria-hidden="true" /></a></div></div></section>
-
-      <section className="rb-home-section rb-home-width rb-home-questions" aria-labelledby="questions-title"><header><span className="rb-home-label">Before you dive in</span><h2 id="questions-title">Good questions.<br /><span>Clear answers.</span></h2><a className="rb-home-text-link" href="/faq">More about Rarebird <ArrowUpRight size={16} aria-hidden="true" /></a></header><div>{QUESTIONS.map(item => <details key={item.question}><summary>{item.question}<ChevronDown size={18} aria-hidden="true" /></summary><p>{item.answer}</p></details>)}</div></section>
-
-      <section className="rb-home-closing" aria-labelledby="closing-title"><div className="rb-home-width"><span className="rb-home-label">Stay curious about what comes next</span><h2 id="closing-title">The next question<br />is yours.</h2><div className="rb-home-actions"><a className="rb-home-button" href="/app/stocks">Explore the markets <ArrowUpRight size={16} aria-hidden="true" /></a><a className="rb-home-text-link" href="/docs/connect#jev-predictions">Build with Jev <ArrowRight size={16} aria-hidden="true" /></a></div><p>App and agent free through {EARLY_ACCESS_END}. <a href="/pricing">See pricing</a></p></div></section>
+      <section className="rb-home-section rb-home-width rb-home-questions" aria-labelledby="questions-title">
+        <header data-reveal><span className="rb-home-label rb-home-capsule">Before you dive in</span><h2 id="questions-title">Good questions.<br />Clear answers.</h2><a className="rb-home-text-link" href="/faq">More about Rarebird <ArrowUpRight size={16} aria-hidden="true" /></a></header>
+        <div>{QUESTIONS.map(item => <details key={item.question}><summary>{item.question}<ChevronDown size={18} aria-hidden="true" /></summary><p>{item.answer}</p></details>)}</div>
+      </section>
     </main>
+    <SiteFooter landing compact description="Source-linked market evidence. A clearer view of what comes next." />
   </>;
 }

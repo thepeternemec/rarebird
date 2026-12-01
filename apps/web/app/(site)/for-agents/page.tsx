@@ -27,10 +27,10 @@ const tools = [
 export default function ForAgents() {
   return <>
     <SiteNav active="/for-agents" />
-    <main className="rb-agent-page">
+    <main className="rb-agent-page" id="main-content" tabIndex={-1}>
       <section className="rb-agent-hero" aria-labelledby="agent-title">
         <div>
-          <p className="rb-agent-label">Rarebird for agents</p>
+          <p className="rb-agent-label rb-eyebrow rb-eyebrow-capsule">Rarebird for agents</p>
           <h1 id="agent-title">One connection.<br /><span>All of Rarebird’s tools.</span></h1>
           <p className="rb-agent-lede">Give your assistant access to stock setups, news, filings and market data through a single MCP connection. Public access needs no API key.</p>
           <div className="rb-agent-actions">

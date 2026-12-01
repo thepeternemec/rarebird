@@ -1,5 +1,6 @@
 import { ArrowRight, ArrowUpRight, Bot, Braces, Check, ChevronDown, Clock3, Code2, Fingerprint, Terminal } from "lucide-react";
 import HomeNavigation from "@/components/site/home-navigation";
+import SiteFooter from "@/components/site/site-footer";
 import { EARLY_ACCESS_END, PRO_MONTHLY_PRICE } from "@/components/site/access-offer";
 import "../rarebird-home.css";
 import "./pricing.css";
@@ -82,7 +83,7 @@ export default function Pricing() {
 
       <section className="rb-home-section rb-home-width rb-home-questions rb-pricing-questions" aria-labelledby="pricing-questions-title"><header><span className="rb-home-label">A few useful details</span><h2 id="pricing-questions-title">Good questions.<br /><span>Clear answers.</span></h2></header><div>{QUESTIONS.map(item => <details key={item.question}><summary>{item.question}<ChevronDown size={18} aria-hidden="true" /></summary><p>{item.answer}</p></details>)}</div></section>
 
-      <section className="rb-pricing-closing" aria-labelledby="pricing-closing-title"><div className="rb-home-width"><span className="rb-home-label">Start with a question</span><h2 id="pricing-closing-title">The markets are moving.<br />Take a closer look.</h2><a className="rb-home-button" href="/app/stocks">Explore Rarebird <ArrowUpRight size={16} aria-hidden="true" /></a></div></section>
     </main>
+    <SiteFooter />
   </>;
 }

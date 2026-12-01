@@ -18,7 +18,7 @@ export default function StatusPage() {
   return (
     <>
       <SiteNav active="/status" />
-      <main className="status-page">
+      <main className="status-page" id="main-content" tabIndex={-1}>
         <div className="wrap">
           <header className="status-heading">
             <div>
