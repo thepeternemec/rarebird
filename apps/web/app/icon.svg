@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="64" height="64">
-  <rect width="100" height="100" rx="16" fill="#000" />
-  <path d="M0 88V0H70.5294C120.353 0 124.235 46.5882 81.5294 55.6471L110.647 88H77L48.5294 55.6471H27.1765V88H0ZM27.1765 20.7059V38.8235H55L77 20.7059H54.3529L42.0588 29.7647V20.7059H27.1765Z" fill="#F2F4F7" fill-rule="evenodd" clip-rule="evenodd" transform="translate(12.3 20.1) scale(.68)" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect width="64" height="64" rx="15" fill="#ffbcca" />
+  <path d="M6.5 28H2.11V11.41H6.19V13.77Q7.23 12.09 8.07 11.56Q8.91 11.03 9.97 11.03Q11.47 11.03 12.86 11.86L11.5 15.69Q10.39 14.97 9.44 14.97Q8.52 14.97 7.88 15.48Q7.23 15.98 6.87 17.31Q6.5 18.64 6.5 22.88Z" fill="#161616" transform="translate(12 -20.5) scale(2.7)" />
 </svg>
