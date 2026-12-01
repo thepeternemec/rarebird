@@ -186,6 +186,8 @@ export const test = base.extend<{ scenario: Scenario; api: ApiHarness }>({
       } else if (path.endsWith("/v2/discovery")) {
         const beatId = url.searchParams.get("beat_id") ?? (url.searchParams.get("asset") === "crypto" ? BTC.beat_id : NVDA.beat_id);
         await json(scenario.discovery === "unavailable" ? { error: "fixture_discovery_unavailable" } : discovery(beatId, scenario.discovery === "empty"), scenario.discovery === "unavailable" ? 503 : 200);
+      } else if (path === "/api/status") {
+        await json({ error: "fixture_status_unavailable", message: "Test fixture: recorded monitoring is unavailable, not operational." }, 503);
       } else {
         // An unknown GET must never fall through to a live worker/provider.
         api.unexpectedReads.push(`${path}${url.search}`);

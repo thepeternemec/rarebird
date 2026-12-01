@@ -152,7 +152,7 @@ test("pricing remains legible on its real dark/light card backgrounds and distin
   const question = page.locator("summary").filter({ hasText: "Are Jev model credits included?" });
   await question.focus();
   await page.keyboard.press("Enter");
-  const answer = question.locator("..").locator("p");
+  const answer = question.locator("..").locator(".rb-page-faq-answer");
   await expect(answer).toContainText("separate TypeSafe provider credits");
   await expectReadable(answer);
   await expectNoHorizontalOverflow(page);

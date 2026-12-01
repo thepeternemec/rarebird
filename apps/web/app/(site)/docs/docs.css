@@ -1,138 +1,117 @@
-/* Documentation reading scale and active guide components, without legacy layers. */
-.documentation-page .docs > .docs-body { grid-column: 2; grid-row: 1; min-width: 0; }
-.documentation-page .docs-contents { grid-column: 3; grid-row: 1; min-width: 0; align-self: start; }
-.documentation-page .docs-body :is(h2, h3, section[id]) { scroll-margin-top: 132px; }
-#docs-content { scroll-margin-top: 112px; }
-.documentation-page article.docs-body { font-size: 16px; line-height: 1.75; overflow-wrap: break-word; }
-.documentation-page article.docs-body p { font-size: 16px; line-height: 1.75; }
-.documentation-page article.docs-body li { display: list-item; font-size: 16px; line-height: 1.75; }
-.documentation-page .docs-head h1 { font-size: 48px; font-weight: 500; line-height: 1.03; letter-spacing: -.01em; }
-.documentation-page article.docs-body .docs-lead { font-size: 18px; line-height: 28px; }
-.documentation-page article.docs-body h2 { font-size: 28px; line-height: 34px; letter-spacing: -.015em; }
-.documentation-page article.docs-body h3 { font-size: 21px; line-height: 28px; letter-spacing: -.015em; }
-.documentation-page .sec-eyebrow { font-size: 12px; line-height: 18px; }
-.documentation-page article.docs-body code { font-size: .88em; line-height: inherit; overflow-wrap: anywhere; }
-.documentation-page .code { border-radius: 24px; }
-.documentation-page .code pre, .documentation-page .docs-example-panel pre { padding: 24px; overflow-x: auto; overscroll-behavior-x: contain; font: 400 13px/22px var(--font-mono); tab-size: 2; }
-.documentation-page article.docs-body pre code { padding: 0; border: 0; background: none; color: inherit; font: inherit; white-space: pre; overflow-wrap: normal; }
-.documentation-page .code-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; color: var(--rb-muted); font: 400 12px/20px var(--font-mono); }
-.documentation-page .code-bar > span { min-width: 0; }
-.documentation-page .copy-btn { flex: none; max-width: 100%; min-height: 44px; padding: 11px 16px; font: 400 14px/20px var(--font-mono); text-align: center; text-transform: uppercase; white-space: normal; }
-.documentation-page .copy-btn svg { width: 15px; height: 15px; }
-.documentation-page article.docs-body table { font-size: 14px; line-height: 22px; }
-.documentation-page .table-scroll { border-radius: 24px; }
-.documentation-page .table-scroll table { min-width: 620px; }
-.documentation-page .table-scroll :is(td, th) { padding: 18px; font-size: 14px; }
-.documentation-page .table-scroll th { font-size: 12px; line-height: 18px; letter-spacing: .025em; }
-.documentation-page .table-scroll td code { font-size: 13px; }
-.documentation-page :is(a, button, summary, [tabindex]):focus-visible { outline: 2px solid var(--rb-focus); outline-offset: 4px; }
+/* Documentation composes the landing primitives. Only reading layout lives here. */
+.docs-frame-width { padding-bottom: 112px; }
+.documentation-page .docs-reading-frame {
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr) 160px;
+  align-items: start;
+  gap: 8px;
+  padding: 8px;
+}
+.documentation-page .docs-body {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  padding: 32px;
+  border-radius: 24px;
+  background: var(--rb-canvas);
+  color: var(--rb-secondary);
+  font-size: 16px;
+  line-height: 1.75;
+  overflow-wrap: break-word;
+}
+.documentation-page .docs-section {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+.docs-section + .docs-section { margin-top: 64px; padding-top: 64px; border-top: 1px solid var(--rb-line); }
+.docs-body > .rb-workflow-ribbon { margin-bottom: 64px; }
+.docs-body > .docs-callout { margin-bottom: 56px; }
+.docs-body :is(h2, h3, summary[id], details[id]), #docs-content, #try-question { scroll-margin-top: 120px; }
 
-/* Breadcrumb, table of contents and the next useful page. */
-.docs-breadcrumb { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-bottom: 28px; color: var(--rb-muted); font-size: 13px; line-height: 20px; }
-.docs-breadcrumb a { display: inline-flex; align-items: center; min-height: 44px; color: var(--rb-muted); }
-.docs-breadcrumb svg { flex: none; }
+/* Low-specificity prose keeps shared cards, workflows and terminals in charge. */
+.documentation-page :where(.docs-body p) { margin: 0 0 24px; color: inherit; font-size: 16px; line-height: 1.75; }
+.documentation-page :where(.docs-body h3) { margin: 32px 0 16px; color: var(--rb-ink); font-size: 24px; line-height: 1.25; font-weight: 500; letter-spacing: -.015em; }
+.documentation-page :where(.docs-body strong) { font-weight: 500; }
+.documentation-page :where(.docs-body ul) { list-style-type: disc; }
+.documentation-page :where(.docs-body ol:not(.rb-workflow-ribbon)) { list-style-type: decimal; }
+.documentation-page :where(.docs-body :is(ul, ol):not(.rb-workflow-ribbon)) { margin: 0 0 24px; padding-left: 24px; }
+.documentation-page :where(.docs-body :is(ul, ol):not(.rb-workflow-ribbon) > li) { display: list-item; min-width: 0; margin-top: 12px; padding-left: 4px; color: inherit; }
+.documentation-page :where(.docs-body li)::marker { color: var(--rb-muted); }
+.documentation-page :where(.docs-body a:not([class])) { color: var(--rb-brand); text-decoration: underline; text-underline-offset: 4px; }
+.documentation-page :where(.docs-body :is(p, li, td, dd) > code) { padding: 3px 6px; border-radius: 6px; background: var(--rb-brand-soft); color: var(--rb-brand); font: 400 .85em/1.6 var(--font-mono); overflow-wrap: anywhere; }
+.docs-section > :is(.rb-terminal, .docs-table-frame, .docs-disclosures, .docs-client-setup, .docs-developer-start) { margin-block: 24px; }
+.docs-section > :last-child { margin-bottom: 0; }
+.documentation-page .docs-small { color: var(--rb-muted); font-size: 14px; line-height: 23px; }
+.documentation-page .docs-inline-note { margin-top: 24px; }
+.docs-access-note { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.docs-access-note > svg { flex: none; }
+.docs-access-note > span { margin-inline: 2px; }
+.docs-question-card .copy-btn { margin-top: auto; }
+.docs-section > .rb-page-button--text { margin-top: 12px; }
+.documentation-page .docs-callout { padding: 28px; }
+.docs-callout > strong { display: block; color: var(--rb-ink); font-size: 16px; line-height: 24px; }
+.documentation-page .docs-callout > p { margin: 12px 0 0; }
+.documentation-page .docs-callout > ul { margin-block: 0; }
+.documentation-page .docs-callout > strong + ul { margin-top: 16px; }
+.docs-callout > :last-child { margin-bottom: 0; }
+
+/* Reference tables are real, locally scrollable content in the shared recess. */
+.documentation-page .docs-table-frame { min-width: 0; padding: 8px; }
+.docs-table-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; border-radius: 24px; background: var(--rb-canvas); }
+.docs-table-scroll table { width: 100%; min-width: 560px; border-collapse: collapse; text-align: left; }
+.docs-table-scroll :is(th, td) { padding: 18px 16px; border-bottom: 1px solid var(--rb-line); vertical-align: top; }
+.docs-table-scroll th { color: var(--rb-muted); font: 400 12px/18px var(--font-mono); text-transform: uppercase; }
+.docs-table-scroll td { color: var(--rb-secondary); font-size: 14px; line-height: 23px; }
+.docs-table-scroll tbody tr:last-child td { border-bottom: 0; }
+.docs-table-scroll td code { font-size: 13px; }
+
+/* Breadcrumbs and pagination are navigation, not another dashboard card type. */
+.docs-breadcrumb { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 40px; color: var(--rb-muted); font: 400 12px/18px var(--font-mono); text-transform: uppercase; }
+.docs-breadcrumb > a { display: inline-flex; align-items: center; min-height: 44px; }
+.docs-breadcrumb > a:hover { color: var(--rb-ink); text-decoration: underline; text-underline-offset: 4px; }
+.docs-breadcrumb > svg { flex: none; }
 .docs-breadcrumb [aria-current] { color: var(--rb-ink); }
-.docs-pagination { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 64px; padding-top: 32px; border-top: 1px solid var(--rb-line); }
-.docs-pagination > a { display: flex; flex-direction: column; gap: 9px; min-width: 0; padding: 24px; border: 1px solid var(--rb-line); border-radius: 24px; background: var(--rb-surface); transition: background .18s ease, border-color .18s ease; }
-.docs-pagination > a:hover { border-color: var(--rb-line-strong); background: var(--rb-wash); }
-.docs-pagination > a > span { color: var(--rb-muted); font-size: 13px; line-height: 20px; }
-.docs-pagination .docs-pagination-direction { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; color: var(--rb-muted); font: 400 12px/18px var(--font-mono); text-transform: uppercase; }
-.docs-pagination strong { color: var(--rb-ink); font-size: 18px; font-weight: 500; line-height: 25px; }
-.docs-pagination-next { grid-column: 2; text-align: right; }
-.docs-pagination-next .docs-pagination-direction { justify-content: flex-end; }
-.documentation-page .docs-contents nav > a { padding-block: 10px; font-size: 13px; line-height: 20px; }
-.documentation-page .docs-contents nav > a[aria-current="location"] { border-left-color: var(--rb-brand-line); background: var(--rb-brand-soft); color: var(--rb-brand); }
-.docs-back-top { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 20px; padding: 16px 0; border-top: 1px solid var(--rb-line); color: var(--rb-muted); font-size: 13px; line-height: 20px; }
-.docs-back-top:hover { color: var(--rb-ink); }
-.docs-mobile-index { display: none; }
+.docs-pagination { margin-top: 80px; padding-top: 40px; border-top: 1px solid var(--rb-line); }
+.docs-pagination .rb-feature-card { min-height: 260px; }
+.docs-pagination .rb-feature-card-top { margin-bottom: 32px; }
+.docs-pagination-direction { display: inline-flex; align-items: center; gap: 8px; }
+.docs-pagination-direction > svg { flex: none; }
+.docs-pagination-next { grid-column: 2; }
 
-/* An approachable front door, with the same surfaces as the product. */
-.documentation-page .docs-overview .docs-head { margin-bottom: 36px; padding-bottom: 32px; }
-.documentation-page .docs-overview h1 { max-width: 19ch; }
-.docs-free-note { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 24px; color: var(--rb-muted); font-size: 13px; line-height: 21px; }
-.docs-free-note svg { flex: none; }
-.docs-free-note > span { margin-inline: 2px; }
-.docs-section + .docs-section { margin-top: 56px; padding-top: 40px; border-top: 1px solid var(--rb-line); }
-.documentation-page .docs-section > h2 { margin: 0 0 24px; font-size: 28px; line-height: 34px; }
-.docs-start-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.docs-path-card { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding: 28px; border: 1px solid var(--rb-line); border-radius: 32px; background: var(--rb-surface); transition: border-color .18s ease, background .18s ease; }
-.docs-path-card:hover { border-color: var(--rb-brand-line); background: var(--rb-wash); }
-.docs-path-icon { display: grid; place-items: center; flex: none; width: 48px; height: 48px; margin-bottom: 28px; border: 1px solid var(--rb-line); border-radius: 16px; background: var(--rb-canvas); color: var(--rb-ink); }
-.docs-path-label { color: var(--rb-muted); font: 400 12px/18px var(--font-mono); letter-spacing: .025em; text-transform: uppercase; }
-.documentation-page .docs-path-card h3 { margin: 12px 0; font-size: 24px; line-height: 28px; }
-.documentation-page article.docs-body .docs-path-card p { margin-bottom: 24px; color: var(--rb-muted); font-size: 15px; line-height: 24px; }
-.docs-path-action { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: auto; color: var(--rb-ink); font-size: 14px; line-height: 21px; }
-.docs-path-action svg { flex: none; }
-.docs-callout { padding: 24px; border: 1px solid var(--rb-line); border-radius: 24px; background: var(--rb-surface); }
-.docs-callout > strong { color: var(--rb-ink); font-size: 16px; font-weight: 500; }
-.documentation-page article.docs-body .docs-callout p { margin: 12px 0 0; font-size: 15px; line-height: 24px; }
-.docs-callout a, .docs-facts a { text-decoration: underline; text-underline-offset: 3px; }
-.docs-prompt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 24px 0 20px; }
-.docs-prompt-card { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding: 24px; border: 1px solid var(--rb-line); border-radius: 24px; background: var(--rb-surface); }
-.docs-prompt-card > span { color: var(--rb-muted); font: 400 12px/18px var(--font-mono); text-transform: uppercase; }
-.documentation-page article.docs-body .docs-prompt-card p { margin: 16px 0 24px; color: var(--rb-ink); font-size: 16px; line-height: 25px; }
-.docs-prompt-card .copy-btn { margin: auto 0 0; }
-.documentation-page article.docs-body .docs-caption { color: var(--rb-muted); font-size: 14px; line-height: 22px; }
-.docs-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; margin: 24px 0 16px; }
-.documentation-page .docs-facts h3 { margin: 0 0 12px; font-size: 20px; line-height: 26px; }
-.documentation-page article.docs-body .docs-facts p { margin: 0; color: var(--rb-muted); font-size: 15px; line-height: 24px; }
-.docs-text-action { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; color: var(--rb-ink); font-size: 14px; line-height: 21px; }
-.docs-text-action svg { flex: none; }
+/* Code remains selectable, and long lines never widen the document. */
+.docs-code .rb-terminal-body pre { min-width: 0; max-width: 100%; }
+.docs-code + p { margin-top: 24px; }
+.documentation-page .rb-terminal-action { min-width: 0; max-width: 100%; }
+.documentation-page .copy-btn { flex: none; max-width: 100%; white-space: normal; }
+.documentation-page :is(a, button, summary, [tabindex]):focus-visible { outline: 2px solid var(--rb-focus); outline-offset: 4px; }
+.docs-reading-progress { position: fixed; z-index: 90; inset: 0 0 auto; height: 2px; background: var(--rb-brand); transform: scaleX(0); transform-origin: left; pointer-events: none; }
 
-/* A stable endpoint, selectable examples, and copyable code. */
-.docs-developer-start { min-width: 0; overflow: hidden; margin-top: 28px; border: 1px solid var(--rb-line); border-radius: 32px; background: var(--rb-surface); }
-.docs-endpoint { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 20px; padding: 24px; border-bottom: 1px solid var(--rb-line); background: var(--rb-wash); }
-.docs-endpoint > span { display: flex; align-items: center; grid-column: 1; gap: 8px; color: var(--rb-muted); font: 400 12px/18px var(--font-mono); text-transform: uppercase; }
-.documentation-page .docs-endpoint > code { grid-column: 1; padding: 0; background: none; color: var(--rb-ink); font-size: 14px; }
-.docs-endpoint > .copy-btn { grid-column: 2; grid-row: 1 / span 2; }
-.docs-example-tabs { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-bottom: 1px solid var(--rb-line); }
-.docs-example-tabs button { min-height: 44px; padding: 10px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--rb-muted); font: 400 14px/20px var(--font-mono); text-transform: uppercase; cursor: pointer; transition: background .18s ease, color .18s ease; }
-.docs-example-tabs button:hover { background: var(--rb-wash); color: var(--rb-ink); }
-.docs-example-tabs button[aria-selected="true"] { background: var(--rb-action); color: var(--rb-action-ink); }
-.docs-example-panel { min-width: 0; }
-.docs-example-panel .code-bar { padding: 16px 24px 0; border: 0; background: none; color: var(--rb-muted); }
-.docs-example-panel pre { min-height: 260px; margin: 0; color: var(--rb-ink); }
-.docs-example-next { padding: 24px; border-top: 1px solid var(--rb-line); background: var(--rb-wash); }
-.documentation-page article.docs-body .docs-example-next p { margin: 0 0 12px; font-size: 14px; line-height: 22px; }
-.docs-example-next > a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; font-weight: 500; }
-@media (max-width: 1190px) {
-  .documentation-page .docs { row-gap: 20px; }
-  .documentation-page .docs > .docs-body { grid-row: 2; }
-  .documentation-page .docs-contents { position: static; display: block; grid-column: 2; grid-row: 1; padding: 0; }
-  .documentation-page .docs-desktop-index, .docs-back-top { display: none; }
-  .docs-mobile-index { display: block; border: 1px solid var(--rb-line); border-radius: 16px; background: var(--rb-surface); }
-  .docs-mobile-index summary { display: flex; align-items: center; gap: 9px; min-height: 48px; padding: 12px 16px; color: var(--rb-ink); font-size: 14px; line-height: 22px; list-style: none; cursor: pointer; }
-  .docs-mobile-index summary::-webkit-details-marker { display: none; }
-  .docs-mobile-index summary > svg:last-child { margin-left: auto; transition: transform .18s ease; }
-  .docs-mobile-index[open] summary > svg:last-child { transform: rotate(180deg); }
-  .documentation-page .docs-mobile-index nav { max-height: none; padding: 4px 12px 16px; overflow: visible; }
-  .documentation-page .docs-mobile-index nav > a { display: flex; align-items: center; min-height: 44px; }
+@media (max-width: 1190px) and (min-width: 851px) {
+  .documentation-page .docs-reading-frame { grid-template-columns: 200px minmax(0, 1fr); }
+  .documentation-page .docs-body { grid-column: 2; grid-row: 2; }
 }
 @media (max-width: 850px) {
-  .documentation-page .docs-contents { grid-column: 1; grid-row: 2; }
-  .documentation-page .docs > .docs-body { grid-column: 1; grid-row: 3; }
-  .docs-breadcrumb { margin-bottom: 24px; }
+  .documentation-page .docs-reading-frame { grid-template-columns: minmax(0, 1fr); }
+  .documentation-page .docs-body { grid-column: 1; grid-row: 3; }
+  .docs-frame-width { padding-bottom: 80px; }
 }
-@media (max-width: 600px) {
-  .documentation-page .docs-head h1 { font-size: 36px; }
-  .documentation-page article.docs-body p, .documentation-page article.docs-body li { font-size: 15px; line-height: 25px; }
-  .documentation-page article.docs-body .docs-lead { font-size: 17px; line-height: 27px; }
-  .documentation-page article.docs-body h2 { font-size: 26px; line-height: 32px; }
-  .documentation-page .code pre, .documentation-page .docs-example-panel pre { padding: 20px 16px; }
-  .docs-start-grid, .docs-prompt-grid, .docs-facts { grid-template-columns: minmax(0, 1fr); }
-  .docs-path-card { padding: 24px; border-radius: 24px; }
-  .docs-path-icon { margin-bottom: 24px; }
-  .docs-section + .docs-section { margin-top: 40px; padding-top: 32px; }
-  .docs-pagination { gap: 12px; margin-top: 48px; }
-  .docs-pagination > a { padding: 20px 16px; border-radius: 20px; }
-  .docs-pagination strong { font-size: 16px; line-height: 23px; }
-  .docs-pagination > a > span:not(.docs-pagination-direction) { display: none; }
-  .docs-developer-start { border-radius: 24px; }
-  .docs-endpoint { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 20px 16px; }
-  .docs-endpoint > .copy-btn { grid-column: 1; grid-row: auto; justify-self: start; margin-top: 4px; }
-  .docs-example-tabs { gap: 4px; padding: 8px; }
-  .docs-example-tabs button { padding-inline: 12px; }
-  .docs-example-panel .code-bar { padding-inline: 16px; }
-  .docs-example-next { padding: 20px 16px; }
+@media (max-width: 700px) {
+  .documentation-page .docs-reading-frame { border-radius: 24px; }
+  .documentation-page .docs-body { padding: 24px 20px; border-radius: 16px; font-size: 15px; line-height: 25px; }
+  .docs-breadcrumb { margin-bottom: 32px; }
+  .docs-section + .docs-section { margin-top: 48px; padding-top: 48px; }
+  .docs-body > .rb-workflow-ribbon { margin-bottom: 48px; }
+  .documentation-page :where(.docs-body p) { font-size: 15px; line-height: 25px; }
+  .documentation-page :where(.docs-body h3) { font-size: 22px; }
+  .documentation-page .docs-callout { padding: 24px 20px; }
+  .docs-table-scroll { border-radius: 16px; }
+  .docs-table-scroll :is(th, td) { padding: 16px; }
+  .docs-pagination { margin-top: 56px; padding-top: 32px; }
+  .docs-pagination .rb-feature-card { min-height: 240px; }
+  .docs-pagination-next { grid-column: auto; }
 }
-@media (prefers-reduced-motion: reduce) { .documentation-page *, .documentation-page *::before, .documentation-page *::after { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  .documentation-page *, .documentation-page *::before, .documentation-page *::after { animation: none !important; transition: none !important; }
+}

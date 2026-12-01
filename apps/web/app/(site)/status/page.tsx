@@ -1,85 +1,54 @@
-import SiteNav from "@/components/site/site-nav";
-import SiteFooter from "@/components/site/site-footer";
 import StatusBoard from "@/components/site/status-board";
+import {
+  CardTray,
+  FeatureCard,
+  InsetPanel,
+  PageButton,
+  PageHero,
+  PageSection,
+  PublicPage,
+  SectionHeading,
+} from "@/components/site/public-page";
 import "./status.css";
 
 export const metadata = {
   title: "Rarebird service status",
-  description:
-    "Operational checks for the Rarebird news API, MCP connection and news collection, with a public status feed.",
+  description: "Operational checks for the Rarebird news API, MCP connection and news collection, with a public status feed.",
   alternates: {
-    types: {
-      "application/atom+xml": "https://www.rarebird.network/api/status/feed",
-    },
+    types: { "application/atom+xml": "https://www.rarebird.network/api/status/feed" },
   },
 };
 
 export default function StatusPage() {
-  return (
-    <>
-      <SiteNav active="/status" />
-      <main className="status-page" id="main-content" tabIndex={-1}>
-        <div className="wrap">
-          <header className="status-heading">
-            <div>
-              <span className="sec-eyebrow">Rarebird operations</span>
-              <h1>Service status.</h1>
-              <p>
-                Recorded checks for news delivery, agent connectivity and collection freshness.
-              </p>
-            </div>
-            <a className="btn-ghost" href="/api/status/feed">
-              Status feed <span aria-hidden="true">↗</span>
-            </a>
-          </header>
-          <noscript>
-            <p>
-              Enable JavaScript to view service checks here, or open the{" "}
-              <a href="/api/status">JSON status</a> or{" "}
-              <a href="/api/status/feed">status feed</a>.
-            </p>
-          </noscript>
-          <StatusBoard />
-          <section className="status-explainer">
-            <div>
-              <h2>What these checks mean</h2>
-              <p>
-                Every five minutes, Rarebird tests a news API request and an MCP
-                news lookup, then checks the last successful collection time for
-                every supported topic.
-              </p>
-            </div>
-            <div>
-              <h2>Freshness, clearly stated</h2>
-              <p>
-                A topic is fresh when its last successful check falls within its
-                configured refresh window. A successful check can return no
-                headlines. Delayed collection is shown separately from
-                connection failures.
-              </p>
-            </div>
-            <div>
-              <h2>A record of observed checks</h2>
-              <p>
-                The feed contains automated check results, with up to 24 hours
-                shown here. Missing or old checks mean status is unknown.
-                Monitoring runs on Rarebird’s infrastructure and cannot
-                independently verify a complete hosting outage.
-              </p>
-            </div>
-          </section>
-          <div className="status-contact">
-            <span>Something looks wrong?</span>
-            <a href="mailto:contact@rarebird.network">
-              contact@rarebird.network <span aria-hidden="true">↗</span>
-            </a>
-            <a href="/api/status">
-              JSON status <span aria-hidden="true">↗</span>
-            </a>
-          </div>
-        </div>
-      </main>
-      <SiteFooter />
-    </>
-  );
+  return <PublicPage active="/status" className="status-page">
+    <PageHero
+      eyebrow="Rarebird operations"
+      title="Service status."
+      description="Recorded checks for news delivery, agent connectivity and collection freshness."
+      actions={<>
+        <PageButton href="/api/status/feed">Status feed</PageButton>
+        <PageButton href="/api/status" variant="secondary">JSON status</PageButton>
+      </>}
+      note="A record of observed checks, not an independent uptime guarantee."
+    />
+
+    <PageSection aria-label="Recorded service checks">
+      <noscript><InsetPanel><p>Enable JavaScript to view service checks here, or open the <a href="/api/status">JSON status</a> or <a href="/api/status/feed">status feed</a>.</p></InsetPanel></noscript>
+      <StatusBoard />
+    </PageSection>
+
+    <PageSection aria-labelledby="status-reading-title">
+      <SectionHeading eyebrow="Reading the record" id="status-reading-title" title={<>Useful checks.<br />Explicit limits.</>} align="center" />
+      <CardTray columns={3}>
+        <FeatureCard eyebrow="01 / The monitor" title="What these checks mean" description="Every five minutes, Rarebird tests a news API request and an MCP news lookup, then checks the last successful collection time for every supported topic." />
+        <FeatureCard eyebrow="02 / The freshness" title="Freshness, clearly stated" description="A topic is fresh when its last successful check falls within its configured refresh window. A successful check can return no headlines. Delayed collection is shown separately from connection failures." />
+        <FeatureCard eyebrow="03 / The limits" title="A record of observed checks" description="The feed contains automated check results, with up to 24 hours shown here. Missing or old checks mean status is unknown. Monitoring runs on Rarebird’s infrastructure and cannot independently verify a complete hosting outage." />
+      </CardTray>
+      <div className="status-contact">
+        <span>Something looks wrong?</span>
+        <PageButton href="mailto:contact@rarebird.network" variant="text">contact@rarebird.network</PageButton>
+        <PageButton href="/api/status" variant="text">JSON status</PageButton>
+      </div>
+    </PageSection>
+  </PublicPage>;
 }

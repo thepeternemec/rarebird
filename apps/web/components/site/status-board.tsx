@@ -9,6 +9,7 @@ import type {
 } from "@rarebird/contracts";
 import { API_BASE } from "./content";
 import { timelineSlots, indexHistory, historyStats } from "./status-history";
+import { CardTray, FeatureCard, InsetPanel, PageEyebrow, SectionHeading } from "@/components/site/public-page";
 
 const LABELS: Record<OperationState, string> = {
   operational: "Operational",
@@ -25,7 +26,7 @@ const TITLES: Record<OperationState, string> = {
 const COMPONENTS = [
   { id: "api", name: "News API", kind: "REST", endpoint: "GET /api/v2/news", method: "News read + cursor validation", scope: "Checks a real NVIDIA news response, its freshness field and follow-up cursor." },
   { id: "mcp", name: "Agent connection", kind: "MCP", endpoint: "POST /api/mcp", method: "Initialize + rarebird_brief", scope: "Checks protocol initialization, then calls the news briefing tool." },
-  { id: "ingestion", name: "News collection", kind: "INGESTION", endpoint: "/api/cron/ingest", method: "Catalog-wide freshness", scope: "Reads collection records for every supported topic against its own freshness window. Collection is scheduled every 15 minutes." },
+  { id: "ingestion", name: "News collection", kind: "INGESTION", endpoint: "/api/cron/ingest", method: "Catalog-wide freshness", scope: "Reads collection records for every supported topic against its own freshness window. Catalog news collection is scheduled every 10 minutes." },
 ] as const;
 function stamp(value: string, precise = false, zone: DisplayZone = "utc") {
   return (
@@ -318,15 +319,16 @@ export default function StatusBoard() {
 
   return (
     <>
-      <section
+      <InsetPanel
         className={`status-overview state-${state}`}
+        role="region"
         aria-labelledby="status-current-title"
       >
         <div className="status-overview-icon">
           <Activity size={26} strokeWidth={1.5} />
         </div>
         <div>
-          <span className="status-kicker">Current status</span>
+          <PageEyebrow>Current status</PageEyebrow>
           <h2 id="status-current-title" role="status">
             {!data && loading ? "Loading service checks…" : TITLES[state]}
           </h2>
@@ -336,14 +338,14 @@ export default function StatusBoard() {
         </div>
         <button
           type="button"
-          className="status-refresh"
+          className="rb-page-button rb-page-button--secondary status-refresh"
           disabled={loading}
           onClick={() => setAttempt((a) => a + 1)}
         >
           <RefreshCw size={14} className={loading ? "status-spinning" : ""} />
           {loading ? "Refreshing" : "Refresh"}
         </button>
-      </section>
+      </InsetPanel>
       <div className="status-meta">
         <span>
           {data?.latest ? (
@@ -362,18 +364,20 @@ export default function StatusBoard() {
         </a>
       </div>
 
-      <div className="status-monitor-facts" aria-label="Monitor information"><span><strong>3</strong> monitored services</span><span><strong>5 min</strong> check interval</span><span><strong>{hours * 12}</strong> bars per service</span><span title="The monitor calls the production rarebird.network service">Production monitor</span></div>
+      <CardTray columns={4} className="status-monitor-facts" aria-label="Monitor information">
+        <FeatureCard title="3" description="Monitored services" />
+        <FeatureCard title="5 min" description="Check interval" />
+        <FeatureCard title={hours * 12} description="Bars per service" />
+        <FeatureCard title={<span title="The monitor calls the production rarebird.network service">Production</span>} description="Monitor target" />
+      </CardTray>
 
       <section className="status-services" aria-labelledby="status-services-title">
         <div className="status-section-heading">
-          <div>
-            <span className="status-kicker">Recorded availability</span>
-            <h2 id="status-services-title">Service history</h2>
-          </div>
+          <SectionHeading eyebrow="Recorded availability" id="status-services-title" title="Service history" />
           <div className="status-window-controls" role="group" aria-label="History time range">{([4, 12, 24] as const).map(value => <button key={value} type="button" aria-pressed={hours === value} onClick={() => setHours(value)}>{value}h</button>)}</div>
         </div>
         <div className="status-toolbar"><span>Each bar = 5 minutes · Hover, focus or tap</span><label>Time zone <select value={zone} onChange={event => setZone(event.target.value as DisplayZone)}><option value="local">Local time</option><option value="utc">UTC</option></select><span>{timeZone}</span></label></div>
-        <div className="status-components">
+        <InsetPanel className="status-components">
           {COMPONENTS.map((component) => {
             const result = data?.latest?.components.find((item) => item.id === component.id);
             const observed: OperationState = current && result ? result.status : "unknown";
@@ -407,7 +411,7 @@ export default function StatusBoard() {
               </article>
             );
           })}
-        </div>
+        </InsetPanel>
         <div className="status-legend" aria-label="Check status legend">
           <span><i className="state-operational" /> Operational</span>
           <span><i className="state-degraded" /> Degraded</span>

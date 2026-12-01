@@ -1,73 +1,55 @@
-import InteriorPage from "@/components/site/interior-page";
-import SiteNav from "@/components/site/site-nav";
-import SiteFooter from "@/components/site/site-footer";
 import { FAQ, ROADMAP } from "@/components/site/content";
+import {
+  CardTray,
+  FeatureCard,
+  PageButton,
+  PageFAQ,
+  PageHero,
+  PageSection,
+  PublicPage,
+  SectionHeading,
+} from "@/components/site/public-page";
 
 export const metadata = { title: "Rarebird FAQ", description: "How to ask your assistant about company news, connect Rarebird, and let your agent check current information when it helps." };
 
 export default function Page() {
-  return (
-    <>
-      <SiteNav active="/faq" />
-      <InteriorPage className="faq-page">
-        <div className="page-head">
-          <div className="wrap intro-grid">
-            <div className="intro-copy">
-            <span className="sec-eyebrow">FAQ & status</span>
-            <h1 className="sec-title">Ask naturally. Get the news.</h1>
-            <p className="sec-sub">Ask your AI assistant what is happening with a company. Rarebird brings the latest available headlines and sources into the answer.</p>
-            <div className="hero-cta">
-              <a className="btn-primary" href="/docs/quickstart">Set up your assistant</a>
-              <a className="btn-ghost" href="/app/research#news">Explore news first</a>
-            </div>
-            </div>
-          </div>
-        </div>
-        {/* FAQ */}
-        <section className="scaffold" id="faq">
-          <div className="wrap faq-layout">
-            <div className="section-aside">
-            <div className="sec-head">
-              <span className="sec-eyebrow">FAQ</span>
-              <h2 className="sec-title">Your questions, answered.</h2>
-            </div>
-            <p>From your first question to your next integration.</p>
-            <a className="aside-contact" href="mailto:contact@rarebird.network"><span>Can’t find the answer?</span>contact@rarebird.network <span aria-hidden="true">↗</span></a>
-            <a className="quiet-link" href="#status">See what’s available ↓</a>
-            </div>
-            <div className="faq">
-              {FAQ.map((f) => (
-                <details key={f.q}>
-                  <summary>{f.q}</summary>
-                  <div className="a">{f.a}</div>
-                </details>
-              ))}
-            </div>
-          </div>
-        </section>
+  return <PublicPage active="/faq" className="rb-faq-page">
+    <PageHero
+      eyebrow="FAQ & status"
+      title={<>Ask naturally.<br /><span>Get the news.</span></>}
+      description="Ask your AI assistant what is happening with a company. Rarebird brings the latest available headlines and sources into the answer."
+      actions={<>
+        <PageButton href="/docs/quickstart">Set up your assistant</PageButton>
+        <PageButton href="/app/research#news" variant="secondary">Explore news first</PageButton>
+      </>}
+    />
 
-        {/* STATUS */}
-        <section className="scaffold" id="status">
-          <div className="wrap">
-            <div className="sec-head">
-              <span className="sec-eyebrow">Status</span>
-              <h2 className="sec-title">Built today. Coming next.</h2>
-              <p className="sec-sub">
-                Company and crypto news for connected assistants today. More coverage and easier integrations are on the way.
-              </p>
-            </div>
-            <div className="features grid-4">
-              {ROADMAP.map((r) => (
-                <div key={r.when} className="feature" style={{ minHeight: 160 }}>
-                  <span className="feature-tag" style={{ marginTop: 0, paddingTop: 0 }}>{r.when}</span>
-                  <p className="feature-desc" style={{ marginTop: 12 }}>{r.what}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      </InteriorPage>
-      <SiteFooter />
-    </>
-  );
+    <PageSection id="faq" className="rb-faq-layout" aria-labelledby="faq-title">
+      <SectionHeading
+        eyebrow="FAQ"
+        id="faq-title"
+        title={<>Your questions,<br />answered.</>}
+        description={<>
+          From your first question to your next integration.<br /><br />
+          Can’t find the answer?<br />
+          <PageButton variant="text" href="mailto:contact@rarebird.network">contact@rarebird.network</PageButton><br />
+          <PageButton variant="text" href="#status">See what’s available</PageButton>
+        </>}
+      />
+      <PageFAQ items={FAQ.map(item => ({ question: item.q, answer: <p>{item.a}</p> }))} />
+    </PageSection>
+
+    <PageSection id="status" aria-labelledby="faq-status-title">
+      <SectionHeading
+        eyebrow="Status"
+        id="faq-status-title"
+        title={<>Built today.<br />Coming next.</>}
+        description="Company and crypto news for connected assistants today. More coverage and easier integrations are on the way."
+        align="center"
+      />
+      <CardTray columns={4}>
+        {ROADMAP.map((item, index) => <FeatureCard key={item.when} eyebrow={String(index + 1).padStart(2, "0")} title={item.when} description={item.what} />)}
+      </CardTray>
+    </PageSection>
+  </PublicPage>;
 }

@@ -82,6 +82,7 @@
   --rb-wire: #707070;
   --rb-shadow: 0 10px 30px -22px #0009;
   --rb-shadow-overlay: 0 24px 64px -24px #000a;
+  --rb-inset-shadow: inset 3px 3px 7px rgb(0 0 0 / .2), inset -1px -1px 4px rgb(255 255 255 / .04);
   --rb-focus: #ff91ac;
 }
 html[data-theme="light"] {
@@ -111,6 +112,7 @@ html[data-theme="light"] {
   --rb-wire: #8f8f8f;
   --rb-shadow: 0 10px 30px -22px #16161635;
   --rb-shadow-overlay: 0 24px 64px -24px #16161638;
+  --rb-inset-shadow: inset 3px 3px 7px rgb(22 22 22 / .07), inset -1px -1px 4px rgb(255 255 255 / .8);
   --rb-focus: #b31455;
 }
 

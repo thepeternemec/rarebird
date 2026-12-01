@@ -1,13 +1,11 @@
 "use client";
 
-import InteriorPage from "@/components/site/interior-page";
-import PageVisual from "@/components/site/page-visual";
-
 import { useState } from "react";
+import { Cable, Check, Settings2 } from "lucide-react";
 import CopyButton from "@/components/site/copy-button";
-import { ArrowRight } from "lucide-react";
-import SiteNav from "@/components/site/site-nav";
-import SiteFooter from "@/components/site/site-footer";
+import { PixelArrowUpRight } from "@/components/site/interface-icons";
+import { PublicPage, PageHero, PageButton, PageSection, SectionHeading, InsetPanel, TerminalPanel, WorkflowRibbon } from "@/components/site/public-page";
+import "./connect.css";
 
 const API_BASE = "https://www.rarebird.network/api";
 
@@ -125,127 +123,73 @@ export default function Connect() {
 
   const active = OPTIONS.find((o) => o.id === selected) ?? OPTIONS[0];
 
-  return (
-    <>
-      <SiteNav active="/connect" />
-      <InteriorPage className="connect-page">
-        <div className="page-head">
-          <div className="wrap intro-grid">
-            <div className="intro-copy">
-            <span className="sec-eyebrow">Connect</span>
-            <h1 className="sec-title">One connection. All Rarebird tools.</h1>
-            <p className="sec-sub">
-              Add Rarebird once to your assistant to access news, research, prices, filings and market checks.
-              Public access needs no Rarebird account or API key.
-            </p>
-            <div className="hero-cta">
-              <a className="btn-primary" href="/docs/quickstart">
-                Read the quickstart <ArrowRight size={14} />
-              </a>
-              <a className="btn-ghost" href="/for-agents#tool-explorer">Try a live request</a>
-            </div>
-            <div className="code"><div className="code-bar">MCP server URL <CopyButton text={`${API_BASE}/mcp`} label="Copy MCP connection URL" copiedLabel="MCP URL copied" /></div><pre>{API_BASE}/mcp</pre></div>
-            <p className="hero-tiny">In your assistant’s settings, add a custom remote MCP server named Rarebird. Paste this URL into the server URL field, save, and enable its tools.</p>
-            </div>
-            <PageVisual kind="connect" />
-          </div>
+  function selectMethod(id: OptionId) {
+    setSelected(id);
+    setResult("");
+  }
+
+  return <PublicPage active="/connect" className="rb-connect-page">
+    <PageHero eyebrow="Connect" title={<>One connection.<br /><span>All Rarebird tools.</span></>}
+      description="Add Rarebird once to your assistant to access news, research, prices, filings and market checks. Public access needs no Rarebird account or API key."
+      actions={<><PageButton href="/docs/quickstart">Quickstart</PageButton><PageButton variant="secondary" href="/for-agents#tool-explorer">Try a request</PageButton></>} />
+
+    <PageSection className="rb-connect-start" aria-label="Your MCP connection">
+      <div>
+        <TerminalPanel title="MCP server URL" action={<CopyButton text={`${API_BASE}/mcp`} label="Copy MCP connection URL" copiedLabel="MCP URL copied" />}>
+          <pre className="rb-connect-url"><code>{API_BASE}/mcp</code></pre>
+        </TerminalPanel>
+        <p className="rb-connect-note">In your assistant’s settings, add a custom remote MCP server named Rarebird. Paste this URL into the server URL field, save, and enable its tools.</p>
+      </div>
+      <WorkflowRibbon label="Connect Rarebird to your assistant" steps={[
+        { title: "Add a server", detail: "Open your assistant’s MCP settings.", icon: <Settings2 size={22} /> },
+        { title: "Paste the URL", detail: "Name the connection Rarebird.", icon: <Cable size={22} /> },
+        { title: "Enable the tools", detail: "Ask your first market question.", icon: <Check size={22} /> },
+      ]} />
+    </PageSection>
+
+    <PageSection id="ways" aria-labelledby="connect-ways-title">
+      <SectionHeading id="connect-ways-title" eyebrow="Developer integrations" title={<>Your workflow.<br /><span>Your way in.</span></>}
+        description="Choose MCP when connecting an AI assistant. REST and tool schemas let developers use Rarebird inside their own applications. Every MCP tool is included in the single connection above." />
+      <div className="rb-page-tabs" role="tablist" aria-label="Connection method" onKeyDown={event => {
+        if (event.altKey || event.ctrlKey || event.metaKey || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        const current = OPTIONS.findIndex(option => option.id === selected);
+        const next = event.key === "Home" ? 0 : event.key === "End" ? OPTIONS.length - 1 : (current + (event.key === "ArrowRight" ? 1 : -1) + OPTIONS.length) % OPTIONS.length;
+        selectMethod(OPTIONS[next].id);
+        event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+      }}>
+        {OPTIONS.map(option => <button key={option.id} type="button" role="tab" id={`connection-tab-${option.id}`} aria-label={option.title}
+          aria-selected={selected === option.id} aria-controls="connection-panel" tabIndex={selected === option.id ? 0 : -1}
+          onClick={() => selectMethod(option.id)}>{option.id === "mcp" ? "MCP" : option.id === "http" ? "REST" : "Tool calling"}</button>)}
+      </div>
+      <section id="connection-panel" role="tabpanel" aria-labelledby={`connection-tab-${selected}`} tabIndex={0}>
+        <p className="rb-connect-method-note">{active.blurb}</p>
+        <TerminalPanel title={active.title} id="connection-code" action={<CopyButton key={selected} text={snippet} label={selected === "mcp" ? "Copy MCP configuration" : "Copy code example"} />}>
+          <pre key={selected} className="snippet-content" tabIndex={0} role="region" aria-label={`${active.title} code example`}><code>{snippet}</code></pre>
+        </TerminalPanel>
+      </section>
+      <InsetPanel className="rb-connect-check" aria-busy={checking}>
+        <div><h3>Check the connection.</h3><p id="connect-check-note">Checks the MCP handshake and eight health round trips. It does not connect your assistant or enable its tools.</p>
+          <PageButton href="/docs/quickstart" variant="text">Need a walkthrough?</PageButton></div>
+        <div>
+          <button type="button" className="rb-page-button" onClick={verify} disabled={checking} aria-describedby="connect-check-note">{checking ? "Checking…" : "Check Rarebird service"}{!checking && <PixelArrowUpRight />}</button>
+          {(bars.length > 0 || checking) && <div className="conn-bars" role="img" aria-label="Round trip latency, scaled to the slowest request in this check">
+            {Array.from({ length: 8 }, (_, i) => {
+              const ms = bars[i];
+              const slowest = Math.max(...bars.filter(value => value > 0), 1);
+              const height = ms === undefined ? 6 : ms === 0 ? 10 : Math.min(100, Math.max(22, (ms / slowest) * 100));
+              return <span key={i} className={`conn-bar${ms === undefined ? " is-pending" : ms === 0 ? " is-failed" : ""}`} style={{ height: `${height}%` }} title={ms === undefined ? "waiting" : ms === 0 ? "failed" : `${ms} ms`} />;
+            })}
+          </div>}
+          {result && <p className="rb-connect-result" role="status">{result}</p>}
         </div>
+      </InsetPanel>
+    </PageSection>
 
-        <section className="scaffold" id="ways">
-          <div className="wrap">
-            <div className="sec-head">
-              <span className="sec-eyebrow">Developer integrations</span>
-              <h2 className="sec-title">Connect an assistant or build your own integration.</h2>
-              <p className="sec-sub">
-                Choose MCP when connecting an AI assistant. REST and tool schemas let developers use Rarebird
-                inside their own applications. Every MCP tool is included in the single connection above.
-              </p>
-            </div>
-
-            <div className="connect-workbench">
-            <div className="connect-methods" role="group" aria-label="Connection method">
-              {OPTIONS.map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  className={`feature connect-option${option.id === selected ? " is-active" : ""}`}
-                  aria-pressed={option.id === selected}
-                  aria-controls="connection-code"
-                  onClick={() => {
-                    setSelected(option.id);
-                    setResult("");
-                  }}
-                  style={{ minHeight: 150, textAlign: "left" }}
-                >
-                  <span className="feature-tag" style={{ marginTop: 0, paddingTop: 0 }}>
-                    {option.id === "mcp" ? "For AI assistants" : "For developers"}
-                  </span>
-                  <h3 className="feature-title">{option.title}</h3>
-                  <p className="feature-desc">{option.blurb}</p>
-                </button>
-              ))}
-            </div>
-
-            <div className="connect-console">
-            <div className="code" id="connection-code">
-              <div className="code-bar">
-                {active.title}
-                <CopyButton key={selected} text={snippet} label={selected === "mcp" ? "Copy MCP configuration" : "Copy code example"} />
-              </div>
-              <pre key={selected} className="snippet-content">{snippet}</pre>
-            </div>
-
-            <div className="oss-row">
-              <button type="button" className="btn-primary" onClick={verify} disabled={checking}>
-                {checking ? "Checking…" : "Check Rarebird service"}
-                {!checking && <ArrowRight size={14} />}
-              </button>
-            </div>
-            {(bars.length > 0 || checking) && (
-              <div className="conn-bars" role="img" aria-label="Round trip latency">
-                {/* Scaled to the slowest trip in this run, so the spread is visible.
-                    Against a fixed 260 ms ceiling every bar landed between 55% and
-                    67% and the chart showed eight identical rectangles. */}
-                {Array.from({ length: 8 }, (_, i) => {
-                  const ms = bars[i];
-                  const slowest = Math.max(...bars.filter((value) => value > 0), 1);
-                  const height =
-                    ms === undefined ? 6 : ms === 0 ? 10 : Math.min(100, Math.max(22, (ms / slowest) * 100));
-                  return (
-                    <span
-                      key={i}
-                      className={`conn-bar${ms === undefined ? " is-pending" : ms === 0 ? " is-failed" : ""}`}
-                      style={{ height: `${height}%` }}
-                      title={ms === undefined ? "waiting" : ms === 0 ? "failed" : `${ms} ms`}
-                    />
-                  );
-                })}
-              </div>
-            )}
-            {result && <p className="hero-tiny connection-result" role="status">{result}</p>}
-            <p className="connection-help">Need a walkthrough? <a href="/docs/quickstart">Follow the setup guide <ArrowRight size={12} /></a></p>
-            </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="cta-section">
-          <div className="wrap">
-            <h2 className="cta-title">Then ask it something.</h2>
-            <p className="cta-sub">
-              The first useful call is the smallest one: has this ticker moved since I last looked?
-              An empty answer is a useful answer: nothing new was indexed in that window.
-            </p>
-            <div className="cta-row">
-              <a className="btn-primary" href="/docs/quickstart">
-                Follow the quickstart <ArrowRight size={14} />
-              </a>
-              <a className="btn-ghost" href="/docs">All the docs</a>
-            </div>
-          </div>
-        </section>
-      </InteriorPage>
-      <SiteFooter />
-    </>
-  );
+    <PageSection aria-labelledby="connect-next-title">
+      <SectionHeading id="connect-next-title" eyebrow="Your first question" title={<>Then ask it<br /><span>something.</span></>}
+        description="The first useful call is the smallest one: has this ticker moved since I last looked? An empty answer is a useful answer: nothing new was indexed in that window." />
+      <div className="rb-connect-next-actions"><PageButton href="/docs/quickstart">Follow the quickstart</PageButton><PageButton variant="text" href="/docs">All the docs</PageButton></div>
+    </PageSection>
+  </PublicPage>;
 }

@@ -32,16 +32,11 @@
 .rb-screen-tabs > button[aria-selected="true"] { background: var(--rb-action); color: var(--rb-action-ink); }
 .rb-screen-tabs button span { font: inherit; }
 .rb-screen-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 200px; padding: 32px 20px; text-align: center; }
+.rb-screen-empty .rb-screen-empty-node { margin: 0 0 8px; color: var(--rb-brand); }
 .rb-screen-empty h2 { margin: 18px 0 12px; font-size: 23px; line-height: 1.35; font-weight: 500; letter-spacing: -.03em; }
 .rb-screen-empty h2:first-child { margin-top: 0; }
 .rb-screen-empty p { max-width: 54ch; margin: 0; color: var(--rb-muted); font-size: 14px; line-height: 1.7; }
 .rb-screen-empty > span { margin-top: 20px; color: var(--rb-muted); font: 400 12px/1.6 var(--font-mono); }
-.rb-screen-empty-grid { display: grid; gap: 4px; width: min(100%, 260px); margin-bottom: 8px; }
-.rb-screen-empty-grid .rb-signal-tiles { display: grid; grid-template-columns: repeat(var(--tile-count), minmax(0, 1fr)); gap: 4px; }
-.rb-screen-empty-grid .rb-signal-tiles i { aspect-ratio: 1; border-radius: 2px; background: var(--rb-line); }
-.rb-screen-empty-grid .rb-signal-tiles i[data-level="1"] { background: color-mix(in srgb, var(--rb-brand) 25%, var(--rb-canvas)); }
-.rb-screen-empty-grid .rb-signal-tiles i[data-level="2"] { background: color-mix(in srgb, var(--rb-brand) 45%, var(--rb-canvas)); }
-.rb-screen-empty-grid .rb-signal-tiles i[data-level="3"], .rb-screen-empty-grid .rb-signal-tiles i[data-level="4"] { background: var(--rb-brand); }
 .rb-screen-aside section + section { margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--rb-line); }
 .rb-screen-aside h2 { margin: 10px 0 18px; font-size: 18px; line-height: 1.4; font-weight: 500; letter-spacing: -.025em; }
 .rb-screen-aside ol { padding: 0; margin: 0; list-style: none; }

@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import "./design-system.css";
-import "./interior.css";
 import "./site-chrome.css";
+import "@/components/site/public-page.css";
 import UIMotion from "@/components/site/ui-motion";
 
 export const metadata: Metadata = {

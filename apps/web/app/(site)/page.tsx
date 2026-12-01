@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { legacyMarketDestination } from "@/lib/legacy-market-link";
-import { ArrowRight, ArrowUpRight, Braces, Check, ChevronDown, CircleHelp, Cpu, Fingerprint, GitFork, Newspaper, ShieldCheck } from "lucide-react";
-import HomeNavigation from "@/components/site/home-navigation";
+import { ArrowRight, ArrowUpRight, Braces, Check, CircleHelp, Cpu, Fingerprint, GitFork, Newspaper, ShieldCheck } from "lucide-react";
+import { PublicPage, PageHero, PageButton, PageSection, SectionHeading, CardTray, FeatureCard, TerminalPanel, PageFAQ } from "@/components/site/public-page";
 import HomeWorkflow from "@/components/site/home-workflow";
 import LandingNarrative from "@/components/site/enterprise-landing/landing-narrative";
 import SiteFooter from "@/components/site/site-footer";
@@ -38,18 +38,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
   const { beat, market } = await searchParams;
   if (typeof beat === "string" || typeof market === "string") redirect(legacyMarketDestination(beat, market));
 
-  return <>
-    <HomeNavigation />
-    <main className="rb-home rb-landing">
-      <section className="rb-home-hero" aria-labelledby="home-title">
-        <div className="rb-home-width rb-home-hero-copy">
-          <h1 id="home-title" tabIndex={-1}>Question what comes next.</h1>
-          <p className="rb-home-lede">Experimental predictions. Evidence first.<br className="rb-home-desktop-break" /> Built on TypeSafe AI for stocks and crypto.</p>
-          <div className="rb-home-actions">
-            <a className="rb-home-button" href="#prediction-engine">Explore the engine <ArrowUpRight size={16} aria-hidden="true" /></a>
-          </div>
-        </div>
-      </section>
+  return <PublicPage active="/" className="rb-home rb-landing" skipTo="home-title"
+    footer={<SiteFooter landing compact description="Source-linked market evidence. A clearer view of what comes next." />}>
+      <PageHero id="home-title" className="rb-home-hero" title="Question what comes next."
+        description={<>Experimental predictions. Evidence first.<br className="rb-home-desktop-break" /> Built on TypeSafe AI for stocks and crypto.</>}
+        actions={<PageButton href="#prediction-engine">Explore the engine</PageButton>} />
 
       <section className="rb-home-foundation rb-home-width" aria-label="The Rarebird foundation">
         <p>Built on open evidence. Designed to be inspected.</p>
@@ -84,14 +77,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
         </div>
         <div className="rb-home-engine-note"><ShieldCheck size={17} aria-hidden="true" /><p>The first Jev integration uses collected headlines, not market-data inputs. Operator TypeSafe configuration is required. Forecast accuracy has not yet been validated.</p></div>
 
-        <div className="rb-home-feature-tray" aria-label="What stays with every market question" data-reveal>
-          {FEATURES.map((feature, index) => <article className="rb-home-feature-cell" key={feature.title}>
-            <div className="rb-home-feature-top"><feature.icon size={42} strokeWidth={1.25} aria-hidden="true" /><span>0{index + 1}</span></div>
-            <h3>{feature.title}</h3>
-            <p>{feature.description}</p>
-            <a className="rb-home-text-link" href={feature.href}>{feature.action}<ArrowUpRight size={15} aria-hidden="true" /></a>
-          </article>)}
-        </div>
+        <CardTray columns={4} className="rb-home-feature-tray" aria-label="What stays with every market question" data-reveal>
+          {FEATURES.map((feature, index) => <FeatureCard key={feature.title} className="rb-home-feature-cell" eyebrow={`0${index + 1}`}
+            icon={<feature.icon size={42} strokeWidth={1.25} aria-hidden="true" />} title={feature.title} description={feature.description} href={feature.href} action={feature.action} />)}
+        </CardTray>
       </section>
 
       <section className="rb-home-width rb-home-section rb-home-connect" id="connect-agent" aria-labelledby="connect-title">
@@ -99,31 +88,28 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
           <span className="rb-home-label rb-home-capsule">Fits your workflow</span>
           <h2 id="connect-title">Your agent.<br />The same evidence.</h2>
           <p>Bring source-linked news and available market observations into a compatible assistant. Keep the asset identity, timestamps and coverage attached.</p>
-          <a className="rb-home-button" href="/docs/quickstart">Connect your agent <ArrowUpRight size={16} aria-hidden="true" /></a>
+          <PageButton href="/docs/quickstart">Connect your agent</PageButton>
           <a className="rb-home-text-link" href="/docs/connect#jev-predictions">Building with predictions? Explore Jev REST <ArrowRight size={16} aria-hidden="true" /></a>
         </div>
-        <div className="rb-home-connect-card" data-reveal>
-          <div className="rb-home-code-heading"><span className="rb-home-terminal-dots" aria-hidden="true"><i /><i /><i /></span><span>Rarebird / MCP connection</span><Braces size={19} aria-hidden="true" /></div>
+        <TerminalPanel title="Rarebird / MCP connection" className="rb-home-connect-card" action={<Braces size={19} aria-hidden="true" />} data-reveal>
           <div className="rb-home-endpoint">
             <label htmlFor="home-mcp-url">News and market evidence endpoint</label>
             <input id="home-mcp-url" value={RAREBIRD_MCP_URL} readOnly spellCheck={false} aria-describedby="home-endpoint-note" />
-            <CopyButton text={RAREBIRD_MCP_URL} label="Copy MCP URL" className="rb-home-copy" />
+            <CopyButton text={RAREBIRD_MCP_URL} label="Copy MCP URL" />
           </div>
           <div className="rb-home-question"><span>A useful first question</span><p>“What changed with NVIDIA?<br />Show me the sources and timestamps.”</p></div>
           <div className="rb-home-connect-foot" id="home-endpoint-note"><Check size={15} aria-hidden="true" /><p>Public evidence reads need no account key.<br />Jev requests use a separate, operator-configured REST endpoint.</p></div>
-        </div>
+        </TerminalPanel>
       </section>
 
       <section className="rb-home-width rb-home-section rb-home-build" id="build-history" aria-labelledby="build-title">
         <div data-reveal><span className="rb-home-label rb-home-capsule">Built in the open</span><h2 id="build-title">No black box.<br />Look under the hood.</h2></div>
-        <div className="rb-home-build-copy" data-reveal><p>Inspect the questions, the thresholds and the code. Help connect better evidence and make future estimates measurable.</p><p>Outcome tracking and calibration evaluation are planned. The source shows what the engine does today—and what it doesn’t.</p><div className="rb-home-actions"><a className="rb-home-button rb-home-button-secondary" href={REPO}><GitFork size={16} aria-hidden="true" /> Explore GitHub <ArrowUpRight size={15} aria-hidden="true" /></a><a className="rb-home-text-link" href={REPO + "/blob/main/docs/PREDICTIONS.md"}>Engine methodology <ArrowUpRight size={15} aria-hidden="true" /></a></div></div>
+        <div className="rb-home-build-copy" data-reveal><p>Inspect the questions, the thresholds and the code. Help connect better evidence and make future estimates measurable.</p><p>Outcome tracking and calibration evaluation are planned. The source shows what the engine does today—and what it doesn’t.</p><div className="rb-home-actions"><PageButton href={REPO} variant="secondary"><GitFork size={16} aria-hidden="true" />Explore GitHub</PageButton><a className="rb-home-text-link" href={REPO + "/blob/main/docs/PREDICTIONS.md"}>Engine methodology <ArrowUpRight size={15} aria-hidden="true" /></a></div></div>
       </section>
 
-      <section className="rb-home-section rb-home-width rb-home-questions" aria-labelledby="questions-title">
-        <header data-reveal><span className="rb-home-label rb-home-capsule">Before you dive in</span><h2 id="questions-title">Good questions.<br />Clear answers.</h2><a className="rb-home-text-link" href="/faq">More about Rarebird <ArrowUpRight size={16} aria-hidden="true" /></a></header>
-        <div>{QUESTIONS.map(item => <details key={item.question}><summary>{item.question}<ChevronDown size={18} aria-hidden="true" /></summary><p>{item.answer}</p></details>)}</div>
-      </section>
-    </main>
-    <SiteFooter landing compact description="Source-linked market evidence. A clearer view of what comes next." />
-  </>;
+      <PageSection className="rb-faq-layout rb-home-questions" aria-labelledby="questions-title">
+        <div data-reveal><SectionHeading id="questions-title" eyebrow="Before you dive in" title={<>Good questions.<br />Clear answers.</>} /><PageButton variant="text" href="/faq">More about Rarebird</PageButton></div>
+        <PageFAQ items={QUESTIONS} />
+      </PageSection>
+  </PublicPage>;
 }

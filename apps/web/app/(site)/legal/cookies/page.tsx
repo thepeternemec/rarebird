@@ -1,6 +1,4 @@
-import InteriorPage from "@/components/site/interior-page";
-import SiteNav from "@/components/site/site-nav";
-import SiteFooter from "@/components/site/site-footer";
+import { PageButton, PageHero, PageSection, PublicPage } from "@/components/site/public-page";
 
 export const metadata = {
   title: "Cookie notice",
@@ -16,25 +14,15 @@ export const metadata = {
  */
 export default function Cookies() {
   return (
-    <>
-      <SiteNav active="/legal/cookies" />
-      <InteriorPage className="legal-page">
-        <div className="page-head">
-          <div className="wrap intro-grid">
-            <div className="intro-copy">
-            <span className="sec-eyebrow">Legal</span>
-            <h1 className="sec-title">Cookie notice</h1>
-            <p className="sec-sub">
-              Rarebird sets no cookies. Not for sessions, not for preferences, not for
-              advertising. There is nothing to consent to, so there is no banner.
-            </p>
-            <p className="hero-tiny">Last updated 1 December 2026</p>
-            </div>
-          </div>
-        </div>
-
-        <section className="scaffold">
-          <div className="wrap-tight docs-body">
+    <PublicPage active="/legal/cookies" className="rb-legal-page">
+      <PageHero
+        eyebrow="Legal"
+        title="Cookie notice"
+        description="Rarebird sets no cookies. Not for sessions, not for preferences, not for advertising. There is nothing to consent to, so there is no banner."
+        note={<>Last updated <time dateTime="2026-12-01">1 December 2026</time></>}
+      />
+      <PageSection aria-label="Cookie notice text">
+        <article className="rb-prose">
             <h2>What we store in your browser</h2>
             <p>
               The interface uses <code>localStorage</code> to remember your dark or light
@@ -75,14 +63,12 @@ export default function Cookies() {
               the cookie is set.
             </p>
 
-            <div className="docs-nav-foot">
-              <a href="/legal/terms">Terms of service →</a>
-              <a href="/docs">Documentation</a>
-            </div>
-          </div>
-        </section>
-      </InteriorPage>
-      <SiteFooter />
-    </>
+          <nav className="rb-page-actions" aria-label="Related legal pages">
+            <PageButton href="/legal/terms" variant="text">Terms of service</PageButton>
+            <PageButton href="/docs" variant="text">Documentation</PageButton>
+          </nav>
+        </article>
+      </PageSection>
+    </PublicPage>
   );
 }

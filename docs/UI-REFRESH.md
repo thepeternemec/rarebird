@@ -37,7 +37,8 @@ The small GitHub mark comes from MIT-licensed Octicons; its notice is in [third-
 - [Design tokens](../apps/web/app/%28site%29/design-system.css): raw reference scale, semantic dark/light roles, compatibility aliases. No per-page palette forks.
 - [Global foundation](../apps/web/app/%28site%29/globals.css): fonts, resets, focus treatment, controls and generic page structure.
 - [Public chrome](../apps/web/app/%28site%29/site-chrome.css): one public navigation system for all website pages.
-- [Interior structure](../apps/web/app/%28site%29/interior.css): public hero, code/connection layouts and readable documentation article structure.
+- [Shared public components](<../apps/web/components/site/public-page.tsx>) and [their stylesheet](<../apps/web/components/site/public-page.css>): the actual hero, headings, buttons, tabs, recessed cards, terminals, workflow ribbon and native FAQ used by the landing **and all public page families**. Do not recreate private hero/card systems in a page stylesheet.
+- [Documentation composition](<../apps/web/components/site/docs-article.tsx>): the common full-width hero **above**, not inside, the navigation/article/contents reading frame. [Documentation CSS](<../apps/web/app/%28site%29/docs/docs.css>) owns reading layout and prose only. The legacy interior stylesheet, decorative page-visual/tile components and redundant navigation wrapper have been removed.
 - [Landing stylesheet](../apps/web/app/%28site%29/rarebird-home.css): landing compositions and illustrative workflow only; no body/theme/navigation overrides.
 - App layouts and data components own their scoped styles alongside their source.
 
@@ -87,7 +88,7 @@ The [browser suite](../apps/web/e2e/README.md) covers dark/light at 1440px, 390p
 
 Before publication, also review `git diff --check`, current dependency advisories and actual rendered desktop/mobile screenshots. Existing dependency security findings are a separate release concern; a visual refresh is not a security certification.
 
-### Validation record — 1 December 2026
+### Initial refresh validation — 1 December 2026 (before the full public-component migration)
 
 - Production build completed, including contracts, database library, API, worker and all 43 prerendered web pages. The final UI changes also passed a fresh web build and strict no-emit TypeScript check.
 - `npm test`: **341 passed** (270 core/API/worker/contract checks and 71 web checks), **20 database-dependent checks skipped** without a test database.
@@ -96,3 +97,18 @@ Before publication, also review `git diff --check`, current dependency advisorie
 - An earlier parallel run exposed one intermittent quote-readiness failure; five isolated serial repetitions and the full final serialized matrix passed. Its cause was not established. Browser tests now begin in an explicitly visible page, use predictable single-worker execution, and retain failure-state diagnostics; production hidden-tab resource behavior is unchanged.
 - A live no-preference browser check confirmed reveal animations and scroll-driven narrative changes; switching to reduced motion cancelled active reveals and left content fully visible.
 - CI configuration syntax, final whitespace checks and the source/test reachability audit passed. No unreachable source modules remain in the audited web graph; retained test-only fixtures are not shipped.
+
+### Full public-component migration — 1 December 2026
+
+The landing is now composed from the same `PublicPage`, `PageHero`, `PageButton`, `SectionHeading`, `CardTray`, `FeatureCard`, `TerminalPanel` and native `PageFAQ` primitives used by the interior routes. This is a structural migration, not a palette override. All **17 public routes**, including **six documentation pages**, use the shared composition; page styles own their reading/data layouts only. Workflow diagrams use the same node/port/ribbon vocabulary. Preserve documentation anchors, native disclosures, keyboard navigation, exact copy payloads and truthful planned/unavailable states when adding pages. A linked feature card is already an anchor: do not nest interactive controls inside one.
+
+The [standalone key/OAuth HTML](<../apps/api/src/lib/key-routes.ts>) is the deliberate cross-runtime exception: it shares the public type, hero, tray and theme values without introducing React into the API package. A unit contract compares its actual palette with the web tokens and checks escaped test-key output. Only its presentation changed; OAuth, account, trial and database handlers did not.
+
+Final integrated verification:
+
+- `npm test`: **345 passed** (270 core/API/worker/contract and 75 web checks); **20 database-dependent checks skipped** without a test database. The full production build passed, including type checking and all 43 prerendered web pages.
+- Browser matrix: **216 passed, six intentionally inapplicable navigation skips**, after the final production rebuild. Both the initial complete migration run and final polished run passed. These include actual shared-component metrics on every public route, assistant/connection tab and copy behavior, documentation menu focus/deep links and an explicit agent GET displaying its full HTTP503 body.
+- **188 additional route/theme/viewport checks** passed: 120 at 1440/390/320px plus 68 at 1024/768px, in both themes. The screenshot review covered the new docs, pricing, agents, connection and utility compositions. These controlled unavailable-state checks intercept API calls with explicit HTTP503 responses; they do not prove live provider availability.
+- Progressive 650ms reveals ran with no-preference motion; switching to reduced motion cancelled active reveals. Documentation navigation and the native pricing FAQ remained usable with JavaScript disabled.
+- **Eight offline auth presentation checks** covered unconfigured/issued-test-only HTML, both themes and 320/1440px, including a maximum-length GitHub login and long invalid test key. No OAuth flow ran and no credential was issued.
+- Visual review corrected narrow pricing sentence spacing and aligned the two agent connection terminals. The old interior/page-visual/tile modules and redundant navigation wrapper are gone. Final whitespace checks and the source/test graph audit passed: **zero unreachable modules** in the audited graph. No dependency, paid-call, collection, notification or worker behavior was introduced.

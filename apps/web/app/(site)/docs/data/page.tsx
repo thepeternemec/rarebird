@@ -1,18 +1,16 @@
+import DocsArticle, { DocsSection, DocsTable } from "@/components/site/docs-article";
+import { InsetPanel, PageButton } from "@/components/site/public-page";
+
 export const metadata = { title: "Understand the news", description: "Learn what Rarebird covers, where headlines come from, and how to interpret freshness and follow-up updates." };
 
 export default function DocsData() {
-  return (
-    <>
-      <div className="docs-head">
-        <span className="sec-eyebrow">Coverage &amp; freshness</span>
-        <h1>Understand the news.</h1>
-        <p className="docs-lead">
-          A useful news answer should tell you what was reported, who reported it, and how recent
-          the information is. Here is what Rarebird gives your agent.
-        </p>
-      </div>
-
-      <h2 id="which-companies-can-i-ask-about">Which companies can I ask about?</h2>
+  return <DocsArticle
+    eyebrow="Coverage & freshness"
+    title="Understand the news."
+    description="A useful news answer should tell you what was reported, who reported it, and how recent the information is. Here is what Rarebird gives your agent."
+    actions={<><PageButton href="/docs/try">Try a live question</PageButton><PageButton href="/docs/quickstart" variant="secondary">Connect your agent</PageButton></>}
+  >
+    <DocsSection id="which-companies-can-i-ask-about" title="Which companies can I ask about?">
       <p>
         Rarebird currently supports 1,528 US-listed equities and 502 crypto assets. Search by
         company name or ticker. A ticker is a short market symbol, such as NVDA for Nvidia.
@@ -23,8 +21,9 @@ export default function DocsData() {
         it should say the company is not covered. General news search and broader coverage are in development.
       </p>
       <p><a href="/docs/try">Search the live catalog for free</a> to see whether your asset is supported and what coverage is available.</p>
+    </DocsSection>
 
-      <h2 id="where-does-the-news-come-from">Where does the news come from?</h2>
+    <DocsSection id="where-does-the-news-come-from" title="Where does the news come from?">
       <p>
         Rarebird collects English-language headline metadata through Google News RSS. Each item
         carries a headline, publisher, publication time and a link that leads to the reporting.
@@ -35,14 +34,15 @@ export default function DocsData() {
         receives, but it should not claim to have read the complete reporting. Open the sources
         for detail; publisher subscriptions may apply.
       </p>
+    </DocsSection>
 
-      <h2 id="how-fresh-is-latest">How fresh is “latest”?</h2>
+    <DocsSection id="how-fresh-is-latest" title="How fresh is “latest”?">
       <p>
         Source checks are scheduled every ten minutes. A check may be delayed or fail, and
         some companies receive little coverage. Rarebird reports the time of the last successful
         check alongside the news. This is different from the time a publisher released an article.
       </p>
-      <div className="table-scroll">
+      <DocsTable label="News freshness states">
         <table>
           <thead><tr><th>Status</th><th>What it means for your answer</th></tr></thead>
           <tbody>
@@ -51,15 +51,17 @@ export default function DocsData() {
             <tr><td>Unavailable</td><td>No successful coverage check is available. The agent should explain the gap.</td></tr>
           </tbody>
         </table>
-      </div>
+      </DocsTable>
+    </DocsSection>
 
-      <h2 id="what-does-nothing-new-mean">What does “nothing new” mean?</h2>
+    <DocsSection id="what-does-nothing-new-mean" title="What does “nothing new” mean?">
       <p>
         It means no new items were found in the window checked. It does not prove that nothing
         happened. Your agent should distinguish quiet coverage from a delayed or unavailable source.
       </p>
+    </DocsSection>
 
-      <h2 id="how-does-since-last-time-work">How does “since last time” work?</h2>
+    <DocsSection id="how-does-since-last-time-work" title="How does “since last time” work?">
       <p>
         Think of it as a bookmark. After reading the news, your agent can save where it stopped.
         On the next check, Rarebird uses that bookmark to return newly indexed items. Developers
@@ -70,8 +72,9 @@ export default function DocsData() {
         it, switches to another chat without saved context, or waits too long, it needs a new
         starting point. It should tell you when it cannot reconstruct the full gap.
       </p>
+    </DocsSection>
 
-      <h2 id="why-are-similar-headlines-grouped">Why are similar headlines grouped?</h2>
+    <DocsSection id="why-are-similar-headlines-grouped" title="Why are similar headlines grouped?">
       <p>
         In the terminal, select an asset and choose “Summarize headlines” for a short answer to
         what the recent headlines report. Each point links to its publishers. When an automatic
@@ -89,21 +92,25 @@ export default function DocsData() {
         a match or group unrelated reporting. A publisher count describes coverage, not proof.
         The feed reads up to 200 recent reports per asset; it is not a complete archive.
       </p>
+    </DocsSection>
 
-      <h2 id="can-i-ask-for-older-news">Can I ask for older news?</h2>
+    <DocsSection id="can-i-ask-for-older-news" title="Can I ask for older news?">
       <p>
         The API has a thirty-day window for available indexed articles. It is not a complete
         historical archive, and coverage within that window varies by asset. The latest-news view
         starts with recent items; older pages are available through the API’s history controls.
       </p>
+    </DocsSection>
 
-      <h2 id="what-should-a-good-answer-include">What should a good answer include?</h2>
-      <ul>
-        <li>The correct stock or crypto asset.</li>
-        <li>The reported headlines or a cautious explanation grounded in them.</li>
-        <li>Publisher names, dates and links you can open.</li>
-        <li>A clear note when coverage is stale, missing or too limited to answer the question.</li>
-      </ul>
-    </>
-  );
+    <DocsSection id="what-should-a-good-answer-include" title="What should a good answer include?">
+      <InsetPanel className="docs-callout">
+        <ul>
+          <li>The correct stock or crypto asset.</li>
+          <li>The reported headlines or a cautious explanation grounded in them.</li>
+          <li>Publisher names, dates and links you can open.</li>
+          <li>A clear note when coverage is stale, missing or too limited to answer the question.</li>
+        </ul>
+      </InsetPanel>
+    </DocsSection>
+  </DocsArticle>;
 }

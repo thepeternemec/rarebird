@@ -1,6 +1,4 @@
-import InteriorPage from "@/components/site/interior-page";
-import SiteNav from "@/components/site/site-nav";
-import SiteFooter from "@/components/site/site-footer";
+import { PageButton, PageHero, PageSection, PublicPage } from "@/components/site/public-page";
 
 export const metadata = {
   title: "Terms of service",
@@ -21,25 +19,15 @@ export const metadata = {
  */
 export default function Terms() {
   return (
-    <>
-      <SiteNav active="/legal/terms" />
-      <InteriorPage className="legal-page">
-        <div className="page-head">
-          <div className="wrap intro-grid">
-            <div className="intro-copy">
-            <span className="sec-eyebrow">Legal</span>
-            <h1 className="sec-title">Terms of service</h1>
-            <p className="sec-sub">
-              What you agree to by using Rarebird, and what we agree to. Short, because the
-              service is small and most of it is public.
-            </p>
-            <p className="hero-tiny">Last updated 20 October 2026</p>
-            </div>
-          </div>
-        </div>
-
-        <section className="scaffold">
-          <div className="wrap-tight docs-body">
+    <PublicPage active="/legal/terms" className="rb-legal-page">
+      <PageHero
+        eyebrow="Legal"
+        title="Terms of service"
+        description="What you agree to by using Rarebird, and what we agree to. Short, because the service is small and most of it is public."
+        note={<>Last updated <time dateTime="2026-10-20">20 October 2026</time></>}
+      />
+      <PageSection aria-label="Terms of service text">
+        <article className="rb-prose">
             <h2>1. Who operates this</h2>
             <p>
               Rarebird is operated by founder Peter Nemec through <strong>Tephra d.o.o.</strong>,
@@ -171,14 +159,12 @@ export default function Terms() {
               <a href="mailto:contact@rarebird.network">contact@rarebird.network</a>.
             </p>
 
-            <div className="docs-nav-foot">
-              <a href="/legal/cookies">Cookie notice →</a>
-              <a href="/pricing">Pricing</a>
-            </div>
-          </div>
-        </section>
-      </InteriorPage>
-      <SiteFooter />
-    </>
+          <nav className="rb-page-actions" aria-label="Related legal pages">
+            <PageButton href="/legal/cookies" variant="text">Cookie notice</PageButton>
+            <PageButton href="/pricing" variant="text">Pricing</PageButton>
+          </nav>
+        </article>
+      </PageSection>
+    </PublicPage>
   );
 }

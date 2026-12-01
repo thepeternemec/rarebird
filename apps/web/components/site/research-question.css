@@ -11,7 +11,7 @@
 .research-question button:disabled { opacity: .5; cursor: default; }
 .research-question-input button { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--rb-action); color: var(--rb-action-ink); }
 .research-question-examples, .research-question-candidates { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 16px; }
-.research-question-examples button, .research-question-candidates button { min-height: 44px; padding: 11px 14px; border: 1px solid var(--rb-line); border-radius: 999px; background: transparent; color: var(--rb-ink); font: 400 12px/1.6 var(--font-mono); text-align: left; cursor: pointer; }
+.research-question-examples button, .research-question-candidates button { min-height: 44px; padding: 11px 14px; border: 1px solid var(--rb-line); border-radius: 999px; background: transparent; color: var(--rb-ink); font: 400 14px/1.4 var(--font-mono); text-align: left; cursor: pointer; }
 .research-question-examples button:hover, .research-question-candidates button:hover { border-color: var(--rb-brand); background: var(--rb-wash); }
 .research-question-examples svg { display: inline; margin-left: 7px; vertical-align: -.15em; }
 .research-question-result { min-width: 0; margin-top: 24px; color: var(--rb-ink); }
@@ -45,6 +45,5 @@
   .research-question { padding: 20px 18px; }
   .research-question-input { padding: 12px; }
   .research-question-examples { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .research-question-examples button { font-size: 12px; }
   .research-question-sources a { min-height: 44px; }
 }

@@ -1,8 +1,10 @@
-import { ArrowUpRight, Check } from "lucide-react";
+import { Check } from "lucide-react";
 import CopyButton from "@/components/site/copy-button";
 import AgentInstructions from "@/components/site/agent-instructions";
+import DocsArticle, { DocsSection } from "@/components/site/docs-article";
 import DocsMcpConnection from "@/components/site/docs-mcp-connection";
 import DocsAgentSetup from "@/components/site/docs-agent-setup";
+import { InsetPanel, PageButton, TerminalPanel, WorkflowRibbon } from "@/components/site/public-page";
 import { RAREBIRD_FIRST_QUESTION } from "@/components/site/connection-details";
 
 export const metadata = {
@@ -18,44 +20,62 @@ const HELP = [
 ];
 
 export default function DocsQuickstart() {
-  return <div className="docs-onboarding docs-agent-guide">
-    <header className="docs-head">
-      <span className="sec-eyebrow">Agent setup</span>
-      <h1>Connect your AI agent.</h1>
-      <p className="docs-lead">Add Rarebird as an MCP connection to use its news, research and market tools from your assistant. Follow these three steps.</p>
-      <div className="docs-free-note"><Check size={14} aria-hidden="true" /> Free public access <span>·</span> No Rarebird account or API key</div>
-    </header>
+  return <DocsArticle
+    eyebrow="Agent setup"
+    title="Connect your AI agent."
+    description="Add Rarebird as an MCP connection to use its news, research and market tools from your assistant. Follow these three steps."
+    actions={<><PageButton href="#add-rarebird">Start setup</PageButton><PageButton href="/docs/try" variant="secondary">Try a live question</PageButton></>}
+    note={<span className="docs-access-note"><Check size={15} aria-hidden="true" /> Free public access <span>·</span> No Rarebird account or API key</span>}
+  >
+    <WorkflowRibbon className="docs-setup-flow" label="Connect Rarebird in three steps" steps={[
+      { title: "Copy the URL", detail: "Use the public MCP endpoint." },
+      { title: "Choose your assistant", detail: "Follow your client’s setup." },
+      { title: "Test a lookup", detail: "Check the sources and dates." },
+    ]} />
 
-    <section className="docs-section" aria-labelledby="add-rarebird">
-      <h2 id="add-rarebird"><span className="docs-step-number">1</span> Copy the connection URL</h2>
+    <DocsSection id="add-rarebird" eyebrow="Step 01" title="Copy the connection URL">
       <DocsMcpConnection />
-    </section>
+    </DocsSection>
 
-    <section className="docs-section" aria-labelledby="choose-assistant">
-      <h2 id="choose-assistant"><span className="docs-step-number">2</span> Choose your assistant</h2>
+    <DocsSection id="choose-assistant" eyebrow="Step 02" title="Choose your assistant">
       <p>Follow the instructions for the app you use.</p>
       <DocsAgentSetup />
-    </section>
+    </DocsSection>
 
-    <section className="docs-section" aria-labelledby="first-question">
-      <h2 id="first-question"><span className="docs-step-number">3</span> Test it in a new conversation</h2>
+    <DocsSection id="first-question" eyebrow="Step 03" title="Test it in a new conversation">
       <p>Enable Rarebird in your chat, then send this question:</p>
-      <div className="docs-first-question"><p>“{RAREBIRD_FIRST_QUESTION}”</p><CopyButton text={RAREBIRD_FIRST_QUESTION} label="Copy test question" /></div>
-      <div className="docs-connection-success"><strong>You’re connected when you see:</strong><ul><li>A Rarebird tool call in your assistant</li><li>Headlines with source links and publication dates, or a clear report that no recent items are available</li></ul></div>
+      <TerminalPanel className="docs-question-terminal" title="A useful first question" action={<CopyButton text={RAREBIRD_FIRST_QUESTION} label="Copy test question" />}>
+        <p className="docs-test-question">“{RAREBIRD_FIRST_QUESTION}”</p>
+      </TerminalPanel>
+      <InsetPanel className="docs-callout docs-connection-success">
+        <strong>You’re connected when you see:</strong>
+        <ul>
+          <li>A Rarebird tool call in your assistant</li>
+          <li>Headlines with source links and publication dates, or a clear report that no recent items are available</li>
+        </ul>
+      </InsetPanel>
       <p className="docs-small">A saved connector alone does not confirm a lookup worked. <a href="/connect">Check the Rarebird service</a> if your client cannot reach it; that check cannot verify your assistant’s settings.</p>
-    </section>
+    </DocsSection>
 
-    <section className="docs-section" aria-labelledby="agent-instruction">
-      <h2 id="agent-instruction">Make Rarebird part of your research</h2>
+    <DocsSection id="agent-instruction" title="Make Rarebird part of your research">
       <p>Try “What changed with NVIDIA?” or “What are the risks in Apple’s latest reporting?” For research questions, your assistant can choose the right Rarebird tool.</p>
-      <details className="docs-disclosure"><summary>Optional: tell your assistant when to use Rarebird</summary><p>Add this to your assistant’s instructions, or send it in the chat.</p><AgentInstructions /></details>
-      <p className="docs-small">For recurring briefings, set up a schedule in your assistant or workflow. Rarebird lookups do not create notifications or place trades.</p>
-    </section>
+      <InsetPanel className="docs-disclosures">
+        <details className="docs-disclosure">
+          <summary>Optional: tell your assistant when to use Rarebird</summary>
+          <p>Add this to your assistant’s instructions, or send it in the chat.</p>
+          <AgentInstructions />
+        </details>
+      </InsetPanel>
+      <p className="docs-small docs-inline-note">For recurring briefings, set up a schedule in your assistant or workflow. Rarebird lookups do not create notifications or place trades.</p>
+    </DocsSection>
 
-    <section className="docs-section" aria-labelledby="setup-help">
-      <h2 id="setup-help">Help with setup</h2>
-      {HELP.map(item => <details className="docs-disclosure" key={item.question}><summary>{item.question}</summary><p>{item.answer}</p></details>)}
-      <a className="docs-text-action" href="mailto:contact@rarebird.network">Contact Rarebird <ArrowUpRight size={15} aria-hidden="true" /></a>
-    </section>
-  </div>;
+    <DocsSection id="setup-help" title="Help with setup">
+      <InsetPanel className="docs-disclosures">
+        {HELP.map(item => <details className="docs-disclosure" key={item.question}>
+          <summary>{item.question}</summary><p>{item.answer}</p>
+        </details>)}
+      </InsetPanel>
+      <PageButton href="mailto:contact@rarebird.network" variant="text">Contact Rarebird</PageButton>
+    </DocsSection>
+  </DocsArticle>;
 }

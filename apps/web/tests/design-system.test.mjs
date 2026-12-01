@@ -103,7 +103,7 @@ test("the root loads a small foundation with progressive, reduced-motion-safe en
 });
 
 test("the public chrome is shared and the removed promotional branding stays removed", () => {
-  assert.match(read("components/site/site-nav.tsx"), /<HomeNavigation/);
+  assert.match(read("components/site/public-page.tsx"), /<HomeNavigation/);
   const nav = read("components/site/home-navigation.tsx");
   assert.match(nav, /<ThemeToggle\s*\/>/);
   assert.match(nav, /<GitHubIcon/);

@@ -9,7 +9,7 @@ export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api";
 export const ROADMAP = [
   {
     "when": "Available today",
-    "what": "A source-linked news foundation: discover assets, group related headlines, check freshness and track what changed. Headline-based summaries help agents start their research."
+    "what": "A source-linked news foundation: discover assets, group related headlines, check freshness and track what changed. Original headlines, sources and timestamps stay inspectable; generated news summaries are retired."
   },
   {
     "when": "First intelligence pilot",
@@ -32,11 +32,11 @@ export const FAQ = [
   },
   {
     "q": "Can I try Rarebird before connecting an assistant?",
-    "a": "Yes. Open the free live lookup, search for a supported company or crypto asset, and read its headlines with publisher links and dates. You can request a short headline-based summary there too. It uses the public API and needs no Rarebird account, key or card. This tests the news service in your browser; your assistant needs a separate MCP connection."
+    "a": "Yes. Open the free live lookup, search for a supported company or crypto asset, and read its headlines with publisher links and dates. The lookup uses the public API and needs no Rarebird account, key or card. Generated news summaries are retired; the compatibility summary endpoint returns original headlines only. This tests the news service in your browser; your assistant needs a separate MCP connection."
   },
   {
     "q": "What does Rarebird do?",
-    "a": "Rarebird is building meaningful signals for AI agents: what changed, why it may matter, and what to investigate next. Today, agents can use the source-linked news foundation, with grouped headlines, short headline-based updates and change tracking. Deeper interpretation is planned."
+    "a": "Rarebird is building meaningful signals for AI agents: what changed, why it may matter, and what to investigate next. Today, agents can read source-linked and grouped headlines, track changes, request bounded research and inspect the six-asset event-intelligence pilot. The optional Jev REST engine provides experimental event estimates when the operator has configured TypeSafe; these are not validated outcome probabilities."
   },
   {
     "q": "Do I need to know how to code?",
@@ -52,7 +52,7 @@ export const FAQ = [
   },
   {
     "q": "Will it keep watching when I close the chat?",
-    "a": "Rarebird answers when your assistant calls it. It does not keep your chat running or send alerts by itself. Recurring checks need a scheduling feature in your assistant or another workflow that you set up. Dedicated notifications and messaging integrations are still in development."
+    "a": "Rarebird answers when your assistant calls it. It does not keep your chat running or send alerts by itself. Recurring checks need a scheduling feature in your assistant or another workflow that you set up. Stock-screening webhooks require explicit operator configuration; a public lookup does not start delivery."
   },
   {
     "q": "How do I connect it to my assistant?",
@@ -76,7 +76,7 @@ export const FAQ = [
   },
   {
     "q": "How recent is the news?",
-    "a": "Rarebird checks sources on a fifteen-minute schedule. Some topics may update later if a source is delayed or a check fails. Your assistant can see when a topic was last checked successfully and should tell you if the coverage is out of date. It is not a second-by-second breaking-news feed."
+    "a": "Catalog news collection is scheduled every ten minutes. Some topics may update later if a source is delayed or a check fails. Your assistant can see when a topic was last checked successfully and should tell you if the coverage is out of date. It is not a second-by-second breaking-news feed."
   },
   {
     "q": "Where do the answers come from?",
@@ -88,7 +88,7 @@ export const FAQ = [
   },
   {
     "q": "Can it help with trading or Polymarket research?",
-    "a": "Yes, it can add relevant company and crypto news to your research. The current news foundation supplies reporting with sources and freshness; task-specific signal interpretation is planned. It does not place trades, predict outcomes or connect to your Polymarket account. Check each figure’s source and freshness."
+    "a": "Yes, it can add relevant company and crypto news to your research. The news foundation supplies reporting with sources and freshness, with bounded research and a six-asset measured pilot. Jev REST requests can produce experimental event estimates using separate TypeSafe credits, not validated probabilities or trading signals. Rarebird does not place trades or connect to your Polymarket account. Check each figure’s source and freshness."
   },
   {
     "q": "Can I use it in Telegram or Discord?",

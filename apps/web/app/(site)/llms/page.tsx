@@ -1,66 +1,53 @@
-import InteriorPage from "@/components/site/interior-page";
 import fs from "node:fs/promises";
 import path from "node:path";
-import SiteNav from "@/components/site/site-nav";
-import SiteFooter from "@/components/site/site-footer";
 import CopyButton from "@/components/site/copy-button";
+import {
+  CardTray,
+  FeatureCard,
+  InsetPanel,
+  PageButton,
+  PageHero,
+  PageSection,
+  PublicPage,
+  SectionHeading,
+  TerminalPanel,
+} from "@/components/site/public-page";
 
 export const metadata = { title: "llms.txt" };
 
-/**
- * llms.txt, for a human.
- *
- * `/llms.txt` is a plain text file — correctly so, because a machine fetches it and
- * prose styling would be noise. But linking to it from the footer opened raw text in
- * the browser, which looks like a broken page rather than a deliverable. This renders
- * the same file, styled, with a copy button, and says what it is for.
- *
- * The file is read at build time rather than imported, so it cannot drift from the
- * text that is actually served at the URL.
- */
+/** Render the same build-time file that agents receive at the plain-text URL. */
 export default async function Llms() {
   const file = path.join(process.cwd(), "public", "llms.txt");
   const body = await fs.readFile(file, "utf8");
 
-  return (
-    <>
-      <SiteNav active="/llms" />
-      <InteriorPage className="llms-page">
-        <div className="page-head">
-          <div className="wrap intro-grid">
-            <div className="intro-copy">
-            <span className="sec-eyebrow">For machines, readable by people</span>
-            <h1 className="sec-title">llms.txt</h1>
-            <p className="sec-sub">
-              One page an agent can fetch to learn what this service is, how the loop works, and
-              what it must not claim. It is served as plain text at{" "}
-              <a href="/llms.txt">/llms.txt</a> — this is the same file, rendered.
-            </p>
-            </div>
-          </div>
-        </div>
+  return <PublicPage active="/llms" className="rb-llms-page">
+    <PageHero
+      eyebrow="For machines, readable by people"
+      title="llms.txt"
+      description="One page an agent can fetch to learn what this service is, how the loop works, and what it must not claim. The plain-text URL and the document below contain the same file."
+      actions={<>
+        <PageButton href="/llms.txt">Open plain text</PageButton>
+        <PageButton href="/for-agents" variant="secondary">Connect an agent</PageButton>
+      </>}
+      note={<>Served as plain text at <a href="/llms.txt">/llms.txt</a>. No separate copy to keep in sync.</>}
+    />
 
-        <section className="scaffold">
-          <div className="wrap-tight">
-            <div className="code">
-              <div className="code-bar">
-                <span>llms.txt</span>
-                <span style={{ marginLeft: "auto" }}>
-                  <CopyButton text={body} label="llms.txt" />
-                </span>
-              </div>
-              <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{body}</pre>
-            </div>
+    <PageSection aria-labelledby="llms-document-title">
+      <SectionHeading eyebrow="The document" id="llms-document-title" title={<>The service.<br />In its own words.</>} description="Fetch it, read it or copy it into your integration context. This is the text actually served to agents." />
+      <InsetPanel>
+        <TerminalPanel title="llms.txt · the published file" action={<CopyButton text={body} label="llms.txt" />}>
+          <pre tabIndex={0} data-lenis-prevent aria-label="Contents of llms.txt" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><code>{body}</code></pre>
+        </TerminalPanel>
+      </InsetPanel>
+    </PageSection>
 
-            <p className="hero-tiny" style={{ marginTop: 22 }}>
-              Also available: <a href="/skill.md">skill.md</a> for step-by-step agent instructions ·{" "}
-              <a href="/auth.md">auth.md</a> for the registration question (there is nothing to
-              register) · <a href="/api/v2/tools">tool definitions</a> as JSON Schema.
-            </p>
-          </div>
-        </section>
-      </InteriorPage>
-      <SiteFooter />
-    </>
-  );
+    <PageSection aria-labelledby="llms-resources-title">
+      <SectionHeading eyebrow="Also available" id="llms-resources-title" title="More ways to get oriented." />
+      <CardTray columns={3}>
+        <FeatureCard eyebrow="Instructions" title="The agent guide." description="Step-by-step agent instructions in skill.md." href="/skill.md" action="Read skill.md" />
+        <FeatureCard eyebrow="Public access" title="The registration question." description="There is nothing to register for the public connection. Read auth.md for the access details." href="/auth.md" action="Read auth.md" />
+        <FeatureCard eyebrow="JSON Schema" title="Tool definitions." description="The published tool definitions, ready for an integration that needs structured schemas." href="/api/v2/tools" action="Open tool schemas" />
+      </CardTray>
+    </PageSection>
+  </PublicPage>;
 }

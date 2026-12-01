@@ -1,116 +1,61 @@
-/* Public agent workspace. Data and request behavior remain in the components. */
-.rb-agent-page { width: min(1286px, 100%); margin-inline: auto; padding: 160px 48px 112px; color: var(--rb-ink); }
-.rb-agent-page :is(a, button, pre, summary):focus-visible { outline: 2px solid var(--rb-focus); outline-offset: 4px; }
-.rb-agent-page [id] { scroll-margin-top: 112px; }
-.rb-agent-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; gap: 64px; padding-bottom: 112px; }
-.rb-agent-label { margin: 0 0 24px; }
-.rb-agent-caption, .rb-agent-pane-head { color: var(--rb-muted); font: 400 12px/18px var(--font-mono); }
-.rb-agent-hero h1, .rb-agent-section-head h2 { margin: 0; font-weight: 500; letter-spacing: -.01em; text-wrap: balance; }
-.rb-agent-hero h1 { font-size: 56px; line-height: 1; }
-.rb-agent-hero h1 > span { color: var(--rb-muted); }
-.rb-agent-lede { max-width: 56ch; margin: 24px 0 0; color: var(--rb-muted); font-size: 16px; line-height: 24px; }
-.rb-agent-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 28px; }
-.rb-agent-primary, .rb-agent-run { display: inline-flex; align-items: center; justify-content: center; gap: 9px; width: fit-content; max-width: 100%; min-height: 44px; padding: 12px 18px; border: 1px solid transparent; border-radius: 999px; background: var(--rb-action); color: var(--rb-action-ink); font: 400 14px/18px var(--font-mono); text-align: center; text-decoration: none; text-transform: uppercase; cursor: pointer; transition: background .18s ease; }
-.rb-agent-primary:hover, .rb-agent-run:hover:not(:disabled) { background: var(--rb-action-hover); }
-.rb-agent-secondary { display: inline-flex; align-items: center; gap: 8px; width: fit-content; min-height: 44px; color: var(--rb-ink); font-size: 14px; line-height: 21px; text-decoration: none; }
-.rb-agent-secondary:hover, .rb-agent-flow > a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.rb-agent-hero .rb-agent-endpoint { max-width: 500px; margin-top: 20px; }
-.rb-agent-setup-note { max-width: 51ch; margin: 12px 0 0; color: var(--rb-muted); font-size: 14px; line-height: 22px; }
-.rb-agent-flow { min-width: 0; padding: 32px; border: 1px solid var(--rb-line); border-radius: 32px; background: var(--rb-surface); }
-.rb-agent-flow h2 { margin: 0; font-size: 28px; font-weight: 500; line-height: 32px; letter-spacing: -.02em; }
-.rb-agent-flow ol { margin: 24px 0 16px; padding: 0; list-style: none; }
-.rb-agent-flow li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; padding-block: 16px; border-top: 1px solid var(--rb-line); }
-.rb-agent-flow li > svg { margin-top: 2px; color: var(--rb-brand); }
-.rb-agent-flow li strong { display: block; font-size: 15px; font-weight: 500; line-height: 22px; }
-.rb-agent-flow li :is(p, code) { margin: 5px 0 0; color: var(--rb-muted); font-size: 14px; line-height: 21px; overflow-wrap: anywhere; }
-.rb-agent-flow > a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--rb-ink); font-size: 14px; }
-.rb-agent-section + .rb-agent-section { margin-top: 96px; }
-.rb-agent-section-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 14px 24px; margin-bottom: 24px; }
-.rb-agent-section-head h2 { font-size: 40px; line-height: 44px; }
-.rb-agent-console { display: grid; grid-template-columns: 216px minmax(0, 1fr); overflow: hidden; border: 1px solid var(--rb-line); border-radius: 32px; background: var(--rb-surface); }
-.rb-agent-examples { display: grid; align-content: start; gap: 8px; padding: 8px; border-inline-end: 1px solid var(--rb-line); background: var(--rb-canvas); }
-.rb-agent-examples > button { display: grid; grid-template-columns: 16px minmax(0, 1fr) 14px; align-items: center; gap: 9px; min-width: 0; min-height: 76px; padding: 14px 10px; border: 1px solid transparent; border-radius: 18px; background: transparent; color: var(--rb-muted); font-family: inherit; text-align: left; cursor: pointer; transition: background .18s ease, color .18s ease; }
+/* Agent-specific layout only. Public heroes, trays, cards and terminals are shared. */
+.rb-agent-hero-endpoint { display: block; max-width: 100%; font: 400 13px/22px var(--font-mono); overflow-wrap: anywhere; }
+.rb-agent-section-action { display: flex; justify-content: center; margin-top: 24px; }
+.rb-agent-workflow code { font: 400 13px/22px var(--font-mono); overflow-wrap: anywhere; }
+.rb-agent-tool-routes { display: grid; gap: 20px; min-width: 0; margin: 28px 0 0; }
+.rb-agent-tool-routes dt { margin-bottom: 8px; color: var(--rb-muted); font: 400 12px/18px var(--font-mono); text-transform: uppercase; }
+.rb-agent-tool-routes dd { min-width: 0; margin: 0; }
+.rb-agent-tool-routes code { display: block; color: var(--rb-ink); font: 400 13px/22px var(--font-mono); overflow-wrap: anywhere; }
+.rb-agent-coverage-note { max-width: 86ch; margin: 24px 0 12px; color: var(--rb-muted); font-size: 14px; line-height: 24px; }
+.rb-agent-coverage-note code { font-size: 13px; overflow-wrap: anywhere; }
+.rb-agent-connect-tray .rb-terminal { width: 100%; margin-top: auto; }
+.rb-agent-connect-tray .rb-terminal pre { margin: 0; color: var(--rb-ink); font: 400 13px/22px var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.rb-agent-connect-tray .rb-feature-card > .rb-page-button { margin-top: 16px; }
+.rb-agent-collection { margin-top: 40px; }
+
+/* Dataset capsules lead into a pair of real request/response terminals. */
+.rb-agent-page .rb-agent-console { padding: 8px; }
+.rb-agent-examples { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.rb-agent-examples > button { display: flex; align-items: center; justify-content: center; gap: 12px; min-width: 0; min-height: 80px; padding: 16px; border: 0; border-radius: 999px; background: var(--rb-canvas); color: var(--rb-ink); text-align: left; transition: background .18s, color .18s; }
 .rb-agent-examples button strong, .rb-agent-examples button small { display: block; }
-.rb-agent-examples button strong { font-size: 14px; font-weight: 500; line-height: 20px; }
-.rb-agent-examples button small { margin-top: 5px; font-size: 12px; line-height: 18px; }
-.rb-agent-examples button:hover { background: var(--rb-wash); color: var(--rb-ink); }
-.rb-agent-examples button[aria-pressed="true"] { border-color: var(--rb-brand-line); background: var(--rb-brand-soft); color: var(--rb-ink); }
-.rb-agent-examples button[aria-pressed="true"] > svg { color: var(--rb-brand); }
-.rb-agent-example-arrow { visibility: hidden; }
-.rb-agent-examples button[aria-pressed="true"] .rb-agent-example-arrow { visibility: visible; }
-.rb-agent-console-main, .rb-agent-pane { min-width: 0; }
-.rb-agent-console-head, .rb-agent-pane-head, .rb-agent-run-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-inline: 20px; }
-.rb-agent-console-head { min-height: 76px; padding-block: 12px; border-bottom: 1px solid var(--rb-line); }
-.rb-agent-console-head strong { font-size: 15px; font-weight: 500; line-height: 22px; }
-.rb-agent-transport { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--rb-line); border-radius: 999px; }
-.rb-agent-transport button { min-height: 44px; padding: 10px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--rb-muted); font: 400 14px/20px var(--font-mono); cursor: pointer; }
-.rb-agent-transport button:hover { background: var(--rb-wash); color: var(--rb-ink); }
-.rb-agent-transport button[aria-pressed="true"] { background: var(--rb-action); color: var(--rb-action-ink); }
-.rb-agent-trace { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.rb-agent-pane { display: grid; grid-template-rows: auto 1fr auto; }
-.rb-agent-output { border-inline-start: 1px solid var(--rb-line); }
-.rb-agent-pane-head { min-height: 62px; padding-block: 8px; border-bottom: 1px solid var(--rb-line); background: var(--rb-wash); }
-.rb-agent-http { color: var(--rb-ink); }
-.rb-agent-page .copy-btn { position: static; display: inline-flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; min-height: 44px; padding: 10px 14px; border: 1px solid var(--rb-line); border-radius: 999px; background: var(--rb-surface); color: var(--rb-ink); font: 400 14px/20px var(--font-mono); text-align: center; text-transform: uppercase; white-space: normal; }
-.rb-agent-page .copy-btn:hover { background: var(--rb-hover); }
-.rb-agent-code, .rb-agent-fields { min-width: 0; min-height: 240px; max-height: 340px; margin: 0; padding: 20px; overflow: auto; overscroll-behavior: contain; }
-.rb-agent-code { color: var(--rb-ink); white-space: pre-wrap; overflow-wrap: anywhere; font: 400 13px/22px var(--font-mono); }
+.rb-agent-examples button strong { font: 400 14px/20px var(--font-mono); letter-spacing: .02em; text-transform: uppercase; }
+.rb-agent-examples button small { margin-top: 4px; color: var(--rb-muted); font-size: 12px; line-height: 18px; }
+.rb-agent-examples button:hover { background: var(--rb-hover); }
+.rb-agent-examples button[aria-pressed="true"] { background: var(--rb-action); color: var(--rb-action-ink); }
+.rb-agent-examples button[aria-pressed="true"] small { color: inherit; }
+.rb-agent-console-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding: 24px; }
+.rb-agent-console-head > strong { font-size: 16px; font-weight: 500; line-height: 24px; }
+.rb-agent-transport { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--rb-canvas); }
+.rb-agent-transport button { min-width: 68px; min-height: 44px; padding: 10px 16px; border: 0; border-radius: 999px; background: transparent; color: var(--rb-muted); font: 400 14px/20px var(--font-mono); }
+.rb-agent-transport button:hover { color: var(--rb-ink); }
+.rb-agent-transport button[aria-pressed="true"] { background: var(--rb-ink); color: var(--rb-canvas); }
+.rb-agent-trace { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 8px; }
+.rb-agent-trace .rb-terminal { display: flex; flex-direction: column; }
+.rb-agent-trace .rb-terminal-body { display: grid; grid-template-rows: 1fr auto; flex: 1; padding: 0; }
+.rb-agent-trace .rb-agent-code, .rb-agent-fields { min-width: 0; min-height: 276px; max-height: 380px; margin: 0; padding: 24px; overflow: auto; overscroll-behavior: contain; }
+.rb-agent-trace .rb-agent-code { color: var(--rb-ink); white-space: pre-wrap; overflow-wrap: anywhere; font: 400 13px/22px var(--font-mono); }
 .rb-agent-code code { color: inherit; font: inherit; }
-.rb-agent-fields { display: grid; align-content: start; gap: 18px; }
-.rb-agent-fields dt { font: 400 13px/20px var(--font-mono); }
-.rb-agent-fields dd { margin: 5px 0 0; color: var(--rb-muted); font-size: 14px; line-height: 21px; }
-.rb-agent-run-row { min-height: 72px; padding-block: 12px; border-top: 1px solid var(--rb-line); }
-.rb-agent-run:disabled { border-color: var(--rb-line); background: var(--rb-wash); color: var(--rb-muted); cursor: wait; }
-.rb-agent-run-row > span { color: var(--rb-muted); font-size: 13px; line-height: 20px; }
-.rb-agent-run-row > a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; line-height: 20px; }
+.rb-agent-fields { display: grid; align-content: start; gap: 20px; }
+.rb-agent-fields dt { color: var(--rb-ink); font: 400 13px/20px var(--font-mono); overflow-wrap: anywhere; }
+.rb-agent-fields dd { margin: 6px 0 0; color: var(--rb-muted); font-size: 14px; line-height: 22px; }
+.rb-agent-http { display: inline-flex; align-items: center; min-height: 32px; padding: 6px 12px; border-radius: 999px; background: var(--rb-wash); color: var(--rb-ink); font: 400 12px/18px var(--font-mono); }
+.rb-agent-http.is-unavailable { background: var(--rb-warning-soft); color: var(--rb-warning); }
+.rb-agent-run-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; min-height: 80px; padding: 16px 24px; border-top: 1px solid var(--rb-line); }
+.rb-agent-run-row .rb-page-button:disabled { opacity: .65; cursor: wait; }
+.rb-agent-run-row > a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--rb-ink); font-size: 14px; line-height: 22px; }
 .rb-agent-run-row > a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.rb-agent-coverage { width: 100%; border-collapse: collapse; }
-.rb-agent-coverage :is(th, td) { padding: 20px 20px 20px 0; border-bottom: 1px solid var(--rb-line); text-align: left; vertical-align: top; }
-.rb-agent-coverage thead th { border-top: 1px solid var(--rb-line); color: var(--rb-muted); font: 400 12px/18px var(--font-mono); text-transform: uppercase; }
-.rb-agent-coverage tbody th { width: 38%; font: 400 14px/22px var(--font-sans); }
-.rb-agent-coverage tbody strong { display: block; margin-bottom: 6px; font-size: 16px; font-weight: 500; }
-.rb-agent-coverage tbody th span, .rb-agent-coverage-note { color: var(--rb-muted); }
-.rb-agent-coverage tbody code { display: block; font: 400 13px/22px var(--font-mono); overflow-wrap: anywhere; }
-.rb-agent-coverage-note { max-width: 80ch; margin: 18px 0 0; font-size: 14px; line-height: 22px; }
-.rb-agent-mobile-label { display: none; }
-.rb-agent-connect { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.rb-agent-connect article { display: grid; align-content: start; gap: 14px; min-width: 0; padding: 32px; border: 1px solid var(--rb-line); border-radius: 32px; background: var(--rb-surface); }
-.rb-agent-connect article > svg { color: var(--rb-brand); }
-.rb-agent-connect h3 { margin: 0; font-size: 24px; font-weight: 500; line-height: 28px; letter-spacing: -.02em; }
-.rb-agent-connect p, .rb-agent-collection p { margin: 0; color: var(--rb-muted); font-size: 15px; line-height: 24px; }
-.rb-agent-endpoint { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; min-width: 0; padding: 12px 16px; border: 1px solid var(--rb-line); border-radius: 16px; background: var(--rb-canvas); }
-.rb-agent-endpoint code { min-width: 0; max-width: 100%; font: 400 13px/22px var(--font-mono); overflow-wrap: anywhere; }
-.rb-agent-collection { margin-top: 24px; padding: 0 4px 16px; border-bottom: 1px solid var(--rb-line); }
-.rb-agent-collection summary { min-height: 64px; padding-block: 20px; cursor: pointer; font-size: 16px; font-weight: 500; line-height: 24px; }
-.rb-agent-collection a { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; margin-top: 8px; font-size: 14px; }
-@media (max-width: 1100px) { .rb-agent-hero { gap: 32px; } .rb-agent-page { padding-inline: 32px; } }
-@media (max-width: 850px) {
-  .rb-agent-hero { grid-template-columns: minmax(0, 1fr); gap: 40px; padding-bottom: 80px; }
-  .rb-agent-console { grid-template-columns: minmax(0, 1fr); }
-  .rb-agent-examples { grid-template-columns: repeat(4, minmax(0, 1fr)); border-inline-end: 0; border-bottom: 1px solid var(--rb-line); }
-  .rb-agent-examples > button { grid-template-columns: 16px minmax(0, 1fr); align-items: start; }
-  .rb-agent-example-arrow { display: none; }
-}
-@media (max-width: 600px) {
-  .rb-agent-page { padding: 120px 24px 80px; }
-  .rb-agent-hero h1 { font-size: 40px; line-height: 1; }
-  .rb-agent-lede { font-size: 16px; }
-  .rb-agent-flow { padding: 24px; border-radius: 24px; }
-  .rb-agent-section + .rb-agent-section { margin-top: 72px; }
-  .rb-agent-section-head h2 { font-size: 32px; line-height: 36px; }
-  .rb-agent-console { border-radius: 24px; }
+.rb-agent-request-status { margin: 0; padding: 20px 24px; color: var(--rb-muted); font-size: 13px; line-height: 22px; }
+@media (max-width: 1000px) {
   .rb-agent-examples { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .rb-agent-examples > button { min-height: 76px; }
-  .rb-agent-console-head, .rb-agent-pane-head, .rb-agent-run-row { padding-inline: 16px; }
-  .rb-agent-trace, .rb-agent-connect { grid-template-columns: minmax(0, 1fr); }
-  .rb-agent-output { border-inline-start: 0; border-top: 1px solid var(--rb-line); }
-  .rb-agent-code, .rb-agent-fields { min-height: auto; padding: 20px 16px; }
-  .rb-agent-coverage, .rb-agent-coverage tbody { display: block; }
-  .rb-agent-coverage thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .rb-agent-coverage tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding-block: 20px; border-top: 1px solid var(--rb-line); }
-  .rb-agent-coverage tbody th { grid-column: span 2; width: auto; }
-  .rb-agent-coverage :is(th, td) { padding: 0; border: 0; }
-  .rb-agent-mobile-label { display: block; margin-bottom: 6px; color: var(--rb-muted); font-size: 12px; line-height: 18px; }
-  .rb-agent-connect article { padding: 24px; border-radius: 24px; }
+  .rb-agent-examples > button { justify-content: flex-start; padding-inline: 24px; }
 }
-@media (prefers-reduced-motion: reduce) { .rb-agent-page *, .rb-agent-page *::before, .rb-agent-page *::after { animation: none !important; transition: none !important; } }
+@media (max-width: 700px) {
+  .rb-agent-trace { grid-template-columns: minmax(0, 1fr); }
+  .rb-agent-trace .rb-agent-code, .rb-agent-fields { min-height: 220px; padding: 24px 16px; }
+  .rb-agent-console-head, .rb-agent-run-row, .rb-agent-request-status { padding-inline: 16px; }
+}
+@media (max-width: 420px) {
+  .rb-agent-examples { grid-template-columns: minmax(0, 1fr); }
+  .rb-agent-examples > button { min-height: 72px; }
+}
+@media (prefers-reduced-motion: reduce) { .rb-agent-examples > button { transition: none; } }

@@ -1,9 +1,5 @@
-import SiteNav from "@/components/site/site-nav";
-import SiteFooter from "@/components/site/site-footer";
-import DocsSide from "@/components/site/docs-side";
-import DocsContents from "@/components/site/docs-contents";
-import InteriorPage from "@/components/site/interior-page";
-import { DocsBreadcrumb, DocsPagination } from "@/components/site/docs-page-controls";
+import type { ReactNode } from "react";
+import { PublicPage } from "@/components/site/public-page";
 import "@/components/site/docs-navigation.css";
 import "./docs.css";
 import "./docs-start.css";
@@ -14,24 +10,8 @@ export const metadata = {
     "Ask your assistant about company and crypto news. Plain-language setup, example questions, and a technical reference for developers."
 };
 
-export default function DocsLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <>
-      <SiteNav active="/docs" />
-      <InteriorPage className="documentation-page">
-        <div className="wrap">
-          <div className="docs">
-            <DocsSide />
-            <DocsContents />
-            <article className="docs-body" id="docs-content" tabIndex={-1}>
-              <DocsBreadcrumb />
-              {children}
-              <DocsPagination />
-            </article>
-          </div>
-        </div>
-      </InteriorPage>
-      <SiteFooter />
-    </>
-  );
+export default function DocsLayout({ children }: { children: ReactNode }) {
+  return <PublicPage active="/docs" skipTo="docs-content" className="documentation-page">
+    {children}
+  </PublicPage>;
 }

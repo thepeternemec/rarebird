@@ -1,0 +1,51 @@
+import type { ComponentProps, ReactNode } from "react";
+import DocsSide from "./docs-side";
+import DocsContents from "./docs-contents";
+import { DocsBreadcrumb, DocsPagination } from "./docs-page-controls";
+import { InsetPanel, PageHero, PageSection, SectionHeading } from "./public-page";
+
+type DocsArticleProps = Pick<ComponentProps<typeof PageHero>, "eyebrow" | "title" | "description" | "actions" | "note"> & {
+  children: ReactNode;
+  className?: string;
+};
+
+/** The hero belongs to the page, not to the narrow documentation reading column. */
+export default function DocsArticle({ children, className = "", ...hero }: DocsArticleProps) {
+  return <>
+    <PageHero {...hero} id="docs-title" />
+    <div className={`rb-site-width docs-frame-width ${className}`}>
+      <InsetPanel className="docs-reading-frame" data-docs-reading-frame>
+        <DocsSide />
+        <DocsContents />
+        <article className="docs-body" id="docs-content" tabIndex={-1} aria-labelledby="docs-title">
+          <DocsBreadcrumb />
+          {children}
+          <DocsPagination />
+        </article>
+      </InsetPanel>
+    </div>
+  </>;
+}
+
+/** Documentation uses the same section headings as the landing page. */
+export function DocsSection({ id, title, eyebrow, description, children }: {
+  id: string;
+  title: ReactNode;
+  eyebrow?: ReactNode;
+  description?: ReactNode;
+  children: ReactNode;
+}) {
+  return <PageSection className="docs-section" aria-labelledby={id}>
+    <SectionHeading id={id} title={title} eyebrow={eyebrow} description={description} />
+    {children}
+  </PageSection>;
+}
+
+/** Keep wide reference tables contained, keyboard-scrollable and source-readable. */
+export function DocsTable({ children, label }: { children: ReactNode; label: string }) {
+  return <InsetPanel className="docs-table-frame">
+    <div className="docs-table-scroll" role="region" aria-label={label} tabIndex={0}>
+      {children}
+    </div>
+  </InsetPanel>;
+}

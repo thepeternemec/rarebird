@@ -25,7 +25,11 @@ Failure screenshots/traces go to the system temporary directory `rarebird-playwr
 
 ## Coverage
 
-Six projects: **1440×1000**, **390×844**, **320×800**, each in **dark and light**. Sixteen scenarios produce 96 declarations, with desktop/mobile-only navigation cases intentionally skipped where inapplicable.
+Six projects: **1440×1000**, **390×844**, **320×800**, each in **dark and light**. Thirty-seven scenarios produce **222 declarations**, with six desktop/mobile-only navigation cases intentionally skipped where inapplicable.
+
+- All **17 public routes**, including all six documentation pages, must render the actual shared landing hero/page structure. Check the painted 56px/40px headline, Geist weight, 48px/36px section type, 14px/44px controls, real inset surfaces, absence of legacy layout/tile fragments, no page errors and no document overflow.
+- Documentation assistant tabs support wrapping arrows/Home; copying sends the exact selected Codex command to the clipboard. Mobile documentation navigation closes with Escape and returns focus. Technical deep links remain visible inside disclosures.
+- Connection tabs preserve their code/clipboard payloads and keyboard associations without contacting a backend. The agent explorer makes no implicit request, sends one explicit read-only GET and displays the full HTTP503 body instead of disguising an unavailable result.
 
 - Real-shaped Alpaca IEX payloads: NVDA **$184.32/+2.75%**, AAPL **$237.81/−1.25%**, observation times, provenance and independent detector status.
 - CoinGecko-shaped BTC **$63,456.78/+2.34%** and ETH **$3,246.19/−1.25%**; exact asset links/identity.
@@ -42,7 +46,7 @@ Six projects: **1440×1000**, **390×844**, **320×800**, each in **dark and lig
 
 ## Safety and fixture maintenance
 
-The auto fixture intercepts requests at the **browser-context** level; service workers are disabled. It answers only the explicitly enumerated public GET consumers (`stock-quotes`, `stock-screener`, `markets`, `topics`, `stories`, `discovery`). Unknown API reads get a fixture503 **and fail the test** rather than falling through. Non-GET/HEAD/OPTIONS writes are blocked; non-analytics mutations fail the test. External provider/article resources are not fetched. No paid predictions/research, collection controls, notifications or workers are invoked.
+The auto fixture intercepts requests at the **browser-context** level; service workers are disabled. It answers only the explicitly enumerated public GET consumers (`stock-quotes`, `stock-screener`, `markets`, `topics`, `stories`, `discovery`, and an explicitly unavailable `/api/status` record). Unknown API reads get a fixture503 **and fail the test** rather than falling through. Non-GET/HEAD/OPTIONS writes are blocked; non-analytics mutations fail the test. External provider/article resources are not fetched. No paid predictions/research, collection controls, notifications or workers are invoked.
 
 Date is frozen with Playwright's `setFixedTime`; timers continue normally. Readiness uses assertions, not sleeps. Theme initialization seeds an empty context only and never overwrites a user toggle. Scenarios begin with a foreground, visible page (production price subscriptions intentionally pause in hidden tabs). The default single worker keeps resource use predictable on small CI runners; do not run competing screenshot jobs during a release matrix. Failures also retain rendered visibility, coverage and row-state diagnostics. Use a distinct `PLAYWRIGHT_OUTPUT_DIR` per concurrent investigation: Playwright cleans its output directory when a run starts.
 
@@ -50,4 +54,4 @@ Response shapes are type-checked against the active contracts/API types. Public 
 
 Use accessible roles/names as the selector contract. Structural leaf selectors are limited to the numeric glyph/change, `time`, and chart polyline where a DOM role alone cannot identify the measured value. No new application `data-testid` hooks were required. Do not weaken numeric/unavailable assertions to make a visual change pass; investigate provider-envelope handling or update the fixture explicitly when the public contract changes.
 
-Initial author verification: Playwright `--list` discovers **96 tests**; isolated strict TypeScript checking of the new configuration/test files passes. The integration owner must run rendered tests against the refreshed local bundle before claiming the UI suite passes.
+Public-component migration verification on 1 December 2026: Playwright discovers **222 tests**; the integrated production build type-checks the configuration and test sources. The first complete rendered run passed **216 with six inapplicable navigation skips**. Always rebuild/restart the intended existing preview and rerun against that bundle after changes; declaration discovery is not proof of a rendered pass.

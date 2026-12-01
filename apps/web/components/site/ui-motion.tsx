@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 
 /** Progressive enhancement only: SSR content is never hidden pending JavaScript. */
 export default function UIMotion() {
+  const pathname = usePathname();
   useEffect(() => {
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (preference.matches || !("IntersectionObserver" in window)) return;
@@ -33,6 +35,6 @@ export default function UIMotion() {
       animations.forEach(animation => animation.cancel());
       preference.removeEventListener("change", stop);
     };
-  }, []);
+  }, [pathname]);
   return null;
 }
