@@ -1,5 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
-import { BrandWordmark } from "./brand-mark";
+import { BrandLockup } from "./brand-mark";
 import { EARLY_ACCESS_END } from "./access-offer";
 import { AGENT_SETUP_HREF, CRYPTO_HREF, SCREENER_HREF } from "@/lib/navigation";
 import "./site-footer.css";
@@ -47,7 +47,7 @@ export default function SiteFooter({ landing = false, compact = false, workspace
       <div className="rb-footer-grid">
         <div className={compact && !workspace ? "rb-footer-brand" : "rb-footer-brand rb-footer-brand-stacked"}>
           <a className="rb-footer-home" href="/" aria-label="Rarebird home">
-            <BrandWordmark lightweight />
+            <BrandLockup />
           </a>
           <p>{description ?? (compact && !workspace ? "Market evidence, in your workflow." : "Source-linked market evidence. Built in the open.")}</p>
         </div>

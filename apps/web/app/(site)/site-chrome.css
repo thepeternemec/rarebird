@@ -1,4 +1,6 @@
 /* Shared enterprise-style navigation. No page-specific palette or overrides. */
+.brand-lockup { display: inline-flex; align-items: center; gap: 10px; flex: none; }
+.brand-mark { display: block; flex: none; object-fit: contain; image-rendering: pixelated; }
 .brand-wordmark { display: block; max-width: 100%; height: auto; }
 .brand-wordmark-light { display: block; font: 400 23px/1 var(--font-sans); letter-spacing: -.065em; white-space: nowrap; }
 .rb-home-header { position: fixed; z-index: 70; inset: calc(12px + env(safe-area-inset-top)) 0 auto; padding-inline: clamp(16px, 3.34vw, 48px); pointer-events: none; }
@@ -61,4 +63,10 @@
   .rb-home-nav-open { margin-left: 0; padding-inline: 12px; }
   .rb-home-nav-open svg { display: none; }
   .rb-home-nav-actions > .theme-toggle { width: 36px; }
+}
+
+@media (max-width: 360px) {
+  .rb-home-logo .brand-lockup { gap: 8px; }
+  .rb-home-logo .brand-mark { width: 28px; height: 28px; }
+  .rb-home-logo .brand-wordmark-light { font-size: 20px; }
 }
