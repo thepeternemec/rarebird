@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { ArrowRight, BookOpen, CircleHelp, Code2, GitFork, Layers3, Radio, Sparkles } from "lucide-react";
-import { BrandWordmark } from "./brand-mark";
+import { BrandLockup } from "./brand-mark";
 import { PixelArrowUpRight, PixelChevronDown } from "./interface-icons";
 import MobileNavigation from "./mobile-navigation";
 import ThemeToggle from "./theme-toggle";
@@ -57,7 +57,7 @@ export default function HomeNavigation({ active, contentId = "home-title" }: { a
     <nav ref={nav} className="rb-home-nav" aria-label="Main navigation" onBlur={event => {
       if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setExpanded(null);
     }}>
-      <a className="rb-home-logo" href="/" aria-label="Rarebird home"><BrandWordmark lightweight /></a>
+      <a className="rb-home-logo" href="/" aria-label="Rarebird home"><BrandLockup /></a>
       <div className="rb-home-nav-links">
         {GROUPS.map(group => <div className="rb-home-nav-group" key={group.label}>
           <button type="button" aria-expanded={expanded === group.label} aria-controls={`${id}-${group.label}`} onClick={() => setExpanded(expanded === group.label ? null : group.label)}>{group.label}<PixelChevronDown /></button>

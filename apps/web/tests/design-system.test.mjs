@@ -130,17 +130,18 @@ test("every shipped stylesheet is parseable", () => {
   visit(new URL("components/", base));
 });
 
-test("landing and app keep the lightweight Rarebird wordmark, not a copied vendor logo", () => {
+test("shared branding pairs the supplied bird with the lightweight Rarebird name", () => {
   const { outputText } = ts.transpileModule(read("components/site/brand-mark.tsx"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   });
   const module = { exports: {} };
   new Function("module", "exports", "require", outputText)(module, module.exports, createRequire(import.meta.url));
-  const markup = renderToStaticMarkup(createElement(module.exports.BrandWordmark, { lightweight: true }));
+  const markup = renderToStaticMarkup(createElement(module.exports.BrandLockup));
+  assert.match(markup, /<img[^>]+src="\/brand\/rarebird\.png"/);
   assert.match(markup, /brand-wordmark-light/);
   assert.match(markup, />rarebird<\/span>/);
   assert.doesNotMatch(markup, /<svg|<path/);
-  for (const component of ["home-navigation", "workspace-shell"]) {
-    assert.match(read(`components/site/${component}.tsx`), /<BrandWordmark lightweight\s*\/>/);
+  for (const component of ["home-navigation", "mobile-navigation", "workspace-shell", "site-footer"]) {
+    assert.match(read(`components/site/${component}.tsx`), /<BrandLockup\s*\/>/);
   }
 });

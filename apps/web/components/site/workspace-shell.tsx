@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
 import SiteFooter from "./site-footer";
-import { BrandWordmark } from "./brand-mark";
+import { BrandLockup } from "./brand-mark";
 import ThemeToggle from "./theme-toggle";
 import MobileNavigation from "./mobile-navigation";
 import { AGENT_SETUP_HREF, NAVIGATION_LINKS, WORKSPACE_LINKS } from "@/lib/navigation";
@@ -20,7 +20,7 @@ export default function WorkspaceShell({ active, title, description, children }:
       <a className="rb-app-skip" href="#workspace-content">Skip to workspace content</a>
       <header className="rb-workspace-header">
         <div className="rb-workspace-header-inner">
-          <a className="rb-workspace-brand" href="/" aria-label="Rarebird home"><BrandWordmark lightweight /></a>
+          <a className="rb-workspace-brand" href="/" aria-label="Rarebird home"><BrandLockup /></a>
           <nav className="rb-app-nav" aria-label="Rarebird workspace">
             {WORKSPACE_LINKS.map(link => <Link key={link.href} href={link.href} aria-current={active === link.href ? "page" : undefined}>{link.label}</Link>)}
           </nav>
