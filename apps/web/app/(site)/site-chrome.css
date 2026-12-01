@@ -16,8 +16,6 @@
 .rb-home-nav-group > button > svg { transition: transform .2s var(--rb-ease); }
 .rb-home-nav-group > button[aria-expanded="true"] > svg { transform: rotate(180deg); }
 .rb-home-nav-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; }
-.rb-home-github { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; color: var(--rb-ink); }
-.rb-home-github:hover { background: var(--rb-hover); }
 .rb-home-nav-actions > .theme-toggle { width: 40px; height: 40px; }
 .rb-home-nav-open { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 42px; padding: 12px 16px; margin-left: 4px; border-radius: 9999px; background: var(--rb-action); color: var(--rb-action-ink); font: 400 14px/1.25 var(--font-mono); letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; transition: background .18s; }
 .rb-home-nav-open:hover { background: var(--rb-action-hover); color: var(--rb-action-ink); }
@@ -51,7 +49,7 @@
 @media (max-width: 900px) {
   .rb-home-header { padding-inline: 12px; }
   .rb-home-nav { min-height: 56px; padding: 4px 6px 4px 20px; gap: 6px; }
-  .rb-home-nav-links, .rb-home-github, .rb-home-nav-docs { display: none; }
+  .rb-home-nav-links, .rb-home-nav-docs { display: none; }
   .rb-home-nav-actions { margin-left: auto; gap: 4px; }
   .rb-home-nav-open { min-height: 44px; font-size: 12px; padding-inline: 14px; }
   .rb-home-nav .nav-menu-toggle { display: inline-flex; }
