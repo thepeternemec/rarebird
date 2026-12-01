@@ -1,6 +1,32 @@
 import { test, expect } from "./fixtures";
 import { expectNoHorizontalOverflow, expectReadable, expectWithinViewportX } from "./assertions";
 
+test("docs sidebar changes pages without reloading or returning to the hero", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) <= 850, "The persistent left rail is a desktop interaction.");
+  await page.goto("/docs/quickstart");
+  await page.getByRole("heading", { name: "Choose your assistant", exact: true }).scrollIntoViewIfNeeded();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(400);
+
+  const documentRequests: string[] = [];
+  page.on("request", request => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documentRequests.push(request.url());
+  });
+  const sidebar = page.getByRole("navigation", { name: "Documentation", exact: true });
+  for (const [label, path] of [["Get started", "/docs"], ["API & tool reference", "/docs/connect"]]) {
+    await sidebar.getByRole("link", { name: label, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect(sidebar.getByRole("link", { name: label, exact: true })).toHaveAttribute("aria-current", "page");
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(400);
+    await expect(sidebar.getByRole("link", { name: label, exact: true })).toBeInViewport();
+  }
+  await expect(page.getByRole("navigation", { name: "On this page", exact: true })).toContainText("Make your first REST request");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/docs$/);
+  await expect(sidebar.getByRole("link", { name: "Get started", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(400);
+  expect(documentRequests, "Sidebar navigation and Back reuse the loaded document").toEqual([]);
+});
+
 // These tests exercise existing interactions with no models, notifications or paid POSTs.
 test("the chosen theme changes rendered surfaces and persists across reload and navigation", async ({ page }, testInfo) => {
   const initial = testInfo.project.use.colorScheme === "light" ? "light" : "dark";

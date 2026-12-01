@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import Link from "next/link";
 import { Activity, ArrowUpRight, BookOpen, ChevronDown, Code2, FileText, GitBranch, CircleHelp, Mail, MessageSquare, Plug } from "lucide-react";
 import { DOC_PAGES } from "./docs-links";
 
@@ -37,24 +38,24 @@ export default function DocsSide() {
       <ChevronDown size={16} aria-hidden="true" />
     </button>
     <div className="docs-nav-panel" id={id} data-lenis-prevent>
-      <a className="docs-nav-brand" href="/docs" aria-label="Rarebird documentation">
+      <Link className="docs-nav-brand" href="/docs" scroll={false} aria-label="Rarebird documentation">
         <BookOpen size={20} aria-hidden="true" />
         <strong>Documentation</strong>
-      </a>
+      </Link>
       <nav className="docs-nav-groups" aria-label="Documentation">
         {GROUPS.map(group => <section key={group.title} aria-labelledby={`${id}-${group.title.replaceAll(" ", "-")}`}>
           <h2 id={`${id}-${group.title.replaceAll(" ", "-")}`}>{group.title}</h2>
           <ul>{group.links.map(({ href, label, icon: Icon }) => <li key={href}>
-            <a className="docs-nav-link" href={href} aria-current={pathname === href ? "page" : undefined} onClick={() => setOpen(false)}>
+            <Link className="docs-nav-link" href={href} scroll={false} aria-current={pathname === href ? "page" : undefined} onClick={() => setOpen(false)}>
               <Icon size={16} strokeWidth={1.6} aria-hidden="true" />
               <span>{label}</span>
-            </a>
+            </Link>
           </li>)}</ul>
         </section>)}
       </nav>
       <div className="docs-nav-resources">
         <a href="https://github.com/thepeternemec/rarebird" target="_blank" rel="noopener noreferrer"><GitBranch size={15} aria-hidden="true" /> GitHub <ArrowUpRight size={12} aria-hidden="true" /></a>
-        <a href="/status"><Activity size={15} aria-hidden="true" /> Status</a>
+        <Link href="/status" scroll={false}><Activity size={15} aria-hidden="true" /> Status</Link>
       </div>
       <a className="docs-nav-contact" href="mailto:contact@rarebird.network"><Mail size={15} aria-hidden="true" /><span>Need a hand? <strong>Contact us</strong></span><ArrowUpRight size={12} aria-hidden="true" /></a>
     </div>
