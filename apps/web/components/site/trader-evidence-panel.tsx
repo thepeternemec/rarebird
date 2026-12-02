@@ -28,7 +28,7 @@ export function TraderReportDetail({ story, ticker }: { story?: TraderStory; tic
       <div><span>Duplicate reporting</span><strong>{pair ? probability(pair.duplicate_probability) : "Not compared"}</strong></div>
     </div>
     <p className="tw-explanation">{pairReport ? `Pair comparison with ${pairReport.source}: ${pairReport.title}` : "Pair scores appear only when these specific sources have been compared."}</p>
-    <p className="tw-model-note">TypeSafe measures headline identity, relevance and relationships. These percentages do not predict price direction or returns.</p>
+    <p className="tw-model-note">Semantic judgments, not price forecasts or verified facts.</p>
     <div className="tw-section-title"><h2>Source & provenance</h2></div>
     {row ? <dl className="tw-metadata">
       <div><dt>Publisher</dt><dd>{row.source}</dd></div>
@@ -50,6 +50,7 @@ export default function TraderEvidencePanel({ asset, revision }: { asset: Lookup
   const [raw, setRaw] = useState<AssetEngineResponse | null>(null);
   const [flow, setFlow] = useState<EventFlowResponse | null>(null);
   const [official, setOfficial] = useState<CatalystRadar | null>(null);
+  const [officialState, setOfficialState] = useState("loading");
   const [rawState, setRawState] = useState("loading"), [scoreState, setScoreState] = useState("loading");
   const [selected, setSelected] = useState<string | null>(null), [page, setPage] = useState(0), [now, setNow] = useState(0);
   const [before, setBefore] = useState<string | null>(null), [olderLoading, setOlderLoading] = useState(false), [olderError, setOlderError] = useState(false);
@@ -78,8 +79,9 @@ export default function TraderEvidencePanel({ asset, revision }: { asset: Lookup
         (async () => { if (asset.asset !== "equity") return; try {
           const response = await fetch(`${API_BASE}/v2/catalysts?beat_id=${asset.beat_id}&limit=3`, { signal, cache: "no-store" });
           const data = await response.json();
-          if (response.ok && Array.isArray(data.coverage) && alive && !signal.aborted) setOfficial(data);
-        } catch { /* Reporting and scores remain independently available. */ } })(),
+          if (!response.ok || !Array.isArray(data.coverage)) throw new Error();
+          if (alive && !signal.aborted) { setOfficial(data); setOfficialState("ready"); }
+        } catch { if (alive && !controller.signal.aborted) setOfficialState("error"); } })(),
       ]);
       if (current === controller) current = null;
     }
@@ -120,8 +122,8 @@ export default function TraderEvidencePanel({ asset, revision }: { asset: Lookup
       {olderError && <p role="status" className="tw-small-note">Older headlines could not be loaded. Try again.</p>}
       <div className="tw-processing"><span>Collected {traderTime(raw?.feed.last_success_at)}</span><span>{scoreState === "error" ? "Scoring refresh unavailable" : scoreState === "loading" ? "Checking stored judgments…" : flow?.processing.enabled ? `TypeSafe ${flow.processing.status} · ${flow.coverage.queued_jobs ?? 0} queued globally` : "TypeSafe processing unavailable"}</span></div>
       <section className="tw-official" aria-label={asset.asset === "equity" ? "Filings and fundamentals" : "Asset coverage"}>
-        <div className="tw-section-title"><h2>{asset.asset === "equity" ? "Filings & fundamentals" : "Asset coverage"}</h2><span>{coverage?.status ?? (asset.asset === "equity" ? "Coverage pending" : "Crypto")}</span></div>
-        {coverage?.snapshot?.comparisons.length ? <div className="tw-fundamentals">{coverage.snapshot.comparisons.map(item => <a key={item.metric} href={item.current.url} target="_blank" rel="noreferrer"><span>{item.label} · {item.period}</span><strong>${new Intl.NumberFormat("en-US", { notation: "compact" }).format(item.current.value)}</strong><small>{item.change_percent == null ? "Prior year unavailable" : `${item.change_percent.toFixed(1)}% vs prior year`} · {item.current.end}</small></a>)}</div> : <p className="tw-small-note">{asset.asset === "equity" ? "No current reported financial comparison in this asset’s coverage." : "Company filings do not apply. Market cap, volume and supply are in the quote strip."}</p>}
+        <div className="tw-section-title"><h2>{asset.asset === "equity" ? "Filings & fundamentals" : "Asset coverage"}</h2><span>{coverage?.status ?? (asset.asset === "equity" ? officialState === "error" || official?.status === "unavailable" ? "Unavailable" : officialState === "loading" ? "Checking coverage" : "Not covered" : "Crypto")}</span></div>
+        {coverage?.snapshot?.comparisons.length ? <div className="tw-fundamentals">{coverage.snapshot.comparisons.map(item => <a key={item.metric} href={item.current.url} target="_blank" rel="noreferrer"><span>{item.label} · {item.period}</span><strong>${new Intl.NumberFormat("en-US", { notation: "compact" }).format(item.current.value)}</strong><small>{item.change_percent == null ? "Prior year unavailable" : `${item.change_percent.toFixed(1)}% vs prior year`} · {item.current.end}</small></a>)}</div> : <p className="tw-small-note">{asset.asset === "equity" ? "No current reported financial comparison in this asset’s coverage." : "Company filings do not apply. Market cap and volume are in the quote strip."}</p>}
         <div className="tw-filing-links">{filings.slice(0, 3).map(filing => <a key={filing.id} href={filing.url} target="_blank" rel="noreferrer">{filing.form} · {filing.filed_on}<ArrowUpRight size={11} /></a>)}</div>
       </section>
     </section>

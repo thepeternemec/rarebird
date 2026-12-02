@@ -75,7 +75,7 @@ export default function MarketTerminal({ selection }: { selection: ReturnType<ty
   return <div className="tw-terminal" aria-busy={pending}>
     <div className="tw-command"><div className="tw-workspace-label"><span className="tw-live-dot" />{isStock ? "STOCK" : "CRYPTO"} WORKSPACE</div>
       <CatalogSearch key={`${selection.market}:${selection.query}`} id={searchId} market={selection.market} initialQuery={selection.query} onSelect={asset => choose(workspaceAssetHref(asset.beat_id))} marketCoins={isStock ? undefined : { coins, onSelect: id => choose(workspaceCoinHref(id)) }} />
-      <button className="tw-refresh" type="button" onClick={refresh}><RefreshCw size={14} aria-hidden="true" /><span>Refresh</span></button>
+      <button className="tw-refresh" type="button" aria-label="Refresh" onClick={refresh}><RefreshCw size={14} aria-hidden="true" /><span>Refresh</span></button>
     </div>
     {selection.unavailable && <p className="tw-selection-notice" role="status">That asset is unavailable. Search by its exact name or ticker.</p>}
     <div className="tw-layout">

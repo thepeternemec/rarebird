@@ -24,10 +24,11 @@ export function traderEvidence(beatId: string, headlines: AssetHeadline[], flow:
     const match = resolved(headline, `r_${headline.id}`);
     return match ? report(match, beatId) : { ...headline, id: `r_${headline.id}`, first_seen_at: headline.first_indexed_at, topic: null };
   };
-  const eligible = (row: TraderReport) => {
+  const inWindow = (row: TraderReport) => {
     const at = Date.parse(row.published_at ?? "");
-    return Number.isFinite(at) && at <= now + 300_000 && at >= now - 86400_000 && traderRoute(row.topic) !== "excluded";
+    return Number.isFinite(at) && at <= now + 300_000 && at >= now - 86400_000;
   };
+  const eligible = (row: TraderReport) => inWindow(row) && traderRoute(row.topic) !== "excluded";
   const stories: TraderStory[] = [];
   for (const event of coalesceEventGroups(flow?.events ?? [])) {
     const members = event.reports.filter(row => row.topics.some(t => t.beat_id === beatId)).map(row => report(resolved(row, row.report_id) ?? row, beatId)).filter(eligible).sort(byDate);
@@ -44,7 +45,7 @@ export function traderEvidence(beatId: string, headlines: AssetHeadline[], flow:
   stories.sort((a, b) => byDate(a.lead, b.lead));
   const originals = [...new Map([...headlines.map(headline => ({ ...mapHeadline(headline), id: `r_${headline.id}` })),
     ...scoredReports.map(row => report(row, beatId))].map(row => [row.id, row])).values()];
-  return { stories, excluded: scoredReports.filter(row => traderRoute(report(row, beatId).topic) === "excluded").length,
+  return { stories, excluded: scoredReports.filter(row => inWindow(report(row, beatId)) && traderRoute(report(row, beatId).topic) === "excluded").length,
     scored: stories.filter(story => traderRoute(story.lead.topic) !== "unscored").length,
     duplicates: Math.max(0, originals.filter(eligible).length - stories.reduce((n, story) => n + story.reports.length, 0)) };
 }

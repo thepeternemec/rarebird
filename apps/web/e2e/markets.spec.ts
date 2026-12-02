@@ -20,7 +20,13 @@ test("one stock window combines the selected quote, measurements, reporting and 
   }
   expect(api.evaluations).toBe(0);
   await expectNoHorizontalOverflow(page);
-  await test.info().attach("trader-window-preview", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+  await page.screenshot({ path: test.info().outputPath("trader-window-preview.png"), fullPage: true });
+  if (page.viewportSize()!.width > 1000) {
+    await page.setViewportSize({ width: 1440, height: 800 });
+    const geometry = await page.locator(".tw-metadata").boundingBox();
+    expect(geometry!.y + geometry!.height).toBeLessThan(800);
+    await page.screenshot({ path: test.info().outputPath("trader-window-compact-desktop.png"), fullPage: true });
+  }
 });
 test("keyboard search changes every data pane to the exact selected asset", async ({ page, api }) => {
   await page.goto("/app/stocks");
