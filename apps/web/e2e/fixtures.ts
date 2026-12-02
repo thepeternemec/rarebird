@@ -202,6 +202,8 @@ export const test = base.extend<{ scenario: Scenario; api: ApiHarness }>({
       if (path === "/api/v2/events") {
         if (scenario.events === "http_error") { await json({ error: "TEST_ONLY_event_read_failed" }, 503); return; }
         await json(eventFixture(scenario.events, url.searchParams.get("beat_id") ?? "", url.searchParams.get("before") ?? ""));
+      } else if (path === "/api/v2/typesafe-data") {
+        await json({ status: "ready", generated_at: AT, records: [], pagination: { has_more: false, next_before: null }, limitations: [] });
       } else if (path === "/api/v2/asset-engine") {
         await json({ configured: true, version: "typesafe-asset-v1" });
       } else if (path === "/api/v2/asset-engine/feed") {

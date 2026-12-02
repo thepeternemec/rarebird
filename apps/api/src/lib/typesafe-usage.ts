@@ -5,10 +5,10 @@ export const TYPESAFE_PRICING_SOURCE = "https://docs.typesafe.ai/models" as cons
 export const TYPESAFE_PRICING_CHECKED_AT = "2026-12-02" as const;
 export type TypeSafeUsageScope = "manual" | "events";
 export type TypeSafeUsageCompletion =
-  | { status: "succeeded"; model: string; input_tokens: number; output_tokens: number }
+  | { status: "succeeded"; model: string; input_tokens: number; output_tokens: number; output?: object; request_id?: string | null }
   | { status: "failed"; failure_code: string };
 export interface TypeSafeUsageLedger {
-  start(attempt: { attempt_id: string; scope: TypeSafeUsageScope }): Promise<void>;
+  start(attempt: { attempt_id: string; scope: TypeSafeUsageScope; request?: { input: object; request_hash: string; asset_ids: string[]; group_id?: string } }): Promise<void>;
   complete(attempt_id: string, completion: TypeSafeUsageCompletion): Promise<void>;
 }
 export type TypeSafeUsageDay = {
@@ -64,12 +64,14 @@ async function transaction<T>(sql: Sql, operation: (tx: postgres.TransactionSql)
 /** The pending insert is committed before HTTP. Crashes and failed completion writes therefore remain unknown, never zero. */
 export function createTypeSafeUsageLedger(sql?: Sql): TypeSafeUsageLedger {
   return {
-    async start({ attempt_id, scope }) {
+    async start({ attempt_id, scope, request }) {
       await transaction(sql ?? usageSql(), async tx => {
         const rows = await tx`insert into public.typesafe_usage_attempts (attempt_id, scope)
           select ${attempt_id}::uuid, ${scope} from public.typesafe_usage_tracking where singleton
           returning attempt_id`;
         if (rows.length !== 1) throw new Error("typesafe_usage_tracking_missing");
+        if (request) await tx`insert into public.typesafe_request_data(attempt_id,group_id,request_hash,asset_ids,input)
+          values(${attempt_id}::uuid,${request.group_id ?? null},${request.request_hash},${tx.array(request.asset_ids)}::text[],${tx.json(request.input as any)})`;
       });
     },
     async complete(attemptId, completion) {
@@ -90,6 +92,7 @@ export function createTypeSafeUsageLedger(sql?: Sql): TypeSafeUsageLedger {
             estimated_cost_usd = ${quote?.estimated_cost_usd ?? null}
             where attempt_id = ${attemptId}::uuid and status = 'pending' returning attempt_id`;
           if (rows.length !== 1) throw new Error("typesafe_usage_completion_missing");
+          if (completion.output) await tx`update public.typesafe_request_data set output=${tx.json(completion.output as any)},provider_request_id=${completion.request_id ?? null} where attempt_id=${attemptId}::uuid`;
         }
       });
     },

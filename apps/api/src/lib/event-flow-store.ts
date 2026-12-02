@@ -191,7 +191,9 @@ export async function runEventScoring(overrides: { sql?: Sql; evaluate?: typeof 
         status = hasCap ? "budget_exhausted" : "idle";
         reason = hasCap ? "daily_cap_or_shared_minute_rate_limit" : "shared_minute_rate_limit";
       } else {
-        const result = await (overrides.evaluate ?? evaluateTypeSafe)(input, undefined, { scope: "events" });
+        const batchIds = [...new Set(jobs.flatMap(job => [job.left_report_id, ...(job.right_report_id ? [job.right_report_id] : [])]))];
+        const topicRows = await sql`select distinct beat_id from event_flow_jobs where kind='mapping' and left_report_id in ${sql(batchIds)}`;
+        const result = await (overrides.evaluate ?? evaluateTypeSafe)(input, undefined, { scope: "events", group_id: token, asset_ids: topicRows.map(row => row.beat_id) });
         await sql.begin(async tx => {
           await assertLease(tx, token);
           for (const [index, job] of jobs.entries()) {

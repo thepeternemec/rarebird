@@ -191,3 +191,55 @@
   .tw-explanation, .tw-model-note { margin-top: 8px !important; }
   .tw-model-note { padding-bottom: 8px; }
 }
+.td-activity { border-bottom: 1px solid var(--border-default); padding: 8px 0; flex: none; }
+.td-activity > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+.td-activity h2 { font-size: 12px; font-weight: 500; }
+.td-activity select { max-width: 150px; background: var(--bg-raised); color: var(--text-primary); border: 1px solid var(--border-default); border-radius: 4px; padding: 4px; font-size: 9px; }
+.td-scope, .td-empty { font-size: 9px; color: var(--text-secondary); line-height: 1.5; padding: 4px 0; }
+.td-request { width: 100%; display: flex; justify-content: space-between; gap: 12px; text-align: left; padding: 6px; border: 0; border-top: 1px solid var(--border-subtle); background: transparent; }
+.td-request[aria-pressed="true"] { background: var(--bg-raised); }
+.td-request > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.td-request > span:last-child { align-items: end; flex: none; }
+.td-request strong { font-size: 10px; font-weight: 500; }
+.td-request small, .td-request > span:last-child { font-size: 8px; color: var(--text-secondary); }
+.td-activity > footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 8px; color: var(--text-secondary); padding-top: 5px; }
+.td-activity footer > div { display: flex; gap: 5px; }
+.td-activity footer button { display: grid; place-items: center; min-height: 22px; background: transparent; border: 1px solid var(--border-default); border-radius: 3px; font-size: 9px; }
+.td-trace h3 { font-size: 11px; font-weight: 500; margin: 15px 0 7px; }
+.td-trace pre { font: 9px/1.6 var(--font-mono); margin: 0; padding: 10px; max-height: 190px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--border-default); border-radius: 4px; background: var(--bg-raised); }
+.td-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.td-facts dt { font-size: 8px; color: var(--text-secondary); }
+.td-facts dd { font: 9px/1.6 var(--font-mono); overflow-wrap: anywhere; }
+.td-assets, .td-error { font-size: 9px; line-height: 1.6; margin-top: 10px !important; color: var(--text-secondary); }
+.td-answers { max-height: 210px; overflow: auto; }
+.td-answers article { padding: 7px 0; border-bottom: 1px solid var(--border-default); font-size: 9px; line-height: 1.6; }
+.td-answers strong { display: block; font-size: 10px; margin-top: 4px; }
+.tw-news:has(.td-request) .tw-official:not(:has(.tw-fundamentals,.tw-filing-links > a)) { display: none; }
+@media (max-width:760px) { .td-activity select { font-size: 11px; min-height: 32px; } .td-request { padding-block: 9px; } .td-request strong { font-size: 11px; } .td-request small, .td-request > span:last-child { font-size: 10px; } .td-trace pre { font-size: 10px; } }
+/* Keep the input, output and provenance visible together on a trading desk. */
+.td-json-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 0 12px; }
+.td-json-grid > section { min-width: 0; }
+.td-request-metadata { grid-column: 1 / -1; }
+.td-request-metadata pre { max-height: 65px; }
+@media (min-width:1100px) {
+  .tw-evidence-grid:has(.td-trace) { grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr); }
+  .td-facts { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px 12px; }
+  .td-trace h3 { margin-top: 10px; }
+  .td-answers { max-height: 150px; }
+  .td-json-grid pre { max-height: 145px; }
+  .td-json-grid .td-request-metadata pre { max-height: 65px; }
+}
+@media (min-width:1100px) and (max-height:880px) {
+  .td-trace .tw-section-title { min-height: 30px; }
+  .td-facts dt { line-height: 1.3; }
+  .td-facts dd { line-height: 1.4; }
+  .td-assets { margin-top: 7px !important; max-height: 30px; overflow: auto; }
+  .td-answers { max-height: 70px; }
+  .td-answers article { padding-block: 4px; }
+  .td-json-grid pre { max-height: 70px; padding: 8px; }
+  .td-json-grid .td-request-metadata pre { max-height: 50px; }
+  .td-trace h3 { font-size: 10px; margin-block: 7px 4px; }
+  .td-json-grid .tw-small-note { max-height: 28px; overflow: auto; }
+  .td-json-grid:has(.tw-small-note) pre { max-height: 50px; }
+}
+@media (max-width:760px) { .td-json-grid { grid-template-columns: minmax(0,1fr); } .td-request-metadata pre { max-height: 160px; } }
