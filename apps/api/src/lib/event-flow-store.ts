@@ -1,5 +1,5 @@
 import { randomUUID, createHash } from "node:crypto";
-import { SEED_BEATS, type AssetEngineResponse, type EventFlowResponse, EventFlowQuerySchema } from "@rarebird/contracts";
+import { SEED_BEATS, coalesceEventGroups, type AssetEngineResponse, type EventFlowResponse, EventFlowQuerySchema } from "@rarebird/contracts";
 import { db, NewsError } from "./news.js";
 import { evaluateTypeSafe } from "./typesafe.js";
 import { readTypeSafeUsage } from "./typesafe-usage.js";
@@ -17,7 +17,7 @@ const LIMITATIONS = [
   "Title-level TypeSafe semantic judgments are not verified facts, calibrated accuracy, causality or price forecasts. Null means unscored, never zero.",
   "Coverage counts describe this returned page, not the catalog. The worker incrementally scans at most 48 latest-day source rows per run in ingestion-ID order; no full catalog coverage is promised.",
   "Only bounded same-topic/latest-day comparison candidates are considered. Uncompared reports are not proven distinct. Candidate retrieval heuristics are not probabilities.",
-  "Groups require a same-event probability of at least 0.90 against every member, with at most four reports. Larger events may remain fragmented; singleton groups are not confirmed events. Existing groups never merge or reassign members.",
+  "Materialized groups contain at most four reports. Reads reconcile exact repeated originals and complete-link same-event judgments across the returned page; no missing comparison is assumed positive. Source IDs and stored judgments are preserved; larger or uncompared developments can remain fragmented.",
   "Reports waiting for initial comparisons can be absent from the event list. Failed or interrupted paid requests are not retried automatically. Source originals and completed judgments persist independently of news-feed retention.",
   "Pagination uses immutable event creation sequence, not update time. Refresh the first page to discover new groups; older group updates are not a change journal.",
   "No daily spending or question limit is imposed unless explicitly configured. Request-size, minute-rate, lease and idempotency safeguards remain. GET performs no inference or collection.",
@@ -85,7 +85,14 @@ async function ingest(sql: Sql, token: string) {
       if (Date.now() > deadline) break;
       lastProcessed = row.id;
       if (!catalog.has(row.beat_id) || !row.title || row.title.length > 1200 || row.url.length > 2048 || row.source.length > 200 || !/^https?:\/\//i.test(row.url)) continue;
-      const reportId = `r_${row.id}`;
+      // One publisher record can arrive under several topics or RSS URLs. Reuse
+      // its original and score each topic independently rather than creating a
+      // separate event and repeated pair jobs for every feed copy.
+      const repeats = await tx`select report_id from event_flow_reports where title=${row.title} and source=${row.source}
+        and published_at between ${row.published_at}::timestamptz-interval '24 hours' and ${row.published_at}::timestamptz+interval '24 hours'
+        and (url=${row.url} or published_at between ${row.published_at}::timestamptz-interval '5 minutes' and ${row.published_at}::timestamptz+interval '5 minutes')
+        order by source_news_id limit 1`;
+      const reportId = repeats[0]?.report_id ?? `r_${row.id}`;
       await tx`insert into event_flow_reports(report_id,source_news_id,title,url,source,provider_uri,published_at,first_seen_at)
         values(${reportId},${row.id}::bigint,${row.title},${row.url},${row.source},${row.provider_uri},${row.published_at},${row.first_indexed_at}) on conflict do nothing`;
       // Cross-feed exact-source retrieval hints enable independently scored multi-topic mappings.
@@ -272,6 +279,7 @@ export async function readEventFlow(raw: unknown, sqlOverride?: Sql): Promise<Ev
           same_event_probability: j.p1 ?? null,duplicate_probability: j.p2 ?? null,status: j.status === "running" ? "pending" : j.status,...provenance(j) })),
       });
     }
+    response.events = coalesceEventGroups(response.events);
     const mappings = response.events.flatMap(e => e.reports.flatMap(r => r.topics));
     const times = response.events.flatMap(e => e.reports.map(r => r.published_at)).filter((v): v is string => v !== null).sort();
     response.coverage = { ...response.coverage, events_returned: response.events.length,reports_returned: reports.length,scored_mappings: mappings.filter(m => m.status === "scored").length,

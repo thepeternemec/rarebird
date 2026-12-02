@@ -89,6 +89,8 @@ test("persistent events: immutable originals, append across batches, reuse, cons
     await runEventScoring({ sql,config,evaluate,market });
     const mappings = await sql`select beat_id from event_flow_jobs where left_report_id=${c} and kind='mapping'`;
     assert.ok(mappings.some(j => j.beat_id===apple.beat_id) && mappings.some(j => j.beat_id===btc.beat_id));
+    const copies = await sql`select report_id from event_flow_reports where url=${sharedUrl}`;
+    assert.equal(copies.length, 1, "one shared source original must not become one event per retrieval topic");
 
     // Terminal failures retain null probabilities and do not automatically recharge.
     await advanceMinute();

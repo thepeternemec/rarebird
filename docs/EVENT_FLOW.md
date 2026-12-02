@@ -1,6 +1,11 @@
-# Event flow and TypeSafe probabilities
+# Asset windows and persisted event evidence
 
-The main app at `/app` is an event-first workspace. It reads saved event candidates, original reports and TypeSafe judgments. The manual asset workbench at `/app/engine` remains available, but visiting the app does not request a paid evaluation.
+The app opens stock and crypto trader windows. Search a company or coin to see its quote, reporting, TypeSafe identity/relevance and pair judgments, source timestamps, and model metadata together. Events and Engine are no longer app tabs. Existing `/app?topic=`, `/app/engine?beat=` and `/app/forecasts?beat=` bookmarks retain their asset selection in the appropriate market window. The event API remains available for agents and supplies stored evidence to the asset view.
+
+Read [the trader workspace guide](TRADER_WORKSPACE.md) for the UI and filtering contract.
+
+
+The event API supplies persisted candidates and per-report semantic judgments to asset windows and agents. Visiting a stock or crypto window does not request a paid evaluation. Manual evaluation remains an explicit REST operation.
 
 ## Four different questions
 
@@ -19,7 +24,7 @@ An event's displayed title is an original headline. Its reports keep their publi
 
 Grouping uses persisted same-event judgments with conservative acceptance checks, rather than converting lexical similarity into a probability. Reports remain separate when evidence is absent or uncertain. A single report is an event candidate, not a confirmed real-world event. Duplicate judgments label relationships; no source report is deleted.
 
-The initial implementation intentionally bounds candidate retrieval, comparisons and group size. A group can contain at most four reports, and bounded candidate generation can leave separate groups that describe the same occurrence. This is incomplete grouping, not proof that the groups are independent. A new report must score at least 0.90 against every existing member before it can join: A≈B and B≈C alone do not establish A≈C. Existing published groups are never merged or reassigned. IDs and versions preserve continuity as new reports are appended.
+The initial implementation intentionally bounds candidate retrieval, comparisons and group size. A group can contain at most four reports, and bounded candidate generation can leave separate groups that describe the same occurrence. This is incomplete grouping, not proof that the groups are independent. A new report must score at least 0.90 against every existing member before it can join: A≈B and B≈C alone do not establish A≈C. Stored memberships and originals are retained. Read snapshots reconcile already-created groups when late same-event judgments meet the same complete-link rule, or originals are exact publisher repeats within a bounded time window. The oldest returned group supplies the display ID; originals and scoring provenance stay inspectable. This reconciliation is scoped to the returned page, so uncompared reports and groups on different pages can remain separate. The asset window also reconciles the loaded reports before displaying them.
 
 The worker drains queued judgments before importing up to 48 more latest-day source rows. It considers at most 12 recent same-topic candidates and selects up to three report pairs for a new report. Up to three exact-source topic hints receive separate mapping judgments. Reports waiting for their initial comparisons may not yet appear as groups; global queued report/job counts expose that backlog. Candidate selection is a retrieval heuristic, never a probability.
 

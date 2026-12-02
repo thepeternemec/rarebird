@@ -9,14 +9,15 @@ import { AGENT_SETUP_HREF, NAVIGATION_LINKS, WORKSPACE_LINKS } from "@/lib/navig
 import "./mobile-navigation.css";
 import "./workspace-shell.css";
 
-export default function WorkspaceShell({ active, title, description, children }: {
+export default function WorkspaceShell({ active, title, description, children, terminal = false }: {
   active: "/app" | "/app/stocks" | "/app/crypto" | "/app/engine" | "/tokens";
   title?: string;
   description?: string;
   children: ReactNode;
+  terminal?: boolean;
 }) {
   return <>
-    <div className="rb-app">
+    <div className={terminal ? "rb-app rb-app-terminal" : "rb-app"}>
       <a className="rb-app-skip" href="#workspace-content">Skip to workspace content</a>
       <header className="rb-workspace-header">
         <div className="rb-workspace-header-inner">
@@ -40,7 +41,7 @@ export default function WorkspaceShell({ active, title, description, children }:
         {children}
       </main>
     </div>
-    <SiteFooter workspace />
+    {!terminal && <SiteFooter workspace />}
   </>;
 }
 
