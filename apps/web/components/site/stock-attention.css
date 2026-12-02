@@ -7,7 +7,7 @@
 .sa-ranking { display: flex; gap: 0; margin: 0; padding: 0; list-style: none; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 .sa-stock { flex: 0 0 clamp(280px, 28vw, 380px); min-width: 0; padding: 11px 14px; }
 .sa-stock + .sa-stock, .sa-stock + .sa-quiet { border-left: 1px solid var(--border-default); }
-.sa-quiet { flex: 0 0 clamp(250px, 26vw, 340px); padding: 11px 14px; color: var(--text-secondary); }
+.sa-quiet { flex: 1 1 220px; min-width: 200px; max-width: 360px; padding: 11px 14px; color: var(--text-secondary); }
 .sa-quiet p { margin-top: 6px; font-size: 10px; line-height: 1.55; }
 .sa-quiet p strong { color: var(--text-primary); font-weight: 550; }
 .sa-stock-heading { display: flex; align-items: center; gap: 8px; }
