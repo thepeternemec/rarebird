@@ -17,7 +17,7 @@ const assetPolicy = load("../../packages/contracts/src/asset-engine.ts");
 const helpers = load("components/site/event-flow-data.ts", { "@rarebird/contracts": assetPolicy });
 const fixtures = load("e2e/event-fixtures.ts");
 const contract = load("../../packages/contracts/src/event-flow.ts");
-const { EventCard } = load("components/site/event-flow.tsx", {
+const { EventCard, EngineUsage } = load("components/site/event-flow.tsx", {
   "@rarebird/contracts": contract,
   "next/link": { default: ({ children, ...props }) => createElement("a", props, children) },
   "./catalog-search": { default: () => null }, "./content": { API_BASE: "/api" }, "./event-flow-data": helpers,
@@ -87,6 +87,37 @@ test("real event markup preserves source dates, separate pair scores and exact s
   assert.match(html, /href="https:\/\/example.com\/test-only-original"/);
   assert.match(html, /dateTime="2026-11-30T15:00:00.000Z"/i);
   assert.match(html, /<details[^>]*><summary>/);
+});
+test("daily usage formats tiny costs, distinguishes no-limit from unset and never calls a partial subtotal a total", () => {
+  assert.equal(helpers.estimatedUsd(null), "Unknown");
+  assert.equal(helpers.estimatedUsd(undefined), "Unknown");
+  assert.equal(helpers.estimatedUsd(-1), "Unknown");
+  assert.equal(helpers.estimatedUsd(0), "$0.000000");
+  assert.equal(helpers.estimatedUsd(0.0000004), "<$0.000001");
+  assert.equal(helpers.estimatedUsd(0.042), "$0.042000");
+  assert.equal(helpers.dailyQuestionLimit(null), "No daily limit");
+  assert.equal(helpers.dailyQuestionLimit(undefined), "Not supplied");
+  assert.equal(helpers.dailyQuestionLimit(50), "50 questions");
+});
+
+test("usage panel shows measured subtotals, unknown-cost attempts and official pricing, not invoices", () => {
+  const usage = fixtures.eventFixture().usage;
+  const html = renderToStaticMarkup(createElement(EngineUsage, { usage }));
+  assert.match(html, /Day-by-day engine usage/);
+  assert.match(html, /\$0\.000518/);
+  assert.match(html, /\+ unknown/);
+  assert.match(html, /Partial · not a total/);
+  assert.match(html, /Cost not known/);
+  assert.match(html, /not the provider invoice/);
+  assert.match(html, /docs\.typesafe\.ai\/models/);
+  assert.match(html, /\$0\.042 per million input tokens/);
+  assert.match(html, /2 background · 1 manual/);
+});
+
+test("usage panel without a usable snapshot stays explicit about missing tracking", () => {
+  const html = renderToStaticMarkup(createElement(EngineUsage, { usage: undefined }));
+  assert.match(html, /Usage not available/);
+  assert.match(html, /Missing tracking is not zero spend/);
 });
 test("pending, failed and stale originals remain visible without fabricated certainty", () => {
   for (const state of ["pending", "failed", "stale"]) {

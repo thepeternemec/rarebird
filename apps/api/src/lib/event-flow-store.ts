@@ -2,6 +2,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { SEED_BEATS, type AssetEngineResponse, type EventFlowResponse, EventFlowQuerySchema } from "@rarebird/contracts";
 import { db, NewsError } from "./news.js";
 import { evaluateTypeSafe } from "./typesafe.js";
+import { readTypeSafeUsage } from "./typesafe-usage.js";
 import { assetMarketContext } from "./asset-engine-data.js";
 import { eventConfig, EVENT_LIMITS, eventQuestions, jobId, pairJob, candidateSimilarity, canAppendEvent,
   type EventJob, type Original, type EventConfig } from "./event-flow.js";
@@ -19,7 +20,8 @@ const LIMITATIONS = [
   "Groups require a same-event probability of at least 0.90 against every member, with at most four reports. Larger events may remain fragmented; singleton groups are not confirmed events. Existing groups never merge or reassign members.",
   "Reports waiting for initial comparisons can be absent from the event list. Failed or interrupted paid requests are not retried automatically. Source originals and completed judgments persist independently of news-feed retention.",
   "Pagination uses immutable event creation sequence, not update time. Refresh the first page to discover new groups; older group updates are not a change journal.",
-  "USD spend reservations use the operator's conservative per-request ceiling, not verified provider prices. Configure a provider-side hard spend cap as well. GET performs no inference or collection.",
+  "No daily spending or question limit is imposed unless explicitly configured. Request-size, minute-rate, lease and idempotency safeguards remain. GET performs no inference or collection.",
+  "Daily usage covers Rarebird provider attempts since tracking began, not earlier calls or other applications. USD figures are measured-token estimates at stored published rates, not provider invoices. Failed, interrupted and unpriced requests may have unknown charges; reservations are not spending.",
 ];
 
 export async function acquireEventLease(sql: Sql, token: string): Promise<boolean> {
@@ -50,14 +52,15 @@ export async function reserveEventSpend(sql: Sql, token: string, config: EventCo
     if (!clock?.allowed) return false;
     await tx`insert into event_flow_budget(day) values((now() at time zone 'UTC')::date) on conflict do nothing`;
     const rows = await tx`update event_flow_budget set questions_reserved=questions_reserved+${jobs.length * 2},
-      requests_reserved=requests_reserved+1,usd_reserved=usd_reserved+${config.requestUsd!},last_reserved_at=now()
-      where day=(now() at time zone 'UTC')::date and questions_reserved+${jobs.length * 2}<=${config.dailyQuestions!}
-      and usd_reserved+${config.requestUsd!}<=${config.dailyUsd!}
+      requests_reserved=requests_reserved+1,usd_reserved=usd_reserved+${config.requestUsd ?? 0},last_reserved_at=now()
+      where day=(now() at time zone 'UTC')::date
+      and (${config.dailyQuestions}::integer is null or questions_reserved+${jobs.length * 2}<=${config.dailyQuestions})
+      and (${config.dailyUsd}::numeric is null or usd_reserved+${config.requestUsd ?? 0}<=${config.dailyUsd})
       and (last_reserved_at is null or last_reserved_at<=now()-interval '60 seconds') returning day`;
     if (!rows.length) return false;
     await tx`update event_flow_state set last_reserved_at=now() where singleton`;
     await tx`insert into event_flow_requests(run_token,model,request_hash,questions,usd_reserved)
-      values(${token},${config.model},${hash},${jobs.length * 2},${config.requestUsd!})`;
+      values(${token},${config.model},${hash},${jobs.length * 2},${config.requestUsd ?? 0})`;
     for (const job of jobs) {
       const claimed = await tx`update event_flow_jobs set status='running',run_token=${token} where job_id=${job.job_id} and status='pending' returning job_id`;
       if (!claimed.length) throw new Error("event_job_already_claimed");
@@ -155,7 +158,7 @@ export async function runEventScoring(overrides: { sql?: Sql; evaluate?: typeof 
     const pending = await sql<EventJob[]>`select job_id,kind,left_report_id,right_report_id,beat_id from event_flow_jobs
       where status='pending' order by created_at,job_id limit ${EVENT_LIMITS.jobs}`;
     // Respect a smaller explicit daily cap instead of making an oversized reservation forever.
-    let jobs = pending.slice(0, Math.min(EVENT_LIMITS.jobs, Math.floor(config.dailyQuestions! / 2)));
+    let jobs = pending.slice(0, config.dailyQuestions === null ? EVENT_LIMITS.jobs : Math.min(EVENT_LIMITS.jobs, Math.floor(config.dailyQuestions / 2)));
     if (jobs.length) {
       const ids = [...new Set(jobs.flatMap(j => [j.left_report_id, ...(j.right_report_id ? [j.right_report_id] : [])]))];
       const rows = await sql`select * from event_flow_reports where report_id in ${sql(ids)}`;
@@ -176,9 +179,12 @@ export async function runEventScoring(overrides: { sql?: Sql; evaluate?: typeof 
       if (!input) throw new Error("event_request_too_large");
       if (Date.now() - startedAt > 25_000) throw new Error("event_time_budget_exhausted");
       const hash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
-      if (!await reserveEventSpend(sql, token, config, jobs, hash)) { status = "budget_exhausted"; reason = "daily_cap_or_shared_minute_rate_limit"; }
-      else {
-        const result = await (overrides.evaluate ?? evaluateTypeSafe)(input);
+      if (!await reserveEventSpend(sql, token, config, jobs, hash)) {
+        const hasCap = config.dailyQuestions !== null || config.dailyUsd !== null;
+        status = hasCap ? "budget_exhausted" : "idle";
+        reason = hasCap ? "daily_cap_or_shared_minute_rate_limit" : "shared_minute_rate_limit";
+      } else {
+        const result = await (overrides.evaluate ?? evaluateTypeSafe)(input, undefined, { scope: "events" });
         await sql.begin(async tx => {
           await assertLease(tx, token);
           for (const [index, job] of jobs.entries()) {
@@ -196,7 +202,7 @@ export async function runEventScoring(overrides: { sql?: Sql; evaluate?: typeof 
       }
     }
     await materialize(sql, token);
-    if (status === "idle") await sql`update event_flow_state set last_success_at=now() where singleton and lease_token=${token} and lease_until>now()`;
+    if (status === "idle" && reason === null) await sql`update event_flow_state set last_success_at=now() where singleton and lease_token=${token} and lease_until>now()`;
   } catch (error) {
     status = "failed"; reason = error instanceof NewsError ? error.code : "event_processing_failed";
     await sql`update event_flow_jobs set status='failed',error_code=${reason} where run_token=${token} and status='running'`;
@@ -217,11 +223,11 @@ export async function readEventFlow(raw: unknown, sqlOverride?: Sql): Promise<Ev
   const response: EventFlowResponse = { status: config.ready ? "pending" : "not_configured", generated_at: new Date().toISOString(), events: [],
     coverage: { events_returned: 0, reports_returned: 0, scored_mappings: 0, pending_mappings: 0, failed_mappings: 0, scope: "persisted_bounded_candidates", latest_source_at: null },
     processing: { enabled: config.ready, status: config.ready ? "idle" : "disabled", last_run_at: null,last_success_at: null, model: config.ready ? config.model : null,
-      method: "typesafe_semantic_probabilities",daily_question_cap: config.dailyQuestions, questions_reserved_today: null,reason: config.reason },
+      method: "typesafe_semantic_probabilities",daily_question_cap: config.dailyQuestions, daily_usd_cap: config.dailyUsd, questions_reserved_today: null,reason: config.reason },
     pagination: { limit: query.limit,has_more: false,next_before: null },limitations: [...LIMITATIONS] };
   try {
     const sql = sqlOverride ?? db();
-    const [states, budgets, rows, queues] = await Promise.all([
+    const [states, budgets, rows, queues, usage] = await Promise.all([
       sql`select *,lease_until>now() as active from event_flow_state where singleton`,
       sql`select questions_reserved from event_flow_budget where day=(now() at time zone 'UTC')::date`,
       sql`select e.*,e.sequence::text as cursor,r.title from event_flow_events e join event_flow_reports r on r.report_id=e.anchor_report_id
@@ -231,7 +237,9 @@ export async function readEventFlow(raw: unknown, sqlOverride?: Sql): Promise<Ev
         order by e.sequence desc limit ${query.limit + 1}`,
       sql`select (select count(*)::int from event_flow_jobs where status in ('pending','running')) as jobs,
         (select count(*)::int from event_flow_reports r where not exists(select 1 from event_flow_members m where m.report_id=r.report_id)) as reports`,
+      readTypeSafeUsage(sql),
     ]);
+    response.usage = usage;
     const state = states[0];
     if (state) Object.assign(response.processing, { last_run_at: iso(state.last_run_at),last_success_at: iso(state.last_success_at),
       status: !config.ready ? "disabled" : state.active ? "running" : state.status === "running" ? "failed" : state.status,

@@ -42,23 +42,29 @@ Read status before interpreting an empty result. Missing configuration or storag
 
 ## Operator activation
 
-This feature needs its own database tables. Vercel production builds apply the additive event-only migration after a successful application build and before promotion, using the existing server-side `DATABASE_URL`. The migration runs transactionally with lock/statement timeouts and fails the deployment if storage cannot be initialized. Local and preview builds skip this step; no build enables paid processing.
+This feature needs its own database tables. Vercel production builds apply the additive event-only migration after a successful application build and before promotion, using the existing server-side `DATABASE_URL`. The migration runs transactionally with lock/statement timeouts and fails the deployment if storage cannot be initialized. Local and preview builds skip this step; no build alone triggers paid processing.
 
 1. Review the additive, idempotent event-flow migration. Vercel production builds run `db/migrate-events-production.mjs`; other environments can apply it with the full base schema through `npm run db:setup` against the intended `DATABASE_URL`.
 2. Configure server-only `TYPESAFE_API_KEY` and `CRON_SECRET`. `TYPESAFE_MODEL` defaults to `jev-1.14.0`.
-3. Explicitly set `EVENT_SCORING_ENABLED=true` and all three budget settings below.
+3. Background scoring defaults to **enabled in Vercel production** when a TypeSafe key is present and the flag is unset. Set `EVENT_SCORING_ENABLED=false` anywhere for an explicit emergency stop. Local and preview builds stay disabled unless `EVENT_SCORING_ENABLED=true` is set.
 4. Deploy the authenticated event-scoring cron route. Check its response and `GET /api/v2/events` for the last successful run and saved scores. Do not claim background scoring is active until this is observed.
 
 | Variable | Meaning |
 | --- | --- |
-| `EVENT_SCORING_ENABLED` | Defaults to false; deliberate operator opt-in |
-| `EVENT_SCORING_DAILY_QUESTION_CAP` | Required integer, 2–10,000 semantic questions per UTC day |
-| `EVENT_SCORING_DAILY_USD_CAP` | Required positive daily reservation budget, at most 1,000 USD |
-| `EVENT_SCORING_REQUEST_USD_RESERVE` | Required conservative per-request reservation, no greater than the daily budget |
+| `EVENT_SCORING_ENABLED` | Production default on with a key; `false` stops everywhere; unset disables outside production |
+| `EVENT_SCORING_DAILY_QUESTION_CAP` | Optional integer, 2–10,000 semantic questions per UTC day; unset means no limit |
+| `EVENT_SCORING_DAILY_USD_CAP` | Optional positive daily reservation budget, at most 1,000 USD; unset means no limit |
+| `EVENT_SCORING_REQUEST_USD_RESERVE` | Optional conservative per-request reservation, no greater than any daily cap |
 
-**Dollar reservations are operator-supplied accounting bounds, not actual provider billing measurements.** The provider's token pricing is not known by this adapter. Verify the worst-case request cost against your plan and configure a provider-side spend ceiling separately. Question and request limits bound work; dollar reservations only bound real expenditure if the per-request reservation is a valid upper bound.
+**No daily spending or question limit is imposed unless explicitly configured.** Request-size, minute-rate, lease and idempotency safeguards remain in force. Dollar reservations are operator-supplied accounting bounds, not actual provider billing; they are not required and do not cap real expenditure. See [daily usage](#daily-usage) for the measured view.
 
 The worker makes at most one bounded TypeSafe request per run, up to 24 questions and 24 KB of input. The shared adapter has a 20-second HTTP deadline and validates the exact answer-key set and every finite [0,1] probability. A PostgreSQL lease serializes workers, persistent reservations fail closed, and saved judgments prevent repeated charging for already processed candidates. Failed or ambiguous paid attempts keep their reservation and are not blindly retried. Public visitors cannot trigger the background worker.
+
+## Daily usage
+
+Every real TypeSafe provider attempt — background events and the manual engine alike — records a durable pending ledger row before the HTTP call. Cache hits are not attempts. The app's "Day-by-day engine usage" panel aggregates the latest 14 UTC calendar days, with separate background/manual request counts, measured input/output tokens and outcomes.
+
+Estimated USD is a **known priced subtotal**, never an invoice total. It multiplies the returned model's measured input tokens by the rate snapshot stored per request (`$0.042` per million input tokens for `jev-1.14.0`/`jev-1.13.0`; output free, per [official pricing](https://docs.typesafe.ai/models)). Failed, interrupted, pending and unrecognized-model attempts are counted as unknown cost, never as zero. Tracking begins when the ledger migration first runs; earlier spend and other applications on the same provider account are not included. The provider's own dashboard is authoritative for the actual bill.
 
 Disabling background processing does not disable the manual workbench; its explicit POST retains its separate rate limits. Event scoring never creates notifications or trades and does not restore the retired generative research or future-price prediction endpoints.
 

@@ -15,12 +15,15 @@ if (process.env.VERCEL_ENV !== "production") {
   const sql = postgres(process.env.DATABASE_URL, { max: 1, prepare: false, connect_timeout: 10, onnotice: () => {} });
   try {
     const schema = readFileSync(new URL("./event-flow.sql", import.meta.url), "utf8");
+    const usage = readFileSync(new URL("./typesafe-usage.sql", import.meta.url), "utf8");
     await sql.begin(async tx => {
       await tx`set local lock_timeout='5s'`;
       await tx`set local statement_timeout='60s'`;
       await tx.unsafe(schema);
-      const [row] = await tx`select count(*)::int as state_rows from public.event_flow_state where singleton`;
-      if (row?.state_rows !== 1) throw new Error("event_storage_validation_failed");
+      await tx.unsafe(usage);
+      const [row] = await tx`select (select count(*)::int from public.event_flow_state where singleton) as event_rows,
+        (select count(*)::int from public.typesafe_usage_tracking where singleton) as usage_rows`;
+      if (row?.event_rows !== 1 || row?.usage_rows !== 1) throw new Error("event_storage_validation_failed");
     });
     console.log("Production event storage migration applied. Background scoring authorization is unchanged.");
   } catch (error) {

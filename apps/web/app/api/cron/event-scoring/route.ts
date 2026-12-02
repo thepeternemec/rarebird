@@ -5,7 +5,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 55;
 
-/** Authentication does not enable spending: explicit operator caps are also required. */
+/** Authentication alone never enables spending: a TypeSafe key is required, and no daily limit is imposed unless an operator configures one. */
 export async function GET(request: Request) {
   const headers = { "Cache-Control": "no-store" };
   const secret = process.env.CRON_SECRET;

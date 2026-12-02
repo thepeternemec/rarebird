@@ -23,6 +23,7 @@ const sql = postgres(url, { max: 1, prepare: false });
 try {
   await sql.unsafe(schema);
   await sql.unsafe(readFileSync(join(here, "event-flow.sql"), "utf8"));
+  await sql.unsafe(readFileSync(join(here, "typesafe-usage.sql"), "utf8"));
   const [t] = await sql`select count(*)::int as n from public.news_articles`;
   console.log(`schema applied. news_articles currently holds ${t.n} row(s).`);
 } catch (error) {

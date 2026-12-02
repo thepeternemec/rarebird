@@ -7,17 +7,29 @@ import { readEventFlow, runEventScoring } from "./event-flow-store.js";
 const apple = SEED_BEATS.find(a => a.ticker === "AAPL")!;
 const report = (id: string, title = "Apple introduces new iPhone model"): Original => ({ report_id: id,title,url: "https://example.com/" + id,
   source: "Original Wire",published_at: "2026-12-02T10:00:00.000Z",first_seen_at: "2026-12-02T10:01:00.000Z" });
-const values = { EVENT_SCORING_ENABLED: "true", EVENT_SCORING_DAILY_QUESTION_CAP: "24", EVENT_SCORING_DAILY_USD_CAP: "1",
-  EVENT_SCORING_REQUEST_USD_RESERVE: "0.2", TYPESAFE_API_KEY: "test-only-not-used" };
+const values = { EVENT_SCORING_ENABLED: "true", TYPESAFE_API_KEY: "test-only-not-used" };
 const config = (patch: Record<string, string> = {}) => eventConfig(n => ({ ...values,...patch })[n as keyof typeof values]);
 
-test("background scoring requires explicit valid authorization, key and every cap", () => {
+test("production defaults to enabled with a key; local and preview stay off; false is always an emergency stop", () => {
   assert.equal(eventConfig(() => undefined).ready, false);
-  assert.equal(config().ready, true);
-  for (const field of Object.keys(values)) assert.equal(config({ [field]: "" }).ready, false, field);
-  for (const value of ["NaN", "Infinity", "-1", "10001", "1.5", "1"]) assert.equal(config({ EVENT_SCORING_DAILY_QUESTION_CAP: value }).ready, false);
-  assert.equal(config({ EVENT_SCORING_REQUEST_USD_RESERVE: "2" }).ready, false);
-  assert.equal(config({ EVENT_SCORING_REQUEST_USD_RESERVE: "0.00000001" }).ready, false);
+  assert.equal(eventConfig(n => ({ EVENT_SCORING_ENABLED: "true", TYPESAFE_API_KEY: "k" })[n]).ready, true);
+  assert.equal(eventConfig(n => ({ VERCEL_ENV: "production", TYPESAFE_API_KEY: "k" })[n]).ready, true);
+  assert.equal(eventConfig(n => ({ VERCEL_ENV: "preview", TYPESAFE_API_KEY: "k" })[n]).ready, false);
+  assert.equal(eventConfig(n => ({ VERCEL_ENV: "development", TYPESAFE_API_KEY: "k" })[n]).ready, false);
+  assert.equal(eventConfig(n => ({ EVENT_SCORING_ENABLED: "false", VERCEL_ENV: "production", TYPESAFE_API_KEY: "k" })[n]).ready, false);
+  assert.equal(eventConfig(n => ({ EVENT_SCORING_ENABLED: "off", TYPESAFE_API_KEY: "k" })[n]).reason, "invalid_enable_flag");
+});
+
+test("a TypeSafe key is still required; malformed optional caps fail closed but valid caps are optional", () => {
+  assert.equal(config({ TYPESAFE_API_KEY: "" }).ready, false);
+  assert.equal(config().reason, null, "uncapped production is a deliberate operator decision");
+  assert.equal(config().dailyQuestions, null);
+  assert.equal(config().dailyUsd, null);
+  for (const value of ["NaN", "Infinity", "-1", "10001", "1.5", "1"]) assert.equal(config({ EVENT_SCORING_DAILY_QUESTION_CAP: value }).reason, "invalid_optional_caps", value);
+  assert.equal(config({ EVENT_SCORING_DAILY_QUESTION_CAP: "24" }).dailyQuestions, 24);
+  assert.equal(config({ EVENT_SCORING_DAILY_USD_CAP: "0.5" }).reason, "invalid_optional_caps", "reserve must not exceed the daily cap");
+  assert.equal(config({ EVENT_SCORING_REQUEST_USD_RESERVE: "0.00000001" }).reason, "invalid_optional_caps");
+  assert.equal(config({ EVENT_SCORING_DAILY_USD_CAP: "1", EVENT_SCORING_REQUEST_USD_RESERVE: "0.2" }).dailyUsd, 1);
 });
 
 test("complete-link grouping never promotes a transitive bridge or missing scores", () => {

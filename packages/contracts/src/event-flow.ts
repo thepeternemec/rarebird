@@ -21,7 +21,22 @@ export const EventRelationshipSchema = z.object({
   same_event_probability: probability, duplicate_probability: probability,
   status: z.enum(["scored", "pending", "failed"]), ...provenance,
 });
+export const TypeSafeDailyUsageSchema = z.object({
+  scope: z.literal("rarebird_typesafe_calls"), timezone: z.literal("UTC"),
+  tracking_started_at: timestamp, pricing_source: z.literal("https://docs.typesafe.ai/models"),
+  pricing_checked_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), status: z.enum(["available", "unavailable"]),
+  days: z.array(z.object({
+    day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    requests: z.number().int().nonnegative(), succeeded: z.number().int().nonnegative(),
+    failed: z.number().int().nonnegative(), pending: z.number().int().nonnegative(),
+    manual_requests: z.number().int().nonnegative(), event_requests: z.number().int().nonnegative(),
+    input_tokens: z.number().int().nonnegative(), output_tokens: z.number().int().nonnegative(),
+    estimated_cost_usd: z.number().finite().nonnegative().nullable(), unknown_cost_requests: z.number().int().nonnegative(),
+  })).max(14),
+});
+export type TypeSafeDailyUsage = z.infer<typeof TypeSafeDailyUsageSchema>;
 export const EventFlowResponseSchema = z.object({
+  usage: TypeSafeDailyUsageSchema.optional(),
   status: z.enum(["ready", "partial", "pending", "not_configured", "unavailable"]),
   generated_at: z.string().datetime(),
   events: z.array(z.object({
@@ -42,6 +57,7 @@ export const EventFlowResponseSchema = z.object({
     last_run_at: timestamp, last_success_at: timestamp, model: z.string().nullable(),
     method: z.literal("typesafe_semantic_probabilities"), daily_question_cap: z.number().int().nullable(),
     questions_reserved_today: z.number().int().nullable(), reason: z.string().nullable(),
+    daily_usd_cap: z.number().finite().positive().nullable().optional(),
   }),
   pagination: z.object({ limit: z.number().int(), has_more: z.boolean(), next_before: z.string().nullable() }),
   limitations: z.array(z.string()),

@@ -1,4 +1,4 @@
-> Current implementation: the [event flow](EVENT_FLOW.md) presents persisted TypeSafe asset mappings, duplicate and same-event judgments. Background scoring is opt-in and requires database setup, provider configuration and explicit budget reservations. GET reads do not infer. The [asset workbench](ASSET_ENGINE.md) remains available for explicit evaluations. Generative research and scheduled generative intelligence remain retired; event scoring does not restore them.
+> Current implementation: the [event flow](EVENT_FLOW.md) presents persisted TypeSafe asset mappings, duplicate and same-event judgments. Background scoring is bounded per run, enabled in production when a TypeSafe key is present, and imposes no daily limit unless the operator configures one; GET reads do not infer. Daily usage is recorded from measured tokens. The [asset workbench](ASSET_ENGINE.md) remains available for explicit evaluations. Generative research and scheduled generative intelligence remain retired; event scoring does not restore them.
 
 # Feed coverage and capability boundaries
 

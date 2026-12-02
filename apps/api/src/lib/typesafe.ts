@@ -1,4 +1,5 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { createTypeSafeUsageLedger, withTypeSafeUsageDeadline, type TypeSafeUsageLedger, type TypeSafeUsageScope, type TypeSafeUsageCompletion } from "./typesafe-usage.js";
 import { z } from "zod";
 import { env } from "@rarebird/db";
 import { NewsError } from "./news.js";
@@ -7,15 +8,20 @@ export const TYPESAFE_MODEL = "jev-1.14.0";
 export const typesafeConfigured = () => Boolean(env("TYPESAFE_API_KEY")?.trim());
 const noul = z.object({ type: z.literal("noul"), noul: z.number().finite().min(0).max(1) });
 const responseSchema = z.object({ model: z.string().min(1).max(200), answers: z.record(noul),
-  usage: z.object({ input_tokens: z.number().int().nonnegative(), output_tokens: z.number().int().nonnegative() }) });
+  usage: z.object({ input_tokens: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER), output_tokens: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER) }) });
 export type TypeSafeResult = z.infer<typeof responseSchema> & { request_id: string | null; request_hash: string; cached: boolean };
 type Noul = { type: "noul"; instructions: unknown; criteria: { true: string; false: string } };
 export type TypeSafeInput = { model: string; state: object; questions: Record<string, Noul> };
 const cache = new Map<string, { expires: number; task: Promise<TypeSafeResult> }>();
 let inFlight = 0;
 
-/** Only this adapter may call the decision provider. Credentials never enter state or logs. */
-export async function evaluateTypeSafe(input: TypeSafeInput, fetcher: typeof fetch = fetch): Promise<TypeSafeResult> {
+export type TypeSafeContext = { scope?: TypeSafeUsageScope; ledger?: TypeSafeUsageLedger };
+
+/** Only this adapter may call the decision provider. Credentials never enter state or logs.
+ * Every real transport requires a durable pending ledger row before HTTP. Injected transports
+ * bypass DB/cache unless a test ledger is supplied. Cache hits do not create provider attempts.
+ */
+export async function evaluateTypeSafe(input: TypeSafeInput, fetcher: typeof fetch = fetch, context: TypeSafeContext = {}): Promise<TypeSafeResult> {
   const key = env("TYPESAFE_API_KEY")?.trim();
   if (!key) throw new NewsError("typesafe_not_configured", "The operator must configure TYPESAFE_API_KEY on the server.", 503);
   const body = JSON.stringify(input);
@@ -26,9 +32,25 @@ export async function evaluateTypeSafe(input: TypeSafeInput, fetcher: typeof fet
   const stored = fetcher === fetch ? cache.get(hash) : undefined;
   if (stored && stored.expires > Date.now()) return { ...await stored.task, cached: true };
   if (inFlight >= 2) throw new NewsError("typesafe_busy", "Two evaluations are already running. Try again shortly.", 503);
+  const ledger = context.ledger ?? (fetcher === fetch ? createTypeSafeUsageLedger() : undefined);
+  const attemptId = randomUUID();
+  const complete = async (completion: TypeSafeUsageCompletion) => {
+    if (!ledger) return;
+    try { await withTypeSafeUsageDeadline(() => ledger.complete(attemptId, completion)); }
+    catch {
+      // The previously committed pending row remains visible as unknown charge, even if
+      // failure accounting itself fails. Never log provider errors, bodies or credentials.
+      console.warn("TypeSafe usage completion unavailable; durable attempt remains unresolved.");
+    }
+  };
   const task = (async () => {
     inFlight++;
+    let recorded = false;
     try {
+      if (ledger) {
+        try { await withTypeSafeUsageDeadline(() => ledger.start({ attempt_id: attemptId, scope: context.scope ?? "manual" })); recorded = true; }
+        catch { throw new NewsError("typesafe_usage_unavailable", "TypeSafe usage accounting is unavailable; no provider request was sent.", 503); }
+      }
       let response: Response;
       try {
         response = await fetcher("https://api.typesafe.ai/v1/systemone", {
@@ -45,7 +67,11 @@ export async function evaluateTypeSafe(input: TypeSafeInput, fetcher: typeof fet
       const expected = Object.keys(input.questions).sort();
       if (!parsed.success || JSON.stringify(Object.keys(parsed.data.answers).sort()) !== JSON.stringify(expected))
         throw new NewsError("typesafe_invalid_response", "TypeSafe did not return a valid probability for every requested judgment.", 502);
+      await complete({ status: "succeeded", model: parsed.data.model, ...parsed.data.usage });
       return { ...parsed.data, request_id: response.headers.get("x-request-id"), request_hash: hash, cached: false };
+    } catch (error) {
+      if (recorded) await complete({ status: "failed", failure_code: error instanceof NewsError ? error.code : "typesafe_provider_error" });
+      throw error;
     } finally { inFlight--; }
   })();
   if (fetcher === fetch) {

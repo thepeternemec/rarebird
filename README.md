@@ -13,7 +13,7 @@ Rarebird organizes collected reporting into an **event-first workspace**. TypeSa
 
 Open [Events](https://www.rarebird.network/app) to read grouped reporting, filter topics and inspect report-to-topic and report-to-report probabilities. Source reports remain intact; a likely duplicate is identified rather than deleted. Event titles come from original headlines, not generated summaries. Pending and failed judgments never receive placeholder percentages.
 
-`GET /api/v2/events` reads persisted results without inference. An authenticated, explicitly enabled background worker scores bounded candidates and saves results for subsequent visits. Processing configuration, budget state, timestamps and incomplete coverage are exposed in the response. The 2,116-topic catalog is not a promise that every report or pair has been evaluated. [Setup, cost controls and limits](docs/EVENT_FLOW.md).
+`GET /api/v2/events` reads persisted results without inference. An authenticated, bounded background worker scores candidates and saves results for subsequent visits. Processing configuration, daily usage, timestamps and incomplete coverage are exposed in the response. The 2,116-topic catalog is not a promise that every report or pair has been evaluated. [Setup, limits and usage](docs/EVENT_FLOW.md).
 
 ## TypeSafe asset engine
 

@@ -6,20 +6,27 @@ import { TYPESAFE_MODEL, type TypeSafeInput } from "./typesafe.js";
 export const EVENT_LIMITS = { ingest: 48, jobs: 12, pairCandidates: 12, members: 4, inputBytes: 24_000, leaseSeconds: 90 } as const;
 export type EventConfig = { enabled: boolean; ready: boolean; model: string; dailyQuestions: number | null;
   dailyUsd: number | null; requestUsd: number | null; reason: string | null };
-/** The USD reservation is an operator-supplied conservative maximum, not a pricing estimate.
- * No default spend authorization: all three caps must be explicit. A provider-side hard
- * spend limit is also recommended because the adapter does not know provider token prices. */
+/** The operator authorized uncapped production scoring on 2026-12-02.
+ * Local/preview defaults remain off; explicit false is always an emergency stop.
+ * Optional future brakes fail closed if malformed. Reservations are not actual cost. */
 export function eventConfig(read: (name: string) => string | undefined = env): EventConfig {
-  const positive = (name: string, max: number) => { const n = Number(read(name)); return Number.isFinite(n) && n > 0 && n <= max ? n : null; };
-  const enabled = read("EVENT_SCORING_ENABLED") === "true";
+  const value = (name: string) => read(name)?.trim() || undefined;
+  const positive = (name: string, max: number) => { const n = Number(value(name)); return Number.isFinite(n) && n > 0 && n <= max ? n : null; };
+  const flag = value("EVENT_SCORING_ENABLED");
+  const enabled = flag === "true" || (flag === undefined && value("VERCEL_ENV") === "production");
   const q = positive("EVENT_SCORING_DAILY_QUESTION_CAP", 10000);
   const dailyQuestions = q && Number.isInteger(q) && q >= 2 ? q : null;
   const dailyUsd = positive("EVENT_SCORING_DAILY_USD_CAP", 1000);
   const requestUsd = positive("EVENT_SCORING_REQUEST_USD_RESERVE", 1000);
-  const ready = enabled && !!read("TYPESAFE_API_KEY")?.trim() && dailyQuestions !== null && dailyUsd !== null
-    && requestUsd !== null && requestUsd >= 0.000001 && requestUsd <= dailyUsd;
-  return { enabled, ready, model: read("TYPESAFE_MODEL")?.trim() || TYPESAFE_MODEL, dailyQuestions, dailyUsd, requestUsd,
-    reason: !enabled ? "operator_disabled" : !ready ? "operator_key_and_explicit_caps_required" : null };
+  const invalidLimits = (!!value("EVENT_SCORING_DAILY_QUESTION_CAP") && dailyQuestions === null)
+    || (!!value("EVENT_SCORING_DAILY_USD_CAP") && dailyUsd === null)
+    || (!!value("EVENT_SCORING_REQUEST_USD_RESERVE") && (requestUsd === null || requestUsd < 0.000001))
+    || (dailyUsd !== null && (requestUsd === null || requestUsd > dailyUsd));
+  const reason = flag !== undefined && !["true", "false"].includes(flag) ? "invalid_enable_flag"
+    : !enabled ? "operator_disabled" : !value("TYPESAFE_API_KEY") ? "typesafe_key_required"
+    : invalidLimits ? "invalid_optional_caps" : null;
+  return { enabled, ready: reason === null, model: value("TYPESAFE_MODEL") || TYPESAFE_MODEL,
+    dailyQuestions, dailyUsd, requestUsd, reason };
 }
 export type Original = { report_id: string; title: string; url: string; source: string; published_at: string | null; first_seen_at: string };
 export type EventJob = { job_id: string; kind: "mapping" | "pair"; left_report_id: string; right_report_id: string | null; beat_id: string | null };

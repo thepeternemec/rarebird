@@ -37,6 +37,14 @@ export function relationshipLabel(pair: FlowEvent["relationships"][number]): str
 export function sourceHref(value: string): string | undefined {
   try { const url = new URL(value); return ["https:", "http:"].includes(url.protocol) ? value : undefined; } catch { return undefined; }
 }
+// A priced subtotal is not the invoice. Keep tiny nonzero costs visible.
+export function estimatedUsd(value: number | null | undefined): string {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return "Unknown";
+  return value > 0 && value < .000001 ? "<$0.000001" : `$${value.toFixed(6)}`;
+}
+export function dailyQuestionLimit(value: number | null | undefined): string {
+  return value === null ? "No daily limit" : value === undefined ? "Not supplied" : `${value.toLocaleString("en-US")} questions`;
+}
 export const eventStatusText = {
   ready: "Stored event snapshot", partial: "Partial processing coverage", pending: "Reports awaiting scoring",
   not_configured: "Event processing is not configured", unavailable: "Stored events are unavailable",
