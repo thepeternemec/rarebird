@@ -43,7 +43,7 @@ export async function readTypeSafeData(raw: unknown, override?: ReturnType<typeo
         a.output_tokens::double precision,a.failure_code,null::int,null::jsonb,null::jsonb,null::text
       from typesafe_usage_attempts a where a.scope='manual' and not exists(select 1 from typesafe_request_data d where d.attempt_id=a.attempt_id)
     ) select *,to_char(started_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cursor_at from requests where (${beat ?? null}::text is null or ${beat ?? null}=any(asset_ids))
-      and (${cursor?.at ?? null}::timestamptz is null or (started_at,id)<(${cursor?.at ?? null}::timestamptz,${cursor?.id ?? null}::text))
+      and (${cursor?.at ?? null}::text::timestamptz is null or (started_at,id)<(${cursor?.at ?? null}::text::timestamptz,${cursor?.id ?? null}::text))
       order by started_at desc,id desc limit ${limit + 1}`;
     base.pagination.has_more = rows.length > limit;
     const page = rows.slice(0, limit), groups = page.flatMap(row => row.group_id ? [row.group_id] : []);
