@@ -195,11 +195,10 @@ export default function DocsConnect() {
     <DocsSection id="advanced-guides" title="Advanced guides">
       <p>Open only the details your integration needs. Model experiments and data exports are separate from connecting an agent.</p>
       <InsetPanel className="docs-disclosures docs-advanced-guides">
-        <span id="jev-predictions" />
         <details id="asset-engine" className="docs-disclosure" open>
           <summary>TypeSafe asset identity and relevance (REST)</summary>
           <div>
-            <p><a href="/app/engine">Open the asset engine</a> to select a stock or cryptocurrency, inspect raw collected headlines, evaluate identity and relevance, adjust thresholds and export the judgments.</p>
+            <p id="jev-predictions"><a href="/app/engine">Open the asset engine</a> to select a stock or cryptocurrency, inspect raw collected headlines, evaluate identity and relevance, adjust thresholds and export the judgments.</p>
             <p><code>GET /v2/asset-engine</code> returns configuration and policy information. <code>GET /v2/asset-engine/feed?beat_id=</code> reads raw latest-day headlines and available identified market context without calling Jev.</p>
             <p><code>POST /v2/asset-engine</code> accepts one exact <code>beat_id</code>, an optional <code>limit</code> (1–50; default 24), an optional <code>before_id</code> from the previous page, and optional <code>thresholds.identity</code>, <code>thresholds.relevance</code> and <code>thresholds.review</code>. It sends titles and the selected identity to TypeSafe, then returns separate identity and market-relevance probabilities for each title.</p>
             <p>The operator configures TypeSafe server-side. Evaluation is explicit, uses provider credits, and is limited to three requests per address per minute and thirty deployment-wide. Failed budget checks, stale feeds and missing configuration never invoke a model. GET reads make no model requests.</p>

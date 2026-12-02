@@ -34,7 +34,7 @@ test.describe("provider failure", () => {
   test("evaluation failure leaves the raw sources visible without zero probabilities", async ({ page, api }) => {
     await page.goto("/app/engine");
     await page.getByRole("button", { name: "Evaluate latest 3 headlines", exact: true }).click();
-    await expect(page.getByRole("alert")).toContainText("no negative match is inferred");
+    await expect(page.locator(".ae-error[role=alert]")).toContainText("no negative match is inferred");
     await expect(page.locator(".ae-headline")).toHaveCount(3);
     await expect(page.locator(".ae-probabilities")).toHaveCount(0);
     expect(api.evaluations).toBe(1);
