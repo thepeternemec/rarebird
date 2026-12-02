@@ -3,9 +3,12 @@
 import { useId, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight, Bot, Braces, ChartNoAxesCombined, Check, Clock3, Cpu, Database, Fingerprint, Globe, MessageSquare, Newspaper, Radio, Search, ShieldCheck } from "lucide-react";
 
+/** The center node is the engine hub in every workflow, so it always names TypeSafe AI. */
+const ENGINE = "TypeSafe AI";
+
 const WORKFLOWS = [
   {
-    name: "Market screening", tab: "Screen", question: "Which developing stock setups deserve a closer look?", href: "/docs/connect#stock-screener", action: "Explore stock screening", engine: "Screening rules",
+    name: "Market screening", tab: "Screen", question: "Which developing stock setups deserve a closer look?", href: "/docs/connect#stock-screener", action: "Explore stock screening",
     steps: [
       { title: "Read market data", icon: ChartNoAxesCombined, detail: "Start with identified stock prices, observation times and feed coverage. The current screener compares supported US equities with SPY." },
       { title: "Check the inputs", icon: Fingerprint, detail: "Require sufficient market history and usable data. Warming, stale or missing inputs remain explicit holds—not fabricated signals." },
@@ -16,7 +19,7 @@ const WORKFLOWS = [
     inputs: [{ title: "Market data", icon: ChartNoAxesCombined }, { title: "Input checks", icon: Check }, { title: "Setup expiry", icon: Clock3 }],
   },
   {
-    name: "Market research", tab: "Research", question: "What changed in the market, and what should I investigate?", href: "/app/stocks", action: "Explore the markets", engine: "Market evidence",
+    name: "Market research", tab: "Research", question: "What changed in the market, and what should I investigate?", href: "/app/stocks", action: "Explore the markets",
     steps: [
       { title: "Choose an asset", icon: Search, detail: "Explore a stock or coin. Start with its exact identity and the coverage available from each provider." },
       { title: "Read the reporting", icon: Newspaper, detail: "Follow original headlines, source links, publisher names and publication times. Keep reporting separate from model interpretation." },
@@ -27,7 +30,7 @@ const WORKFLOWS = [
     inputs: [{ title: "Market data", icon: ChartNoAxesCombined }, { title: "Source links", icon: Globe }, { title: "Coverage", icon: Clock3 }],
   },
   {
-    name: "Agent workflow", tab: "Connect", question: "How can my agent consume market intelligence programmatically?", href: "/docs/quickstart", action: "Connect your agent", engine: "MCP + REST",
+    name: "Agent workflow", tab: "Connect", question: "How can my agent consume market intelligence programmatically?", href: "/docs/quickstart", action: "Connect your agent",
     steps: [
       { title: "Ask your agent", icon: Bot, detail: "Connect the remote MCP server in a compatible assistant. Public news and market reads require no account key." },
       { title: "Resolve the asset", icon: Fingerprint, detail: "Find a supported beat_id before reading evidence. Clarify symbols shared by a company and a coin." },
@@ -75,9 +78,9 @@ export default function HomeWorkflow() {
           </svg>
           <ol className="rb-home-nodes">
             {workflow.steps.map((item, index) => <li key={item.title} className={`rb-home-node rb-home-node-${index}`}>
-              <button type="button" aria-label={`Step ${index + 1} of ${workflow.steps.length}: ${item.title}`} aria-pressed={step === index} aria-controls={`${id}-detail`} onClick={() => setStep(index)}>
-                <span className="rb-home-node-icon"><item.icon size={25} strokeWidth={1.5} aria-hidden="true" />{index === 2 && <span className="rb-home-engine-name"><b>{workflow.engine}</b></span>}</span>
-                <span className="rb-home-node-title">{item.title}</span>
+              <button type="button" aria-label={index === 2 ? `Step 3 of ${workflow.steps.length}: ${item.title} — the ${ENGINE} engine hub` : `Step ${index + 1} of ${workflow.steps.length}: ${item.title}`} aria-pressed={step === index} aria-controls={`${id}-detail`} onClick={() => setStep(index)}>
+                <span className="rb-home-node-icon"><item.icon size={25} strokeWidth={1.5} aria-hidden="true" />{index === 2 && <span className="rb-home-engine-name"><b>{ENGINE}</b></span>}</span>
+                <span className="rb-home-node-title">{item.title}{index === 2 && <small className="rb-home-engine-mobile">{ENGINE}</small>}</span>
               </button>
             </li>)}
           </ol>

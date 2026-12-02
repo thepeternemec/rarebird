@@ -10,7 +10,7 @@ const STORIES = [
     href: "/docs/data", action: "Explore the evidence",
   },
   {
-    id: "question", label: "Type-safe AI", title: <>Defined inputs.<br />Inspectable judgments.</>,
+    id: "question", label: "TypeSafe AI", title: <>Defined inputs.<br />Inspectable judgments.</>,
     description: "Instead of treating free-form LLM prose as an interface, Rarebird uses structured schemas and validated inputs and outputs. TypeSafe AI's Jev currently evaluates headline identity and relevance with explicit probabilities. Schemas make those judgments usable—not infallible.",
     href: "/docs/connect#asset-engine", action: "Inspect the AI layer",
   },
@@ -74,7 +74,7 @@ export default function LandingNarrative() {
       <div className="rb-home-story-stage" data-illustration={current}>
         <StoryIllustration index={current} />
       </div>
-      <nav className="rb-home-story-progress" aria-label="Market evidence, type-safe AI and agent-ready signals">
+      <nav className="rb-home-story-progress" aria-label="Market evidence, TypeSafe AI and agent-ready signals">
         {STORIES.map((story, index) => <a key={story.id} href={`#home-story-${story.id}`} aria-current={current === index ? "step" : undefined} onClick={() => setCurrent(index)}><span aria-hidden="true">0{index + 1}</span><span>{story.label}</span></a>)}
       </nav>
     </div>

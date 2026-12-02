@@ -31,7 +31,7 @@
     radial-gradient(34% 34% at 82% 18%, var(--rb-brand) 0%, transparent 60%),
     radial-gradient(26% 26% at 58% 86%, var(--rb-brand) 0%, transparent 64%);
   opacity: .13; filter: blur(2px); animation: rb-orb-drift 26s ease-in-out infinite alternate; }
-.rb-home-foundation { margin-top: 190px; }
+.rb-home-foundation { margin-top: 128px; }
 .rb-home-foundation > p { color: var(--rb-muted); font-size: 14px; line-height: 20px; text-align: center; }
 .rb-home-foundation-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: 32px; max-width: 1090px; margin: 36px auto 0; }
 .rb-home-foundation-grid > div { display: flex; align-items: center; justify-content: center; gap: 13px; }
@@ -85,13 +85,14 @@
 .rb-home-story-copy > p { margin-top: 18px; color: var(--rb-muted); font-size: 16px; line-height: 24px; text-wrap: pretty; }
 .rb-home-story-copy > a { margin-top: 16px; }
 
-/* Inset headline, offset copy card, and a real explorable workflow. */
-.rb-home-engine { padding-top: 144px; padding-bottom: 0; }
-.rb-home-platform-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 16px; }
+/* Inset headline, a copy card that shares the column measure, and a real explorable workflow. */
+.rb-home-engine { padding-top: 128px; padding-bottom: 0; }
+.rb-home-platform-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 32px; }
+.rb-home-platform-copy { min-width: 0; }
 .rb-home-platform-copy > .rb-home-label { margin-bottom: 16px; }
-.rb-home-platform-heading { padding: 42px 24px 46px; border: 1px solid color-mix(in srgb, var(--rb-line) 45%, transparent); border-radius: 32px; box-shadow: inset 2px 2px 5px rgb(0 0 0 / .16), inset -1px -1px 3px rgb(255 255 255 / .035); }
-.rb-home-platform-description { width: min(100%, 345px); margin: 16px 0 0 auto; padding: 28px 32px 22px; border-radius: 32px; background: var(--rb-wash); }
-.rb-home-platform-description > p { font-size: 16px; line-height: 23px; }
+.rb-home-platform-heading { padding: 38px 32px 42px; border: 1px solid color-mix(in srgb, var(--rb-line) 45%, transparent); border-radius: 32px; box-shadow: inset 2px 2px 5px rgb(0 0 0 / .16), inset -1px -1px 3px rgb(255 255 255 / .035); }
+.rb-home-platform-description { width: 100%; margin: 16px 0 0; padding: 30px 32px 26px; border-radius: 32px; background: var(--rb-wash); }
+.rb-home-platform-description > p { max-width: 52ch; font-size: 16px; line-height: 23px; }
 .rb-home-platform-description > a { margin-top: 12px; }
 .rb-home-engine-note { display: flex; align-items: flex-start; gap: 11px; max-width: 830px; margin: 28px auto 0; color: var(--rb-muted); }
 .rb-home-engine-note > svg { flex: none; margin-top: 2px; }
@@ -122,7 +123,7 @@
 .rb-home-node { position: absolute; top: 96px; width: 92px; transform: translateX(-50%); }
 .rb-home-node-0 { left: 9%; }
 .rb-home-node-1 { top: 16px; left: 26%; }
-.rb-home-node-2 { left: 50%; width: 152px; }
+.rb-home-node-2 { left: 50%; width: 158px; }
 .rb-home-node-3 { left: 73%; }
 .rb-home-node-4 { left: 92%; }
 .rb-home-node button { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--rb-ink); }
@@ -130,14 +131,16 @@
 .rb-home-node-icon::before, .rb-home-node-icon::after { position: absolute; top: calc(50% - 3px); width: 6px; height: 6px; border-radius: 50%; background: var(--rb-line); content: ""; }
 .rb-home-node-icon::before { left: -4px; }
 .rb-home-node-icon::after { right: -4px; }
-.rb-home-node-2 .rb-home-node-icon { width: 152px; gap: 12px; }
+.rb-home-node-2 .rb-home-node-icon { width: 158px; gap: 12px; }
 .rb-home-node button:hover .rb-home-node-icon { transform: translateY(-3px); background: var(--rb-surface); }
 .rb-home-node button[aria-pressed="true"] .rb-home-node-icon { border-color: var(--rb-action); background: var(--rb-action); color: var(--rb-action-ink); box-shadow: 0 0 0 4px color-mix(in srgb, var(--rb-action) 15%, transparent); }
 .rb-home-node button[aria-pressed="true"] .rb-home-node-icon svg { animation: rb-node-beat 2.4s ease-in-out infinite; }
 @keyframes rb-node-beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
-.rb-home-engine-name { display: flex; align-items: center; min-width: 0; }
-.rb-home-engine-name b { font-size: 17px; font-weight: 500; line-height: 20px; letter-spacing: -.025em; white-space: nowrap; }
+.rb-home-engine-name { display: flex; align-items: center; min-width: 0; overflow: hidden; }
+.rb-home-engine-name b { overflow: hidden; text-overflow: ellipsis; font-size: 17px; font-weight: 500; line-height: 20px; letter-spacing: -.025em; white-space: nowrap; }
 .rb-home-node-title { max-width: 92px; padding: 1px 3px; border-radius: 4px; background: var(--rb-canvas); font-size: 13px; line-height: 18px; text-align: center; }
+/* The hub keeps naming the engine on the narrow list layout, where the diagram label is hidden. */
+.rb-home-engine-mobile { display: none; }
 .rb-home-node button[aria-pressed="true"] .rb-home-node-title { color: var(--rb-brand); }
 .rb-home-workflow-inputs { position: absolute; top: 240px; right: 27.5%; left: 27.5%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
 .rb-home-workflow-inputs > div { display: flex; flex-direction: column; align-items: center; gap: 7px; text-align: center; }
@@ -283,6 +286,7 @@
   .rb-home-node-icon, .rb-home-node-2 .rb-home-node-icon { width: 54px; height: 54px; border-radius: 12px; }
   .rb-home-node-icon::before, .rb-home-node-icon::after, .rb-home-engine-name { display: none; }
   .rb-home-node-title { max-width: none; padding: 0; background: transparent; font-size: 14px; line-height: 20px; text-align: left; }
+  .rb-home-engine-mobile { display: block; margin-top: 2px; color: var(--rb-muted); font: 400 11px/16px var(--font-mono); letter-spacing: .02em; text-transform: uppercase; }
   .rb-home-node button[aria-pressed="true"] { border-color: var(--rb-brand); }
   .rb-home-workflow-inputs { position: static; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--rb-line); }
   .rb-home-workflow-inputs small { max-width: none; font-size: 13px; }

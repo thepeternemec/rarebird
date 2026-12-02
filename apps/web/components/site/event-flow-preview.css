@@ -1,6 +1,6 @@
-.ef-preview { display: grid; grid-template-columns: .9fr 1.1fr; gap: clamp(30px, 6vw, 100px); align-items: center; margin-block: 36px 110px; padding-block: 48px; border-block: 1px solid var(--rb-line); }
+.ef-preview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(28px, 3.6vw, 56px); align-items: start; margin-block: 36px 96px; padding-block: 48px; border-block: 1px solid var(--rb-line); }
 .ef-preview header h2 { margin: 20px 0; font-size: clamp(30px, 3.7vw, 49px); line-height: 1.12; letter-spacing: -.045em; font-weight: 500; }
-.ef-preview header > p { max-width: 43ch; font-size: 15px; line-height: 1.8; color: var(--rb-muted); }
+.ef-preview header > p { max-width: 46ch; font-size: 15px; line-height: 1.8; color: var(--rb-muted); }
 .ef-preview header > a { display: inline-flex; align-items: center; gap: 12px; margin-top: 20px; font-size: 14px; color: var(--rb-ink); text-underline-offset: 5px; }
 .ef-preview-map { min-width: 0; padding: 24px; border: 1px solid var(--rb-line); border-radius: 18px; background: var(--rb-wash); }
 .ef-preview-caption { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; margin-bottom: 24px; font: 10px/1.6 var(--font-mono, monospace); text-transform: uppercase; letter-spacing: .05em; color: var(--rb-muted); }

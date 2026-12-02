@@ -46,7 +46,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
         title={<>Eyes on the markets.<br />Built for agents.</>}
         description="Rarebird gives autonomous agents eyes on the financial markets. We’re developing a real-time screening engine to identify emerging opportunities across stocks and crypto—backed by market data, news and predictive models."
         actions={<><PageButton href="/docs/quickstart">Connect your agent</PageButton><PageButton href="/app/stocks" variant="secondary">Explore the markets</PageButton></>}
-        note={<span>Built around type-safe AI: structured schemas, validated inputs and outputs, and traceable evidence.</span>} />
+        note={<span>Built around TypeSafe AI: structured schemas, validated inputs and outputs, and traceable evidence.</span>} />
 
       <MarketIntelligencePreview />
 
@@ -54,7 +54,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
         <p>Market evidence in. Agent-ready intelligence out.</p>
         <div className="rb-home-foundation-grid">
           <div data-reveal="up"><Newspaper size={27} strokeWidth={1.5} aria-hidden="true" data-float="slow" /><span>Market evidence<small>Market data + news</small></span></div>
-          <div data-reveal="up" data-reveal-delay="1"><Cpu size={27} strokeWidth={1.5} aria-hidden="true" data-float="slow" /><span>Type-safe AI<small>Schemas + validation</small></span></div>
+          <div data-reveal="up" data-reveal-delay="1"><Cpu size={27} strokeWidth={1.5} aria-hidden="true" data-float="slow" /><span>TypeSafe AI<small>Semantic engine + validation</small></span></div>
           <div data-reveal="up" data-reveal-delay="2"><Braces size={27} strokeWidth={1.5} aria-hidden="true" data-float="slow" /><span>Agent-native access<small>MCP + REST API</small></span></div>
           <div data-reveal="up" data-reveal-delay="3"><GitFork size={27} strokeWidth={1.5} aria-hidden="true" data-float="slow" /><span>Open foundation<small>Open source. MIT licensed.</small></span></div>
         </div>
@@ -75,13 +75,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
             <span className="rb-home-label rb-home-capsule">From market data to agent workflows</span>
             <div className="rb-home-platform-heading"><h2 id="prediction-title">Structured signals.<br />Traceable decisions.</h2></div>
             <div className="rb-home-platform-description">
-              <p>We’re building toward signals with a defined structure, supporting data, confidence and expiration. Agents should be able to inspect the evidence, validate the response and decide what to do next—without guessing what a paragraph means.</p>
+              <p>We’re building toward signals with a defined structure, supporting data, confidence and expiration. TypeSafe AI turns source-linked market evidence into inspectable judgments, so agents can validate the response and decide what to do next—without guessing what a paragraph means.</p>
               <a className="rb-home-text-link" href="/docs/connect">Explore the agent interface <ArrowUpRight size={16} aria-hidden="true" /></a>
             </div>
           </div>
           <HomeWorkflow />
         </div>
-        <div className="rb-home-engine-note"><ShieldCheck size={17} aria-hidden="true" /><p>Available today: market evidence, deterministic stock screening and TypeSafe semantic judgments. Broader predictive screening is in development. Confidence and validity follow each endpoint’s contract; semantic probabilities are not forecasts of returns.</p></div>
+        <div className="rb-home-engine-note"><ShieldCheck size={17} aria-hidden="true" /><p>Available today: market evidence, deterministic stock screening and TypeSafe AI semantic judgments. Broader predictive screening is in development. Confidence and validity follow each endpoint’s contract; semantic probabilities are not forecasts of returns.</p></div>
 
         <CardTray columns={4} className="rb-home-feature-tray" aria-label="Market screening, evidence, uncertainty and agent integration" data-reveal="scale">
           {FEATURES.map((feature, index) => <FeatureCard key={feature.title} className="rb-home-feature-cell" eyebrow={`0${index + 1}`}
