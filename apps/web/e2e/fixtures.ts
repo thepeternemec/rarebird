@@ -126,7 +126,7 @@ function discovery(beatId: string, empty: boolean): DiscoveryFeed {
   const title = `Fixture recorded development: ${asset.label} publishes an update`;
   return {
     generated_at: AT, status: "ready",
-    coverage: { catalog_total: 2030, fresh_news_feeds: 2010, official_issuer_total: 4, fresh_official_issuers: 4, scanned_at: AT, truncated: false },
+    coverage: { catalog_total: 2116, fresh_news_feeds: 2010, official_issuer_total: 4, fresh_official_issuers: 4, scanned_at: AT, truncated: false },
     events: empty ? [] : [{
       id: `fixture-discovery-${asset.beat_id}`, kind: "operations", label: "Operations", title, assets: [asset],
       first_recorded_at: COLLECTED_AT, last_recorded_at: COLLECTED_AT,

@@ -4,13 +4,13 @@
 
 Updated 30 November 2026. This describes implementation scope; deployment readiness is reported by the live API.
 
-The bundled news catalog contains **2,030 topics**: 1,528 US-listed equities and 502 crypto assets. News-catalog coverage is separate from the 503-security stock-screening universe.
+The bundled news catalog contains **2,116 topics**: 1,528 US-listed equities, 502 crypto assets, and 86 index, commodity, bond and ETF topics. News-catalog coverage is separate from the catalog-equities stock-screening universe (1,528 US equities).
 
 | Component | Implemented behavior | Boundary |
 | --- | --- | --- |
 | News collection | Scheduled catalog checks, source-linked headlines, asset matching and cursor-based arrivals | Ten-minute schedule and a bounded recent window; per-asset freshness and source availability vary |
 | Market and issuer feeds | Stock/crypto price and reference utilities; four-issuer SEC evidence pilot | Provider-specific coverage, cache and persistence behavior; no universal feed cursor |
-| Stock screener | Versioned S&P 500 snapshot of 503 securities versus SPY; Alpaca bars/quotes; deterministic relative-strength and participation checks | Regular session, 66 aligned-minute baseline; IEX or entitled SIP coverage |
+| Stock screener | Catalog US equities (~1,528) versus SPY; Alpaca bars/quotes; deterministic relative-strength and participation checks | Regular session, 66 aligned-minute baseline; IEX or entitled SIP coverage |
 | Setup lifecycle | Stable IDs, updates, holds, invalidation, expiry and frozen 15/60-minute observations | Reference observations, not executed trades |
 | Agent integration | MCP, REST, cursor replay and optional signed webhook outbox | Webhook delivery needs a configured receiver and actual acknowledgements |
 | News and research | Stock/crypto catalog, source-linked reporting, grouping, question research and supporting market utilities | Headline metadata and explicit per-source freshness/coverage limits |

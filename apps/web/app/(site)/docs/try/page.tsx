@@ -30,7 +30,7 @@ export default function TryRarebird() {
         { title: "Inspect the reasoning.", detail: "The answer separates reporting from possible mechanisms and checks available market measurements. Expand the evidence to see sources and dates." },
         { title: "Know what would change the view.", detail: "Read the unknowns and observable next checks. Missing measurements cannot establish a price reaction or timing signal." },
       ]} />
-      <p>News research covers the 2,030-asset catalog. Deeper measured market checks remain a six-asset pilot.
+      <p>News research covers the 2,116-asset catalog. Deeper measured market checks remain a six-asset pilot.
         Questions requiring older history, full reports or unavailable market data will show those limits.</p>
     </DocsSection>
 

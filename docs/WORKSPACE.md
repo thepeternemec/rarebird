@@ -2,7 +2,7 @@
 
 The app is organized by market, not by separate screening and research tools:
 
-- `/app/stocks`: S&P 500 screening coverage, setups, quotes, reporting, evidence and forward records.
+- `/app/stocks`: US-equity screening coverage, setups, quotes, reporting, evidence and forward records.
 - `/app/crypto`: the current crypto price snapshot, reporting, evidence and current market observations.
 
 Choose an asset in the market list or use the scoped catalog search. Its price, reporting and evidence open in the middle pane. The agent pane shows the selected stock's screening checks, applicable setup state, expiry and delivery configuration. Its JSON inspector contains selected public fields; full API responses and event cursors remain available through MCP/REST.

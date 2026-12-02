@@ -72,7 +72,7 @@ export const FAQ = [
   },
   {
     "q": "Which companies and topics can I follow?",
-    "a": "The current catalog includes 1,528 US-listed equities and 502 crypto assets. Search by company name or ticker. Rarebird does not yet cover every company, private business or general news topic. If there is no match, your assistant should tell you rather than substitute a different company."
+    "a": "The current catalog includes 1,528 US-listed equities, 502 crypto assets, and 86 index, commodity, bond and ETF topics. Search by company name or ticker. Rarebird does not yet cover every company, private business or general news topic. If there is no match, your assistant should tell you rather than substitute a different company."
   },
   {
     "q": "How recent is the news?",

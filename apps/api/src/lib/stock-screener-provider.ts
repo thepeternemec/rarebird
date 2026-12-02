@@ -55,7 +55,7 @@ export async function readStockQuotes(symbols: string[], fetcher: Fetch = fetch)
   }
   return result;
 }
-/** One identity request and bounded batches support an entire constituent snapshot. */
+/** One identity request and bounded batches support an entire universe. */
 export async function fetchStockFrame(now = Date.now(), fetcher: Fetch = fetch, symbols = STOCK_SYMBOLS): Promise<StockFrame> {
   const config = stockFeedConfig();
   if (!config.configured) throw new Error("stock_feed_not_configured");

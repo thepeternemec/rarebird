@@ -4,7 +4,7 @@ Rarebird's core job is to collect identifiable source observations and make them
 
 ## Reporting and incremental reads
 
-The bundled catalog contains 2,030 asset topics: 1,528 US-listed equities and 502 crypto assets. Default news collection uses English-language Google News RSS and is scheduled every ten minutes. The normal news view is a bounded recent window, not a complete historical archive or a full-article feed. A successful source check can find no matching reports.
+The bundled catalog contains 2,116 asset topics: 1,528 US-listed equities, 502 crypto assets, and 86 index, commodity, bond and ETF topics. Default news collection uses English-language Google News RSS and is scheduled every ten minutes. The normal news view is a bounded recent window, not a complete historical archive or a full-article feed. A successful source check can find no matching reports.
 
 | Task | MCP tool | REST read |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ Publisher time describes the report. Indexing and first-recorded times describe 
 | Collection | Available reads | Boundary |
 | --- | --- | --- |
 | US-share reference prices | `GET /api/v2/stock-quotes?beats=…` | Alpaca IEX or entitled SIP; original observation time and quote/trade kind remain visible. A retained price is not a fresh execution quote. |
-| Stock screening observations | `rarebird_stock_screener` / `GET /api/v2/stock-screener` | Versioned 503-security snapshot, SPY comparison and regular-session data checks; news catalog membership does not imply screening coverage. |
+| Stock screening observations | `rarebird_stock_screener` / `GET /api/v2/stock-screener` | Catalog US-equity universe (~1,528), SPY comparison and regular-session data checks; news catalog membership does not imply screening coverage. |
 | Crypto price snapshots | `GET /api/v2/markets`, `rarebird_prices`, `rarebird_market` | Provider-specific ranked coverage or tracked baskets; check source, freshness and observation times. |
 | Funding and liquidity | `rarebird_signals` / `GET /api/v2/signals` | Separate funding, DEX and stablecoin observations; parts can fail independently. |
 | Sentiment, TVL and chain state | `rarebird_market`, `rarebird_fear_greed`, `rarebird_chain` | Different sources and refresh policies. These are observations, not forecasts. |

@@ -6,7 +6,7 @@ import { ArrowRight, Check, Clock3, FileQuestion, Newspaper, ShieldCheck } from 
 const STORIES = [
   {
     id: "evidence", label: "Real-world feeds", title: <>Start with the real world.<br />Keep the sources.</>,
-    description: "Rarebird collects stock and crypto headlines with source links, publisher names and publication times. Its first news catalog spans 2,030 assets, with coverage that varies by asset. Broader real-world feeds are the direction—not today’s coverage.",
+    description: "Rarebird collects headlines across equities, crypto, indices, commodities, bonds and ETFs, with source links, publisher names and publication times. Its first news catalog spans 2,116 assets, with coverage that varies by asset. Broader real-world feeds are the direction—not today’s coverage.",
     href: "/app/stocks", action: "Explore the evidence",
   },
   {
@@ -24,7 +24,7 @@ const STORIES = [
 function StoryIllustration({ index }: { index: number }) {
   if (index === 0) return <div className="rb-home-story-art rb-home-catalog-art" aria-hidden="true">
     <span className="rb-home-art-kicker"><Newspaper size={15} /> The first data feeds</span>
-    <strong>2,030</strong>
+    <strong>2,116</strong>
     <span className="rb-home-art-caption">stock + crypto topics.<br />Source links stay attached.</span>
     <span className="rb-home-art-footnote">Coverage varies by asset. Not a live feed count.</span>
   </div>;

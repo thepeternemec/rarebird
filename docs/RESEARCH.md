@@ -18,7 +18,7 @@ curl -X POST https://www.rarebird.network/api/v2/research \
 - `beat_ids`: optional, one to three exact catalog IDs. Use topic discovery to disambiguate.
 - `context`: fundamentals (default), liquidity or risk.
 
-The catalog contains 2,030 identities. Ambiguous tickers return candidates; questions with no identified asset request a scope instead of substituting a crypto overview. Comparisons support up to three assets. A selected ID explicitly scopes research; the system does not silently expand a question to every asset.
+The catalog contains 2,116 identities. Ambiguous tickers return candidates; questions with no identified asset request a scope instead of substituting a crypto overview. Comparisons support up to three assets. A selected ID explicitly scopes research; the system does not silently expand a question to every asset.
 
 ## Response
 

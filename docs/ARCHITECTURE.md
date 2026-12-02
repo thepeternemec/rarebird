@@ -11,7 +11,7 @@ The website, REST API and MCP endpoint share one Next.js deployment. REST is mou
 | `apps/web` | Next.js interface, Hono API mount, authenticated scheduled routes |
 | `apps/api` | REST/MCP, detection rules, episode lifecycle, webhook outbox |
 | `apps/worker` | News collection, asset matching and normalization |
-| `packages/contracts` | Shared schemas, tool definitions, catalog and S&P 500 snapshot |
+| `packages/contracts` | Shared schemas, tool definitions, catalog and screener universe |
 | `packages/db`, `db` | PostgreSQL access, schema and migrations |
 
 ## Collection and agent read path

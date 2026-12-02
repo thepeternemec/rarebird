@@ -6,6 +6,11 @@ export const BEAT_ID_PATTERN = /^b_[0-9a-f]{12}$/;
 /** Language codes are ISO 639-2/3 triples, e.g. `eng`, `deu`, `zho`. */
 export const LanguageCodeSchema = z.string().regex(/^[a-z]{3}$/);
 
+/** Asset classes the catalog can describe. Equity is the historical default. */
+export const ASSET_TYPES = ["equity", "crypto", "index", "commodity", "bond", "etf"] as const;
+export const AssetSchema = z.enum(ASSET_TYPES);
+export type Asset = z.infer<typeof AssetSchema>;
+
 export const BeatSchema = z.object({
   beat_id: z.string().regex(BEAT_ID_PATTERN),
   label: z.string(),
@@ -16,7 +21,7 @@ export const BeatSchema = z.object({
    * Sui and Sun Communities are both SUI — and nothing in the symbol says which
    * is which, so the data has to.
    */
-  asset: z.enum(["equity", "crypto"]).optional(),
+  asset: AssetSchema.optional(),
   /**
    * Headline keywords. This is the matching mechanism: English articles whose
    * *title* contains any of these. Deliberately names rather than bare tickers

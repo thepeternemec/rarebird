@@ -1,7 +1,7 @@
 import type { Freshness } from "@rarebird/contracts";
 
-export async function getJson<T>(url: string): Promise<T> {
-  const response = await fetch(url, {
+export async function getJson<T>(url: string, fetchImpl: typeof fetch = fetch): Promise<T> {
+  const response = await fetchImpl(url, {
     signal: AbortSignal.timeout(8_000),
     headers: { accept: "application/json", "user-agent": "rarebird/0.3" },
   });

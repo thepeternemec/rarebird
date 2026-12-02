@@ -24,3 +24,4 @@ export * from "./agent.js";
 
 export * from "./stock-screener.js";
 export * from "./asset-engine.js";
+export * from "./reference.js";

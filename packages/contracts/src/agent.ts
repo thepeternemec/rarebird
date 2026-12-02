@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AssetSchema } from "./beats.js";
 import type { ResearchResponse } from "./research.js";
 
 const beatIds = z.array(z.string().regex(/^b_[0-9a-f]{12}$/)).max(3);
@@ -11,7 +12,7 @@ const tokenAsset = z.string().regex(/^(?:(?:ethereum|arbitrum|base):0x[a-fA-F0-9
 export const AgentRequestSchema = z.object({
   question: z.string().trim().min(3).max(600),
   beat_ids: beatIds.optional(),
-  market: z.enum(["equity", "crypto"]).optional(),
+  market: AssetSchema.optional(),
   history: z.array(z.object({
     question: z.string().max(600),
     answer: z.string().max(900).optional(),

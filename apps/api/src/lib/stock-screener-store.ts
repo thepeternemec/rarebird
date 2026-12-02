@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { db, hasDatabaseEnv, type Sql } from "@rarebird/db";
-import { STOCK_SCREENER_POLICY, STOCK_SCREENER_UNIVERSE, SP500_SNAPSHOT, StockScreenerQuerySchema,
+import { STOCK_SCREENER_POLICY, STOCK_SCREENER_UNIVERSE, STOCK_UNIVERSE_SNAPSHOT, StockScreenerQuerySchema,
   type StockAlert, type StockBar, type StockFrame, type StockReadinessCode, type StockScreenEvent, type StockScreenResult, type StockScreenerFeed } from "@rarebird/contracts";
 import { evolveStockAlert, screenStock, settleStockOutcomes } from "./stock-screener-engine.js";
 import { fetchStockFrame, stockFeedConfig } from "./stock-screener-provider.js";
@@ -14,7 +14,7 @@ const nextDue = (a: StockAlert) => a.outcomes.filter(o => o.status === "pending"
 type Snapshot = { at: string; mode: "scheduled" | "streaming"; session_open: boolean; coverage: StockScreenResult[] };
 type Dependencies = { sql?: Sql; now?: () => number; frame?: StockFrame; fetchFrame?: typeof fetchStockFrame; deliver?: boolean };
 const limitations = [
-  "Observed S&P 500 constituent snapshot, regular session only, versus SPY. Current membership must not be used as historical membership.",
+  "Catalog US equities, regular session only, versus SPY.",
   "A five-minute relative-strength screen with an intraday baseline; needs 66 aligned closed minutes after the open. Thresholds are experimental and are not calibrated return probabilities.",
   "IEX volume and quotes cover one exchange. SIP requires the appropriate market-data entitlement. Redistribution must follow your provider agreement.",
   "News is source-linked context known by detection time; it does not establish the cause of a price move.",
@@ -47,7 +47,7 @@ function emptyFeed(now: number): StockScreenerFeed {
   const config = stockFeedConfig();
   return { generated_at: iso(now), policy: STOCK_SCREENER_POLICY, status: config.configured ? "warming_up" : "not_configured",
     message: config.configured ? "The stock feed is configured. Waiting for the first successful scan." : "Stock price feed is not connected yet. No stock setups have been measured.",
-    benchmark: "SPY", universe_snapshot: SP500_SNAPSHOT, source: { provider: "alpaca", feed: config.feed, coverage: config.coverage, mode: "scheduled", last_scan_at: null },
+    benchmark: "SPY", universe_snapshot: STOCK_UNIVERSE_SNAPSHOT, source: { provider: "alpaca", feed: config.feed, coverage: config.coverage, mode: "scheduled", last_scan_at: null },
     delivery: { configured: stockWebhookConfig().configured, pending: 0, delivered: 0, failed: 0 }, universe: STOCK_SCREENER_UNIVERSE,
     ...coverageFields(config.configured ? coverageHold("awaiting_scan", "Waiting for the stock worker.") : coverageHold("not_configured", "Stock feed not connected.")), active: [], recent: [], events: [], next_cursor: "0", has_more: false,
     event_delivery: [],
@@ -87,7 +87,7 @@ export async function readStockScreener(input: unknown = {}, options: { sql?: Sq
       } else if (!snapshot.session_open) { output.status = "market_closed"; output.message = "The US regular trading session is closed. Screening resumes during the next session."; }
       else if (snapshot.coverage.every(c => c.state === "warming_up")) { output.status = "warming_up"; output.message = "Collecting today’s baseline. Screening starts after 66 aligned trading minutes."; }
       else if (snapshot.coverage.every(c => c.state === "data_hold" || c.state === "warming_up")) { output.status = "data_hold"; output.message = "Waiting for complete, current stock and benchmark measurements."; }
-      else { output.status = "monitoring"; output.message = `Screening ${STOCK_SCREENER_UNIVERSE.length} S&P 500 constituents. Check per-stock coverage before interpreting an empty result.`; }
+      else { output.status = "monitoring"; output.message = `Screening ${STOCK_SCREENER_UNIVERSE.length} catalog equities. Check per-stock coverage before interpreting an empty result.`; }
       if (stockFeedConfig().configured) {
         // An all-held scan is a successful observation of individual holds. A provider failure is not.
         const rows = !fresh ? coverageHold("stale_market", "The last screening snapshot is stale.")
@@ -201,7 +201,7 @@ export async function runStockScreener(options: Dependencies = {}) {
       const previousBySymbol = new Map(latest.map(row => { const alert = decode<StockAlert>(row.record); return [alert.symbol, alert]; }));
       const currentSymbols = new Set(coverage.map(stock => stock.symbol));
       const lifecycle = [...coverage, ...Array.from(previousBySymbol.values()).filter(alert => !alert.closed_at && !currentSymbols.has(alert.symbol))
-        .map(alert => ({ symbol: alert.symbol, label: alert.label, beat_id: alert.beat_id, state: "data_hold" as const, reason: "This stock is outside the current constituent snapshot.", metrics: null }))];
+        .map(alert => ({ symbol: alert.symbol, label: alert.label, beat_id: alert.beat_id, state: "data_hold" as const, reason: "This stock is outside the current universe.", metrics: null }))];
       for (const screen of lifecycle) {
         const evolved = evolveStockAlert(previousBySymbol.get(screen.symbol) ?? null, screen, now, feed, `stock_${randomUUID()}`);
         if (!evolved.alert) continue;

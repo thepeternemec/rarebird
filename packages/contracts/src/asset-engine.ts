@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Asset } from "./beats.js";
 
 export const ASSET_ENGINE_VERSION = "typesafe-asset-v1" as const;
 export const AssetThresholdsSchema = z.object({
@@ -32,7 +33,7 @@ export interface AssetJudgment extends AssetHeadline {
 export interface AssetEngineResponse {
   version: typeof ASSET_ENGINE_VERSION;
   status: "not_evaluated" | "evaluated" | "not_configured" | "no_evidence" | "stale_feed";
-  asset: { beat_id: string; label: string; ticker: string; asset: "equity" | "crypto" };
+  asset: { beat_id: string; label: string; ticker: string; asset: Asset };
   generated_at: string;
   thresholds: AssetThresholds;
   feed: { status: "fresh" | "stale" | "unavailable"; last_success_at: string | null; window_hours: 24; records_read: number; has_more: boolean; next_before_id: string | null };

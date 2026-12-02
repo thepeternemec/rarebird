@@ -33,7 +33,7 @@ Prediction depends on the evidence it receives. Rarebird collects stock and cryp
 
 | Input | Available evidence | Coverage and limits |
 | --- | --- | --- |
-| Stock and crypto reporting | Original headlines, publisher links, publication times, freshness and cursor-based arrivals | Bundled news catalog: 1,528 US-listed equities and 502 crypto assets. Coverage varies by asset; headline metadata, not full article text. This is the current Jev input. |
+| Stock and crypto reporting | Original headlines, publisher links, publication times, freshness and cursor-based arrivals | Bundled news catalog: 1,528 US-listed equities, 502 crypto assets, and 86 index, commodity, bond and ETF topics. Coverage varies by asset; headline metadata, not full article text. This is the current Jev input. |
 | Market developments | Ranked recorded developments and their source evidence | Catalog news checks and a separate four-issuer filing pilot; publication time and first-recorded time are distinct. |
 | Stock prices | Last available trade or close, bid/ask quotes, observation time and feed identity | Alpaca IEX single-exchange coverage or entitled SIP. Prices remain visible outside the regular session. |
 | Crypto market data | Price snapshots, market breadth, sentiment, liquidity and chain observations | Provider-specific caches, timestamps, coverage and failure states; inspect each endpoint's contract. |
@@ -74,7 +74,7 @@ Process all pages while `has_more` is true, then retain the latest cursor. An em
 
 ## Research and stock screening
 
-Agents can also request source-grounded research, read issuer filings, or inspect developing stock setups. The deterministic stock screener covers a versioned S&P 500 snapshot of 503 securities versus SPY. It preserves setup IDs, evidence, expiry and observed 15/60-minute outcomes. An optional operator-configured signed webhook delivers setup lifecycle events; connecting MCP does not subscribe an agent to notifications.
+Agents can also request source-grounded research, read issuer filings, or inspect developing stock setups. The deterministic stock screener covers the catalog's ~1,528 US equities versus SPY. It preserves setup IDs, evidence, expiry and observed 15/60-minute outcomes. An optional operator-configured signed webhook delivers setup lifecycle events; connecting MCP does not subscribe an agent to notifications.
 
 Legacy generative research is retired; source evidence and deterministic screening remain available. A qualifying stock setup is an observed screening result, not a Jev forecast. Rarebird does not place trades.
 

@@ -1,13 +1,17 @@
 import { z } from "zod";
 import { SEED_BEATS } from "./seed.js";
-import { SP500_MEMBERS, SP500_SNAPSHOT } from "./sp500.js";
-export { SP500_SNAPSHOT };
 
 export const STOCK_SCREENER_POLICY = "stock-relative-strength-v1";
-export const STOCK_SCREENER_UNIVERSE: readonly { symbol: string; label: string; beat_id: string; sector: string; cik: string }[] = SP500_MEMBERS.map(member => {
-  const beat = SEED_BEATS.find(beat => beat.asset === "equity" && beat.ticker === member.symbol);
-  return { ...member, beat_id: beat?.beat_id ?? "" };
-});
+/** Provenance of the screener universe: the bundled news catalog's US equities. */
+export const STOCK_UNIVERSE_SNAPSHOT = {
+  id: "rarebird-catalog-equities-v1",
+  observed_at: "catalog",
+  source: "Rarebird bundled news catalog equities (SEED_BEATS entries without an asset class)",
+} as const;
+
+export const STOCK_SCREENER_UNIVERSE: readonly { symbol: string; label: string; beat_id: string }[] = SEED_BEATS
+  .filter(beat => beat.asset === undefined)
+  .map(beat => ({ symbol: beat.ticker, label: beat.label, beat_id: beat.beat_id }));
 export const STOCK_SCREENER_PILOT = STOCK_SCREENER_UNIVERSE.filter(stock => ["NVDA", "AAPL", "MSFT", "GOOGL"].includes(stock.symbol));
 export type ScreenSymbol = (typeof STOCK_SCREENER_UNIVERSE)[number]["symbol"];
 export const StockScreenerQuerySchema = z.object({
@@ -85,7 +89,7 @@ export interface StockScreenerFeed {
   message: string; benchmark: "SPY";
   source: { provider: "alpaca"; feed: StockFeed; coverage: string; mode: "scheduled" | "streaming"; last_scan_at: string | null };
   delivery: { configured: boolean; pending: number; delivered: number; failed: number; skipped?: number };
-  universe_snapshot?: typeof SP500_SNAPSHOT;
+  universe_snapshot?: typeof STOCK_UNIVERSE_SNAPSHOT;
   universe: readonly { symbol: string; label: string; beat_id: string }[];
   coverage: StockScreenResult[]; active: StockAlert[]; recent: StockAlert[]; events: StockScreenEvent[];
   coverage_counts?: { screened: number; warming_up: number; held: number; with_measurement: number };

@@ -64,7 +64,7 @@ export default function ResearchQuestion({ beatIds, label, compact = false }: {
           <ResearchDetails result={result} onSelect={beatId => void research(result.question, [beatId])} />
         </div>}
       </div>
-      {!compact && <p className="research-question-note">Question research across 2,030 stock and crypto assets. Measured market checks cover a six-asset pilot; missing evidence stays visible.</p>}
+      {!compact && <p className="research-question-note">Question research across 2,116 stocks, crypto, indices, commodities, bonds and ETFs. Measured market checks cover a six-asset pilot; missing evidence stays visible.</p>}
     </section>
   );
 }

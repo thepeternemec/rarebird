@@ -1,6 +1,6 @@
-# S&P 500 stock screener
+# US equity stock screener
 
-Rarebird screens a versioned, observed **S&P 500 constituent snapshot** of US shares, with **SPY** as the market benchmark. It detects developing relative strength, records a setup once, follows its lifecycle and measures what happens next. It does not place orders.
+Rarebird screens the bundled news catalog's **US equities** (~1,528 symbols), with **SPY** as the market benchmark. It detects developing relative strength, records a setup once, follows its lifecycle and measures what happens next. It does not place orders.
 
 The app is at [/app/screener](https://www.rarebird.network/app/screener). Its source status is authoritative: **`not_configured` means no US-share price feed has been connected**, not that the market has no opportunities. Implementing or deploying the code does not activate data access, a streaming worker or a notification destination.
 
@@ -158,7 +158,7 @@ A live milestone still requires connected US-share market data, a working schedu
 
 ## Constituent snapshot and scaling
 
-The bundled observed list has 503 securities, including multiple share classes. Source is the datasets/s-and-p-500-companies constituent CSV, retrieved on 2026-11-26. This community snapshot is labelled with its observation date and version. It is not a historical membership database or an official index licence. Keep the snapshot and provider identities current. Detection records freeze the snapshot version. The model export excludes records from other versions, so earlier pilot data cannot silently become an S&P 500 training cohort.
+The bundled universe is the news catalog's 1,528 US equities, identified by their exchange symbols and verified against Alpaca. It is not a historical index-membership database or an official index licence. Detection records freeze the universe version, and the model export excludes records from other versions.
 
 The adapter verifies identities with one bulk assets request, fetches at most 50 symbols per request with three concurrent bar batches, and limits the price window to 90 minutes. It rejects repeated/truncated pages. An unavailable constituent is held individually, while SPY identity failure holds the whole comparison. The worker writes and reads bars in bulk and loads latest episodes in one query. Open setups are included in app reads even when there are more than 80. Closure and measurement of retired constituents continue.
 

@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { AssetSchema, type Asset } from "./beats.js";
 
 export const DiscoveryQuerySchema = z.object({
-  asset: z.enum(["equity", "crypto"]).optional(),
+  asset: AssetSchema.optional(),
   beat_id: z.string().min(1).max(60).optional(),
   limit: z.number().int().min(1).max(20).default(10),
 }).strict();
@@ -12,7 +13,7 @@ export interface DiscoveryAsset {
   beat_id: string;
   ticker: string;
   label: string;
-  asset: "equity" | "crypto";
+  asset: Asset;
 }
 
 export interface DiscoveryEvidence {

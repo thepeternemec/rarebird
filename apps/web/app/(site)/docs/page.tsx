@@ -64,7 +64,7 @@ export default function DocsOverview() {
       <CardTray columns={2}>
         <FeatureCard title="News and research" description="Recent headline metadata, source links and answers grounded in the available evidence. Full article text is not included." />
         <FeatureCard title="Market context" description="Reference prices and market readings where available. Detailed signal measurements cover a smaller pilot." />
-        <FeatureCard title="Clear coverage" description={<>The news catalog covers 2,030 stocks and crypto assets. Availability varies. <a href="/docs/data">Check coverage and freshness</a>.</>} />
+        <FeatureCard title="Clear coverage" description={<>The news catalog covers 2,116 stocks, crypto, index, commodity, bond and ETF topics. Availability varies. <a href="/docs/data">Check coverage and freshness</a>.</>} />
         <FeatureCard title="Lookups when you ask" description="Your assistant chooses the tools. Scheduled briefings require a schedule in your assistant or workflow." />
       </CardTray>
       <PageButton href="/docs/quickstart" variant="text">Connect your agent</PageButton>

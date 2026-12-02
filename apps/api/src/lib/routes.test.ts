@@ -233,7 +233,7 @@ test("research discovery does not generate, and POST validates its scope", async
   const discovery = await app.request("/v2/research");
   assert.equal(discovery.status, 200);
   const capability = await discovery.json() as { catalog_assets: number; maximum_assets_per_question: number };
-  assert.equal(capability.catalog_assets, 2030);
+  assert.equal(capability.catalog_assets, 2116);
   assert.equal(capability.maximum_assets_per_question, 3);
   const ambiguous = await app.request("/v2/research", { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ question: "What happened with SUI?" }) });

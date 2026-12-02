@@ -46,7 +46,7 @@ test("unconfigured stock reads and workers are explicit no-ops, never a syntheti
     delete process.env.ALPACA_API_KEY; delete process.env.APCA_API_KEY_ID; delete process.env.DATABASE_URL;
     const output = await readStockScreener();
     assert.equal(output.status, "not_configured"); assert.equal(output.active.length, 0);
-    assert.equal(output.universe.length, 503); assert.ok(output.coverage.every(c => !c.metrics));
+    assert.equal(output.universe.length, 1528); assert.ok(output.coverage.every(c => !c.metrics));
     assert.equal((await runStockScreener()).status, "not_configured");
   } finally { process.env = saved; }
 });
@@ -85,9 +85,9 @@ test("a full constituent scan uses bounded batches and one bulk identity read", 
       return new Response(JSON.stringify(body));
     };
     const frame = await fetchStockFrame(now, fetcher);
-    assert.equal(Object.keys(frame.instruments).length, 504);
+    assert.equal(Object.keys(frame.instruments).length, 1529);
     assert.equal(identities, 1);
-    assert.equal(bars, 11); assert.equal(quotes, 11);
+    assert.equal(bars, 31); assert.equal(quotes, 31);
     assert.equal(frame.instruments["BRK.B"]!.verified, true);
   } finally { process.env = saved; }
 });

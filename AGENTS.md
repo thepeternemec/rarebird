@@ -10,15 +10,15 @@ The integration guide for agents. For people: [connect your assistant](https://w
 
 ## Catalog discovery
 
-Call `rarebird_discovery` or `GET /api/v2/discovery` to read developments recorded by the scheduled stock and token scan. Optional inputs are `asset` (`equity` or `crypto`), `beat_id` and `limit` (1–20). Link the evidence and keep its timestamps. A press publication timestamp describes the article. A filing acceptance timestamp describes the official disclosure. `first_recorded_at` measures when the discovery worker recorded qualifying evidence. Catalog news checks cover 2,030 assets and direct filing checks cover four pilot issuers.
+Call `rarebird_discovery` or `GET /api/v2/discovery` to read developments recorded by the scheduled stock and token scan. Optional inputs are `asset` (`equity`, `crypto`, `index`, `commodity`, `bond` or `etf`), `beat_id` and `limit` (1–20). Link the evidence and keep its timestamps. A press publication timestamp describes the article. A filing acceptance timestamp describes the official disclosure. `first_recorded_at` measures when the discovery worker recorded qualifying evidence. Catalog news checks cover 2,116 assets and direct filing checks cover four pilot issuers.
 
 ## Stock screener
 
 Read `coverage_counts` for screened, warming and held constituents. Each `coverage[]` row explains its state with a `reason_code` and, when evaluated, `baseline.contiguous_minutes` out of `baseline.required_minutes`. A held stock can have a measured window; that is not a qualifying setup.
 
-Use `rarebird_stock_screener` or `GET /api/v2/stock-screener` for developing setups across the observed S&P 500 security snapshot versus SPY. This is separate from the tokenized-equity pilot. Read source coverage (single-exchange IEX or entitled SIP), status and per-stock holds before interpreting results. Setups expire; never present a held/expired measurement as current. Save `next_cursor` after processing events, pass it as `after`, and page while `has_more`. Event IDs are stable; versions describe creation, hold, resumption, invalidation and expiry. Initial calls return a recent snapshot; `after: "0"` replays the retained 30-day journal. Reference measurements are frozen. Linked reporting is context, not proof of causality. Forward outcomes are observations, not filled trades or demonstrated profits.
+Use `rarebird_stock_screener` or `GET /api/v2/stock-screener` for developing setups across the catalog US-equity universe versus SPY. This is separate from the tokenized-equity pilot. Read source coverage (single-exchange IEX or entitled SIP), status and per-stock holds before interpreting results. Setups expire; never present a held/expired measurement as current. Save `next_cursor` after processing events, pass it as `after`, and page while `has_more`. Event IDs are stable; versions describe creation, hold, resumption, invalidation and expiry. Initial calls return a recent snapshot; `after: "0"` replays the retained 30-day journal. Reference measurements are frozen. Linked reporting is context, not proof of causality. Forward outcomes are observations, not filled trades or demonstrated profits.
 
-Read `universe_snapshot` for the membership source and version. The snapshot contains 503 securities observed on 26 November 2026 and is not historical index membership.
+Read `universe_snapshot` for the membership source and version. The universe is the bundled news catalog's US equities (~1,528); it is not an index-membership list.
 
 Public reads do not start the worker or configure notifications. Signed webhook delivery is an explicitly configured operator feature; deduplicate event IDs, retain the greatest alert version and check current status/expiry before downstream use. The source can be `not_configured` until the operator connects US-share market data. [Stock setup and notification guide](docs/STOCK-SCREENER.md).
 
@@ -33,7 +33,7 @@ For a token identified by contract, call `rarebird_token_intelligence` or `GET /
 
 Legacy `rarebird_investment` and `POST /api/v2/investment` accept a ticker and optional beat_id and return evidence-only observations with a wait stance. Their generative model is retired. Visitors can use [Ask Rarebird](https://www.rarebird.network/ask) for the corresponding source evidence.
 
-Start with `rarebird_research` or `POST /api/v2/research` and pass the user's actual `question`. Optionally supply one to three resolved `beat_ids` and `context` (`fundamentals`, `liquidity` or `risk`). The flow resolves the asset, retrieves relevant reporting, checks available market measurements, and returns a direct answer, cited reasoning, unknowns and observable next checks. It is available across the 2,030-asset news catalog; measured quantitative coverage remains the six-asset pilot. Comparisons are bounded to three assets.
+Start with `rarebird_research` or `POST /api/v2/research` and pass the user's actual `question`. Optionally supply one to three resolved `beat_ids` and `context` (`fundamentals`, `liquidity` or `risk`). The flow resolves the asset, retrieves relevant reporting, checks available market measurements, and returns a direct answer, cited reasoning, unknowns and observable next checks. It is available across the 2,116-asset news catalog; measured quantitative coverage remains the six-asset pilot. Comparisons are bounded to three assets.
 
 Read `status`, `method`, `assets` and `limitations`. A `partial` response can contain useful reasoning with missing market data. `needs_clarification` returns candidates instead of guessing an ambiguous identity. `evidence_only` means no validated model answer was produced. Missing prices cannot establish a market reaction, anomaly or entry time. Evidence is a bounded latest-day headline window, not full reporting or complete history.
 
@@ -119,7 +119,7 @@ Base: `https://www.rarebird.network/api`
 
 | Route | Returns |
 | --- | --- |
-| `GET /v2/stock-screener` | S&P 500 setup records, evidence, expiry, lifecycle events and observed outcomes |
+| `GET /v2/stock-screener` | US-equity setup records, evidence, expiry, lifecycle events and observed outcomes |
 | `GET /v2/collection?beat_id=` | Read fast-collection status without starting it |
 | `POST /v2/collection` | Explicit start or token-protected stop of a 15-minute one-minute collection session |
 | `GET /v2/topics` | The catalog: `beat_id`, `label`, `status`, `last_success_at` |
@@ -170,8 +170,8 @@ Public access without a key stays free.
 
 ## Current service state
 
-**2,030 topics**: 1,528 US-listed equities — the S&P 500, the S&P 400 and the S&P 600, plus IPOs
-the indices have not caught up with — and 502 crypto assets by market cap. Coverage varies by asset. Coverage is English-language
+**2,116 topics**: 1,528 US-listed equities — the S&P 500, the S&P 400 and the S&P 600, plus IPOs
+the indices have not caught up with — 502 crypto assets by market cap, and 86 index, commodity, bond and ETF topics. Coverage varies by asset. Coverage is English-language
 financial news from Google News RSS, refreshed every ten minutes on a 24-hour window.
 
 A coin and a company can share a ticker: Sui and Sun Communities are both `SUI`. Match on

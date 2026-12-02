@@ -12,7 +12,7 @@ export default function DocsData() {
   >
     <DocsSection id="which-companies-can-i-ask-about" title="Which companies can I ask about?">
       <p>
-        Rarebird currently supports 1,528 US-listed equities and 502 crypto assets. Search by
+        Rarebird currently supports 1,528 US-listed equities, 502 crypto assets, and 86 index, commodity, bond and ETF topics. Search by
         company name or ticker. A ticker is a short market symbol, such as NVDA for Nvidia.
       </p>
       <p>

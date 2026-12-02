@@ -15,7 +15,7 @@ For feed collection, resolve the asset with `rarebird_topics`, read a baseline w
 
 ## Catalog discovery
 
-Call `rarebird_discovery` or `GET /api/v2/discovery` to read developments recorded by the scheduled stock and token scan. Optional inputs are `asset` (`equity` or `crypto`), `beat_id` and `limit` (1–20). Link the evidence and keep its timestamps. A press publication timestamp describes the article. A filing acceptance timestamp describes the official disclosure. `first_recorded_at` measures when the discovery worker recorded qualifying evidence. Catalog news checks cover 2,030 assets and direct filing checks cover four pilot issuers.
+Call `rarebird_discovery` or `GET /api/v2/discovery` to read developments recorded by the scheduled stock and token scan. Optional inputs are `asset` (`equity`, `crypto`, `index`, `commodity`, `bond` or `etf`), `beat_id` and `limit` (1–20). Link the evidence and keep its timestamps. A press publication timestamp describes the article. A filing acceptance timestamp describes the official disclosure. `first_recorded_at` measures when the discovery worker recorded qualifying evidence. Catalog news checks cover 2,116 assets and direct filing checks cover four pilot issuers.
 
 ## Question-driven research
 
@@ -23,7 +23,7 @@ The TypeSafe asset engine is REST-only. Read `GET /api/v2/asset-engine/feed?beat
 
 For an investment brief by ticker, call `rarebird_investment` with `ticker`. A shared symbol returns candidates for selection by `beat_id`. Preserve the stance, cited evidence, expiry and coverage gaps when sharing the brief.
 
-Start with `rarebird_research` or `POST /api/v2/research` and pass the user's actual `question`. Optionally supply one to three resolved `beat_ids` and `context` (`fundamentals`, `liquidity` or `risk`). The flow resolves the asset, retrieves relevant reporting, checks available market measurements, and returns a direct answer, cited reasoning, unknowns and observable next checks. It is available across the 2,030-asset news catalog; measured quantitative coverage remains the six-asset pilot. Comparisons are bounded to three assets.
+Start with `rarebird_research` or `POST /api/v2/research` and pass the user's actual `question`. Optionally supply one to three resolved `beat_ids` and `context` (`fundamentals`, `liquidity` or `risk`). The flow resolves the asset, retrieves relevant reporting, checks available market measurements, and returns a direct answer, cited reasoning, unknowns and observable next checks. It is available across the 2,116-asset news catalog; measured quantitative coverage remains the six-asset pilot. Comparisons are bounded to three assets.
 
 Read `status`, `method`, `assets` and `limitations`. A `partial` response can contain useful reasoning with missing market data. `needs_clarification` returns candidates instead of guessing an ambiguous identity. `evidence_only` means no validated model answer was produced. Missing prices cannot establish a market reaction, anomaly or entry time. Evidence is a bounded latest-day headline window, not full reporting or complete history.
 
@@ -95,6 +95,6 @@ Temporary fast collection: only when the user explicitly asks for one-minute new
 
 ## Developing stock setups
 
-Use `rarebird_stock_screener` or `GET /api/v2/stock-screener` for the versioned S&P 500 security snapshot versus SPY. Read `coverage_counts` and each constituent's `state`, `reason_code` and `baseline` before interpreting a setup. A measured window on a held stock does not qualify it. Check source freshness and `valid_until`; missing coverage is not evidence of a quiet market.
+Use `rarebird_stock_screener` or `GET /api/v2/stock-screener` for the catalog US-equity universe versus SPY. Read `coverage_counts` and each constituent's `state`, `reason_code` and `baseline` before interpreting a setup. A measured window on a held stock does not qualify it. Check source freshness and `valid_until`; missing coverage is not evidence of a quiet market.
 
 Save `next_cursor` after processing events, pass `after` on the next read, and page while `has_more`. Deduplicate event IDs and retain the greatest alert version. Reference measurements are frozen; linked reporting is context, not a cause claim. Outcomes are prospective observations, not executed trades. Public reads do not configure monitoring or notifications. For operator-configured signed webhooks see [Connect your agent](https://www.rarebird.network/docs/connect#stock-screener) and the [stock screener guide](https://github.com/thepeternemec/rarebird/blob/main/docs/STOCK-SCREENER.md).

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Asset } from "./beats.js";
 import { SignalContextIdSchema } from "./intelligence.js";
 
 export const ResearchRequestSchema = z.object({
@@ -23,7 +24,7 @@ export const ResearchAnswerSchema = z.object({
 }).strict();
 export type ResearchAnswer = z.infer<typeof ResearchAnswerSchema>;
 export interface ResearchAsset {
-  beat_id: string; ticker: string; label: string; asset: "equity" | "crypto";
+  beat_id: string; ticker: string; label: string; asset: Asset;
   news_status: string; market_status: string; coverage_truncated: boolean; reports_scanned: number;
   limitations: string[];
 }

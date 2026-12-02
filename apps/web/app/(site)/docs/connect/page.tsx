@@ -12,7 +12,7 @@ export const metadata = {
 const API = RAREBIRD_API_URL;
 const MCP_CONFIG = RAREBIRD_MCP_CONFIG;
 const TOOLS = [
-  ["rarebird_stock_screener", "Read S&P 500 setup records, lifecycle events, forward outcomes. Check source coverage, scan time and expiry.", "GET /v2/stock-screener"],
+  ["rarebird_stock_screener", "Read US-equity setup records, lifecycle events, forward outcomes. Check source coverage, scan time and expiry.", "GET /v2/stock-screener"],
   ["rarebird_catalysts", "Inspect official filings and comparable reported figures for the four pilot issuers.", "GET /v2/catalysts"],
   ["rarebird_investment", "Get the same ticker brief shown on Ask Rarebird, with a stance and its evidence.", "POST /v2/investment"],
   ["rarebird_research", "Answer a question with asset-specific evidence, conditional reasoning, unknowns and next checks.", "POST /v2/research"],
@@ -108,6 +108,7 @@ export default function DocsConnect() {
           <ul>
             <li><code>GET /v2/markets</code> returns the crypto market board. Check <code>data.coverage</code>: a tracked-basket fallback has no market-cap ranks or seven-day series.</li>
             <li><code>GET /v2/tvl?limit=12</code> returns chain DeFi total value locked and 24-hour changes. Keep the source and fetch time with each reading.</li>
+            <li><code>GET /v2/asset-quotes</code> returns indicative reference quotes for indices, commodities, bonds and ETFs. Each quote is marked <code>indicative</code> and carries its own <code>market_time</code>; these are reference readings, not executable prices.</li>
           </ul>
         </details>
       </InsetPanel>
@@ -115,7 +116,7 @@ export default function DocsConnect() {
     </DocsSection>
 
     <DocsSection id="stock-screener" title="Stock setups for your agent">
-      <p>Open the <a href="/app/screener">stock screener</a> or call <code>rarebird_stock_screener</code> with <code>{"{}"}</code>. The screen follows the observed S&P 500 constituent snapshot against SPY. Check the snapshot date and each stock’s source status.</p>
+      <p>Open the <a href="/app/screener">stock screener</a> or call <code>rarebird_stock_screener</code> with <code>{"{}"}</code>. The screen follows the catalog US-equity universe against SPY. Check the universe version and each stock’s source status.</p>
       <ol>
         <li><strong>Connect once.</strong> Use the MCP URL above. No separate screener connection is needed.</li>
         <li><strong>Check the result.</strong> Read <code>status</code>, source coverage, <code>active</code> setups and each setup’s <code>valid_until</code>. An empty result with <code>not_configured</code> or <code>data_hold</code> means missing measurements, not a quiet market.</li>

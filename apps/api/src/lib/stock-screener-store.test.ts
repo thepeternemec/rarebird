@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import postgres from "postgres";
-import { SP500_SNAPSHOT } from "@rarebird/contracts";
 import type { StockFrame } from "@rarebird/contracts";
 import { stockFixture } from "./stock-screener-fixtures.js";
 import { STOCK_SCREENER_SCHEMA } from "./stock-screener-schema.js";
@@ -36,7 +35,7 @@ test("Postgres stock lifecycle is atomic, cursor-replayable and idempotent, with
     assert.equal((await runStockScreener(deps)).alerts, 4);
     const initial = await readStockScreener({ limit: 2, after: "0" }, { sql, now });
     assert.equal(initial.status, "monitoring"); assert.equal(initial.active.length, 4);
-    assert.deepEqual(initial.coverage_counts, { screened: 4, held: 499, warming_up: 0, with_measurement: 4 });
+    assert.deepEqual(initial.coverage_counts, { screened: 4, held: 1524, warming_up: 0, with_measurement: 4 });
     assert.equal(initial.events.length, 2); assert.equal(initial.has_more, true);
     assert.equal(initial.next_cursor, "2"); assert.equal(initial.delivery.pending, 4);
     const original = initial.active.find(a => a.symbol === "NVDA")!;
@@ -95,7 +94,7 @@ test("all-held snapshots keep a measured spread hold and per-stock reasons witho
     assert.equal(scan.events, 0);
     const feed = await readStockScreener({}, { sql, now });
     assert.equal(feed.status, "data_hold"); assert.equal(feed.active.length, 0);
-    assert.deepEqual(feed.coverage_counts, { screened: 0, held: 503, warming_up: 0, with_measurement: 1 });
+    assert.deepEqual(feed.coverage_counts, { screened: 0, held: 1528, warming_up: 0, with_measurement: 1 });
     const nvda = feed.coverage.find(row => row.symbol === "NVDA")!;
     assert.equal(nvda.reason_code, "wide_spread"); assert.equal(nvda.baseline?.contiguous_minutes, 66);
     assert.ok(nvda.metrics!.spread_bps > 15);

@@ -5,7 +5,7 @@ import { qualifiesReport, resolveResearchAssets, validateResearchAnswer, researc
 import { researchQuestion, priceIdsForAsset } from "./research.js";
 
 test("every catalog identity can be researched by its stable ID", () => {
-  assert.equal(SEED_BEATS.length, 2030);
+  assert.equal(SEED_BEATS.length, 2116);
   for (const asset of SEED_BEATS) {
     const result = resolveResearchAssets("What could change the outlook?", [asset.beat_id]);
     assert.equal(result.issue, null);

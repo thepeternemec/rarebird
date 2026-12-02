@@ -1,5 +1,5 @@
 import {
-  SEED_BEATS, type AgentTool, type Beat, type ResearchAnswer,
+  SEED_BEATS, type AgentTool, type Asset, type Beat, type ResearchAnswer,
   type ResearchAsset, type ResearchEvidence, type SignalContextId, parseTokenAsset,
 } from "@rarebird/contracts";
 import { gatherResearchEvidence } from "./research.js";
@@ -20,7 +20,7 @@ export interface AgentToolInput {
   context: SignalContextId;
   oidcToken?: string | null;
   tokenAsset?: string;
-  market?: "equity" | "crypto";
+  market?: Asset;
 }
 export interface AgentToolReading {
   evidence: ResearchEvidence[];
