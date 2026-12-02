@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, Copy, ChevronLeft, ChevronRight } from "lucide-react";
 import { EventFlowResponseSchema, type AssetEngineResponse, type CatalystRadar, type EventFlowResponse } from "@rarebird/contracts";
 import { traderEvidence, traderRoute, type TraderStory } from "@/lib/trader-evidence";
 import type { LookupAsset } from "./landing-lookup-data";
-import { probability, sourceHref } from "./event-flow-data";
+import { mergeEvents, probability, sourceHref } from "./event-flow-data";
 import { API_BASE } from "./content";
 
 export const traderTime = (value: string | null | undefined) => value && Number.isFinite(Date.parse(value))
@@ -55,6 +55,8 @@ export default function TraderEvidencePanel({ asset, revision }: { asset: Lookup
   const [selected, setSelected] = useState<string | null>(null), [page, setPage] = useState(0), [now, setNow] = useState(0);
   const [before, setBefore] = useState<string | null>(null), [olderLoading, setOlderLoading] = useState(false), [olderError, setOlderError] = useState(false);
   const [copied, setCopied] = useState(false);
+  const expanded = useRef(false);
+  const [scoreBefore, setScoreBefore] = useState<string | null>(null);
   useEffect(() => {
     let alive = true, current: AbortController | null = null;
     async function read() {
@@ -68,13 +70,15 @@ export default function TraderEvidencePanel({ asset, revision }: { asset: Lookup
           const response = await fetch(`${API_BASE}/v2/asset-engine/feed?beat_id=${asset.beat_id}&limit=50`, { signal, cache: "no-store" });
           const data = await response.json() as AssetEngineResponse;
           if (!response.ok || data.asset?.beat_id !== asset.beat_id || !Array.isArray(data.headlines)) throw new Error();
-          if (alive && !signal.aborted) { setRaw(data); setBefore(data.feed.next_before_id); setRawState("ready"); }
+          if (alive && !signal.aborted) { setRaw(previous => previous ? { ...data, headlines: [...new Map([...data.headlines, ...previous.headlines].map(row => [row.id, row])).values()] } : data);
+            if (!expanded.current) setBefore(data.feed.next_before_id); setRawState("ready"); }
         } catch { if (alive && !controller.signal.aborted) setRawState("error"); } })(),
         (async () => { try {
           const response = await fetch(`${API_BASE}/v2/events?beat_id=${asset.beat_id}&limit=50`, { signal, cache: "no-store" });
           const data = EventFlowResponseSchema.parse(await response.json());
           if (!response.ok || data.status === "unavailable") throw new Error();
-          if (alive && !signal.aborted) { setFlow(data); setScoreState("ready"); }
+          if (alive && !signal.aborted) { setFlow(previous => previous ? { ...data, events: mergeEvents(previous.events, data.events) } : data);
+            if (!expanded.current) setScoreBefore(data.pagination.next_before); setScoreState("ready"); }
         } catch { if (alive && !controller.signal.aborted) setScoreState("error"); } })(),
         (async () => { if (asset.asset !== "equity") return; try {
           const response = await fetch(`${API_BASE}/v2/catalysts?beat_id=${asset.beat_id}&limit=3`, { signal, cache: "no-store" });
@@ -97,15 +101,28 @@ export default function TraderEvidencePanel({ asset, revision }: { asset: Lookup
   const coverage = official?.coverage.find(row => row.beat_id === asset.beat_id);
   const filings = coverage?.snapshot?.filings ?? [];
   async function older() {
-    if (!before || olderLoading) return;
+    if ((!before && !scoreBefore) || olderLoading) return;
+    expanded.current = true;
     setOlderLoading(true); setOlderError(false);
-    try {
-      const response = await fetch(`${API_BASE}/v2/asset-engine/feed?${new URLSearchParams({ beat_id: asset.beat_id, limit: "50", before_id: before })}`, { cache: "no-store", signal: AbortSignal.timeout(15000) });
-      const data = await response.json() as AssetEngineResponse;
-      if (!response.ok || data.asset?.beat_id !== asset.beat_id || !Array.isArray(data.headlines)) throw new Error();
-      setRaw(previous => previous ? { ...previous, headlines: [...new Map([...previous.headlines, ...data.headlines].map(row => [row.id, row])).values()] } : data);
-      setBefore(data.feed.next_before_id);
-    } catch { setOlderError(true); } finally { setOlderLoading(false); }
+    const results = await Promise.allSettled([
+      (async () => {
+        if (!before) return;
+        const response = await fetch(`${API_BASE}/v2/asset-engine/feed?${new URLSearchParams({ beat_id: asset.beat_id, limit: "50", before_id: before })}`, { cache: "no-store", signal: AbortSignal.timeout(15000) });
+        const data = await response.json() as AssetEngineResponse;
+        if (!response.ok || data.asset?.beat_id !== asset.beat_id || !Array.isArray(data.headlines)) throw new Error();
+        setRaw(previous => previous ? { ...previous, headlines: [...new Map([...previous.headlines, ...data.headlines].map(row => [row.id, row])).values()] } : data);
+        setBefore(data.feed.next_before_id);
+      })(),
+      (async () => {
+        if (!scoreBefore) return;
+        const response = await fetch(`${API_BASE}/v2/events?${new URLSearchParams({ beat_id: asset.beat_id, limit: "50", before: scoreBefore })}`, { cache: "no-store", signal: AbortSignal.timeout(15000) });
+        const data = EventFlowResponseSchema.parse(await response.json());
+        if (!response.ok || data.status === "unavailable") throw new Error();
+        setFlow(previous => previous ? { ...data, events: mergeEvents(previous.events, data.events) } : data);
+        setScoreBefore(data.pagination.next_before);
+      })(),
+    ]);
+    setOlderError(results.some(result => result.status === "rejected")); setOlderLoading(false);
   }
   return <div className="tw-evidence-grid">
     <section className="tw-news" aria-label={`${asset.label} reporting and TypeSafe judgments`}>
@@ -118,7 +135,7 @@ export default function TraderEvidencePanel({ asset, revision }: { asset: Lookup
         <span><span className="tw-headline-meta">{story.lead.source} · {traderTime(story.lead.published_at)}{story.reports.length > 1 && ` · ${story.reports.length} reports`}</span><strong>{story.lead.title}</strong><small>{statusLabel[traderRoute(story.lead.topic)]}</small></span>
         <span>{story.lead.topic?.status === "scored" ? probability(story.lead.topic.identity_probability) : "—"}</span><span>{story.lead.topic?.status === "scored" ? probability(story.lead.topic.relevance_probability) : "—"}</span>
       </button>)}{!shown.length && <div className="tw-empty"><strong>{rawState === "loading" ? "Loading the latest reporting" : rawState === "error" ? "Reporting is temporarily unavailable" : "No matching recent reporting"}</strong><p>Quotes and source coverage are shown independently. Missing scores remain unscored.</p></div>}</div>
-      <footer className="tw-news-footer"><span>{evidence.stories.length ? `${currentPage * pageSize + 1}–${Math.min((currentPage + 1) * pageSize, evidence.stories.length)} of ${evidence.stories.length}` : "Latest 24 hours"}</span><div><button type="button" aria-label="Previous headlines" disabled={currentPage === 0} onClick={() => { setPage(currentPage - 1); setSelected(null); }}><ChevronLeft size={14} /></button><button type="button" aria-label="Next headlines" disabled={(currentPage + 1) * pageSize >= evidence.stories.length} onClick={() => { setPage(currentPage + 1); setSelected(null); }}><ChevronRight size={14} /></button>{before && <button type="button" onClick={older} disabled={olderLoading}>{olderLoading ? "Loading…" : "Load older"}</button>}</div></footer>
+      <footer className="tw-news-footer"><span>{evidence.stories.length ? `${currentPage * pageSize + 1}–${Math.min((currentPage + 1) * pageSize, evidence.stories.length)} of ${evidence.stories.length}` : "Latest 24 hours"}</span><div><button type="button" aria-label="Previous headlines" disabled={currentPage === 0} onClick={() => { setPage(currentPage - 1); setSelected(null); }}><ChevronLeft size={14} /></button><button type="button" aria-label="Next headlines" disabled={(currentPage + 1) * pageSize >= evidence.stories.length} onClick={() => { setPage(currentPage + 1); setSelected(null); }}><ChevronRight size={14} /></button>{(before || scoreBefore) && <button type="button" onClick={older} disabled={olderLoading}>{olderLoading ? "Loading…" : "Load older"}</button>}</div></footer>
       {olderError && <p role="status" className="tw-small-note">Older headlines could not be loaded. Try again.</p>}
       <div className="tw-processing"><span>Collected {traderTime(raw?.feed.last_success_at)}</span><span>{scoreState === "error" ? "Scoring refresh unavailable" : scoreState === "loading" ? "Checking stored judgments…" : flow?.processing.enabled ? `TypeSafe ${flow.processing.status} · ${flow.coverage.queued_jobs ?? 0} queued globally` : "TypeSafe processing unavailable"}</span></div>
       <section className="tw-official" aria-label={asset.asset === "equity" ? "Filings and fundamentals" : "Asset coverage"}>

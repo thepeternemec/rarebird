@@ -64,3 +64,13 @@ test("failed scoring refresh preserves source evidence and reports the failure",
   await expect(page.locator(".tw-news")).toContainText("Cupertino's iPhone maker launches a new product");
   await expectNoHorizontalOverflow(page);
 });
+test("earlier stored scores load alongside raw reporting without creating duplicate story rows", async ({ page, api }) => {
+  await page.goto(`/app/stocks?beat=${AAPL.beat_id}`);
+  const title = "TEST ONLY: Apple and Bitcoin payment service announcement";
+  await expect(page.locator(".tw-headline").filter({ hasText: title })).toHaveCount(1);
+  await page.getByRole("button", { name: "Load older", exact: true }).click();
+  await expect.poll(() => api.reads.some(read => read.path.endsWith("/events") && new URLSearchParams(read.search).get("before") === "42")).toBe(true);
+  await expect(page.locator(".tw-headline").filter({ hasText: title })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Load older", exact: true })).toHaveCount(0);
+  expect(api.evaluations).toBe(0);
+});
