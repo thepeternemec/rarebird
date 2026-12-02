@@ -3,7 +3,7 @@ import { env } from "@rarebird/db";
 import { EVENT_FLOW_VERSION, SEED_BEATS, type AssetEngineResponse } from "@rarebird/contracts";
 import { TYPESAFE_MODEL, type TypeSafeInput } from "./typesafe.js";
 
-export const EVENT_LIMITS = { ingest: 2000, jobs: 48, pairCandidates: 12, members: 4, inputBytes: 80_000, leaseSeconds: 90 } as const;
+export const EVENT_LIMITS = { ingest: 2000, jobs: 24, pairCandidates: 12, members: 4, inputBytes: 80_000, leaseSeconds: 90 } as const;
 export type EventConfig = { enabled: boolean; ready: boolean; model: string; dailyQuestions: number | null;
   dailyUsd: number | null; requestUsd: number | null; reason: string | null };
 /** The operator authorized uncapped production scoring on 2026-12-02.
@@ -60,6 +60,10 @@ export function eventQuestions(jobs: EventJob[], originals: Map<string, Original
         criteria: { true: "The exact company, cryptocurrency, instrument or unambiguous product/network is referred to.", false: "Different entity, ticker collision, incidental word, fund or tokenized wrapper; identity uncertain." } };
       questions[`q${index}_2`] = { type: "noul", instructions: { task: `Is that title relevant to understanding this exact asset's business, network or market context? See state.tasks[${index}].market only as attributed observation.`, rules },
         criteria: { true: "Asset-specific development or attributed market observation, including substantive multi-asset reporting.", false: "Unrelated, promotional ticker list, incidental name mention or no substantive information." } };
+      questions[`q${index}_3`] = { type: "noul", instructions: { task: `Is state.tasks[${index}].left.title new information, not already reflected in recent coverage or an established trend?`, rules },
+        criteria: { true: "A newly reported development, change or detail not already reflected in recent coverage or an established, widely known trend.", false: "Already broadly covered, a continuation of a known trend, or information that recent reporting has already incorporated." } };
+      questions[`q${index}_4`] = { type: "noul", instructions: { task: `Is state.tasks[${index}].left.title the kind of development that would meaningfully change a trader's assessment of state.tasks[${index}].asset's near-term value?`, rules },
+        criteria: { true: "A valuation-relevant development with a clear mechanism that could shift near-term expectations about the asset.", false: "Routine, cosmetic, or incremental information unlikely to change a near-term assessment." } };
       return { left, asset: { beat_id: asset.beat_id, label: asset.label, ticker: asset.ticker, asset: asset.asset ?? "equity", known_names: asset.keywords }, market: markets.get(asset.beat_id) ?? null };
     }
     const right = originals.get(job.right_report_id!);
@@ -71,6 +75,6 @@ export function eventQuestions(jobs: EventJob[], originals: Map<string, Original
     return { left, right };
   });
   const input = { model, state: { tasks, method: EVENT_FLOW_VERSION }, questions };
-  if (!jobs.length || jobs.length > EVENT_LIMITS.jobs || Buffer.byteLength(JSON.stringify(input)) > EVENT_LIMITS.inputBytes) throw new Error("event_request_too_large");
+  if (!jobs.length || jobs.length > EVENT_LIMITS.jobs || Object.keys(questions).length > 100 || Buffer.byteLength(JSON.stringify(input)) > EVENT_LIMITS.inputBytes) throw new Error("event_request_too_large");
   return input;
 }

@@ -7,14 +7,18 @@ Read [the trader workspace guide](TRADER_WORKSPACE.md) for the UI and filtering 
 
 The event API supplies persisted candidates and per-report semantic judgments to asset windows and agents. Visiting a stock or crypto window does not request a paid evaluation. Manual evaluation remains an explicit REST operation.
 
-## Four different questions
+## Six different questions
 
 | Probability | What TypeSafe judges | What it does not establish |
 | --- | --- | --- |
 | Asset identity | Does this report actually refer to this exact catalog entity? | A guessed ticker assignment or verified fact |
 | Market relevance | Does it contain information relevant to the entity's business, network or market context? | Materiality, causation, direction or a profitable trade |
+| Novelty | Is this new information, not already reflected in recent coverage or an established trend? | That a development is not already priced in, or a measure of surprise |
+| Materiality | Is this the kind of development that would meaningfully change a trader's near-term assessment? | Direction, magnitude or a future price move |
 | Same event | Do these two reports describe the same specific occurrence? | That every report about the same company belongs together |
 | Duplicate report | Do these titles substantially repeat the same reported information? | Full-text identity, plagiarism or independent verification |
+
+Novelty and materiality are asset-level mapping judgments, so they appear only on title-to-topic mappings; report pairs keep the same-event and duplicate questions.
 
 Probabilities are model judgments, not calibrated accuracy guarantees. Missing scores are `null`, never zero or a synthetic percentage. Multiple topic mappings can be attached to the same report; a shared ticker does not resolve identity. The app derives accepted/review/excluded labels from the existing asset policy: accept at identity ≥0.85 and relevance ≥0.70; review when both are ≥0.50; otherwise exclude. Unscored or failed mappings remain unscored. These display decisions do not rewrite source-feed membership. Topic filters include retrieval candidates so rejected and uncertain mappings remain inspectable; a topic tag is not proof that all reports were accepted.
 

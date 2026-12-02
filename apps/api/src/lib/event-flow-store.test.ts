@@ -61,6 +61,8 @@ test("persistent events: immutable originals, append across batches, reuse, cons
     const first = feed.events.find(e => e.reports.some(r => r.report_id===a))!;
     assert.ok(first);
     assert.equal(first.reports[0]!.topics[0]!.identity_probability,0.96);
+    assert.equal(first.reports[0]!.topics[0]!.novelty_probability,0.82);
+    assert.equal(first.reports[0]!.topics[0]!.materiality_probability,0.82);
     assert.equal(first.reports[0]!.topics[0]!.model,"fixture-model");
     assert.ok(first.reports[0]!.topics[0]!.request_hash);
     await assert.rejects(() => sql`update event_flow_reports set title='mutation' where report_id=${a}`, /immutable/);

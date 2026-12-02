@@ -35,6 +35,8 @@ create table if not exists public.event_flow_jobs (
   check((status='scored' and p1 is not null and p2 is not null and scored_at is not null and model is not null and request_hash is not null) or
         (status<>'scored' and p1 is null and p2 is null))
 );
+alter table public.event_flow_jobs add column if not exists novelty_probability double precision check (novelty_probability between 0 and 1);
+alter table public.event_flow_jobs add column if not exists materiality_probability double precision check (materiality_probability between 0 and 1);
 create index if not exists event_flow_jobs_pending on public.event_flow_jobs(created_at,job_id) where status='pending';
 create index if not exists event_flow_jobs_left on public.event_flow_jobs(left_report_id);
 create index if not exists event_flow_jobs_right on public.event_flow_jobs(right_report_id) where right_report_id is not null;

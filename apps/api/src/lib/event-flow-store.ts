@@ -198,7 +198,10 @@ export async function runEventScoring(overrides: { sql?: Sql; evaluate?: typeof 
           await assertLease(tx, token);
           for (const [index, job] of jobs.entries()) {
             const market = job.beat_id ? markets.get(job.beat_id) ?? null : null;
+            const novelty = job.kind === "mapping" ? result.answers[`q${index}_3`]!.noul : null;
+            const materiality = job.kind === "mapping" ? result.answers[`q${index}_4`]!.noul : null;
             await tx`update event_flow_jobs set status='scored',p1=${result.answers[`q${index}_1`]!.noul},p2=${result.answers[`q${index}_2`]!.noul},
+              novelty_probability=${novelty},materiality_probability=${materiality},
               model=${result.model},request_hash=${result.request_hash},request_id=${result.request_id},scored_at=now(),market=${market ? tx.json(market) : null}
               where job_id=${job.job_id} and run_token=${token} and status='running'`;
           }
@@ -275,7 +278,7 @@ export async function readEventFlow(raw: unknown, sqlOverride?: Sql): Promise<Ev
         reports: members.map(r => ({ ...original(r), topics: jobs.filter(j => j.kind === "mapping" && j.left_report_id === r.report_id).map(j => {
           const asset = catalog.get(j.beat_id)!;
           return { beat_id: j.beat_id,label: asset?.label ?? j.beat_id,ticker: asset?.ticker ?? "",asset: asset?.asset ?? "equity",
-            identity_probability: j.p1 ?? null,relevance_probability: j.p2 ?? null,status: j.status === "running" ? "pending" : j.status,...provenance(j),market: j.market ?? null };
+            identity_probability: j.p1 ?? null,relevance_probability: j.p2 ?? null,novelty_probability: j.novelty_probability ?? null,materiality_probability: j.materiality_probability ?? null,status: j.status === "running" ? "pending" : j.status,...provenance(j),market: j.market ?? null };
         }) })),
         relationships: eventJobs.filter(j => j.kind === "pair").map(j => ({ left_report_id: j.left_report_id,right_report_id: j.right_report_id,
           same_event_probability: j.p1 ?? null,duplicate_probability: j.p2 ?? null,status: j.status === "running" ? "pending" : j.status,...provenance(j) })),

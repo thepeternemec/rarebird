@@ -7,6 +7,7 @@ const provenance = { model: z.string().nullable(), request_hash: z.string().null
 export const EventTopicSchema = z.object({
   beat_id: z.string(), label: z.string(), ticker: z.string(), asset: z.string(),
   identity_probability: probability, relevance_probability: probability,
+  novelty_probability: probability, materiality_probability: probability,
   status: z.enum(["scored", "pending", "failed"]), ...provenance,
   market: z.object({ provider: z.string().nullable(), instrument: z.string().nullable(),
     status: z.enum(["fresh", "stale", "unavailable", "unsupported"]), price_usd: z.number().finite().positive().nullable(),
