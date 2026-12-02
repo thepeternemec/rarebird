@@ -8,14 +8,12 @@ export const RESEARCH_HREF = STOCKS_HREF;
 export const AGENT_SETUP_HREF = "/docs/quickstart";
 
 export const WORKSPACE_LINKS = [
-  { href: EVENTS_HREF, label: "Events", description: "Connected reporting, topic mappings and TypeSafe probabilities" },
-  { href: STOCKS_HREF, label: "Stocks", description: "Stock coverage, setups, reporting and evidence in one workspace" },
-  { href: CRYPTO_HREF, label: "Crypto", description: "Crypto prices, reporting and market evidence" },
-  { href: "/app/engine", label: "Engine", description: "Diagnostics and explicit manual TypeSafe evaluation" },
+  { href: STOCKS_HREF, label: "Stocks", description: "Stock prices, reporting, TypeSafe judgments and metadata in one trader window" },
+  { href: CRYPTO_HREF, label: "Crypto", description: "Crypto prices, reporting, TypeSafe judgments and metadata in one trader window" },
 ] as const;
 
 export const SITE_LINKS = [
-  { href: EVENTS_HREF, label: "Open app", description: "Follow events across topics with original reporting and model probabilities" },
+  { href: EVENTS_HREF, label: "Open app", description: "Search a stock or coin and see its market data and intelligence together" },
   { href: "/for-agents", label: "For agents", description: "Understand the MCP and REST integration" },
   { href: "/docs", label: "Docs", description: "Connection guides, tools and API examples" },
   { href: "/pricing", label: "Pricing", description: "Early access and planned membership" },

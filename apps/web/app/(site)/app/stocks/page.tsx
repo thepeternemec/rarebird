@@ -14,5 +14,5 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
   const selection = workspaceSelection({ ...query, market: "equity" });
   if (selection.asset && selection.asset.asset !== "equity") redirect(workspaceAssetHref(selection.asset.beat_id));
   if (selection.coinId) redirect(workspaceCoinHref(selection.coinId));
-  return <WorkspaceShell active="/app/stocks"><MarketTerminal selection={selection} /></WorkspaceShell>;
+  return <WorkspaceShell active="/app/stocks" terminal><MarketTerminal selection={selection} /></WorkspaceShell>;
 }

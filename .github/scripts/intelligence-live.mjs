@@ -38,7 +38,7 @@ for (let attempt = 0; attempt < 20; attempt++) {
       const cron = await fetch(origin + "/api/cron/" + route); assert.equal(cron.status, 401);
     }
     const page = await fetch(origin + "/app/engine").then(response => response.text());
-    assert.ok(page.includes("Give every headline an identity."));
+    assert.ok(page.includes("trader window") && page.includes("tw-asset-window"));
     console.log("Verified raw asset feeds, read-only TypeSafe discovery, retired model signals and authenticated collectors. No paid inference was requested.");
     process.exit(0);
   } catch (error) { last = error; console.log(error instanceof Error ? error.message : "read failed"); }

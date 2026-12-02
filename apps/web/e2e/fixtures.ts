@@ -142,7 +142,7 @@ function discovery(beatId: string, empty: boolean): DiscoveryFeed {
 function assetEngineFixture(beatId: string, evaluated: boolean): AssetEngineResponse {
   const asset = fixtureAssets.find(item => item.beat_id === beatId) ?? fixtureAssets[1]!;
   const headlines = ["Cupertino's iPhone maker launches a new product", "Apple orchard expands its fruit harvest", "Apple appears in a promotional ticker list"].map((title, index) => ({
-    id: String(30 - index), title: asset.asset === "crypto" ? `Bitcoin fixture title ${index + 1}` : title,
+    id: String(30 - index), title: asset.asset === "crypto" ? `${asset.label} fixture title ${index + 1}` : asset.ticker === "AAPL" ? title : `${asset.label} fixture title ${index + 1}`,
     source: "Fixture Wire", url: `https://example.com/fixture-semantic-${index}`, published_at: PUBLISHED_AT, first_indexed_at: COLLECTED_AT,
   }));
   const probabilities = [[.98, .9], [.01, .01], [.8, .6]] as const;
@@ -205,7 +205,12 @@ export const test = base.extend<{ scenario: Scenario; api: ApiHarness }>({
       } else if (path === "/api/v2/asset-engine") {
         await json({ configured: true, version: "typesafe-asset-v1" });
       } else if (path === "/api/v2/asset-engine/feed") {
-        await json(assetEngineFixture(url.searchParams.get("beat_id") ?? "", false));
+        if (scenario.reporting === "unavailable") { await json({ error: "fixture_reporting_unavailable" }, 503); return; }
+        const data = assetEngineFixture(url.searchParams.get("beat_id") ?? "", false);
+        if (scenario.reporting === "empty") data.headlines = [];
+        await json(data);
+      } else if (path.endsWith("/v2/catalysts")) {
+        await json({ status: "unavailable", generated_at: AT, coverage: [], items: [], method: "test-only" });
       } else if (path.endsWith("/v2/stock-quotes")) {
         if (scenario.stockQuotes === "unavailable") { await json({ error: "fixture_stock_quotes_unavailable" }, 503); return; }
         const data = stockQuotes(scenario.stockQuotes);

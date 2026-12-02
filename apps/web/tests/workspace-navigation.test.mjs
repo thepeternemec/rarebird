@@ -78,16 +78,13 @@ test("legacy market and ticker destinations resolve to the new research route", 
   assert.equal(selection.tickerWorkspaceHref({ ticker: "SUI" }), "/app/stocks?q=SUI");
 });
 
-test("main app opens events while old market bookmarks retain selections", async () => {
+test("main app and old topic links open the exact stock or crypto window", async () => {
   const page = load("app/(site)/app/page.tsx", {
     "next/navigation": { redirect: href => { throw new Error("redirect:" + href); } },
-    "@/components/site/workspace-shell": { default: ({ children }) => createElement("main", null, children) },
-    "@/components/site/event-flow": { default: ({ initialBeat }) => createElement("div", { "data-topic": initialBeat }, "Events") },
   });
-  const entry = renderToStaticMarkup(await page.default({ searchParams: Promise.resolve({ utm_source: "newsletter" }) }));
-  assert.match(entry, /Events/);
-  const filtered = renderToStaticMarkup(await page.default({ searchParams: Promise.resolve({ topic: "b_bb964843350e" }) }));
-  assert.match(filtered, /data-topic="b_bb964843350e"/);
+  await assert.rejects(page.default({ searchParams: Promise.resolve({}) }), /redirect:\/app\/stocks$/);
+  await assert.rejects(page.default({ searchParams: Promise.resolve({ topic: "b_bb964843350e" }) }), /redirect:\/app\/stocks\?beat=b_bb964843350e/);
+  await assert.rejects(page.default({ searchParams: Promise.resolve({ topic: "b_06c91290de1c" }) }), /redirect:\/app\/crypto\?beat=b_06c91290de1c/);
   await assert.rejects(page.default({ searchParams: Promise.resolve({ market: "crypto", q: "BTC" }) }), /redirect:\/app\/crypto\?market=crypto&q=BTC/);
 });
 
@@ -95,7 +92,7 @@ test("main app opens events while old market bookmarks retain selections", async
 test("desktop, mobile and footer destinations are distinct current pages", () => {
   assert.equal(navigation.SCREENER_HREF, "/app/stocks");
   assert.equal(navigation.RESEARCH_HREF, "/app/stocks");
-  assert.deepEqual(navigation.WORKSPACE_LINKS.map(link => link.label), ["Events", "Stocks", "Crypto", "Engine"]);
+  assert.deepEqual(navigation.WORKSPACE_LINKS.map(link => link.label), ["Stocks", "Crypto"]);
   const hrefs = navigation.NAVIGATION_LINKS.map(link => link.href);
   assert.equal(new Set(hrefs).size, hrefs.length);
   assert.ok(hrefs.includes("/docs/quickstart"));

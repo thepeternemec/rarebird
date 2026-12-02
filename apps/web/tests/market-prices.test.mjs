@@ -40,23 +40,25 @@ function renderDesk(market = "equity", failed = false) {
   const empty = () => null;
   const universe = contracts.STOCK_SCREENER_UNIVERSE.filter(stock => stock.symbol === "NVDA");
   const screen = { feed: { status: "market_closed", message: "Market closed", universe, coverage: [], recent: [], active: [], source: { feed: "iex", last_scan_at: observed }, coverage_counts: { screened: 0, warming_up: 0, held: 1 }, delivery: { configured: false } }, now: Date.parse("2026-11-29T12:00:00Z"), stale: false, error: false, loading: false, refresh() {} };
-  const crypto = { snapshot: { source: "CoinGecko", fetched_at: observed, freshness: { status: "fresh" }, data: { assets: [{ id: "bitcoin", name: "Bitcoin", symbol: "btc", price_usd: 95000, change_24h: -0.02, observed_at: observed }] } }, now: Date.parse(observed), failed: false, loading: false };
+  const crypto = { snapshot: { source: "CoinGecko", fetched_at: observed, freshness: { status: "fresh" }, data: { coverage: "tracked_basket", assets: [{ id: "bitcoin", name: "Bitcoin", symbol: "btc", price_usd: 95000, change_24h: -0.02, observed_at: observed }] } }, now: Date.parse(observed), failed: false, loading: false };
   const Desk = load("components/site/market-terminal.tsx", {
     "next/navigation": { useRouter: () => ({ push() {} }) },
     "next/link": { default: ({ href, scroll, children, ...rest }) => createElement("a", { href, ...rest }, children) },
-    "./catalog-search": { default: empty }, "./market-workspace": { AssetWorkspace: empty, CoinWorkspace: empty },
+    "./catalog-search": { default: empty },
+    "./landing-lookup-data": load("components/site/landing-lookup-data.ts"),
+    "./trader-evidence-panel": { default: empty, traderTime: value => value ?? "Not recorded" }, "./market-workspace": { AssetWorkspace: empty, CoinWorkspace: empty },
     "./crypto-market-board": { useCryptoMarkets: () => crypto }, "./market-discovery": { default: empty },
     "./stock-screener": { default: empty },
     "./stock-setup-record": { default: empty }, "./use-stock-screen": { useStockScreen: () => screen },
     "./connection-details": { RAREBIRD_MCP_URL: "https://www.rarebird.network/mcp" },
     "./signal-prices": { ...prices, useSignalPrices: () => ({ stocks: { data, failed }, refresh() {} }) },
   }).default;
-  return renderToStaticMarkup(createElement(Desk, { selection: { market } }));
+  return renderToStaticMarkup(createElement(Desk, { selection: { market, asset: market === "equity" ? { ...contracts.SEED_BEATS.find(row => row.ticker === "NVDA"), asset: "equity" } : undefined } }));
 }
 
 test("stock desk shows real prices with an inactive detector and removes the market-closed notice", () => {
   const html = renderDesk();
-  for (const text of ["Featured stock prices", "$110", "+10.00%", "Price / change", "Latest available prices", observed, "No active setups to review"]) assert.ok(html.includes(text), text);
+  for (const text of ["$110", "+10.00%", "Last trade", "vs prior close", observed, "No qualifying setup"]) assert.ok(html.includes(text), text);
   assert.ok(!html.includes("Market closed"));
   assert.ok(!/Kumo|forecast record|Forecast coverage|Kumo prediction/.test(html));
   assert.match(html, /data-direction="up"/);
@@ -65,7 +67,7 @@ test("stock desk shows real prices with an inactive detector and removes the mar
 
 test("crypto desk retains coin prices, daily changes and crypto links", () => {
   const html = renderDesk("crypto");
-  for (const text of ["Featured crypto prices", "$95,000", "-2.00%", "/app/crypto?coin=bitcoin"]) assert.ok(html.includes(text), text);
+  for (const text of ["$95,000", "-2.00%", "Market cap", "/app/crypto?coin=bitcoin"]) assert.ok(html.includes(text), text);
   assert.match(html, /data-direction="down"/);
   assert.ok(!/Hourly forecast|Forecast coverage|Kumo/.test(html));
 });

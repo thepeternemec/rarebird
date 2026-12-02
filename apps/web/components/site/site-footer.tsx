@@ -8,8 +8,6 @@ const links = [
   {
     title: "Product",
     items: [
-      { href: "/app", label: "Events" },
-      { href: "/app/engine", label: "Engine diagnostics" },
       { href: SCREENER_HREF, label: "Stocks" },
       { href: CRYPTO_HREF, label: "Crypto" },
       { href: "/for-agents", label: "For agents" },
