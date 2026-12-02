@@ -11,7 +11,7 @@ import { API_BASE } from "./content";
 export const traderTime = (value: string | null | undefined) => value && Number.isFinite(Date.parse(value))
   ? new Date(value).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" }) : "Not recorded";
 const statusLabel = { accepted: "Matched", review: "Review match", excluded: "Excluded", unscored: "Not scored" };
-const pageSize = 5;
+const pageSize = 3;
 
 export function TraderReportDetail({ story, ticker }: { story?: TraderStory; ticker: string }) {
   const row = story?.lead, topic = row?.topic;

@@ -24,7 +24,8 @@ test("one stock window combines the selected quote, measurements, reporting and 
   if (page.viewportSize()!.width > 1000) {
     await page.setViewportSize({ width: 1440, height: 800 });
     const geometry = await page.locator(".tw-metadata").boundingBox();
-    expect(geometry!.y + geometry!.height).toBeLessThan(800);
+    const panel = await page.locator(".tw-inspector").boundingBox();
+    expect(geometry!.y + geometry!.height).toBeLessThanOrEqual(panel!.y + panel!.height - 8);
     await page.screenshot({ path: test.info().outputPath("trader-window-compact-desktop.png"), fullPage: true });
   }
 });
