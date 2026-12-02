@@ -39,20 +39,19 @@ test("event flow traces original sources, distinct model relationships and marke
 
 test("topic filters and explicit pagination preserve identity, deduplicate versions and only GET", async ({ page, api }) => {
   await page.goto("/app");
-  const filters = page.locator(".ef-topic-filter");
-  await filters.getByRole("button", { name: "Apple equity", exact: true }).click();
+  await page.locator(".ef-event").first().locator(".ef-topics").getByRole("button", { name: "Apple equity", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`topic=${EVENT_APPLE}`));
   await expect(page.locator("#event-stream-title")).toHaveText("Apple");
   await expect.poll(() => api.reads.some(read => new URLSearchParams(read.search).get("beat_id") === EVENT_APPLE)).toBe(true);
+  await expect(page.locator(".ef-meta-filter")).toContainText("Apple");
   await page.getByRole("button", { name: "Read earlier events", exact: true }).click();
   await expect(page.locator(".ef-event")).toHaveCount(2);
   expect(api.reads.some(read => new URLSearchParams(read.search).get("before") === "42")).toBe(true);
   await expect(page.getByRole("button", { name: "Read earlier events", exact: true })).toHaveCount(0);
-  await filters.getByRole("button", { name: "All topics", exact: true }).click();
+  await page.locator(".ef-meta-filter").getByRole("button", { name: "Show all topics", exact: true }).click();
   await expect(page.locator(".ef-event")).toHaveCount(1);
   await expect(page).toHaveURL(/\/app$/);
-  await page.getByRole("combobox", { name: "Search ticker or company", exact: true }).fill("Bitcoin");
-  await page.getByRole("option", { name: "Bitcoin Crypto BTC", exact: true }).click();
+  await page.locator(".ef-event").first().locator(".ef-topics").getByRole("button", { name: "Bitcoin crypto", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`topic=${EVENT_BITCOIN}`));
   expect(api.evaluations).toBe(0);
   await expectNoHorizontalOverflow(page);
@@ -113,7 +112,7 @@ test("low-identity retrieval candidates remain visible but are excluded by mappi
   snapshot.events[0]!.reports[0]!.topics[0]!.identity_probability = .01;
   await page.route("**/api/v2/events?*", route => route.fulfill({ json: snapshot }));
   await page.goto("/app");
-  await expect(page.locator(".ef-sidebar")).toContainText("Filters include retrieval candidates, not verified mappings");
+  await expect(page.locator(".ef-sidebar")).toContainText("retrieval candidates, not verified mappings");
   await page.locator(".ef-event summary").click();
   const mapping = page.getByRole("region", { name: "Apple mapping", exact: true }).first();
   await expect(mapping.locator(".ef-mapping-route")).toHaveText("Excluded by display policy");
