@@ -107,9 +107,10 @@ test("the public chrome is shared and the removed promotional branding stays rem
   const nav = read("components/site/home-navigation.tsx");
   assert.match(nav, /<ThemeToggle\s*\/>/);
   assert.doesNotMatch(nav, /GitHubIcon|rb-home-github/);
-  for (const label of ["Stocks", "Crypto", "Source code", "Jev API", "Service status"]) {
+  for (const label of ["Prediction engine", "How it works", "Stocks", "Crypto", "Source code", "Jev API", "Service status"]) {
     assert.ok(!nav.includes(`label: "${label}"`), `${label} is not duplicated in public navigation`);
   }
+  assert.doesNotMatch(nav, /label: "Product"/);
   assert.match(nav, /className="rb-home-nav-open" href="\/app\/stocks">Open app/);
   for (const file of ["components/site/site-footer.tsx", "components/site/site-footer.css", "components/site/market-terminal.css"]) {
     assert.doesNotMatch(read(file), /rb-footer-banner|rb-footer-workspace-banner|FooterSignalMark|MADE FOR YOUR AGENT|rb-footer-art/);

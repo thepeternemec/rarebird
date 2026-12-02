@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowRight, BookOpen, CircleHelp, Code2, GitFork, Layers3, Radio, Sparkles } from "lucide-react";
+import { ArrowRight, BookOpen, CircleHelp, Code2, GitFork, Layers3 } from "lucide-react";
 import { BrandLockup } from "./brand-mark";
 import { PixelArrowUpRight, PixelChevronDown } from "./interface-icons";
 import MobileNavigation from "./mobile-navigation";
@@ -10,10 +10,6 @@ import "./mobile-navigation.css";
 
 const REPO = "https://github.com/thepeternemec/rarebird";
 const GROUPS = [
-  { label: "Product", eyebrow: "A clearer view of what comes next", description: "Explore the engine. Stay close to the evidence.", links: [
-    { href: "/#prediction-engine", label: "Prediction engine", description: "Questions, evidence and Jev estimates", icon: Sparkles },
-    { href: "/#how-it-works", label: "How it works", description: "Follow a question through the engine", icon: Radio },
-  ] },
   { label: "Developers", eyebrow: "Build on the same evidence", description: "Open source. Typed answers. Your workflow.", links: [
     { href: "/docs/quickstart", label: "Connect your agent", description: "Read news and market evidence over MCP", icon: Code2 },
     { href: "/docs", label: "Documentation", description: "Guides, coverage and API examples", icon: BookOpen },
@@ -25,7 +21,7 @@ const GROUPS = [
   ] },
 ];
 const MOBILE_LINKS = [
-  ...GROUPS[0]!.links, ...GROUPS[1]!.links,
+  ...GROUPS[0]!.links,
   { href: "/pricing", label: "Pricing", description: "Early access and planned membership" },
 ];
 

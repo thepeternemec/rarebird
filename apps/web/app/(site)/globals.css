@@ -50,7 +50,7 @@ input::placeholder, textarea::placeholder { color: var(--rb-muted); opacity: 1; 
 input[type="search"]::-webkit-search-cancel-button { cursor: pointer; }
 img, video, canvas, svg { vertical-align: middle; }
 img, video { max-width: 100%; height: auto; }
-svg.lucide { flex-shrink: 0; stroke-width: 1.6; }
+svg.lucide { flex-shrink: 0; stroke-width: 1.6; shape-rendering: geometricPrecision; }
 h1, h2, h3, h4 { color: var(--rb-ink); font-weight: 500; letter-spacing: -.035em; text-wrap: balance; }
 h1 { line-height: 1.04; }
 p { text-wrap: pretty; }
@@ -83,9 +83,6 @@ pre { tab-size: 2; }
 .rb-icon-button:hover, .theme-toggle:hover { background: var(--rb-hover); }
 .rb-eyebrow, .sec-eyebrow, .kicker { display: inline-block; margin: 0 0 20px; color: var(--rb-muted); font: 400 12px/1.5 var(--font-mono); letter-spacing: .05em; text-transform: uppercase; }
 .rb-eyebrow-capsule { position: relative; padding: 4px 12px; border-radius: 9999px; background: var(--rb-wash); color: var(--rb-secondary); }
-.rb-eyebrow-capsule::before, .rb-eyebrow-capsule::after { content: ""; position: absolute; top: calc(50% - 3px); width: 6px; height: 6px; border-radius: 50%; background: var(--rb-brand); }
-.rb-eyebrow-capsule::before { left: -3px; }
-.rb-eyebrow-capsule::after { right: -3px; }
 .rb-card { min-width: 0; border: 1px solid var(--rb-line); border-radius: 32px; background: var(--rb-surface); }
 .rb-inset { padding: 8px; border-radius: 24px; background: var(--rb-wash); box-shadow: inset 1px 1px 3px #0002; }
 .rb-data { color: var(--rb-ink); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
@@ -97,6 +94,22 @@ pre { tab-size: 2; }
   html { scroll-behavior: smooth; }
   .rb-button svg, .btn-primary svg, .rb-text-link svg { transition: transform .2s var(--rb-ease); }
   .rb-button:hover svg, .btn-primary:hover svg, .rb-text-link:hover svg { transform: translate(2px, -1px); }
+
+  /* Ambient motion vocabulary. Any of these are cancelled by the reduce rule below. */
+  [data-float] { animation: rb-float 7s ease-in-out infinite; }
+  [data-float="slow"] { animation-duration: 11s; }
+  [data-float="fast"] { animation-duration: 5s; }
+  @keyframes rb-float {
+    0%, 100% { transform: translate3d(0, 0, 0); }
+    50% { transform: translate3d(0, -7px, 0); }
+  }
+  @keyframes rb-orb-drift {
+    0% { transform: translate3d(0, 0, 0) scale(1); }
+    50% { transform: translate3d(-2%, 1.5%, 0) scale(1.07); }
+    100% { transform: translate3d(2%, -1%, 0) scale(1); }
+  }
+  @keyframes rb-spin-slow { to { transform: rotate(360deg); } }
+  [data-spin] { animation: rb-spin-slow 26s linear infinite; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; scroll-behavior: auto !important; }

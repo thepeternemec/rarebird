@@ -28,6 +28,32 @@ test("docs sidebar changes pages without reloading or returning to the hero", as
 });
 
 // These tests exercise existing interactions with no models, notifications or paid POSTs.
+test("landing connects real-world feeds and TypeSafe probabilities while separating available research from planned prediction interfaces", async ({ page, api }) => {
+  await page.goto("/");
+  const hero = page.locator("[data-page-hero]");
+  await expect(hero.getByRole("heading", { level: 1 })).toContainText("Real-world questions.");
+  await expect(hero.getByRole("heading", { level: 1 })).toContainText("Evidence-led predictions.");
+  await expect(hero).toContainText("Built on TypeSafe AI");
+  await expect(hero).toContainText("real-world data feeds");
+  await expect(hero).toContainText("probability with source links");
+  await expect(hero.locator(".rb-page-hero-note")).toHaveText("Stock and crypto research is available today. Experimental predictions use REST; app and agent prediction interfaces are planned.");
+  const app = hero.getByRole("link", { name: "Explore the app", exact: true });
+  await expect(app).toHaveAttribute("href", "/app/stocks");
+  await expect(app).toBeInViewport();
+  await expect(hero.getByRole("link", { name: "Connect your agent", exact: true })).toHaveAttribute("href", "/docs/quickstart");
+  await expect(page.getByRole("heading", { level: 2, name: /Built on TypeSafe AI.*Built for everyone/ })).toHaveCount(1);
+  const question = page.locator("summary").filter({ hasText: "What can I use today?" });
+  await question.focus();
+  await page.keyboard.press("Enter");
+  const answer = question.locator("..").locator(".rb-page-faq-answer");
+  await expect(answer).toBeVisible();
+  await expect(answer).toContainText("App and agent prediction interfaces are planned.");
+  await expect(answer).toContainText("separate provider credits");
+  expect(api.reads).toEqual([]);
+  expect(api.blockedWrites).toEqual([]);
+  await expectNoHorizontalOverflow(page);
+});
+
 test("the chosen theme changes rendered surfaces and persists across reload and navigation", async ({ page }, testInfo) => {
   const initial = testInfo.project.use.colorScheme === "light" ? "light" : "dark";
   const next = initial === "light" ? "dark" : "light";
@@ -67,22 +93,23 @@ test("desktop navigation dropdown is keyboard reachable and Escape restores the 
   test.skip((page.viewportSize()?.width ?? 0) < 1000, "The desktop dropdown is replaced by a native modal on mobile.");
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Main navigation", exact: true });
-  const product = nav.getByRole("button", { name: "Product", exact: true });
-  await product.focus();
+  await expect(nav.getByRole("button", { name: "Product", exact: true })).toHaveCount(0);
+  const developers = nav.getByRole("button", { name: "Developers", exact: true });
+  await developers.focus();
   await page.keyboard.press("Enter");
-  await expect(product).toHaveAttribute("aria-expanded", "true");
-  const panelId = await product.getAttribute("aria-controls");
+  await expect(developers).toHaveAttribute("aria-expanded", "true");
+  const panelId = await developers.getAttribute("aria-controls");
   const panel = page.locator(`[id='${panelId}']`);
-  await expect(panel.getByRole("link", { name: /Prediction engine/ })).toHaveAttribute("href", "/#prediction-engine");
-  await expect(panel.getByRole("link", { name: /How it works/ })).toHaveAttribute("href", "/#how-it-works");
-  await expect(nav.getByRole("link", { name: /^(Stocks|Crypto|Source code|Jev API|Service status)(?:\s|$)/, includeHidden: true })).toHaveCount(0);
+  await expect(panel.getByRole("link", { name: /Connect your agent/ })).toHaveAttribute("href", "/docs/quickstart");
+  await expect(panel.getByRole("link", { name: /Documentation/ })).toHaveAttribute("href", "/docs");
+  await expect(nav.getByRole("link", { name: /^(Prediction engine|How it works|Stocks|Crypto|Source code|Jev API|Service status)(?:\s|$)/, includeHidden: true })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Rarebird on GitHub", exact: true, includeHidden: true })).toHaveCount(0);
   await expect(nav.locator(".rb-home-nav-actions").getByRole("link", { name: "Open app", exact: true })).toHaveAttribute("href", "/app/stocks");
   await page.keyboard.press("Tab");
   expect(await panel.evaluate(element => element.contains(document.activeElement))).toBe(true);
   await page.keyboard.press("Escape");
-  await expect(product).toHaveAttribute("aria-expanded", "false");
-  await expect(product).toBeFocused();
+  await expect(developers).toHaveAttribute("aria-expanded", "false");
+  await expect(developers).toBeFocused();
   await expect(panel).toBeHidden();
   await expectNoHorizontalOverflow(page);
 });
@@ -99,7 +126,7 @@ test("mobile navigation is a real keyboard-trapped dialog with Escape, scroll lo
   await expect(page.locator("body")).toHaveCSS("overflow", "hidden");
   await expect(dialog.getByRole("button", { name: "Close navigation menu", exact: true })).toBeFocused();
   await expectWithinViewportX(dialog);
-  await expect(dialog.getByRole("link", { name: /^(Stocks|Crypto|Source code|Jev API|Service status)(?:\s|$)/, includeHidden: true })).toHaveCount(0);
+  await expect(dialog.getByRole("link", { name: /^(Prediction engine|How it works|Stocks|Crypto|Source code|Jev API|Service status)(?:\s|$)/, includeHidden: true })).toHaveCount(0);
   await expect(dialog.getByRole("link", { name: "Open app", exact: true })).toHaveAttribute("href", "/app/stocks");
   await expect(dialog.locator('a[href^="/app/"]')).toHaveCount(1);
   // Traverse more controls than the dialog contains; native modality must never leak focus behind it.
@@ -126,7 +153,7 @@ test("workflow roving tabs, wrapping arrows, Home/End and step buttons work with
   const connect = tabs.getByRole("tab", { name: "Agent workflow", exact: true });
   const panel = page.getByRole("tabpanel");
   await expect(predict).toHaveAttribute("aria-selected", "true");
-  await expect(panel.getByRole("button", { name: "Step 3 of 5: Evaluate with Jev", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("button", { name: "Step 3 of 5: Evaluate with TypeSafe AI", exact: true })).toHaveAttribute("aria-pressed", "true");
   await predict.focus();
   await page.keyboard.press("ArrowRight");
   await expect(research).toBeFocused();
@@ -147,7 +174,7 @@ test("workflow roving tabs, wrapping arrows, Home/End and step buttons work with
   await page.keyboard.press("Home");
   await expect(predict).toBeFocused();
   await expect(predict).toHaveAttribute("aria-selected", "true");
-  await expect(panel.getByRole("button", { name: "Step 3 of 5: Evaluate with Jev", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("button", { name: "Step 3 of 5: Evaluate with TypeSafe AI", exact: true })).toHaveAttribute("aria-pressed", "true");
   await predict.press("ArrowLeft");
   await expect(connect).toBeFocused();
   await connect.press("ArrowRight");

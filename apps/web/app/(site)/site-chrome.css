@@ -37,7 +37,7 @@
 .rb-home-nav-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 8px; }
 .rb-home-nav-options > a { display: grid; grid-template-columns: 42px minmax(0, 1fr) 16px; gap: 14px; align-items: start; padding: 20px 14px; border-radius: 16px; }
 .rb-home-nav-options > a:hover { background: var(--rb-wash); }
-.rb-home-nav-link-icon { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--rb-line); border-radius: 12px; background: var(--rb-surface); color: var(--rb-brand); }
+.rb-home-nav-link-icon { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--rb-line); border-radius: 12px; background: var(--rb-surface); color: var(--rb-secondary); }
 .rb-home-nav-options strong { display: block; margin: 0 0 6px; color: var(--rb-ink); font-size: 16px; line-height: 1.3; font-weight: 500; }
 .rb-home-nav-options small { display: block; color: var(--rb-muted); font-size: 13px; line-height: 1.6; }
 .rb-home-nav-options > a > svg { margin-top: 4px; color: var(--rb-muted); }

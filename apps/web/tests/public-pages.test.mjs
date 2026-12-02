@@ -40,6 +40,41 @@ test("the landing and every public page family compose the same real page primit
   assert.match(read("components/site/ui-motion.tsx"), /\[pathname\]/);
 });
 
+test("landing messaging connects real-world feeds to TypeSafe probabilities without claiming unfinished interfaces", async () => {
+  const workflow = load(read("components/site/home-workflow.tsx"));
+  const narrative = load(read("components/site/enterprise-landing/landing-narrative.tsx"));
+  const home = load(read("app/(site)/page.tsx"), {
+    "next/navigation": { redirect: () => { throw new Error("Unexpected redirect"); } },
+    "@/lib/legacy-market-link": {},
+    "@/components/site/public-page": ui,
+    "@/components/site/home-workflow": workflow,
+    "@/components/site/enterprise-landing/landing-narrative": narrative,
+    "@/components/site/site-footer": { default: ({ description }) => h("footer", null, description) },
+    "@/components/site/copy-button": { default: ({ label }) => h("button", null, label) },
+    "@/components/site/connection-details": { RAREBIRD_MCP_URL: "https://www.rarebird.network/api/mcp" },
+    "./rarebird-home.css": {},
+  });
+  const markup = renderToStaticMarkup(await home.default({ searchParams: Promise.resolve({}) }));
+  const text = markup.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  assert.match(home.metadata.title, /Real-world questions.*TypeSafe AI/);
+  assert.match(home.metadata.description, /Real-world feeds, starting with stocks and crypto/);
+  assert.match(home.metadata.description, /experimental TypeSafe AI predictions via REST, with source links/);
+  assert.match(text, /Real-world questions\. Evidence-led predictions\./);
+  assert.match(text, /connect real-world data feeds with questions about what happens next/);
+  assert.match(text, /explore a probability with source links/);
+  assert.match(text, /Stock and crypto research is available today/);
+  assert.match(text, /Experimental predictions use REST; app and agent prediction interfaces are planned/);
+  assert.match(text, /Evaluate with TypeSafe AI/);
+  assert.match(text, /Built for everyone/);
+  assert.match(text, /separate provider credits/);
+  assert.match(text, /forecast accuracy is unvalidated/);
+  assert.match(text, /automatic outcome resolution is not connected/);
+  assert.doesNotMatch(text, /\b\d+(?:\.\d+)?\s*%|No black box|prediction engine for markets/i);
+  assert.match(markup, /href="\/app\/stocks"[^>]*>Explore the app/);
+  assert.match(markup, /href="\/docs\/quickstart"[^>]*>Connect your agent/);
+  assert.match(markup, /id="home-mcp-url"[^>]*value="https:\/\/www\.rarebird\.network\/api\/mcp"/);
+});
+
 test("shared public composition has one focusable main and hero, native FAQ and linked recessed cards", () => {
   const markup = renderToStaticMarkup(h(ui.PublicPage, { active: "/docs" },
     h(ui.PageHero, { title: "Evidence first.", eyebrow: "Documentation", description: "A real setup guide.", actions: h(ui.PageButton, { href: "/docs/quickstart" }, "Connect") }),

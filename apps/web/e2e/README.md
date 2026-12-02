@@ -25,7 +25,9 @@ Failure screenshots/traces go to the system temporary directory `rarebird-playwr
 
 ## Coverage
 
-Six projects: **1440×1000**, **390×844**, **320×800**, each in **dark and light**. Thirty-seven scenarios produce **222 declarations**, with six desktop/mobile-only navigation cases intentionally skipped where inapplicable.
+Six projects: **1440×1000**, **390×844**, **320×800**, each in **dark and light**. Thirty-nine scenarios produce **234 declarations**, with ten desktop/mobile-only navigation and persistent-docs-sidebar cases intentionally skipped where inapplicable.
+
+- Landing messaging connects real-world feeds, TypeSafe AI, experimental probabilities and source links. The hero distinguishes research today from planned app/agent prediction interfaces, keeps an app CTA in the viewport, and explains the current REST-only prediction path and separate provider credits. No model call or fabricated probability is used.
 
 - All **17 public routes**, including all six documentation pages, must render the actual shared landing hero/page structure. Check the painted 56px/40px headline, Geist weight, 48px/36px section type, 14px/44px controls, real inset surfaces, absence of legacy layout/tile fragments, no page errors and no document overflow.
 - Documentation assistant tabs support wrapping arrows/Home; copying sends the exact selected Codex command to the clipboard. Mobile documentation navigation closes with Escape and returns focus. Technical deep links remain visible inside disclosures.
@@ -54,4 +56,10 @@ Response shapes are type-checked against the active contracts/API types. Public 
 
 Use accessible roles/names as the selector contract. Structural leaf selectors are limited to the numeric glyph/change, `time`, and chart polyline where a DOM role alone cannot identify the measured value. No new application `data-testid` hooks were required. Do not weaken numeric/unavailable assertions to make a visual change pass; investigate provider-envelope handling or update the fixture explicitly when the public contract changes.
 
-Public-component migration verification on 1 December 2026: Playwright discovers **222 tests**; the integrated production build type-checks the configuration and test sources. The first complete rendered run passed **216 with six inapplicable navigation skips**. Always rebuild/restart the intended existing preview and rerun against that bundle after changes; declaration discovery is not proof of a rendered pass.
+Initial public-component migration verification on 1 December 2026: Playwright discovered **222 tests**; the integrated production build type-checked the configuration and test sources. The first complete rendered run passed **216 with six inapplicable navigation skips**.
+
+TypeSafe landing-messaging verification later on 1 December 2026: the production build and **76 web unit checks** passed; the complete rendered matrix passed **224 with ten inapplicable navigation/sidebar skips** out of **234 declarations**. Twelve additional landing layout checks covered 1440/1100/1024/768/390/320px in both themes, with no overflow, a visible app CTA, a fitting TypeSafe node label, explicit current/planned availability and no mutations. These checks do not evaluate a forecast or prove provider availability.
+
+Motion verification on 1 December 2026: the scroll-reveal engine (`[data-reveal]` direction/stagger/blur/scale variants and `[data-parallax]`), ambient hero orb/dot drift, floating foundation icons, workflow traveling pulses, active-node beat and feature-card hover transforms were checked with `reducedMotion: no-preference` (all active, no document overflow) and `reducedMotion: reduce` (all cancelled, content fully visible). The rendered suite above runs under `reduced-motion: reduce`, so it confirms the site stays usable with motion disabled. The motion is original Rarebird work in n8n's design language; n8n's own stylesheets/JSON are not imported or reproduced.
+
+Always rebuild/restart the intended existing preview and rerun against that bundle after changes; declaration discovery is not proof of a rendered pass.

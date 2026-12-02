@@ -65,9 +65,9 @@
   --rb-secondary: #e6e6e6;
   --rb-muted: #b3b3b3;
   --rb-faint: #a8a8a8;
-  --rb-brand: #ffbcca;
-  --rb-brand-soft: #3d2b30;
-  --rb-brand-line: #fb6e96;
+  --rb-brand: #e6e6e6;
+  --rb-brand-soft: #303030;
+  --rb-brand-line: #8f8f8f;
   --rb-action: #ffbcca;
   --rb-action-hover: #ff91ac;
   --rb-action-ink: #161616;
@@ -80,10 +80,12 @@
   --rb-info: #accbff;
   --rb-dot: #474747;
   --rb-wire: #707070;
+  --rb-mesh-soft: linear-gradient(to right, color-mix(in srgb, var(--rb-dot) 60%, transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in srgb, var(--rb-dot) 60%, transparent) 1px, transparent 1px);
   --rb-shadow: 0 10px 30px -22px #0009;
   --rb-shadow-overlay: 0 24px 64px -24px #000a;
+  --rb-shadow-hover: 0 16px 48px -20px rgb(176 176 176 / .22);
   --rb-inset-shadow: inset 3px 3px 7px rgb(0 0 0 / .2), inset -1px -1px 4px rgb(255 255 255 / .04);
-  --rb-focus: #ff91ac;
+  --rb-focus: #e6e6e6;
 }
 html[data-theme="light"] {
   color-scheme: light;
@@ -98,9 +100,9 @@ html[data-theme="light"] {
   --rb-secondary: #303030;
   --rb-muted: #616161;
   --rb-faint: #616161;
-  --rb-brand: #b31455;
-  --rb-brand-soft: #fff0f3;
-  --rb-brand-line: #cb1861;
+  --rb-brand: #3d3d3d;
+  --rb-brand-soft: #ededed;
+  --rb-brand-line: #707070;
   --rb-positive: #23633f;
   --rb-positive-soft: #e7f3eb;
   --rb-negative: #b02648;
@@ -112,8 +114,9 @@ html[data-theme="light"] {
   --rb-wire: #8f8f8f;
   --rb-shadow: 0 10px 30px -22px #16161635;
   --rb-shadow-overlay: 0 24px 64px -24px #16161638;
+  --rb-shadow-hover: 0 16px 48px -20px rgb(120 120 120 / .32);
   --rb-inset-shadow: inset 3px 3px 7px rgb(22 22 22 / .07), inset -1px -1px 4px rgb(255 255 255 / .8);
-  --rb-focus: #b31455;
+  --rb-focus: #3d3d3d;
 }
 
 /* The remaining data and documentation modules share these compatibility names.
