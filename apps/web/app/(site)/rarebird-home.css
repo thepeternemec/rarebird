@@ -24,6 +24,8 @@
 .rb-home-status-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--rb-brand); }
 
 .rb-home-hero.rb-page-hero { padding-bottom: 0; }
+/* The landing reads on a clean canvas: drop the shared page-wide mesh grid. */
+.rb-public.rb-landing::before { display: none; }
 /* Ambient brand field behind the hero copy. A second pseudo-layer under the dot grid,
    animated with a slow drift so the hero feels alive without pulling the text. */
 .rb-home-hero.rb-page-hero::after { position: absolute; inset: 0; content: ""; pointer-events: none;
