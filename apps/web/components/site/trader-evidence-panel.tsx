@@ -2,16 +2,17 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, Copy, ChevronLeft, ChevronRight } from "lucide-react";
-import { EventFlowResponseSchema, type AssetEngineResponse, type CatalystRadar, type EventFlowResponse } from "@rarebird/contracts";
+import { EventFlowResponseSchema, type AssetEngineResponse, type CatalystRadar, type EventFlowResponse, type TypeSafeRecord } from "@rarebird/contracts";
 import { traderEvidence, traderRoute, type TraderStory } from "@/lib/trader-evidence";
 import type { LookupAsset } from "./landing-lookup-data";
 import { mergeEvents, probability, sourceHref } from "./event-flow-data";
+import TypeSafeActivity, { TypeSafeTrace } from "./typesafe-activity";
 import { API_BASE } from "./content";
 
 export const traderTime = (value: string | null | undefined) => value && Number.isFinite(Date.parse(value))
   ? new Date(value).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" }) : "Not recorded";
 const statusLabel = { accepted: "Matched", review: "Review match", excluded: "Excluded", unscored: "Not scored" };
-const pageSize = 3;
+const pageSize = 2;
 
 export function TraderReportDetail({ story, ticker }: { story?: TraderStory; ticker: string }) {
   const row = story?.lead, topic = row?.topic;
@@ -55,6 +56,7 @@ export default function TraderEvidencePanel({ asset, revision }: { asset: Lookup
   const [selected, setSelected] = useState<string | null>(null), [page, setPage] = useState(0), [now, setNow] = useState(0);
   const [before, setBefore] = useState<string | null>(null), [olderLoading, setOlderLoading] = useState(false), [olderError, setOlderError] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [trace, setTrace] = useState<TypeSafeRecord | null>(null);
   const expanded = useRef(false);
   const [scoreBefore, setScoreBefore] = useState<string | null>(null);
   useEffect(() => {
@@ -126,12 +128,13 @@ export default function TraderEvidencePanel({ asset, revision }: { asset: Lookup
   }
   return <div className="tw-evidence-grid">
     <section className="tw-news" aria-label={`${asset.label} reporting and TypeSafe judgments`}>
+      <TypeSafeActivity beatId={asset.beat_id} revision={revision} onSelect={setTrace} selectedId={trace?.id} />
       <header className="tw-section-title"><h2>News & intelligence <span>{evidence.stories.length}</span></h2><button className="tw-quiet-button" type="button" onClick={async () => {
         try { await navigator.clipboard.writeText(JSON.stringify({ asset, feed: raw?.feed, processing: flow?.processing, evidence: evidence.stories, filings: coverage }, null, 2)); setCopied(true); window.setTimeout(() => setCopied(false), 2000); } catch { setCopied(false); }
       }}><Copy size={12} aria-hidden="true" />{copied ? "Copied" : "Copy data"}</button></header>
       <div className="tw-coverage-line" role="status"><span>{rawState === "error" ? "News refresh unavailable" : raw ? `${raw.feed.status} collection` : "Loading reporting…"}</span><span>{evidence.scored} scored · {evidence.excluded} excluded · {evidence.duplicates} copies consolidated</span></div>
       <div className="tw-news-columns" aria-hidden="true"><span>Reporting · latest 24h</span><span>Match</span><span>Relevance</span></div>
-      <div className="tw-headlines">{shown.map(story => <button key={story.id} type="button" className="tw-headline" aria-pressed={chosen?.id === story.id} onClick={() => setSelected(story.id)}>
+      <div className="tw-headlines">{shown.map(story => <button key={story.id} type="button" className="tw-headline" aria-pressed={chosen?.id === story.id} onClick={() => { setSelected(story.id); setTrace(null); }}>
         <span><span className="tw-headline-meta">{story.lead.source} · {traderTime(story.lead.published_at)}{story.reports.length > 1 && ` · ${story.reports.length} reports`}</span><strong>{story.lead.title}</strong><small>{statusLabel[traderRoute(story.lead.topic)]}</small></span>
         <span>{story.lead.topic?.status === "scored" ? probability(story.lead.topic.identity_probability) : "—"}</span><span>{story.lead.topic?.status === "scored" ? probability(story.lead.topic.relevance_probability) : "—"}</span>
       </button>)}{!shown.length && <div className="tw-empty"><strong>{rawState === "loading" ? "Loading the latest reporting" : rawState === "error" ? "Reporting is temporarily unavailable" : "No matching recent reporting"}</strong><p>Quotes and source coverage are shown independently. Missing scores remain unscored.</p></div>}</div>
@@ -144,6 +147,6 @@ export default function TraderEvidencePanel({ asset, revision }: { asset: Lookup
         <div className="tw-filing-links">{filings.slice(0, 3).map(filing => <a key={filing.id} href={filing.url} target="_blank" rel="noreferrer">{filing.form} · {filing.filed_on}<ArrowUpRight size={11} /></a>)}</div>
       </section>
     </section>
-    <TraderReportDetail story={chosen} ticker={asset.ticker} />
+    {trace ? <TypeSafeTrace record={trace} /> : <TraderReportDetail story={chosen} ticker={asset.ticker} />}
   </div>;
 }

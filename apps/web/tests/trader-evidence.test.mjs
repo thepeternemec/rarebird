@@ -17,7 +17,7 @@ function load(path, stubs = {}) {
 const fixture = load("../e2e/event-fixtures.ts");
 const { traderEvidence, traderRoute } = load("../lib/trader-evidence.ts");
 const formatting = load("../components/site/event-flow-data.ts");
-const { TraderReportDetail } = load("../components/site/trader-evidence-panel.tsx", { "@/lib/trader-evidence": { traderEvidence, traderRoute }, "./event-flow-data": formatting, "./content": { API_BASE: "/api" } });
+const { TraderReportDetail } = load("../components/site/trader-evidence-panel.tsx", { "@/lib/trader-evidence": { traderEvidence, traderRoute }, "./event-flow-data": formatting, "./content": { API_BASE: "/api" }, "./typesafe-activity": { default: () => null, TypeSafeTrace: () => null } });
 const now = Date.parse(fixture.EVENT_AT);
 const apple = fixture.EVENT_APPLE, bitcoin = fixture.EVENT_BITCOIN;
 test("probabilities remain tied to the exact selected asset and report, including null and zero", () => {
@@ -67,4 +67,18 @@ test("a later exclusion for the same exact original cannot leave an older accept
   flow.events.push({ ...flow.events[0], event_id: "late-copy", reports: [rejected], relationships: [] });
   const result = traderEvidence(apple, [], flow, now + 600000);
   assert.ok(result.stories.every(story => story.reports.every(row => row.title !== first.title)));
+});
+const { TypeSafeTrace } = load('../components/site/typesafe-activity.tsx', { './content': {API_BASE:'/api'} });
+const { typeSafeRecord } = load('../e2e/typesafe-fixtures.ts');
+test('full TypeSafe trace exposes all low/zero judgments, exact JSON and request provenance', () => {
+  const record=typeSafeRecord();
+  const html=renderToStaticMarkup(createElement(TypeSafeTrace,{record}));
+  for(const text of ['Identity: ', '1.0%', '2.0%', '0.0%', '99.0%', 'jev-fixture-requested', 'jev-fixture-returned', 'exact-provider-request', 'exact-fixture-hash', '2026-11-26', '1234', '56']) assert.ok(html.includes(text),text);
+  assert.doesNotMatch(html,/<details/);
+  record.capture='legacy';record.input=null;record.output=null;
+  const legacy=renderToStaticMarkup(createElement(TypeSafeTrace,{record}));
+  assert.match(legacy,/not_recorded/); assert.match(legacy,/not a reconstructed request/);
+  record.status='failed';record.stored_judgments=[];record.failure_code='typesafe_invalid_response';
+  const failed=renderToStaticMarkup(createElement(TypeSafeTrace,{record}));
+  assert.match(failed,/No validated answer/); assert.doesNotMatch(failed,/0\.0%/);
 });

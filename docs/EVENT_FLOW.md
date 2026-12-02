@@ -45,6 +45,12 @@ curl 'https://www.rarebird.network/api/v2/events?beat_id=b_bb964843350e&limit=20
 
 Read status before interpreting an empty result. Missing configuration or storage is not evidence of no market events. Older stored judgments can remain available when background processing is disabled or failing. Refresh the first page for newly recorded events; pagination is not a subscription or an immutable historical snapshot.
 
+## Complete TypeSafe calls
+
+`GET /api/v2/typesafe-data?limit=10` returns every retained call in paginated form. Optional `beat_id` selects candidate asset scope, including rejected mappings and pair-only calls; no source-publication cutoff or event-membership requirement applies. `records` contain saved judgments and provenance, input/output token counts, statuses, requested and returned models, and full JSON input/validated output when captured. Follow `pagination.next_before` as `before`.
+
+New real calls persist exact public-news application input before HTTP and validated output on success, in the same transactions as usage accounting. Credentials, headers and provider error bodies are excluded. Historical event calls expose retained per-job evidence and probabilities with missing original payloads marked `capture: legacy`; older manual usage-only records retain available metadata with unknown question counts. Historical payloads are never reconstructed. The UI displays this data within the stock/crypto window, with a clearly labeled global scope when the selected asset has no calls. Reads never invoke or retry inference.
+
 ## Operator activation
 
 This feature needs its own database tables. Vercel production builds apply the additive event-only migration after a successful application build and before promotion, using the existing server-side `DATABASE_URL`. The migration runs transactionally with lock/statement timeouts and fails the deployment if storage cannot be initialized. Local and preview builds skip this step; no build alone triggers paid processing.

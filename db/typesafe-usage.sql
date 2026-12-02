@@ -36,3 +36,21 @@ comment on table public.typesafe_usage_attempts is
   'One committed pending row BEFORE each application provider attempt; cache hits excluded. Pending/crashed/failed/invalid calls have unknown charge. No credentials, request state, answers, or provider error bodies.';
 comment on column public.typesafe_usage_attempts.estimated_cost_usd is
   'Frozen documented price times measured returned token counts, NOT actual invoiced dollars. NULL is unknown, including all failed/pending calls and unrecognized response models. Daily sums are known priced subtotals only.';
+
+-- Public source evidence and semantic questions only. Never HTTP headers or credentials.
+-- Separate from accounting so historical accounting does not imply payload capture.
+create table if not exists public.typesafe_request_data (
+  attempt_id uuid primary key references public.typesafe_usage_attempts(attempt_id) on delete cascade,
+  group_id text,
+  request_hash text not null,
+  asset_ids text[] not null default '{}',
+  input jsonb not null,
+  output jsonb,
+  provider_request_id text,
+  check (jsonb_typeof(input) = 'object'),
+  check (output is null or jsonb_typeof(output) = 'object')
+);
+create index if not exists typesafe_request_data_group_idx on public.typesafe_request_data(group_id);
+create index if not exists typesafe_request_data_assets_idx on public.typesafe_request_data using gin(asset_ids);
+comment on table public.typesafe_request_data is
+  'Exact application JSON input and validated JSON output for public-news TypeSafe calls after capture was deployed. No authorization headers, secrets, or provider error bodies. Prior payloads are not reconstructed.';
