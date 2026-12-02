@@ -14,6 +14,8 @@ import { marketRoutes } from "./lib/market-routes.js";
 import { newsRoutes } from "./lib/news-routes.js";
 import { agentRoutes } from "./lib/agent-routes.js";
 import { assetEngineRoutes } from "./lib/asset-engine-routes.js";
+import { eventFlowRoutes } from "./lib/event-flow-routes.js";
+export { runEventScoring } from "./lib/event-flow-store.js";
 import { rateLimit, rateLimits } from "./lib/limit.js";
 import { keyRoutes } from "./lib/key-routes.js";
 import { mcpResponse } from "./lib/mcp.js";
@@ -31,7 +33,7 @@ export { handleTelegramUpdate, runTelegramFeed } from "./lib/telegram.js";
 
 const app = new Hono();
 const restOperations = new Set(
-  [...newsRoutes.routes, ...marketRoutes.routes, ...agentRoutes.routes, ...assetEngineRoutes.routes]
+  [...newsRoutes.routes, ...marketRoutes.routes, ...agentRoutes.routes, ...assetEngineRoutes.routes, ...eventFlowRoutes.routes]
     .filter(route => route.method === "GET" || route.method === "POST")
     .map(route => `${route.method} /v2${route.path}`),
 );
@@ -83,7 +85,7 @@ app.get("/", (c) =>
     service: "Rarebird",
     docs: "https://www.rarebird.network/docs",
     repo: "https://github.com/thepeternemec/rarebird",
-    routes: ["/v2/asset-engine", "/v2/asset-engine/feed", "/v2/stock-quotes", "/v2/stock-screener", "/v2/agent", "/v2/discovery", "/v2/research", "/v2/investment", "/v2/briefing", "/v2/tokens", "/v2/catalysts", "/v2/collection", "/v2/topics", "/v2/news", "/v2/changes", "/v2/watch", "/v2/brief", "/v2/stories", "/v2/summary", "/v2/intelligence", "/v2/opportunities", "/v2/tools", "/mcp", "/health", "/status", "/status/feed", "/keys/authorize"],
+    routes: ["/v2/events", "/v2/asset-engine", "/v2/asset-engine/feed", "/v2/stock-quotes", "/v2/stock-screener", "/v2/agent", "/v2/discovery", "/v2/research", "/v2/investment", "/v2/briefing", "/v2/tokens", "/v2/catalysts", "/v2/collection", "/v2/topics", "/v2/news", "/v2/changes", "/v2/watch", "/v2/brief", "/v2/stories", "/v2/summary", "/v2/intelligence", "/v2/opportunities", "/v2/tools", "/mcp", "/health", "/status", "/status/feed", "/keys/authorize"],
     asset_engine: { discovery: "/v2/asset-engine", method: "POST", purpose: "headline_asset_identity_and_relevance" },
     rate_limits: rateLimits,
   }),
@@ -94,6 +96,7 @@ app.get("/", (c) =>
 app.route("/v2", newsRoutes);
 app.route("/v2", agentRoutes);
 app.route("/v2", assetEngineRoutes);
+app.route("/v2", eventFlowRoutes);
 app.route("/v2", marketRoutes);
   // Self-serve keys. Separate from /v2 because it is not a news route.
   app.route("/keys", keyRoutes);

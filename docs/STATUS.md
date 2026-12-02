@@ -1,13 +1,14 @@
-> Current release: generative research and scheduled generative intelligence are retired. Source evidence and deterministic market measurements remain available. Use the [TypeSafe asset engine](ASSET_ENGINE.md) for headline identity and relevance judgments. Earlier generation descriptions below are historical compatibility context.
+> Current implementation: the [event flow](EVENT_FLOW.md) presents persisted TypeSafe asset mappings, duplicate and same-event judgments. Background scoring is opt-in and requires database setup, provider configuration and explicit budget reservations. GET reads do not infer. The [asset workbench](ASSET_ENGINE.md) remains available for explicit evaluations. Generative research and scheduled generative intelligence remain retired; event scoring does not restore them.
 
 # Feed coverage and capability boundaries
 
-Updated 30 November 2026. This describes implementation scope; deployment readiness is reported by the live API.
+Updated 2 December 2026. This describes implementation scope; deployment readiness is reported by the live API.
 
 The bundled news catalog contains **2,116 topics**: 1,528 US-listed equities, 502 crypto assets, and 86 index, commodity, bond and ETF topics. News-catalog coverage is separate from the catalog-equities stock-screening universe (1,528 US equities).
 
 | Component | Implemented behavior | Boundary |
 | --- | --- | --- |
+| Event flow | Stored TypeSafe topic mappings, duplicate/same-event probabilities and source-preserving groups | Opt-in bounded background processing; incomplete candidates, uncertain matches and missing configuration are explicit; not verified facts or price forecasts |
 | News collection | Scheduled catalog checks, source-linked headlines, asset matching and cursor-based arrivals | Ten-minute schedule and a bounded recent window; per-asset freshness and source availability vary |
 | Market and issuer feeds | Stock/crypto price and reference utilities; four-issuer SEC evidence pilot | Provider-specific coverage, cache and persistence behavior; no universal feed cursor |
 | Stock screener | Catalog US equities (~1,528) versus SPY; Alpaca bars/quotes; deterministic relative-strength and participation checks | Regular session, 66 aligned-minute baseline; IEX or entitled SIP coverage |

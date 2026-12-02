@@ -1,7 +1,7 @@
 import { SEED_BEATS } from "@rarebird/contracts";
 import { alpacaRead, parseStockQuote, readStockQuotes, stockFeedConfig } from "./stock-screener-provider.js";
 
-const stocks = new Map(SEED_BEATS.filter(a => a.asset !== "crypto").map(a => [a.beat_id, a.ticker]));
+const stocks = new Map(SEED_BEATS.filter(a => !a.asset || a.asset === "equity" || a.asset === "etf").map(a => [a.beat_id, a.ticker]));
 export type ResearchStockQuote = { symbol: string; bid: number; ask: number; midpoint: number; observed_at: string };
 export type ResearchStockPrice = {
   symbol: string; price: number; observed_at: string;

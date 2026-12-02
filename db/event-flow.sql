@@ -1,0 +1,72 @@
+-- Event flow is additive. Apply with db/migrate.mjs after schema.sql.
+-- No source or score is deleted/replaced. Failed/ambiguous paid jobs are terminal:
+-- an operator must explicitly investigate before any retry implementation is enabled.
+-- Exact-source cross-topic hints must not scan the entire retained news table per report.
+create index if not exists news_articles_event_url_idx on public.news_articles(url);
+create table if not exists public.event_flow_reports (
+  report_id text primary key, source_news_id bigint not null unique,
+  title text not null, url text not null, source text not null,
+  provider_uri text not null, published_at timestamptz, first_seen_at timestamptz not null,
+  captured_at timestamptz not null default now()
+);
+create table if not exists public.event_flow_events (
+  sequence bigint generated always as identity unique,
+  event_id text primary key, anchor_report_id text not null unique references public.event_flow_reports(report_id),
+  version integer not null default 1, first_recorded_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.event_flow_members (
+  report_id text primary key references public.event_flow_reports(report_id),
+  event_id text not null references public.event_flow_events(event_id),
+  added_at timestamptz not null default now()
+);
+create index if not exists event_flow_members_event on public.event_flow_members(event_id);
+create table if not exists public.event_flow_jobs (
+  job_id text primary key, kind text not null check(kind in ('mapping','pair')),
+  left_report_id text not null references public.event_flow_reports(report_id),
+  right_report_id text references public.event_flow_reports(report_id), beat_id text,
+  status text not null default 'pending' check(status in ('pending','running','scored','failed')),
+  p1 double precision check(p1 between 0 and 1), p2 double precision check(p2 between 0 and 1),
+  model text, request_hash text, request_id text, market jsonb,
+  created_at timestamptz not null default now(), scored_at timestamptz,
+  run_token text, error_code text,
+  check((kind='mapping' and beat_id is not null and right_report_id is null) or
+        (kind='pair' and beat_id is null and right_report_id is not null and left_report_id < right_report_id)),
+  check((status='scored' and p1 is not null and p2 is not null and scored_at is not null and model is not null and request_hash is not null) or
+        (status<>'scored' and p1 is null and p2 is null))
+);
+create index if not exists event_flow_jobs_pending on public.event_flow_jobs(created_at,job_id) where status='pending';
+create index if not exists event_flow_jobs_left on public.event_flow_jobs(left_report_id);
+create index if not exists event_flow_jobs_right on public.event_flow_jobs(right_report_id) where right_report_id is not null;
+create table if not exists public.event_flow_state (
+  singleton boolean primary key default true check(singleton),
+  source_cursor bigint not null default 0, lease_token text, lease_until timestamptz,
+  last_run_at timestamptz, last_success_at timestamptz, last_reserved_at timestamptz,
+  status text not null default 'idle', reason text
+);
+insert into public.event_flow_state(singleton) values(true) on conflict do nothing;
+create table if not exists public.event_flow_budget (
+  day date primary key, questions_reserved integer not null default 0,
+  requests_reserved integer not null default 0, usd_reserved numeric(14,6) not null default 0,
+  last_reserved_at timestamptz
+);
+create table if not exists public.event_flow_requests (
+  run_token text primary key, model text not null, request_hash text not null,
+  questions integer not null, usd_reserved numeric(14,6) not null,
+  reserved_at timestamptz not null default now(), completed_at timestamptz,
+  input_tokens integer, output_tokens integer, status text not null default 'reserved'
+);
+-- Originals survive feed retention and cannot be mutated, including by source revisions.
+create or replace function public.event_flow_immutable() returns trigger language plpgsql as $$
+begin raise exception 'Event-flow originals and completed judgments are immutable'; end $$;
+drop trigger if exists event_flow_reports_immutable on public.event_flow_reports;
+create trigger event_flow_reports_immutable before update or delete on public.event_flow_reports
+  for each row execute function public.event_flow_immutable();
+create or replace function public.event_flow_score_immutable() returns trigger language plpgsql as $$
+begin
+  if old.status in ('scored','failed') then raise exception 'Completed event-flow judgments are immutable'; end if;
+  return new;
+end $$;
+drop trigger if exists event_flow_jobs_immutable on public.event_flow_jobs;
+create trigger event_flow_jobs_immutable before update or delete on public.event_flow_jobs
+  for each row execute function public.event_flow_score_immutable();

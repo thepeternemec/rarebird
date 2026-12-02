@@ -5,9 +5,15 @@
 [![CI](https://github.com/thepeternemec/rarebird/actions/workflows/ci.yml/badge.svg)](https://github.com/thepeternemec/rarebird/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-[Asset engine setup](docs/ASSET_ENGINE.md) · [News and market data](docs/FEEDS.md) · [Agent integration](AGENTS.md) · [Open app](https://www.rarebird.network/app/stocks) · [Contributing](CONTRIBUTING.md)
+[Event flow](docs/EVENT_FLOW.md) · [Asset engine setup](docs/ASSET_ENGINE.md) · [News and market data](docs/FEEDS.md) · [Agent integration](AGENTS.md) · [Open app](https://www.rarebird.network/app) · [Contributing](CONTRIBUTING.md)
 
-Rarebird is building an interface between real-world data and AI agents. The first release uses **TypeSafe AI’s Jev** for headline-to-asset identity and market relevance, with source evidence and routing thresholds users can inspect.
+Rarebird organizes collected reporting into an **event-first workspace**. TypeSafe AI’s Jev scores asset identity, market relevance, same-event relationships and duplicate reporting. The app displays stored judgments alongside original sources, times and coverage—not invented confidence scores or price forecasts.
+
+## Follow the event flow
+
+Open [Events](https://www.rarebird.network/app) to read grouped reporting, filter topics and inspect report-to-topic and report-to-report probabilities. Source reports remain intact; a likely duplicate is identified rather than deleted. Event titles come from original headlines, not generated summaries. Pending and failed judgments never receive placeholder percentages.
+
+`GET /api/v2/events` reads persisted results without inference. An authenticated, explicitly enabled background worker scores bounded candidates and saves results for subsequent visits. Processing configuration, budget state, timestamps and incomplete coverage are exposed in the response. The 2,116-topic catalog is not a promise that every report or pair has been evaluated. [Setup, cost controls and limits](docs/EVENT_FLOW.md).
 
 ## TypeSafe asset engine
 

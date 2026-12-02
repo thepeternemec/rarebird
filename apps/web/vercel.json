@@ -30,9 +30,13 @@
       "schedule": "0 9 * * *"
     },
     {
+      "path": "/api/cron/event-scoring",
+      "schedule": "* * * * *"
+    },
+    {
       "path": "/api/cron/stock-screener",
       "schedule": "* * * * *"
     }
   ],
-  "buildCommand": "cd ../.. && npm run build"
+  "buildCommand": "cd ../.. && npm run build && node db/migrate-events-production.mjs"
 }

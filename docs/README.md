@@ -1,4 +1,4 @@
-The current TypeSafe decision layer is documented in [Asset identity and relevance](ASSET_ENGINE.md). The older future-event predictions and generative research models are retired.
+Start with the [event flow and background scoring](EVENT_FLOW.md) for persisted TypeSafe topic mappings, same-event and duplicate probabilities. The [manual asset workbench](ASSET_ENGINE.md) remains available for explicit evaluations. The older future-event predictions and generative research models remain retired.
 
 # Documentation
 

@@ -1,6 +1,6 @@
 # TypeSafe asset identity and relevance
 
-Rarebird's first decision-engine release matches raw collected news titles to an explicitly selected catalog identity. TypeSafe Jev is the only active model provider. The old event-prediction endpoint, generative research, model planner and scheduled generative intelligence are retired. Original data and audit history are retained; existing news collection and market measurements continue.
+The manual workbench matches raw collected news titles to an explicitly selected catalog identity. The main app now centers on the [persisted event flow](EVENT_FLOW.md), which adds opt-in background identity, relevance, same-event and duplicate scoring. TypeSafe Jev is the only active model provider. The old future-event prediction endpoint, generative research, model planner and scheduled generative intelligence remain retired. Original data and audit history are retained; existing news collection and market measurements continue.
 
 ## Use the workbench
 
@@ -28,7 +28,7 @@ Code accepts when both values meet their acceptance thresholds; routes to review
 
 Raw records are read before clustering, ranking and the old keyword qualification rules. Upstream collection still uses asset-specific retrieval queries; this cannot discover reports that were never collected. The latest 24-hour window is paged in ingestion-ID order, 24 records by default and at most 50. `feed.next_before_id` continues into older records for the same selected asset; the moving latest-day window and changing upstream collection mean this is not an immutable whole-news snapshot.
 
-Stale collection, invalid/future-dated titles and empty pages cannot produce judgments. Title, source, original link, publication time and first-recorded time remain attached. Market quotes are displayed separately, with provider identity and observation time; they are not inputs to semantic title classification. The first crypto quote links cover Bitcoin, Ethereum and Solana; other catalog crypto assets can still have semantic judgments while price coverage is unsupported. Available stock context uses identified Alpaca observations.
+Stale collection, invalid/future-dated titles and empty pages cannot produce judgments. Title, source, original link, publication time and first-recorded time remain attached. Sourced market context is included with its provider, instrument, observation time and freshness; it is an observation, not a forecast or causal label. The first crypto quote links cover Bitcoin, Ethereum and Solana; other catalog crypto assets can still have semantic judgments while price coverage is unsupported. Available share context uses identified Alpaca observations for equities and listed funds. Index points, commodity contracts and bond yields are not relabeled as dollar share prices.
 
 ## Server and provider limits
 

@@ -67,7 +67,7 @@ export default function AssetReporting({ asset }: { asset: LookupAsset }) {
       <button type="button" className="rb-workspace-action" onClick={reload} disabled={state === "loading"}>Refresh news</button>
     </div>
     {notice && <p className="rb-discovery-state" role="status">{notice}</p>}
-    {current && <p className="rb-workspace-meta">Grouped reports from the last 24 hours{checkedAt && <>
+    {current && <p className="rb-workspace-meta">Headline-similarity groups from the last 24 hours · Not TypeSafe event judgments{checkedAt && <>
       {" · "}Last collected <time dateTime={checkedAt}>{stamp(checkedAt)}</time>
     </>}{current.coverage_truncated && " · Based on the latest 200 reports"}</p>}
     {current && !items.length && <p className="rb-discovery-state">No recent reports in this snapshot. Collection freshness is shown above.</p>}

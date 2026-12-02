@@ -62,6 +62,7 @@ export function AssetWorkspace({ asset, coin, crypto, identityNotice }: {
       </section>}
 
     {asset ? <>
+      <Link className="rb-workspace-event-link" href={`/app?topic=${encodeURIComponent(asset.beat_id)}`}><span><small>Connected reporting</small><strong>Follow {asset.label} in the event flow</strong><span>Trace topic mappings, same-event judgments and duplicate probabilities.</span></span><ArrowRight size={20} aria-hidden="true" /></Link>
       <div className="rb-asset-report-grid">
         <AssetReporting asset={asset} />
         <MarketDiscovery market={market} beatId={asset.beat_id} id="signals" />

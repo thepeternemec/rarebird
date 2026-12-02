@@ -115,6 +115,13 @@ export default function DocsConnect() {
       <p className="docs-small docs-inline-note">The full function schemas are available at <a href="/api/v2/tools"><code>/api/v2/tools</code></a>.</p>
     </DocsSection>
 
+    <DocsSection id="events" title="Read the event flow">
+      <p><a href="/app">Events</a> is the main workspace for grouped reporting and stored TypeSafe judgments. <code>GET /v2/events</code> returns event candidates, original reports, topic mappings, same-event and duplicate probabilities, and processing coverage. This endpoint is REST-only; a GET never invokes TypeSafe or starts collection.</p>
+      <p>Pass an optional exact <code>beat_id</code> and <code>limit</code> (1–50). Follow <code>pagination.next_before</code> as <code>before</code> while <code>has_more</code> is true. Pagination uses immutable creation order, not the latest update time; refresh the first page for newly recorded groups.</p>
+      <p>Null probabilities are unscored, not zero. Preserve original URLs, publication times, model names, request hashes and scoring times. Same-event and duplicate probabilities answer different questions; neither verifies a fact, price reaction or independent corroboration. Grouping is bounded and can remain incomplete.</p>
+      <p>The operator must apply the event-storage migration, configure TypeSafe and explicitly enable authenticated background processing with question and cost reservations. Read <code>processing</code>, page coverage and queued work before claiming results are current or complete. No notifications or trades are created. <a href="https://github.com/thepeternemec/rarebird/blob/main/docs/EVENT_FLOW.md">Event scoring setup, costs and limits</a>.</p>
+    </DocsSection>
+
     <DocsSection id="stock-screener" title="Stock setups for your agent">
       <p>Open the <a href="/app/screener">stock screener</a> or call <code>rarebird_stock_screener</code> with <code>{"{}"}</code>. The screen follows the catalog US-equity universe against SPY. Check the universe version and each stock’s source status.</p>
       <ol>

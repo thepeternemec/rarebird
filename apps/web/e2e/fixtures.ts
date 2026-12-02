@@ -1,6 +1,7 @@
 import { test as base, expect, type Route } from "@playwright/test";
 import type { AssetEngineResponse, CryptoMarketsPayload, DiscoveryFeed, Sourced, StockScreenerFeed } from "@rarebird/contracts";
 import type { ResearchStockQuotes } from "@rarebird/api";
+import { eventFixture, type EventScenario } from "./event-fixtures";
 
 /** Synthetic, TEST-ONLY observations. They are never installed in application code. */
 export const AT = "2026-11-30T15:00:00.000Z";
@@ -43,6 +44,7 @@ export const originalURL = (beatId: string) => `https://news.google.com/rss/arti
 export const relatedURL = (beatId: string) => `https://news.google.com/rss/articles/fixture-${beatId}-follow-up?oc=5`;
 
 export type Scenario = {
+  events?: EventScenario | "http_error";
   engine?: "available" | "unavailable";
   stockQuotes?: "available" | "unavailable" | "empty" | "midpoint-only";
   crypto?: "available" | "unavailable";
@@ -197,7 +199,10 @@ export const test = base.extend<{ scenario: Scenario; api: ApiHarness }>({
         return;
       }
       api.reads.push({ path, search: url.search });
-      if (path === "/api/v2/asset-engine") {
+      if (path === "/api/v2/events") {
+        if (scenario.events === "http_error") { await json({ error: "TEST_ONLY_event_read_failed" }, 503); return; }
+        await json(eventFixture(scenario.events, url.searchParams.get("beat_id") ?? "", url.searchParams.get("before") ?? ""));
+      } else if (path === "/api/v2/asset-engine") {
         await json({ configured: true, version: "typesafe-asset-v1" });
       } else if (path === "/api/v2/asset-engine/feed") {
         await json(assetEngineFixture(url.searchParams.get("beat_id") ?? "", false));

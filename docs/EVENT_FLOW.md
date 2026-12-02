@@ -1,0 +1,69 @@
+# Event flow and TypeSafe probabilities
+
+The main app at `/app` is an event-first workspace. It reads saved event candidates, original reports and TypeSafe judgments. The manual asset workbench at `/app/engine` remains available, but visiting the app does not request a paid evaluation.
+
+## Four different questions
+
+| Probability | What TypeSafe judges | What it does not establish |
+| --- | --- | --- |
+| Asset identity | Does this report actually refer to this exact catalog entity? | A guessed ticker assignment or verified fact |
+| Market relevance | Does it contain information relevant to the entity's business, network or market context? | Materiality, causation, direction or a profitable trade |
+| Same event | Do these two reports describe the same specific occurrence? | That every report about the same company belongs together |
+| Duplicate report | Do these titles substantially repeat the same reported information? | Full-text identity, plagiarism or independent verification |
+
+Probabilities are model judgments, not calibrated accuracy guarantees. Missing scores are `null`, never zero or a synthetic percentage. Multiple topic mappings can be attached to the same report; a shared ticker does not resolve identity. The app derives accepted/review/excluded labels from the existing asset policy: accept at identity ≥0.85 and relevance ≥0.70; review when both are ≥0.50; otherwise exclude. Unscored or failed mappings remain unscored. These display decisions do not rewrite source-feed membership. Topic filters include retrieval candidates so rejected and uncertain mappings remain inspectable; a topic tag is not proof that all reports were accepted.
+
+An event's displayed title is an original headline. Its reports keep their publisher, original URL, publication time and first-seen time. Model provenance and scoring time accompany saved judgments. A quoted market observation is sourced context, not proof of a headline's claim or its effect on prices.
+
+## Grouping and event continuity
+
+Grouping uses persisted same-event judgments with conservative acceptance checks, rather than converting lexical similarity into a probability. Reports remain separate when evidence is absent or uncertain. A single report is an event candidate, not a confirmed real-world event. Duplicate judgments label relationships; no source report is deleted.
+
+The initial implementation intentionally bounds candidate retrieval, comparisons and group size. A group can contain at most four reports, and bounded candidate generation can leave separate groups that describe the same occurrence. This is incomplete grouping, not proof that the groups are independent. A new report must score at least 0.90 against every existing member before it can join: A≈B and B≈C alone do not establish A≈C. Existing published groups are never merged or reassigned. IDs and versions preserve continuity as new reports are appended.
+
+The worker drains queued judgments before importing up to 48 more latest-day source rows. It considers at most 12 recent same-topic candidates and selects up to three report pairs for a new report. Up to three exact-source topic hints receive separate mapping judgments. Reports waiting for their initial comparisons may not yet appear as groups; global queued report/job counts expose that backlog. Candidate selection is a retrieval heuristic, never a probability.
+
+## Read-only API
+
+```sh
+curl 'https://www.rarebird.network/api/v2/events?limit=20'
+curl 'https://www.rarebird.network/api/v2/events?beat_id=b_bb964843350e&limit=20'
+```
+
+`GET /api/v2/events` never calls TypeSafe, fetches new market observations or starts a collector. It returns:
+
+- `events`: grouped source reports, topic mappings and pair judgments;
+- `coverage`: counts for the returned window and explicit bounded-candidate scope;
+- `processing`: operator configuration, recent worker state and budget reservations;
+- `pagination`: `has_more` and `next_before`; pass the latter as `before` for the next page;
+- `limitations`: evidence, grouping and probability boundaries.
+
+Read status before interpreting an empty result. Missing configuration or storage is not evidence of no market events. Older stored judgments can remain available when background processing is disabled or failing. Refresh the first page for newly recorded events; pagination is not a subscription or an immutable historical snapshot.
+
+## Operator activation
+
+This feature needs its own database tables. Vercel production builds apply the additive event-only migration after a successful application build and before promotion, using the existing server-side `DATABASE_URL`. The migration runs transactionally with lock/statement timeouts and fails the deployment if storage cannot be initialized. Local and preview builds skip this step; no build enables paid processing.
+
+1. Review the additive, idempotent event-flow migration. Vercel production builds run `db/migrate-events-production.mjs`; other environments can apply it with the full base schema through `npm run db:setup` against the intended `DATABASE_URL`.
+2. Configure server-only `TYPESAFE_API_KEY` and `CRON_SECRET`. `TYPESAFE_MODEL` defaults to `jev-1.14.0`.
+3. Explicitly set `EVENT_SCORING_ENABLED=true` and all three budget settings below.
+4. Deploy the authenticated event-scoring cron route. Check its response and `GET /api/v2/events` for the last successful run and saved scores. Do not claim background scoring is active until this is observed.
+
+| Variable | Meaning |
+| --- | --- |
+| `EVENT_SCORING_ENABLED` | Defaults to false; deliberate operator opt-in |
+| `EVENT_SCORING_DAILY_QUESTION_CAP` | Required integer, 2–10,000 semantic questions per UTC day |
+| `EVENT_SCORING_DAILY_USD_CAP` | Required positive daily reservation budget, at most 1,000 USD |
+| `EVENT_SCORING_REQUEST_USD_RESERVE` | Required conservative per-request reservation, no greater than the daily budget |
+
+**Dollar reservations are operator-supplied accounting bounds, not actual provider billing measurements.** The provider's token pricing is not known by this adapter. Verify the worst-case request cost against your plan and configure a provider-side spend ceiling separately. Question and request limits bound work; dollar reservations only bound real expenditure if the per-request reservation is a valid upper bound.
+
+The worker makes at most one bounded TypeSafe request per run, up to 24 questions and 24 KB of input. The shared adapter has a 20-second HTTP deadline and validates the exact answer-key set and every finite [0,1] probability. A PostgreSQL lease serializes workers, persistent reservations fail closed, and saved judgments prevent repeated charging for already processed candidates. Failed or ambiguous paid attempts keep their reservation and are not blindly retried. Public visitors cannot trigger the background worker.
+
+Disabling background processing does not disable the manual workbench; its explicit POST retains its separate rate limits. Event scoring never creates notifications or trades and does not restore the retired generative research or future-price prediction endpoints.
+
+## Coverage and verification
+
+The 2,116-topic catalog describes available retrieval identities, not full TypeSafe evaluation coverage. Only stored, bounded candidates can be scored; missing upstream reporting cannot be discovered by this layer. Headline metadata is not full article text. Market context is also provider-limited: equities and listed funds use identified share observations; supported crypto assets have provider IDs; unsupported index/commodity/yield readings are not relabeled as dollar share prices.
+
+Offline tests and browser fixtures check routing, probability display, budget failure, idempotency and source preservation without paid inference. They do not validate semantic accuracy. Before relying on scores operationally, label held-out entity collisions, revised reports, syndicated duplicates, multi-topic headlines and separate events about one entity. Evaluate false merges and missed duplicates separately.

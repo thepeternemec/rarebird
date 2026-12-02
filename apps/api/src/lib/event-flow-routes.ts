@@ -1,0 +1,15 @@
+import { Hono } from "hono";
+import { NewsError } from "./news.js";
+import { readEventFlow } from "./event-flow-store.js";
+
+export const eventFlowRoutes = new Hono();
+eventFlowRoutes.onError((error, c) => {
+  c.header("Cache-Control", "no-store");
+  if (error instanceof NewsError) return c.json({ error: { code: error.code, message: error.message } }, error.status as 400 | 404 | 503);
+  return c.json({ error: { code: "event_flow_unavailable", message: "Persisted event flow is temporarily unavailable." } }, 503);
+});
+eventFlowRoutes.get("/events", async c => {
+  c.header("Cache-Control", "no-store");
+  const response = await readEventFlow(c.req.query());
+  return c.json(response, response.status === "unavailable" ? 503 : 200);
+});

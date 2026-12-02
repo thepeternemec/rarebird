@@ -1,0 +1,34 @@
+#!/usr/bin/env node
+/** Additive event storage only, before Vercel promotes a production build.
+ * Preview/local builds must never mutate a potentially shared database.
+ * No provider requests, score generation or changes to scoring authorization.
+ */
+import { readFileSync } from "node:fs";
+import postgres from "postgres";
+
+if (process.env.VERCEL_ENV !== "production") {
+  console.log("Event storage migration skipped outside a Vercel production build.");
+} else if (!process.env.DATABASE_URL) {
+  console.error("Production event storage migration requires DATABASE_URL; deployment must not be promoted.");
+  process.exitCode = 1;
+} else {
+  const sql = postgres(process.env.DATABASE_URL, { max: 1, prepare: false, connect_timeout: 10, onnotice: () => {} });
+  try {
+    const schema = readFileSync(new URL("./event-flow.sql", import.meta.url), "utf8");
+    await sql.begin(async tx => {
+      await tx`set local lock_timeout='5s'`;
+      await tx`set local statement_timeout='60s'`;
+      await tx.unsafe(schema);
+      const [row] = await tx`select count(*)::int as state_rows from public.event_flow_state where singleton`;
+      if (row?.state_rows !== 1) throw new Error("event_storage_validation_failed");
+    });
+    console.log("Production event storage migration applied. Background scoring authorization is unchanged.");
+  } catch (error) {
+    // Provider/database error details may contain connection information or source data.
+    const code = typeof error?.code === "string" && /^[A-Z0-9_]{1,40}$/.test(error.code) ? error.code : "migration_failed";
+    console.error(`Production event storage migration failed (${code}); deployment must not be promoted.`);
+    process.exitCode = 1;
+  } finally {
+    await sql.end({ timeout: 2 });
+  }
+}

@@ -1,4 +1,11 @@
 /* Selected-asset flow. The market list and the selected evidence are independent. */
+.rb-workspace-event-link { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 22px; border: 1px solid var(--rb-line); border-radius: 12px; background: color-mix(in srgb, var(--rb-brand) 6%, var(--rb-surface)); text-decoration: none; }
+.rb-workspace-event-link > span { display: grid; gap: 8px; min-width: 0; }
+.rb-workspace-event-link small { color: var(--rb-brand); text-transform: uppercase; letter-spacing: .1em; font: 10px var(--font-mono, monospace); }
+.rb-workspace-event-link strong { font-size: 18px; font-weight: 500; letter-spacing: -.02em; }
+.rb-workspace-event-link span > span { color: var(--rb-muted); font-size: 12px; line-height: 1.6; }
+.rb-workspace-event-link > svg { flex: none; }
+.rb-workspace-event-link:hover { border-color: var(--rb-brand); }
 .rb-workspace-flow { display: grid; gap: 28px; min-width: 0; color: var(--rb-ink); }
 .rb-workspace-flow > * { min-width: 0; }
 .rb-workspace-flow h1, .rb-workspace-flow .rb-asset-name { max-width: none; margin: 0; color: var(--rb-ink); font-size: clamp(28px, 3vw, 36px); line-height: 1.15; font-weight: 500; letter-spacing: -.04em; overflow-wrap: anywhere; }

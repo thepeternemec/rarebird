@@ -1,6 +1,6 @@
-## Current TypeSafe engine and retired models
+## Current event flow, TypeSafe engine and retired models
 
-Use `/v2/asset-engine/feed?beat_id=` for a raw latest-day feed preview, and `/v2/asset-engine` GET for configuration. Only an explicit POST `/v2/asset-engine` evaluates title identity and relevance with TypeSafe credits. Select an exact catalog ID; preserve each original source and time. Probabilities are semantic judgments, not price forecasts or verified facts. Route uncertain matches to review; no automatic assignments, notifications or trades. Follow returned pagination explicitly. The old `/v2/predictions` API returns HTTP 410. Generative research and scheduled generative intelligence are retired: legacy evidence-only reads must never be represented as generated analysis. Older pipeline descriptions below are historical compatibility context, not active model capabilities.
+Use `GET /v2/events` for persisted event groups and TypeSafe probabilities for asset identity, market relevance, same-event relationships and duplicate reports. Optional `beat_id` filters an exact catalog topic; follow returned pagination. The operator can explicitly enable bounded, authenticated background scoring; GET reads never invoke a model. Null probabilities mean unscored, not zero. Preserve original sources, timestamps and judgment provenance. Groups are model-supported candidates, not verified events; uncertain relationships remain separate. No notifications or trades are created by event scoring. The manual workbench remains at `/v2/asset-engine/feed?beat_id=` and `/v2/asset-engine` (explicit POST consumes credits). Probabilities are semantic judgments, not price forecasts or verified facts. The old `/v2/predictions` API returns HTTP 410. Generative research and scheduled generative intelligence remain retired. Older pipeline descriptions below are historical compatibility context, not active model capabilities. See https://github.com/thepeternemec/rarebird/blob/main/docs/EVENT_FLOW.md for setup and limits.
 
 # Rarebird for agents
 
@@ -37,7 +37,7 @@ Start with `rarebird_research` or `POST /api/v2/research` and pass the user's ac
 
 Read `status`, `method`, `assets` and `limitations`. A `partial` response can contain useful reasoning with missing market data. `needs_clarification` returns candidates instead of guessing an ambiguous identity. `evidence_only` means no validated model answer was produced. Missing prices cannot establish a market reaction, anomaly or entry time. Evidence is a bounded latest-day headline window, not full reporting or complete history.
 
-Legacy POST/MCP research now returns evidence-only output; its model generation is retired. GET intelligence reads suppress old generated interpretations and can retain deterministic market observations. Generated headline summarization is also retired: `rarebird_summary` remains a deprecated verbatim compatibility read. Only an explicit asset-engine POST calls TypeSafe for current semantic judgments.
+Legacy POST/MCP research now returns evidence-only output; its model generation is retired. GET intelligence reads suppress old generated interpretations and can retain deterministic market observations. Generated headline summarization is also retired: `rarebird_summary` remains a deprecated verbatim compatibility read. Current TypeSafe judgments come from explicit asset-engine POSTs or operator-enabled bounded event scoring; public reads never invoke inference.
 
 ## First contextual-signal pilot
 
@@ -119,6 +119,7 @@ Base: `https://www.rarebird.network/api`
 
 | Route | Returns |
 | --- | --- |
+| `GET /v2/events` | Persisted event candidates, original reports, topic mappings, same-event/duplicate probabilities and processing coverage; no inference on read |
 | `GET /v2/stock-screener` | US-equity setup records, evidence, expiry, lifecycle events and observed outcomes |
 | `GET /v2/collection?beat_id=` | Read fast-collection status without starting it |
 | `POST /v2/collection` | Explicit start or token-protected stop of a 15-minute one-minute collection session |

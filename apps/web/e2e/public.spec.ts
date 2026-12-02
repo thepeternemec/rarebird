@@ -28,19 +28,19 @@ test("docs sidebar changes pages without reloading or returning to the hero", as
 });
 
 // These tests exercise existing interactions with no models, notifications or paid POSTs.
-test("landing points to the implemented TypeSafe semantic engine without promising forecasts", async ({ page, api }) => {
+test("landing points to event-first persisted evidence without promising verified truth", async ({ page, api }) => {
   await page.goto("/");
   const hero = page.locator("[data-page-hero]");
-  await expect(hero.getByRole("heading", { level: 1 })).toContainText("Real-world data.");
-  await expect(hero.getByRole("heading", { level: 1 })).toContainText("Decisions with evidence.");
-  await expect(hero).toContainText("headline identity and relevance");
-  await expect(hero.getByRole("link", { name: "Explore the engine", exact: true })).toHaveAttribute("href", "/app/engine");
+  await expect(hero.getByRole("heading", { level: 1 })).toContainText("Follow the event.");
+  await expect(hero.getByRole("heading", { level: 1 })).toContainText("Not the noise.");
+  await expect(hero).toContainText("TypeSafe probabilities");
+  await expect(hero.getByRole("link", { name: "Explore Events", exact: true })).toHaveAttribute("href", "/app");
   await expect(hero.getByRole("link", { name: "Connect your agent", exact: true })).toHaveAttribute("href", "/docs/quickstart");
   const question = page.locator("summary").filter({ hasText: "What can I use today?" });
   await question.focus(); await page.keyboard.press("Enter");
   const answer = question.locator("..").locator(".rb-page-faq-answer");
-  await expect(answer).toContainText("adjust review thresholds");
-  await expect(answer.getByRole("link", { name: "TypeSafe asset engine", exact: true })).toHaveAttribute("href", "/app/engine");
+  await expect(answer).toContainText("operator-enabled processing");
+  await expect(answer.getByRole("link", { name: "manual engine", exact: true })).toHaveAttribute("href", "/app/engine");
   expect(api.blockedWrites).toEqual([]);
   await expectNoHorizontalOverflow(page);
 });
@@ -95,7 +95,7 @@ test("desktop navigation dropdown is keyboard reachable and Escape restores the 
   await expect(panel.getByRole("link", { name: /Documentation/ })).toHaveAttribute("href", "/docs");
   await expect(nav.getByRole("link", { name: /^(Prediction engine|How it works|Stocks|Crypto|Source code|Jev API|Service status)(?:\s|$)/, includeHidden: true })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Rarebird on GitHub", exact: true, includeHidden: true })).toHaveCount(0);
-  await expect(nav.locator(".rb-home-nav-actions").getByRole("link", { name: "Open app", exact: true })).toHaveAttribute("href", "/app/stocks");
+  await expect(nav.locator(".rb-home-nav-actions").getByRole("link", { name: "Open app", exact: true })).toHaveAttribute("href", "/app");
   await page.keyboard.press("Tab");
   expect(await panel.evaluate(element => element.contains(document.activeElement))).toBe(true);
   await page.keyboard.press("Escape");
@@ -118,8 +118,8 @@ test("mobile navigation is a real keyboard-trapped dialog with Escape, scroll lo
   await expect(dialog.getByRole("button", { name: "Close navigation menu", exact: true })).toBeFocused();
   await expectWithinViewportX(dialog);
   await expect(dialog.getByRole("link", { name: /^(Prediction engine|How it works|Stocks|Crypto|Source code|Jev API|Service status)(?:\s|$)/, includeHidden: true })).toHaveCount(0);
-  await expect(dialog.getByRole("link", { name: "Open app", exact: true })).toHaveAttribute("href", "/app/stocks");
-  await expect(dialog.locator('a[href^="/app/"]')).toHaveCount(1);
+  await expect(dialog.getByRole("link", { name: "Open app", exact: true })).toHaveAttribute("href", "/app");
+  await expect(dialog.locator('a[href="/app"]')).toHaveCount(1);
   // Traverse more controls than the dialog contains; native modality must never leak focus behind it.
   const count = await dialog.locator("a[href], button").count();
   for (let index = 0; index < count + 2; index++) {
@@ -139,12 +139,12 @@ test("mobile navigation is a real keyboard-trapped dialog with Escape, scroll lo
 test("workflow roving tabs, wrapping arrows, Home/End and step buttons work without submitting requests", async ({ page }) => {
   await page.goto("/");
   const tabs = page.getByRole("tablist", { name: "Example workflows", exact: true });
-  const predict = tabs.getByRole("tab", { name: "Asset matching", exact: true });
+  const predict = tabs.getByRole("tab", { name: "Event flow", exact: true });
   const research = tabs.getByRole("tab", { name: "Market research", exact: true });
   const connect = tabs.getByRole("tab", { name: "Agent workflow", exact: true });
   const panel = page.getByRole("tabpanel");
   await expect(predict).toHaveAttribute("aria-selected", "true");
-  await expect(panel.getByRole("button", { name: "Step 3 of 5: Evaluate with TypeSafe AI", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("button", { name: "Step 3 of 5: Connect with TypeSafe AI", exact: true })).toHaveAttribute("aria-pressed", "true");
   await predict.focus();
   await page.keyboard.press("ArrowRight");
   await expect(research).toBeFocused();
@@ -165,7 +165,7 @@ test("workflow roving tabs, wrapping arrows, Home/End and step buttons work with
   await page.keyboard.press("Home");
   await expect(predict).toBeFocused();
   await expect(predict).toHaveAttribute("aria-selected", "true");
-  await expect(panel.getByRole("button", { name: "Step 3 of 5: Evaluate with TypeSafe AI", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("button", { name: "Step 3 of 5: Connect with TypeSafe AI", exact: true })).toHaveAttribute("aria-pressed", "true");
   await predict.press("ArrowLeft");
   await expect(connect).toBeFocused();
   await connect.press("ArrowRight");

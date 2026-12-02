@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { BrandLockup } from "./brand-mark";
 import ThemeToggle from "./theme-toggle";
-import { SCREENER_HREF } from "@/lib/navigation";
+import { EVENTS_HREF } from "@/lib/navigation";
 
 type NavigationLink = { href: string; label: string; description: string };
 
@@ -84,7 +84,7 @@ export default function MobileNavigation({ links, active, variant = "site" }: {
             ))}
           </nav>
           <div className="mobile-nav-bottom">
-            {!workspace && <a className="mobile-nav-primary" href={SCREENER_HREF} onClick={() => setOpen(false)}>Open app<ArrowRight size={16} aria-hidden="true" /></a>}
+            {!workspace && <a className="mobile-nav-primary" href={EVENTS_HREF} onClick={() => setOpen(false)}>Open app<ArrowRight size={16} aria-hidden="true" /></a>}
             <div className="mobile-nav-appearance"><span>Appearance</span><ThemeToggle /></div>
           </div>
         </div>

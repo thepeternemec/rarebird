@@ -32,6 +32,9 @@ const COINS = new Map([["Bitcoin", "BTC", "bitcoin"], ["Ethereum", "ETH", "ether
 }));
 export async function assetMarketContext(asset: Beat, now: number): Promise<AssetEngineResponse["market"]> {
   const empty: AssetEngineResponse["market"] = { provider: null, instrument: null, status: "unsupported", price_usd: null, observed_at: null, source_url: null };
+  // Dollar share quotes are only meaningful for equities and listed funds.
+  // Index points, commodity contracts and yields must not become price_usd.
+  if (asset.asset && !["equity", "etf", "crypto"].includes(asset.asset)) return empty;
   if (asset.asset !== "crypto") {
     const result = await researchStockQuotes([asset.beat_id]);
     const quote = result.prices?.[asset.beat_id];

@@ -1,6 +1,6 @@
 # Architecture
 
-Rarebird centers on source collection and agent reads, with research and stock screening as supporting consumers. PostgreSQL is the durable record for source observations, setup lifecycle events and measured outcomes.
+Rarebird presents collected reporting as an event-first workspace, backed by source collection and agent reads. PostgreSQL is the durable record for source observations, TypeSafe topic/pair judgments and event groups, setup lifecycle events and measured outcomes. Research and stock screening remain supporting consumers.
 
 The website, REST API and MCP endpoint share one Next.js deployment. REST is mounted at `/api/v2/*` and MCP at `/api/mcp`. Scheduled routes update stored records; public reads do not start collection. The base database schema is `db/schema.sql`, with stock-worker tables initialized by the authenticated stock workers.
 
@@ -19,6 +19,14 @@ The website, REST API and MCP endpoint share one Next.js deployment. REST is mou
 Provider adapters retrieve and normalize source observations. News ingestion resolves asset topics, preserves source/publication and first-receipt times, and stores matching records idempotently. MCP and REST expose baseline reads, incremental changes and batched asset watches over shared contracts. Public reads do not start a collection job.
 
 Market and issuer utilities use their own provider contracts and cache/persistence paths. A universal feed schema or cursor is not assumed. See the [feed guide](FEEDS.md) and [collection controls](COLLECTION.md).
+
+## Persisted semantic event path
+
+An opt-in authenticated worker selects bounded stored-news candidates, preserves immutable originals, obtains TypeSafe identity/relevance and pairwise same-event/duplicate probabilities, and saves judgments with model provenance. It checks a database-backed lease and reserves bounded work before inference. Conservative group acceptance requires direct pair evidence rather than transitive similarity. Unscored and failed candidates do not receive fabricated probabilities.
+
+The main app reads `GET /api/v2/events`. Reads never create model work or refresh external market quotes. Event IDs, versions, original timestamps, processing state and coverage travel with the response. The additive `db/event-flow.sql` migration is applied by `db/migrate.mjs` for setup and by the production-only Vercel build hook `db/migrate-events-production.mjs` before deployment promotion. Preview/local builds skip that hook, and no deployment automatically authorizes paid background scoring. See [event flow operations and limits](EVENT_FLOW.md).
+
+The manual asset-engine POST remains separately explicit and rate limited. The new event layer does not revive retired future-event predictions or generative research, and cannot send notifications or place trades.
 
 ## Supporting stock setup path
 

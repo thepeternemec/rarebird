@@ -78,11 +78,16 @@ test("legacy market and ticker destinations resolve to the new research route", 
   assert.equal(selection.tickerWorkspaceHref({ ticker: "SUI" }), "/app/stocks?q=SUI");
 });
 
-test("old app entry redirects to the unified market and retains saved selections", async () => {
+test("main app opens events while old market bookmarks retain selections", async () => {
   const page = load("app/(site)/app/page.tsx", {
     "next/navigation": { redirect: href => { throw new Error("redirect:" + href); } },
+    "@/components/site/workspace-shell": { default: ({ children }) => createElement("main", null, children) },
+    "@/components/site/event-flow": { default: ({ initialBeat }) => createElement("div", { "data-topic": initialBeat }, "Events") },
   });
-  await assert.rejects(page.default({ searchParams: Promise.resolve({ utm_source: "newsletter" }) }), /redirect:\/app\/stocks/);
+  const entry = renderToStaticMarkup(await page.default({ searchParams: Promise.resolve({ utm_source: "newsletter" }) }));
+  assert.match(entry, /Events/);
+  const filtered = renderToStaticMarkup(await page.default({ searchParams: Promise.resolve({ topic: "b_bb964843350e" }) }));
+  assert.match(filtered, /data-topic="b_bb964843350e"/);
   await assert.rejects(page.default({ searchParams: Promise.resolve({ market: "crypto", q: "BTC" }) }), /redirect:\/app\/crypto\?market=crypto&q=BTC/);
 });
 
@@ -90,12 +95,12 @@ test("old app entry redirects to the unified market and retains saved selections
 test("desktop, mobile and footer destinations are distinct current pages", () => {
   assert.equal(navigation.SCREENER_HREF, "/app/stocks");
   assert.equal(navigation.RESEARCH_HREF, "/app/stocks");
-  assert.deepEqual(navigation.WORKSPACE_LINKS.map(link => link.label), ["Engine", "Stocks", "Crypto"]);
+  assert.deepEqual(navigation.WORKSPACE_LINKS.map(link => link.label), ["Events", "Stocks", "Crypto", "Engine"]);
   const hrefs = navigation.NAVIGATION_LINKS.map(link => link.href);
   assert.equal(new Set(hrefs).size, hrefs.length);
   assert.ok(hrefs.includes("/docs/quickstart"));
   assert.ok(hrefs.includes("/status"));
-  assert.ok(!hrefs.some(href => ["/app", "/ask", "/dashboard", "/tokens", "/app/forecasts"].includes(href)));
+  assert.ok(!hrefs.some(href => ["/ask", "/dashboard", "/tokens", "/app/forecasts"].includes(href)));
 });
 
 

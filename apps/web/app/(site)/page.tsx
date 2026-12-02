@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { legacyMarketDestination } from "@/lib/legacy-market-link";
 import { ArrowRight, ArrowUpRight, Braces, Check, Cpu, Fingerprint, GitFork, MessageSquare, Newspaper, ShieldCheck } from "lucide-react";
 import { PublicPage, PageHero, PageButton, PageSection, SectionHeading, CardTray, FeatureCard, TerminalPanel, PageFAQ } from "@/components/site/public-page";
+import EventFlowPreview from "@/components/site/event-flow-preview";
 import HomeWorkflow from "@/components/site/home-workflow";
 import LandingNarrative from "@/components/site/enterprise-landing/landing-narrative";
 import SiteFooter from "@/components/site/site-footer";
@@ -9,8 +10,8 @@ import CopyButton from "@/components/site/copy-button";
 import { RAREBIRD_MCP_URL } from "@/components/site/connection-details";
 import "./rarebird-home.css";
 
-const TITLE = "Rarebird — Real-world data. Built on TypeSafe AI.";
-const DESCRIPTION = "Real-world feeds and AI agents, connected through TypeSafe headline identity and relevance judgments, with sources and review thresholds.";
+const TITLE = "Rarebird — Follow the event. Not the noise.";
+const DESCRIPTION = "Follow connected events across stocks and crypto. Original reporting, TypeSafe mapping and duplicate probabilities, transparent coverage and source timelines.";
 const REPO = "https://github.com/thepeternemec/rarebird";
 
 export const metadata = {
@@ -21,16 +22,16 @@ export const metadata = {
 
 const FEATURES = [
   { icon: Newspaper, title: "Collect real-world feeds", description: "Read stock and crypto headlines with original links, publishers and timestamps. Feed membership is a retrieval hint, not proof of identity.", href: "/docs/data", action: "See coverage" },
-  { icon: MessageSquare, title: "Resolve the asset", description: "Select an exact company or cryptocurrency. Jev checks whether each title refers to that identity, including ambiguous names and indirect references.", href: "/app/engine", action: "Inspect an asset" },
-  { icon: Fingerprint, title: "Inspect the judgments", description: "See separate probabilities for asset identity and market relevance. Keep the original headline and model metadata attached.", href: "/docs/connect#asset-engine", action: "Explore the API" },
+  { icon: MessageSquare, title: "Follow the event", description: "Explore connected reports across topics. Filter by exact identity and expand the original source timeline without losing related coverage.", href: "/app", action: "Explore Events" },
+  { icon: Fingerprint, title: "Inspect the judgments", description: "Inspect asset identity, market relevance, same-event and duplicate probabilities. Keep original headlines, scored times and model provenance attached.", href: "/docs/connect#events", action: "Explore the API" },
   { icon: Braces, title: "Control the workflow", description: "Set acceptance and review thresholds in code. Read feed evidence over MCP and request TypeSafe judgments explicitly through REST.", href: "/docs/quickstart", action: "Connect your agent" },
 ];
 
 const QUESTIONS = [
-  { question: "What are you building?", answer: "Rarebird is an interface between real-world data and AI agents. The first release connects stock and crypto headlines to exact asset identities, using TypeSafe AI for typed identity and relevance judgments." },
-  { question: "What can I use today?", answer: <>Explore raw headlines in the <a href="/app/engine">TypeSafe asset engine</a>, inspect identity and relevance probabilities, adjust review thresholds, and export the judgments. Source-linked market workspaces and public MCP evidence reads remain available.</> },
-  { question: "How does TypeSafe AI use the feeds?", answer: "An explicit evaluation sends a bounded page of raw collected titles and the selected catalog identity to Jev. Jev returns two probabilities per title: whether it refers to that asset, and whether it is relevant to that asset’s business, network or market context. The original source links stay attached." },
-  { question: "What does the probability mean?", answer: "It is a title-level semantic judgment, not a future-price forecast or verification of the report. Rarebird’s acceptance thresholds have not been calibrated against labeled outcomes. Uncertain matches can be routed to review; no ticker assignment or action is written automatically." },
+  { question: "What are you building?", answer: "Rarebird is an event-first interface to market evidence. It connects stock and crypto reporting across exact topics with TypeSafe probabilities for identity, relevance, same-event relationships and duplicates. These are model-supported candidates, not verified events." },
+  { question: "What can I use today?", answer: <>Open <a href="/app">Events</a> to read stored groups and inspect original sources and model judgments. Available results depend on collection and operator-enabled processing. The <a href="/app/engine">manual engine</a>, stock and crypto workspaces remain accessible.</> },
+  { question: "How does TypeSafe AI use the feeds?", answer: "Operator-enabled bounded processing evaluates title-to-topic mappings and report pairs. TypeSafe returns separate probabilities for identity, relevance, same event and duplicate coverage. Original sources remain attached. GET reads never call the model; explicit manual evaluations are available in the engine." },
+  { question: "What does the probability mean?", answer: "It is a title-level semantic judgment, not a future-price forecast or verification of the report. Rarebird’s acceptance thresholds have not been calibrated against labeled outcomes. Uncertain matches remain visible for review. Source feed identifiers are not rewritten; no notifications or trades are created." },
   { question: "Can my agent use Rarebird?", answer: <>Use MCP for source-linked news and market evidence. The <a href="/docs/connect#asset-engine">asset-engine REST API</a> provides explicit identity and relevance evaluations using the operator’s TypeSafe credits. GET reads never trigger a model call.</> },
   { question: "Can anyone build on Rarebird?", answer: <>Rarebird is open source under the MIT license. Inspect the <a href={REPO}>code</a>, improve feed coverage and help evaluate semantic matching. The old event-prediction and generative research models are retired.</> },
 ];
@@ -40,19 +41,21 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
   if (typeof beat === "string" || typeof market === "string") redirect(legacyMarketDestination(beat, market));
 
   return <PublicPage active="/" className="rb-home rb-landing" skipTo="home-title"
-    footer={<SiteFooter landing compact description="Real-world evidence. Typed judgments. Built on TypeSafe AI." />}>
+    footer={<SiteFooter landing compact description="Connected events. Original sources. Built on TypeSafe AI." />}>
       <PageHero id="home-title" className="rb-home-hero" eyebrow="Built on TypeSafe AI"
-        title={<>Real-world data.<br />Decisions with evidence.</>}
-        description="Connect real-world feeds to AI agents. Start with headline identity and relevance, typed probabilities, and review thresholds you control."
-        actions={<><PageButton href="/app/engine">Explore the engine</PageButton><PageButton href="/docs/quickstart" variant="secondary">Connect your agent</PageButton></>}
-        note={<span>Inspect headline identity and relevance in the app. Keep sources and uncertainty in view.</span>} />
+        title={<>Follow the event.<br />Not the noise.</>}
+        description="See how reporting connects across stocks and crypto. Explore event groups, trace every original source, and inspect the TypeSafe probabilities behind each connection."
+        actions={<><PageButton href="/app">Explore Events</PageButton><PageButton href="/docs/quickstart" variant="secondary">Connect your agent</PageButton></>}
+        note={<span>Read stored evidence without starting a model call. Sources, uncertainty and processing coverage stay visible.</span>} />
+
+      <EventFlowPreview />
 
       <section className="rb-home-foundation rb-home-width" aria-label="The Rarebird foundation">
         <p>Real-world inputs. TypeSafe AI. An open foundation for everyone.</p>
         <div className="rb-home-foundation-grid">
           <div data-reveal="up"><Newspaper size={27} strokeWidth={1.5} aria-hidden="true" data-float="slow" /><span>Real-world feeds<small>News + market observations</small></span></div>
-          <div data-reveal="up" data-reveal-delay="1"><Cpu size={27} strokeWidth={1.5} aria-hidden="true" data-float="slow" /><span>TypeSafe AI<small>Typed asset judgments</small></span></div>
-          <div data-reveal="up" data-reveal-delay="2"><Braces size={27} strokeWidth={1.5} aria-hidden="true" data-float="slow" /><span>App + agents<small>Research in your workflow</small></span></div>
+          <div data-reveal="up" data-reveal-delay="1"><Cpu size={27} strokeWidth={1.5} aria-hidden="true" data-float="slow" /><span>TypeSafe AI<small>Typed relationship probabilities</small></span></div>
+          <div data-reveal="up" data-reveal-delay="2"><Braces size={27} strokeWidth={1.5} aria-hidden="true" data-float="slow" /><span>App + agents<small>Events in your workflow</small></span></div>
           <div data-reveal="up" data-reveal-delay="3"><GitFork size={27} strokeWidth={1.5} aria-hidden="true" data-float="slow" /><span>Built for everyone<small>Open source. MIT licensed.</small></span></div>
         </div>
       </section>
@@ -60,8 +63,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
       <section className="rb-home-width rb-home-problem" aria-labelledby="evidence-title">
         <header className="rb-home-section-heading" data-reveal>
           <span className="rb-home-label rb-home-capsule">The idea</span>
-          <h2 id="evidence-title">Collect what’s real.<br />Explore what’s possible.</h2>
-          <p>Information arrives as reporting, filings and market observations. Rarebird brings feed collection and TypeSafe AI into one open project—starting with stocks and crypto.</p>
+          <h2 id="evidence-title">Many reports.<br />One connected picture.</h2>
+          <p>A development can surface in many feeds. Rarebird preserves each original report, maps it to exact topics and separates same-event relationships from duplicate coverage. Model judgments remain inspectable—not disguised as facts.</p>
         </header>
         <LandingNarrative />
       </section>
@@ -70,15 +73,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
         <div className="rb-home-platform-grid">
           <div className="rb-home-platform-copy" data-reveal>
             <span className="rb-home-label rb-home-capsule">From feeds to probability</span>
-            <div className="rb-home-platform-heading"><h2 id="prediction-title">Your asset.<br />Typed judgments.<br />Sources attached.</h2></div>
+            <div className="rb-home-platform-heading"><h2 id="prediction-title">Every connection.<br />Open to inspection.</h2></div>
             <div className="rb-home-platform-description">
-              <p>Choose an exact asset. TypeSafe checks each raw title for identity and relevance. Your code decides which matches are accepted, reviewed or excluded.</p>
-              <a className="rb-home-text-link" href="/app/engine">Open the asset engine <ArrowUpRight size={16} aria-hidden="true" /></a>
+              <p>Start with an event, not an isolated ticker. Expand its source timeline to inspect asset identity, market relevance, same-event and duplicate probabilities—with model, scored time and request provenance.</p>
+              <a className="rb-home-text-link" href="/app">Open the event flow <ArrowUpRight size={16} aria-hidden="true" /></a>
             </div>
           </div>
           <HomeWorkflow />
         </div>
-        <div className="rb-home-engine-note"><ShieldCheck size={17} aria-hidden="true" /><p>The first engine judges headline identity and relevance. It does not predict prices or verify reporting. Evaluations use TypeSafe credits only after an explicit request; uncertain cases remain visible for review.</p></div>
+        <div className="rb-home-engine-note"><ShieldCheck size={17} aria-hidden="true" /><p>Probabilities describe semantic relationships, not verified truth or future prices. The event flow reads stored results. Bounded background scoring must be explicitly enabled by an operator; reading this page never enables it. The engine remains available for explicit manual evaluation.</p></div>
 
         <CardTray columns={4} className="rb-home-feature-tray" aria-label="From real-world feeds to questions and probabilities" data-reveal="scale">
           {FEATURES.map((feature, index) => <FeatureCard key={feature.title} className="rb-home-feature-cell" eyebrow={`0${index + 1}`}
@@ -90,8 +93,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
         <div className="rb-home-connect-copy" data-reveal>
           <span className="rb-home-label rb-home-capsule">Your question. Your way.</span>
           <h2 id="connect-title">In the app.<br />Or with your agent.</h2>
-          <p>Read the same source-linked stock and crypto evidence in either workflow. Inspect semantic judgments in the asset engine or integrate explicit TypeSafe evaluations through REST.</p>
-          <div className="rb-home-actions"><PageButton href="/app/engine">Explore the engine</PageButton><PageButton href="/docs/quickstart" variant="secondary">Connect your agent</PageButton></div>
+          <p>Read source-linked evidence in the app or through your agent. Events bring reporting and its stored semantic judgments together; MCP and REST keep the underlying evidence accessible. Manual evaluation remains in the engine.</p>
+          <div className="rb-home-actions"><PageButton href="/app">Explore Events</PageButton><PageButton href="/docs/quickstart" variant="secondary">Connect your agent</PageButton></div>
           <a className="rb-home-text-link" href="/docs/connect#asset-engine">Headline judgments: the TypeSafe REST API <ArrowRight size={16} aria-hidden="true" /></a>
         </div>
         <TerminalPanel title="Rarebird / MCP connection" className="rb-home-connect-card" action={<Braces size={19} aria-hidden="true" />} data-reveal>

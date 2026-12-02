@@ -5,15 +5,15 @@ import { ArrowRight, ArrowUpRight, Bot, Braces, ChartNoAxesCombined, Check, Cloc
 
 const WORKFLOWS = [
   {
-    name: "Asset matching", tab: "Match", question: "Does this headline refer to Apple Inc. and matter to its market context?", href: "/app/engine", action: "Open the asset engine", engine: "TypeSafe AI",
+    name: "Event flow", tab: "Events", question: "Which reports describe the same event, and which are duplicates?", href: "/app", action: "Open the event flow", engine: "TypeSafe AI",
     steps: [
-      { title: "Choose an asset", icon: MessageSquare, detail: "Select the exact company or cryptocurrency from the catalog. A ticker alone can be shared by different assets." },
-      { title: "Read raw headlines", icon: Newspaper, detail: "Inspect collected titles before the old keyword qualification rules. Original links, publishers and timestamps stay attached." },
-      { title: "Evaluate with TypeSafe AI", icon: Cpu, detail: "Jev returns separate probabilities for identity and market relevance for each title. These are semantic judgments, not verified facts or future-price forecasts." },
-      { title: "Apply routing thresholds", icon: ShieldCheck, detail: "Code routes each judgment to accepted, review or excluded. Adjust the visible thresholds without another model call." },
-      { title: "Inspect the judgments", icon: ChartNoAxesCombined, detail: "Read the probabilities beside the original headlines and export the model run. Nothing is assigned to a ticker or acted on automatically." },
+      { title: "Collect the sources", icon: Newspaper, detail: "Preserve each original headline, publisher, link and publication time. Retrieval from an asset feed is a candidate mapping, not proof of identity." },
+      { title: "Map exact topics", icon: Fingerprint, detail: "TypeSafe judges asset identity and market relevance separately. Ambiguous names and uncertain mappings remain inspectable." },
+      { title: "Connect with TypeSafe AI", icon: Cpu, detail: "Inspect separate same-event and duplicate probabilities for each assessed report pair. Related reporting is not necessarily repeated reporting or independent corroboration." },
+      { title: "Read event groups", icon: ShieldCheck, detail: "Open persisted event candidates across topics. Reads do not run a model; bounded processing requires explicit operator configuration." },
+      { title: "Trace every judgment", icon: ChartNoAxesCombined, detail: "Expand original sources, mapping probabilities, scored times and provenance. Missing scores remain unscored—not zero—and stale or failed processing stays visible." },
     ],
-    inputs: [{ title: "Raw headlines", icon: Newspaper }, { title: "Exact identity", icon: Check }, { title: "Review thresholds", icon: Clock3 }],
+    inputs: [{ title: "Original sources", icon: Newspaper }, { title: "Exact topics", icon: Check }, { title: "Scoring provenance", icon: Clock3 }],
   },
   {
     name: "Market research", tab: "Research", question: "What changed in the market, and what should I investigate?", href: "/app/stocks", action: "Explore the markets", engine: "TypeSafe AI",

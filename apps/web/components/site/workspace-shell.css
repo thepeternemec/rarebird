@@ -118,7 +118,7 @@
   .rb-app-more-toggle { width: 44px; padding: 0; }
   .rb-app-more-toggle > span { display: none; }
   .rb-app-nav { grid-row: 2; grid-column: 1 / -1; justify-self: stretch; padding: 0 2px; }
-  .rb-app-nav > a { flex: 1; min-height: 40px; padding-block: 10px; font-size: 12px; }
+  .rb-app-nav > a { flex: 1; min-height: 40px; padding: 10px 7px; font-size: 11px; }
   .rb-app-main, .rb-app-evidence { scroll-margin-top: 140px; }
   .rb-app-evidence > summary { padding: 15px 16px; }
   .rb-app-evidence > div { padding: 0 16px 16px; }

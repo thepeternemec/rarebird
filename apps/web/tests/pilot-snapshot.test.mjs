@@ -103,8 +103,9 @@ test("the landing workflow is labeled as illustrative with an accessible static 
   assert.equal((html.match(/aria-pressed="true"/g) ?? []).length, 1);
   assert.match(html, /role="tabpanel" aria-labelledby=/);
   assert.match(html, /aria-live="polite" aria-atomic="true"/);
-  assert.match(html, /separate probabilities for identity and market relevance/);
-  assert.match(html, /href="\/app\/engine"/);
+  assert.match(html, /separate same-event and duplicate probabilities/);
+  assert.match(html, /not necessarily repeated reporting or independent corroboration/);
+  assert.match(html, /href="\/app"/);
   assert.doesNotMatch(html, /href="\/app\/screener"/);
 });
 
