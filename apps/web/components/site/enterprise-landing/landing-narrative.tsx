@@ -11,13 +11,13 @@ const STORIES = [
   },
   {
     id: "question", label: "TypeSafe AI", title: <>Turn a real question<br />into something you can test.</>,
-    description: "Define one future event, a deadline and observable yes/no criteria. An explicit Jev API request brings fresh collected headlines to TypeSafe AI to evaluate the question. That is the prediction foundation we’re building on.",
+    description: "Select the company or cryptocurrency you mean. Jev checks the semantic relationship between each collected title and that exact identity, then judges its market relevance.",
     href: "#prediction-engine", action: "Follow the question",
   },
   {
     id: "uncertainty", label: "Probability + sources", title: <>A probability to question.<br />Sources to follow.</>,
-    description: "Inspect an experimental probability alongside the source links, forecast window and limits. Evidence links show what the model was given—not proof of a future outcome. Missing, stale or unrelated evidence can mean no estimate.",
-    href: "/docs/connect#jev-predictions", action: "Understand the limits",
+    description: "Inspect identity and relevance probabilities alongside the original sources. Set thresholds for accepted, review and excluded matches. A model judgment is not verification of the reporting.",
+    href: "/docs/connect#asset-engine", action: "Understand the limits",
   },
 ];
 
@@ -30,10 +30,10 @@ function StoryIllustration({ index }: { index: number }) {
   </div>;
 
   if (index === 1) return <div className="rb-home-story-art rb-home-question-art" aria-hidden="true">
-    <div className="rb-home-art-question"><span><FileQuestion size={16} /> Illustrative question / not evaluated</span><strong>Will NVIDIA raise its<br />revenue guidance?</strong><small><Clock3 size={14} /> Within the next 30 days</small></div>
+    <div className="rb-home-art-question"><span><FileQuestion size={16} /> Illustrative question / not evaluated</span><strong>Does this title refer<br />to Apple Inc.?</strong><small><Clock3 size={14} /> Headline-to-asset identity</small></div>
     <svg className="rb-home-question-branches" viewBox="0 0 500 100" fill="none"><path d="M250 0V32C250 62 115 40 115 80V100M250 32C250 62 385 40 385 80V100" /><path className="rb-home-flow-trace" d="M250 0V32C250 62 115 40 115 80V100" /></svg>
-    <div className="rb-home-art-outcomes"><div><span>YES</span><p>A public increase<br />before the deadline.</p></div><div><span>NO</span><p>No such increase<br />before the deadline.</p></div></div>
-    <span className="rb-home-art-footnote">A question definition. Not a forecast.</span>
+    <div className="rb-home-art-outcomes"><div><span>IDENTITY</span><p>The exact company<br />or cryptocurrency.</p></div><div><span>RELEVANCE</span><p>Asset-specific<br />market context.</p></div></div>
+    <span className="rb-home-art-footnote">Illustrative questions. Not evaluated.</span>
   </div>;
 
   return <div className="rb-home-story-art rb-home-uncertainty-art" aria-hidden="true">
@@ -42,7 +42,7 @@ function StoryIllustration({ index }: { index: number }) {
     <div className="rb-home-art-check"><Clock3 size={18} /><span>Freshness + coverage</span><Check size={16} /></div>
     <div className="rb-home-art-hold"><span className="rb-home-art-hold-dot" /> Missing or unrelated evidence</div>
     <svg className="rb-home-hold-line" viewBox="0 0 40 45" fill="none"><path d="M20 0V45" /><circle cx="20" cy="42" r="3" /></svg>
-    <strong>No estimate.</strong>
+    <strong>Review the match.</strong>
     <span className="rb-home-art-footnote">Illustrative evidence check. No probability has been evaluated.</span>
   </div>;
 }

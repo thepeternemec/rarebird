@@ -5,24 +5,24 @@ import { ArrowRight, ArrowUpRight, Bot, Braces, ChartNoAxesCombined, Check, Cloc
 
 const WORKFLOWS = [
   {
-    name: "Event prediction", tab: "Predict", question: "Will NVIDIA raise its revenue guidance in the next 30 days?", href: "/docs/connect#jev-predictions", action: "Explore the prediction API", engine: "TypeSafe AI",
+    name: "Asset matching", tab: "Match", question: "Does this headline refer to Apple Inc. and matter to its market context?", href: "/app/engine", action: "Open the asset engine", engine: "TypeSafe AI",
     steps: [
-      { title: "Define a question", icon: MessageSquare, detail: "Choose one observable future event. Set a deadline and describe what would count as a yes or a no." },
-      { title: "Collect the evidence", icon: Newspaper, detail: "Start with real-world news feeds. Read fresh, asset-qualified headlines with source links, publisher names and publication times. Full articles remain with their publishers." },
-      { title: "Evaluate with TypeSafe AI", icon: Cpu, detail: "The experimental Jev REST integration asks TypeSafe AI to evaluate the question against the collected headlines and return a typed probability. This is an experimental model estimate, with uncertainty kept visible—not a verified fact about the future." },
-      { title: "Check the conditions", icon: ShieldCheck, detail: "The code checks question eligibility and evidence relevance. Missing, stale or unrelated evidence produces no published estimate." },
-      { title: "Inspect the estimate", icon: ChartNoAxesCombined, detail: "Read the experimental probability with the source links, timestamps and exact forecast window. The app and agent prediction experience is planned, as are outcome tracking and calibration evaluation." },
+      { title: "Choose an asset", icon: MessageSquare, detail: "Select the exact company or cryptocurrency from the catalog. A ticker alone can be shared by different assets." },
+      { title: "Read raw headlines", icon: Newspaper, detail: "Inspect collected titles before the old keyword qualification rules. Original links, publishers and timestamps stay attached." },
+      { title: "Evaluate with TypeSafe AI", icon: Cpu, detail: "Jev returns separate probabilities for identity and market relevance for each title. These are semantic judgments, not verified facts or future-price forecasts." },
+      { title: "Apply routing thresholds", icon: ShieldCheck, detail: "Code routes each judgment to accepted, review or excluded. Adjust the visible thresholds without another model call." },
+      { title: "Inspect the judgments", icon: ChartNoAxesCombined, detail: "Read the probabilities beside the original headlines and export the model run. Nothing is assigned to a ticker or acted on automatically." },
     ],
-    inputs: [{ title: "Fresh headlines", icon: Newspaper }, { title: "Yes/no criteria", icon: Check }, { title: "Fixed deadline", icon: Clock3 }],
+    inputs: [{ title: "Raw headlines", icon: Newspaper }, { title: "Exact identity", icon: Check }, { title: "Review thresholds", icon: Clock3 }],
   },
   {
     name: "Market research", tab: "Research", question: "What changed in the market, and what should I investigate?", href: "/app/stocks", action: "Explore the markets", engine: "TypeSafe AI",
     steps: [
       { title: "Choose an asset", icon: Search, detail: "Explore a stock or coin. Start with its exact identity and the coverage available from each provider." },
       { title: "Read the reporting", icon: Newspaper, detail: "Follow original headlines, source links, publisher names and publication times. Keep reporting separate from model interpretation." },
-      { title: "Add market context", icon: ChartNoAxesCombined, detail: "Put news beside available price observations and screening evidence. A headline near a price move does not establish its cause. Market measurements are not yet part of the Jev request." },
+      { title: "Add market context", icon: ChartNoAxesCombined, detail: "Put news beside available price observations and screening evidence. A headline near a price move does not establish its cause. The semantic engine does not infer a future price from these observations." },
       { title: "Check the sources", icon: Fingerprint, detail: "Inspect the provider, observation time and any data holds. A missing reading is different from a quiet market." },
-      { title: "Look closer", icon: Globe, detail: "Continue in the stock or crypto workspace. Research and deterministic screening remain separate from Jev event estimates." },
+      { title: "Look closer", icon: Globe, detail: "Continue in the stock or crypto workspace. Market measurements remain separate from TypeSafe semantic judgments." },
     ],
     inputs: [{ title: "Market data", icon: ChartNoAxesCombined }, { title: "Source links", icon: Globe }, { title: "Coverage", icon: Clock3 }],
   },
@@ -31,7 +31,7 @@ const WORKFLOWS = [
     steps: [
       { title: "Ask your agent", icon: Bot, detail: "Connect the remote MCP server in a compatible assistant. Public news and market reads require no account key." },
       { title: "Resolve the asset", icon: Fingerprint, detail: "Find a supported beat_id before reading evidence. Clarify symbols shared by a company and a coin." },
-      { title: "Read the evidence", icon: Database, detail: "Retrieve source-linked reporting and available market observations over MCP or REST. Research is available today. Predictions use a separate explicit REST request; app and MCP prediction interfaces are planned." },
+      { title: "Read the evidence", icon: Database, detail: "Retrieve source-linked reporting and available market observations over MCP or REST. The asset engine provides headline identity and relevance through an explicit REST request. GET evidence reads do not invoke a model." },
       { title: "Keep the sources", icon: Braces, detail: "Return structured evidence with source links, timestamps and freshness. Keep reported facts separate from model estimates." },
       { title: "Follow the changes", icon: Radio, detail: "Keep the returned cursor for a later authorized read. Connecting MCP does not create a notification subscription." },
     ],

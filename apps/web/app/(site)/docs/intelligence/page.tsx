@@ -18,10 +18,11 @@ export default function IntelligenceDocs() {
   return <DocsArticle
     eyebrow="Rarebird / Intelligence"
     title={<>Understand<br />the signal.</>}
-    description="Start with the reported change, why it could matter and what your agent should check next. The detailed measurements are available when you need to inspect the decision."
+    description="Inspect available deterministic market measurements. The older generative signal pilot is retired; headline identity and relevance now use the TypeSafe asset engine."
     actions={<><PageButton href="#read-the-view">Read the view</PageButton><PageButton href="/docs/quickstart" variant="secondary">Connect your agent</PageButton></>}
   >
-    <DocsSection id="agent-value" title="What the connection adds">
+    <DocsSection id="agent-value" title="Current engine and historical pilot">
+      <p>The older generative model and its current signal construction are retired. <a href="/app/engine">Open the TypeSafe asset engine</a> for raw-headline identity and relevance judgments. The signal schemas below describe historical audit data; deterministic market observations can remain available independently.</p>
       <p>Rarebird gives a compatible agent source-linked reporting, a conditional interpretation, market checks and reasons to review, wait or reassess. The agent can bring those into your conversation. A review signal asks for investigation; it does not place a trade or deliver a notification.</p>
       <PageButton href="/docs/quickstart" variant="text">Connect your agent</PageButton>
     </DocsSection>

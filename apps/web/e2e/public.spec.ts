@@ -28,28 +28,19 @@ test("docs sidebar changes pages without reloading or returning to the hero", as
 });
 
 // These tests exercise existing interactions with no models, notifications or paid POSTs.
-test("landing connects real-world feeds and TypeSafe probabilities while separating available research from planned prediction interfaces", async ({ page, api }) => {
+test("landing points to the implemented TypeSafe semantic engine without promising forecasts", async ({ page, api }) => {
   await page.goto("/");
   const hero = page.locator("[data-page-hero]");
-  await expect(hero.getByRole("heading", { level: 1 })).toContainText("Real-world questions.");
-  await expect(hero.getByRole("heading", { level: 1 })).toContainText("Evidence-led predictions.");
-  await expect(hero).toContainText("Built on TypeSafe AI");
-  await expect(hero).toContainText("real-world data feeds");
-  await expect(hero).toContainText("probability with source links");
-  await expect(hero.locator(".rb-page-hero-note")).toHaveText("Stock and crypto research is available today. Experimental predictions use REST; app and agent prediction interfaces are planned.");
-  const app = hero.getByRole("link", { name: "Explore the app", exact: true });
-  await expect(app).toHaveAttribute("href", "/app/stocks");
-  await expect(app).toBeInViewport();
+  await expect(hero.getByRole("heading", { level: 1 })).toContainText("Real-world data.");
+  await expect(hero.getByRole("heading", { level: 1 })).toContainText("Decisions with evidence.");
+  await expect(hero).toContainText("headline identity and relevance");
+  await expect(hero.getByRole("link", { name: "Explore the engine", exact: true })).toHaveAttribute("href", "/app/engine");
   await expect(hero.getByRole("link", { name: "Connect your agent", exact: true })).toHaveAttribute("href", "/docs/quickstart");
-  await expect(page.getByRole("heading", { level: 2, name: /Built on TypeSafe AI.*Built for everyone/ })).toHaveCount(1);
   const question = page.locator("summary").filter({ hasText: "What can I use today?" });
-  await question.focus();
-  await page.keyboard.press("Enter");
+  await question.focus(); await page.keyboard.press("Enter");
   const answer = question.locator("..").locator(".rb-page-faq-answer");
-  await expect(answer).toBeVisible();
-  await expect(answer).toContainText("App and agent prediction interfaces are planned.");
-  await expect(answer).toContainText("separate provider credits");
-  expect(api.reads).toEqual([]);
+  await expect(answer).toContainText("adjust review thresholds");
+  await expect(answer.getByRole("link", { name: "TypeSafe asset engine", exact: true })).toHaveAttribute("href", "/app/engine");
   expect(api.blockedWrites).toEqual([]);
   await expectNoHorizontalOverflow(page);
 });
@@ -148,7 +139,7 @@ test("mobile navigation is a real keyboard-trapped dialog with Escape, scroll lo
 test("workflow roving tabs, wrapping arrows, Home/End and step buttons work without submitting requests", async ({ page }) => {
   await page.goto("/");
   const tabs = page.getByRole("tablist", { name: "Example workflows", exact: true });
-  const predict = tabs.getByRole("tab", { name: "Event prediction", exact: true });
+  const predict = tabs.getByRole("tab", { name: "Asset matching", exact: true });
   const research = tabs.getByRole("tab", { name: "Market research", exact: true });
   const connect = tabs.getByRole("tab", { name: "Agent workflow", exact: true });
   const panel = page.getByRole("tabpanel");

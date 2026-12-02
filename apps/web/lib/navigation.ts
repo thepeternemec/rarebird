@@ -7,6 +7,7 @@ export const RESEARCH_HREF = STOCKS_HREF;
 export const AGENT_SETUP_HREF = "/docs/quickstart";
 
 export const WORKSPACE_LINKS = [
+  { href: "/app/engine", label: "Engine", description: "TypeSafe headline identity and relevance judgments" },
   { href: STOCKS_HREF, label: "Stocks", description: "Stock coverage, setups, reporting and evidence in one workspace" },
   { href: CRYPTO_HREF, label: "Crypto", description: "Crypto prices, reporting and market evidence" },
 ] as const;

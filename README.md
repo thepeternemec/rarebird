@@ -1,56 +1,31 @@
 # Rarebird
 
-**An open-source prediction engine for markets, built on TypeSafe AI.**
+**An open interface for real-world data and AI agents, built on TypeSafe AI.**
 
 [![CI](https://github.com/thepeternemec/rarebird/actions/workflows/ci.yml/badge.svg)](https://github.com/thepeternemec/rarebird/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-[Jev engine setup](docs/PREDICTIONS.md) · [News and market data](docs/FEEDS.md) · [Agent integration](AGENTS.md) · [Open app](https://www.rarebird.network/app/stocks) · [Contributing](CONTRIBUTING.md)
+[Asset engine setup](docs/ASSET_ENGINE.md) · [News and market data](docs/FEEDS.md) · [Agent integration](AGENTS.md) · [Open app](https://www.rarebird.network/app/stocks) · [Contributing](CONTRIBUTING.md)
 
-Rarebird is being built to turn financial news and market data into explicit, testable predictions. Its prediction layer uses **TypeSafe AI's Jev** to evaluate questions and return typed probabilities. Collected reporting, source provenance, asset identities and market observations form the evidence foundation.
+Rarebird is building an interface between real-world data and AI agents. The first release uses **TypeSafe AI’s Jev** for headline-to-asset identity and market relevance, with source evidence and routing thresholds users can inspect.
 
-The product centers on a question: **What is likely to happen, over what time horizon, and based on which evidence?** Users will be able to ask market questions and explore example predictions. Each prediction should expose its resolution criteria, evidence, timestamps and uncertainty so its outcome can later be checked.
+## TypeSafe asset engine
 
-## Prediction engine
+Open [the workbench](https://www.rarebird.network/app/engine), select an exact stock or cryptocurrency, inspect the raw collected feed, and explicitly evaluate its titles. Jev returns two probabilities per title: whether it refers to that identity and whether it is relevant to the asset’s business, network or market context. Code routes the result to accepted, review or excluded. Changing thresholds reroutes existing results without another provider call.
 
-The current backend accepts a binary future-event question, a finite time horizon and observable yes/no resolution criteria. It resolves the asset, reads fresh collected headlines and sends one typed request to Jev. Code checks question eligibility and evidence relevance before publishing the event estimate.
+The catalog supplies tickers and asset classes; the model cannot invent or rewrite them. The workbench retains sources, timestamps and model metadata, and exports judgments as JSON. It does not automatically assign headlines, send notifications or trade. Semantic accuracy and review thresholds have not been validated against labeled Rarebird outcomes.
 
-A result includes:
+`GET /api/v2/asset-engine` discovers configuration. `GET /api/v2/asset-engine/feed?beat_id=` reads a raw feed page without inference. `POST /api/v2/asset-engine` evaluates up to 50 titles per request, subject to server-side provider configuration and bounded rate limits.
 
-- Yes and no probabilities, with an explicit uncertain range.
-- The forecast window and criteria for checking the outcome.
-- The source headlines, publisher links and publication times supplied to Jev.
-- The returned model version, token usage and evidence limitations.
-- A clear clarification or missing-evidence state when no estimate can be published.
-
-**Implementation status:** the first Jev integration evaluates collected headlines. Market data is already available elsewhere in Rarebird, but has not yet been added to the Jev request. A user question interface, example prediction cards, stored prediction history, automatic outcome resolution and calibration evaluation are planned. The backend already provides three unevaluated example requests.
-
-Estimates are labeled `unvalidated_model_estimate`. Their accuracy on future market events has not been established; model probabilities alone do not demonstrate forecasting skill or profitable trades.
-
-### Set up Jev
-
-Set `TYPESAFE_API_KEY` as a server-only environment variable in the Vercel project, then deploy the engine code. The default model is pinned to `jev-1.14.0`; `TYPESAFE_MODEL` can override it. Existing database configuration supplies collected reporting.
-
-```bash
-# Read configuration status and three example requests; this does not run Jev.
-curl 'https://news-beat.vercel.app/api/v2/predictions'
-
-# Evaluate a question after the engine is deployed and configured.
-curl 'https://news-beat.vercel.app/api/v2/predictions' \
+```sh
+curl https://www.rarebird.network/api/v2/asset-engine \
   -H 'Content-Type: application/json' \
-  --data '{
-    "question": "Will NVIDIA announce an increase in its revenue guidance during the forecast window?",
-    "horizon_hours": 720,
-    "resolution": {
-      "yes": "NVIDIA publicly raises its revenue guidance during the forecast window.",
-      "no": "No public increase in NVIDIA revenue guidance is announced by the deadline."
-    }
-  }'
+  -d '{"beat_id":"b_7d5acdda6186","limit":24}'
 ```
 
-Explicit POST requests send the question and bounded headline evidence to TypeSafe and consume provider credits. A missing key or insufficient evidence produces no prediction. Example requests contain no invented probabilities. The engine is currently REST-only; the existing MCP tools expose supporting news, market data and research.
+Configure `TYPESAFE_API_KEY` as a server-only Vercel environment variable. The model defaults to `jev-1.14.0`; there is no alternate model-provider fallback. [Contract, limits and verification](docs/ASSET_ENGINE.md).
 
-[Configuration, response states and examples](docs/PREDICTIONS.md)
+The old future-event prediction endpoint returns HTTP 410. Generative research, the model planner and scheduled generative intelligence are retired. Existing feed collection and deterministic market measurements remain available; old inference history is retained without promoting it as current decisions.
 
 ## News and market data
 
@@ -101,28 +76,25 @@ Process all pages while `has_more` is true, then retain the latest cursor. An em
 
 Agents can also request source-grounded research, read issuer filings, or inspect developing stock setups. The deterministic stock screener covers a versioned S&P 500 snapshot of 503 securities versus SPY. It preserves setup IDs, evidence, expiry and observed 15/60-minute outcomes. An optional operator-configured signed webhook delivers setup lifecycle events; connecting MCP does not subscribe an agent to notifications.
 
-Research and screening are separate from Jev predictions. A qualifying stock setup is an observed screening result, not a Jev forecast. Rarebird does not place trades.
+Legacy generative research is retired; source evidence and deterministic screening remain available. A qualifying stock setup is an observed screening result, not a Jev forecast. Rarebird does not place trades.
 
 [Research](docs/RESEARCH.md) · [Screening methodology](docs/STOCK-SCREENER.md) · [Stock operations and delivery](docs/STOCK-OPERATIONS.md)
 
 ## Development priorities
 
-- Connect identified, timestamped market observations to the Jev evidence state.
-- Build the user question interface and example prediction cards.
-- Store predictions prospectively with fixed horizons and resolution rules.
-- Resolve outcomes and measure calibration against simple baselines before making accuracy claims.
-- Extend provider coverage while preserving freshness, provenance and reliable collection.
-
-The existing [collection roadmap](https://github.com/thepeternemec/rarebird/issues/189) supports the data foundation. Coverage and planned capabilities remain explicit; a catalog entry does not imply complete market measurements.
+- Evaluate semantic identity and relevance against labeled headlines and entity collisions.
+- Improve feed coverage, provenance, freshness and duplicate handling.
+- Build reviewed agent workflows on typed judgments and explicit policies.
+- Add more identified market-data coverage without conflating observations with forecasts.
 
 ## Architecture
 
 | Location | Responsibility |
 | --- | --- |
 | `apps/worker` | Provider adapters, news collection, matching, normalization and ingestion |
-| `apps/api` | Jev prediction engine, evidence retrieval, MCP/REST, research and stock lifecycle storage |
+| `apps/api` | TypeSafe semantic asset engine, evidence retrieval, MCP/REST, research and stock lifecycle storage |
 | `apps/web` | Market app, developer documentation, API mount and authenticated collection schedules |
-| `packages/contracts` | Typed prediction requests and responses, tool definitions, asset catalog and universe snapshots |
+| `packages/contracts` | Typed asset judgments and routing policies, tool definitions, asset catalog and universe snapshots |
 | `packages/db`, `db` | PostgreSQL access, schema and migrations |
 
 [Architecture](docs/ARCHITECTURE.md) · [Documentation index](docs/README.md)
@@ -140,10 +112,10 @@ npm test
 npm run dev
 ```
 
-Open <http://localhost:3000>. The interface and standard tests can run without provider credentials. Live Jev predictions require `TYPESAFE_API_KEY`; populated feeds and operational collectors require their own configuration. [Local setup](docs/DEVELOPMENT.md).
+Open <http://localhost:3000>. The interface and standard tests can run without provider credentials. Live TypeSafe headline evaluation requires `TYPESAFE_API_KEY`; populated feeds and operational collectors require their own configuration. [Local setup](docs/DEVELOPMENT.md).
 
 The refreshed website and market app share accessible dark/light tokens, self-hosted Geist fonts and a compact evidence-first workspace. See the [interface system and migration notes](docs/UI-REFRESH.md) and [rendered browser regression suite](apps/web/e2e/README.md) for styling ownership, asset licenses and local UI checks.
 
-Contributions are welcome in prediction evaluation, question design, market-data integration, provider adapters, collection reliability and agent interoperability.
+Contributions are welcome in semantic accuracy evaluation, question design, market-data integration, provider adapters, collection reliability and agent interoperability.
 
 [Contribution guide](CONTRIBUTING.md) · [Report an issue](https://github.com/thepeternemec/rarebird/issues) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [MIT license](LICENSE)

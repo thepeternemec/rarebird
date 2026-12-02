@@ -27,7 +27,7 @@ const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 const served = () => app.routes.map((r) => ({ method: r.method, path: r.path }));
 
 /** Any `/v2/foo` or `/mcp` or `/health` an author wrote down. */
-const routePattern = /\/(?:v\d\/[a-z-]+|mcp|health)\b/g;
+const routePattern = /\/(?:v\d\/[a-z-]+(?:\/[a-z-]+)?|mcp|health)\b/g;
 
 /** Documents a client is expected to read and act on. */
 const ADVERTISING = ["AGENTS.md", "README.md", "apps/web/public/llms.txt", "apps/web/public/skill.md"];
@@ -192,7 +192,7 @@ test("stored reads stay GET; research, conversation generation and collection co
   for (const route of served()) {
     if (!route.path.startsWith("/v2/")) continue;
     if (route.path === "/v2/research") { assert.ok(["GET", "POST"].includes(route.method)); continue; }
-    if (route.path === "/v2/predictions") { assert.ok(["GET", "POST"].includes(route.method)); continue; }
+    if (route.path === "/v2/asset-engine" || route.path === "/v2/predictions") { assert.ok(["GET", "POST"].includes(route.method)); continue; }
     if (route.path === "/v2/agent") { assert.ok(["GET", "POST"].includes(route.method)); continue; }
     if (route.path === "/v2/collection") { assert.ok(["GET", "POST"].includes(route.method)); continue; }
     if (POST_READS.has(route.path)) {

@@ -1,5 +1,5 @@
 import { test as base, expect, type Route } from "@playwright/test";
-import type { CryptoMarketsPayload, DiscoveryFeed, Sourced, StockScreenerFeed } from "@rarebird/contracts";
+import type { AssetEngineResponse, CryptoMarketsPayload, DiscoveryFeed, Sourced, StockScreenerFeed } from "@rarebird/contracts";
 import type { ResearchStockQuotes } from "@rarebird/api";
 
 /** Synthetic, TEST-ONLY observations. They are never installed in application code. */
@@ -43,6 +43,7 @@ export const originalURL = (beatId: string) => `https://news.google.com/rss/arti
 export const relatedURL = (beatId: string) => `https://news.google.com/rss/articles/fixture-${beatId}-follow-up?oc=5`;
 
 export type Scenario = {
+  engine?: "available" | "unavailable";
   stockQuotes?: "available" | "unavailable" | "empty" | "midpoint-only";
   crypto?: "available" | "unavailable";
   history?: "available" | "none";
@@ -50,6 +51,7 @@ export type Scenario = {
   discovery?: "available" | "unavailable" | "empty";
 };
 export type ApiHarness = {
+  evaluations: number;
   reads: Array<{ path: string; search: string }>;
   blockedWrites: string[];
   unexpectedReads: string[];
@@ -134,10 +136,30 @@ function discovery(beatId: string, empty: boolean): DiscoveryFeed {
   };
 }
 
+/** TEST ONLY: deterministic model responses, never sent to a live provider. */
+function assetEngineFixture(beatId: string, evaluated: boolean): AssetEngineResponse {
+  const asset = fixtureAssets.find(item => item.beat_id === beatId) ?? fixtureAssets[1]!;
+  const headlines = ["Cupertino's iPhone maker launches a new product", "Apple orchard expands its fruit harvest", "Apple appears in a promotional ticker list"].map((title, index) => ({
+    id: String(30 - index), title: asset.asset === "crypto" ? `Bitcoin fixture title ${index + 1}` : title,
+    source: "Fixture Wire", url: `https://example.com/fixture-semantic-${index}`, published_at: PUBLISHED_AT, first_indexed_at: COLLECTED_AT,
+  }));
+  const probabilities = [[.98, .9], [.01, .01], [.8, .6]] as const;
+  return { version: "typesafe-asset-v1", status: evaluated ? "evaluated" : "not_evaluated", asset, generated_at: AT,
+    thresholds: { identity: .85, relevance: .7, review: .5 },
+    feed: { status: "fresh", last_success_at: COLLECTED_AT, window_hours: 24, records_read: 3, has_more: false, next_before_id: null },
+    market: { provider: asset.asset === "crypto" ? "coingecko" : "alpaca", instrument: asset.asset === "crypto" ? "bitcoin" : asset.ticker,
+      status: "fresh", price_usd: asset.asset === "crypto" ? 63456.78 : 237.81, observed_at: AT, source_url: "https://example.com/fixture-market" },
+    headlines, judgments: evaluated ? headlines.map((headline, index) => ({ ...headline, identity_probability: probabilities[index]![0], relevance_probability: probabilities[index]![1], route: index === 0 ? "accepted" : index === 1 ? "excluded" : "review" })) : [],
+    model: evaluated ? "jev-test-fixture" : null, request_id: evaluated ? "fixture-request" : null,
+    request_hash: evaluated ? "fixture-hash" : null, usage: evaluated ? { input_tokens: 123, output_tokens: 12 } : null,
+    cached: false, message: null, limitations: ["Synthetic offline fixture; no model or provider was contacted."],
+  };
+}
+
 export const test = base.extend<{ scenario: Scenario; api: ApiHarness }>({
   scenario: [{}, { option: true }],
   api: [async ({ context, page, scenario }, use, testInfo) => {
-    const api: ApiHarness = { reads: [], blockedWrites: [], unexpectedReads: [] };
+    const api: ApiHarness = { evaluations: 0, reads: [], blockedWrites: [], unexpectedReads: [] };
     const theme = testInfo.project.use.colorScheme === "light" ? "light" : "dark";
     await context.addInitScript(initialTheme => {
       // Seed a new context, but never overwrite a user toggle on reload/navigation.
@@ -156,7 +178,13 @@ export const test = base.extend<{ scenario: Scenario; api: ApiHarness }>({
         await route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, HEAD, OPTIONS" } });
         return;
       }
-      // Never send a POST, notification, collection control, model request or worker call.
+      // This explicit engine POST is intercepted locally; it can never reach a provider.
+      if (path === "/api/v2/asset-engine" && request.method() === "POST") {
+        api.evaluations++;
+        if (scenario.engine === "unavailable") { await json({ error: { code: "fixture_unavailable", message: "Fixture TypeSafe is unavailable; no negative match is inferred." } }, 503); return; }
+        await json(assetEngineFixture(request.postDataJSON().beat_id, true)); return;
+      }
+      // Never forward a POST, notification, collection control, model request or worker call.
       if (!["GET", "HEAD", "OPTIONS"].includes(request.method())) {
         if (!analytics) api.blockedWrites.push(`${request.method()} ${path}`);
         await route.fulfill({ status: analytics ? 204 : 405, body: "" });
@@ -169,7 +197,11 @@ export const test = base.extend<{ scenario: Scenario; api: ApiHarness }>({
         return;
       }
       api.reads.push({ path, search: url.search });
-      if (path.endsWith("/v2/stock-quotes")) {
+      if (path === "/api/v2/asset-engine") {
+        await json({ configured: true, version: "typesafe-asset-v1" });
+      } else if (path === "/api/v2/asset-engine/feed") {
+        await json(assetEngineFixture(url.searchParams.get("beat_id") ?? "", false));
+      } else if (path.endsWith("/v2/stock-quotes")) {
         if (scenario.stockQuotes === "unavailable") { await json({ error: "fixture_stock_quotes_unavailable" }, 503); return; }
         const data = stockQuotes(scenario.stockQuotes);
         const selected = new Set((url.searchParams.get("beats") ?? "").split(","));

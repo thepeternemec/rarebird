@@ -38,6 +38,11 @@ export async function readIntelligence(beatId: string, contextId: SignalContextI
       output.analysis = { last_success_at: iso(job.last_success_at), last_attempt_at: iso(job.last_attempt_at), error: job.last_error, coverage_truncated: job.coverage_truncated, pipeline_version: job.pipeline_version };
       output.status = job.last_error ? "unavailable" : !job.last_success_at || job.pipeline_version !== INTELLIGENCE_VERSION || BigInt(job.newest_article_id ?? job.requested_article_id) > BigInt(job.processed_article_id) ? "pending" : "ready";
     }
+    if (job?.pipeline_version && job.pipeline_version !== INTELLIGENCE_VERSION) {
+      output.status = "unavailable";
+      output.analysis.error = "legacy_model_retired";
+      output.signals = [];
+    }
     output.constructions = output.signals.map(signal => constructSignal(signal, context, { source_freshness: output.freshness.status, analysis_ready: output.status === "ready", analysis_at: output.analysis.last_success_at, now: output.generated_at }));
     return await attachQuantitative(output);
   } catch (error) {
@@ -49,6 +54,7 @@ export async function readIntelligence(beatId: string, contextId: SignalContextI
 
 /** One authenticated run: six-asset pilot, two claimed jobs, no generation on public reads. */
 export async function runIntelligence(oidcToken?: string | null, generate: typeof generateIntelligence = generateIntelligence) {
+  if (generate === generateIntelligence) return { claimed: 0, results: [], retired: true };
   const sql = db();
   await sql.unsafe(INTELLIGENCE_SCHEMA);
   for (const beat of PILOT_BEATS) {

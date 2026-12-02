@@ -5,16 +5,16 @@ import { AgentToolSchema, NEWS_TOOLS, type StockAlert } from "@rarebird/contract
 import { stockAlertWithoutPrediction, visibleStockAlert } from "./stock-screener-store.js";
 
 test("retired prediction APIs return Gone without exposing stored forecasts", async () => {
-  for (const path of ["/v2/forecasts", "/v2/btc-pilot", "/v2/kumo-feeds", "/v2/stock-model"]) {
+  for (const path of ["/v2/predictions", "/v2/forecasts", "/v2/btc-pilot", "/v2/kumo-feeds", "/v2/stock-model"]) {
     {
       const response = await app.request(path);
       assert.equal(response.status, 410, path);
       assert.equal((await response.json() as { error: { code: string } }).error.code, "feature_removed");
     }
-    assert.equal((await app.request(path, { method: "POST" })).status, 404);
+    assert.equal((await app.request(path, { method: "POST" })).status, path === "/v2/predictions" ? 410 : 404);
   }
   const directory = await (await app.request("/")).json() as { routes: string[] };
-  assert.ok(!directory.routes.some(path => /forecasts|btc-pilot|kumo|stock-model/.test(path)));
+  assert.ok(!directory.routes.some(path => /predictions|forecasts|btc-pilot|kumo|stock-model/.test(path)));
   assert.equal(AgentToolSchema.safeParse("forecasts").success, false);
   assert.ok(!NEWS_TOOLS.some(tool => /kumo|forecast scorecards|Includes experimental hourly/i.test(tool.description)));
 });

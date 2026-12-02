@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { IntelligenceEventDraft, IntelligenceEvidence } from "@rarebird/contracts";
-import { generateValidatedIntelligence, intelligenceInput, intelligenceOutputSchema, parseIntelligenceResult } from "./intelligence-model.js";
+import { intelligenceInput, intelligenceOutputSchema, parseIntelligenceResult } from "./intelligence-model.js";
 import { reconcileSignal } from "./intelligence-core.js";
 
 const now = "2026-11-03T12:00:00Z";
@@ -72,96 +72,10 @@ test("formatting normalization preserves facts and diagnostic codes identify sch
   assert.throws(() => parseIntelligenceResult(result({ events: [invalid] }), reports, []), /invalid_analysis_schema_events__market_assessment_direction/);
 });
 
-test("excess citations trigger one grounded correction without truncating evidence", async () => {
-  const evidence = Array.from({ length: 6 }, (_, i) => ({ ...reports[0]!, id: "r" + (i + 1) }));
-  const oversized = structuredClone(draft); oversized.evidence_ids = evidence.map(report => report.id);
-  const requests: Array<{ body: any; signal: AbortSignal | null | undefined }> = [];
-  const request: typeof fetch = async (_url, options) => {
-    requests.push({ body: JSON.parse(String(options?.body)), signal: options?.signal });
-    return new Response(JSON.stringify(result({ events: [requests.length === 1 ? oversized : draft] })));
-  };
-  const output = await generateValidatedIntelligence(evidence, [], { label: "Nvidia", ticker: "NVDA" }, "test-credential", request);
-  assert.equal(output.length, 1);
-  assert.deepEqual(output[0]!.evidence_ids, ["r1"]);
-  assert.equal(requests.length, 2);
-  assert.equal(requests[0]!.signal, requests[1]!.signal, "both attempts share the original timeout");
-  assert.equal(requests[1]!.body.messages.length, 4);
-  assert.match(requests[1]!.body.messages[3].content, /evidence_ids_too_big/);
-  assert.equal(JSON.parse(requests[1]!.body.messages[1].content).reports.length, 6);
-});
-test("a correction cannot bypass citation grounding or retry indefinitely", async () => {
-  const invalid = structuredClone(draft); invalid.evidence_ids = ["unknown-report"];
-  let calls = 0;
-  const request: typeof fetch = async () => { calls++; return new Response(JSON.stringify(result({ events: [invalid] }))); };
-  await assert.rejects(generateValidatedIntelligence(reports, [], { label: "Nvidia", ticker: "NVDA" }, "test-credential", request), /invalid_analysis_unknown_evidence/);
-  assert.equal(calls, 2);
-});
-test("a valid empty result and an upstream failure do not trigger correction calls", async () => {
-  let calls = 0;
-  const empty: typeof fetch = async () => { calls++; return new Response(JSON.stringify(result({ events: [] }))); };
-  assert.deepEqual(await generateValidatedIntelligence(reports, [], { label: "Nvidia", ticker: "NVDA" }, "test-credential", empty), []);
-  assert.equal(calls, 1);
-  const unavailable: typeof fetch = async () => { calls++; return new Response("unavailable", { status: 503 }); };
-  await assert.rejects(generateValidatedIntelligence(reports, [], { label: "Nvidia", ticker: "NVDA" }, "test-credential", unavailable), /model_unavailable/);
-  assert.equal(calls, 2);
-});
-
-test("correction feedback identifies unsupported figures without relaxing the numeric gate", async () => {
-  const invalid = structuredClone(draft);
-  invalid.implications[0]!.mechanism = "Orders could add 37 percent to revenue.";
-  assert.throws(() => parseIntelligenceResult(result({ events: [invalid] }), reports, []), error => {
-    assert.ok(error instanceof Error);
-    assert.match(error.message, /invalid_analysis_unsupported_number_or_prediction/);
-    assert.match(String(error.cause), /Unsupported numeric tokens: 37/);
-    return true;
-  });
-  let calls = 0;
-  const request: typeof fetch = async (_url, options) => {
-    calls++;
-    const body = JSON.parse(String(options?.body));
-    if (calls === 2) {
-      assert.match(body.messages.at(-1).content, /Unsupported numeric tokens: 37/);
-      assert.match(body.messages.at(-1).content, /Prefer a conditional explanation without numbers/);
-    }
-    return new Response(JSON.stringify(result({ events: [calls === 1 ? invalid : draft] })));
-  };
-  assert.equal((await generateValidatedIntelligence(reports, [], { label: "Nvidia", ticker: "NVDA" }, "test-credential", request)).length, 1);
-  assert.equal(calls, 2);
-  const stillInvalid: typeof fetch = async () => new Response(JSON.stringify(result({ events: [invalid] })));
-  await assert.rejects(generateValidatedIntelligence(reports, [], { label: "Nvidia", ticker: "NVDA" }, "test-credential", stillInvalid), /unsupported_number_or_prediction/);
-});
 test("source metadata exposes exact headline figures without treating publication dates as evidence", () => {
   const input = intelligenceInput([{ ...reports[0]!, title: "Nvidia reports 37 percent revenue growth" }], [], { label: "Nvidia", ticker: "NVDA" });
   assert.deepEqual(input.reports[0]!.headline_figures, ["37"]);
   assert.ok(!input.reports[0]!.headline_figures.includes("2026"));
-});
-
-test("trigger correction names the allowed reports and still rejects ungrounded triggers", async () => {
-  const invalid = structuredClone(draft); invalid.market_assessment!.trigger.report_id = "unknown-report";
-  assert.throws(() => parseIntelligenceResult(result({ events: [invalid] }), reports, []), error => {
-    assert.ok(error instanceof Error);
-    assert.match(error.message, /invalid_analysis_ungrounded_trigger/);
-    assert.match(String(error.cause), /evidence_ids: r1/);
-    assert.match(String(error.cause), /Received report_id: unknown-report/);
-    return true;
-  });
-  let calls = 0;
-  const request: typeof fetch = async (_url, options) => {
-    calls++;
-    if (calls === 2) assert.match(JSON.parse(String(options?.body)).messages.at(-1).content, /evidence_ids: r1/);
-    return new Response(JSON.stringify(result({ events: [calls === 1 ? invalid : draft] })));
-  };
-  assert.equal((await generateValidatedIntelligence(reports, [], { label: "Nvidia", ticker: "NVDA" }, "test-credential", request)).length, 1);
-  assert.equal(calls, 2);
-  const badQuote = structuredClone(draft); badQuote.market_assessment!.trigger.headline_quote = "Nvidia announces something unrelated";
-  assert.throws(() => parseIntelligenceResult(result({ events: [badQuote] }), reports, []), error => {
-    assert.ok(error instanceof Error);
-    assert.match(error.message, /unsupported_trigger_quote/);
-    assert.match(String(error.cause), /exact headline is: Nvidia raises revenue guidance/);
-    return true;
-  });
-  const neverGrounded: typeof fetch = async () => new Response(JSON.stringify(result({ events: [invalid] })));
-  await assert.rejects(generateValidatedIntelligence(reports, [], { label: "Nvidia", ticker: "NVDA" }, "test-credential", neverGrounded), /ungrounded_trigger/);
 });
 
 test("generation choices are bound to source IDs and prior IDs while quotes remain server-validated", () => {
@@ -175,20 +89,6 @@ test("generation choices are bound to source IDs and prior IDs while quotes rema
   assert.equal(schema.properties.events.maxItems, 1);
   assert.equal(event.evidence_ids.maxItems, 5);
 });
-test("the scheduled generator uses its source-bound schema with a structured-output model", async () => {
-  const request: typeof fetch = async (_url, options) => {
-    const body = JSON.parse(String(options?.body));
-    assert.equal(body.model, "openai/gpt-4.1-mini");
-    const event = body.response_format.json_schema.schema.properties.events.items.properties;
-    assert.equal(body.response_format.json_schema.strict, true);
-    assert.deepEqual(event.existing_event_id.enum, [null]);
-    assert.equal(event.market_assessment.properties.trigger.properties.headline_quote.enum, undefined);
-    assert.equal(body.max_tokens, 4000);
-    return new Response(JSON.stringify(result({ events: [] })));
-  };
-  assert.deepEqual(await generateValidatedIntelligence(reports, [], { label: "Nvidia", ticker: "NVDA" }, "test-credential", request), []);
-});
-
 test("quoted source headlines do not become provider-rejected string literals in the request schema", () => {
   const evidence = [{ ...reports[0]!, title: 'Nvidia calls demand "strong" after new customer orders' }];
   const schema = intelligenceOutputSchema(evidence, []) as any;

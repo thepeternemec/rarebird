@@ -195,15 +195,14 @@ export default function DocsConnect() {
     <DocsSection id="advanced-guides" title="Advanced guides">
       <p>Open only the details your integration needs. Model experiments and data exports are separate from connecting an agent.</p>
       <InsetPanel className="docs-disclosures docs-advanced-guides">
-        <details id="jev-predictions" className="docs-disclosure" open>
-          <summary>Experimental Jev predictions (REST)</summary>
+        <details id="asset-engine" className="docs-disclosure" open>
+          <summary>TypeSafe asset identity and relevance (REST)</summary>
           <div>
-            <p><code>GET /v2/predictions</code> returns engine configuration status and three example requests without running a model.
-              Send a binary future-event <code>question</code>, <code>horizon_hours</code> (1–720), and observable <code>resolution.yes</code> and <code>resolution.no</code> criteria to <code>POST /v2/predictions</code>.
-              Optional <code>beat_ids</code> select up to three catalog assets.</p>
-            <p>The operator must configure TypeSafe first. Explicit requests send fresh headline metadata to Jev and consume provider credits.
-              Read the returned status, source timestamps and evidence limits. An estimate is an experimental model judgment; future-event accuracy has not been validated for this feed.
-              The engine is separate from stock screening and does not automatically resolve outcomes. <a href="https://github.com/thepeternemec/rarebird/blob/main/docs/PREDICTIONS.md">Setup and examples</a>.</p>
+            <p id="jev-predictions"><a href="/app/engine">Open the asset engine</a> to select a stock or cryptocurrency, inspect raw collected headlines, evaluate identity and relevance, adjust thresholds and export the judgments.</p>
+            <p><code>GET /v2/asset-engine</code> returns configuration and policy information. <code>GET /v2/asset-engine/feed?beat_id=</code> reads raw latest-day headlines and available identified market context without calling Jev.</p>
+            <p><code>POST /v2/asset-engine</code> accepts one exact <code>beat_id</code>, an optional <code>limit</code> (1–50; default 24), an optional <code>before_id</code> from the previous page, and optional <code>thresholds.identity</code>, <code>thresholds.relevance</code> and <code>thresholds.review</code>. It sends titles and the selected identity to TypeSafe, then returns separate identity and market-relevance probabilities for each title.</p>
+            <p>The operator configures TypeSafe server-side. Evaluation is explicit, uses provider credits, and is limited to three requests per address per minute and thirty deployment-wide. Failed budget checks, stale feeds and missing configuration never invoke a model. GET reads make no model requests.</p>
+            <p>These are semantic judgments, not price forecasts or verified facts. Only a bounded page of the collected latest-day feed is inspected. Follow <code>feed.next_before_id</code> explicitly for older records. Thresholds reroute judgments in code; no ticker assignments, notifications or trades are written. <a href="https://github.com/thepeternemec/rarebird/blob/main/docs/ASSET_ENGINE.md">Contract and limits</a>.</p>
           </div>
         </details>
         <details className="docs-disclosure">
@@ -211,7 +210,7 @@ export default function DocsConnect() {
           <div>
             <h3 id="grouped-feed">Grouped feed</h3>
             <p>Use <code>rarebird_research</code> with the actual question and optionally up to three resolved <code>beat_ids</code>.
-              The response includes an answer, cited reasoning, unknowns and next checks. <code>partial</code> can mean useful news reasoning with missing market measurements.
+              The legacy generative model is retired. Reads retain source evidence and measured quotes; <code>evidence_only</code> is not a generated answer.
               <code>evidence_only</code> means no validated generated answer. Quantitative measurements remain a six-asset pilot.
               The deprecated <code>rarebird_summary</code> and <code>/v2/summary</code> now return original headlines only.</p>
             <p>Use <code>/v2/stories?beat_id=…</code> or <code>rarebird_stories</code> for one lead per
@@ -278,7 +277,7 @@ export default function DocsConnect() {
     </DocsSection>
 
     <DocsSection id="removed-predictions" title="Removed prediction APIs">
-      <p>Legacy reads at <code>GET /v2/forecasts</code>, <code>GET /v2/btc-pilot</code>, <code>GET /v2/kumo-feeds</code> and <code>GET /v2/stock-model</code> remain removed and return HTTP 410 with <code>feature_removed</code>. The optional Jev experiment uses the separate <code>/v2/predictions</code> endpoint described above.</p>
+      <p>Legacy reads at <code>GET /v2/forecasts</code>, <code>GET /v2/btc-pilot</code>, <code>GET /v2/kumo-feeds</code> and <code>GET /v2/stock-model</code> remain removed and return HTTP 410 with <code>feature_removed</code>. <code>GET /v2/predictions</code> and <code>POST /v2/predictions</code> are also retired with HTTP 410. Use the asset engine for semantic judgments.</p>
     </DocsSection>
 
     <DocsSection id="stock-quotes" title="Alpaca stock quotes">
