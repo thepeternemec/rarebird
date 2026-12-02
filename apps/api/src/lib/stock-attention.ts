@@ -25,6 +25,14 @@ const unit = (n: unknown): n is number => typeof n === "number" && Number.isFini
 const titleKey = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").trim();
 const pairKey = (a: string, b: string) => JSON.stringify([a, b].sort());
 
+/** Acceptance floors. Equities keep the app-wide display policy; crypto headlines are
+ *  routinely market roundups rather than one exact asset, so identity runs lower there.
+ *  The crypto floor is an explicit, uncalibrated research heuristic, never a claim of certainty. */
+export const ATTENTION_FLOOR: Record<AttentionAsset, { identity: number; relevance: number }> = {
+  equity: { identity: 0.85, relevance: 0.70 },
+  crypto: { identity: 0.75, relevance: 0.70 },
+};
+
 /** A bounded attention index, not an independence calculation or joint probability. */
 export function attentionScore(strengths: number[]): number {
   const [a = 0, b = 0, c = 0] = [...strengths].sort((x, y) => y - x);
@@ -60,7 +68,8 @@ export function aggregateStockAttention(rows: AttentionMapping[], pairs: Attenti
       coverage.incomplete_mappings++; continue;
     }
     coverage.complete_mappings++;
-    if (identity < 0.85 || relevance < 0.70) { coverage.excluded_mappings++; continue; }
+    const floor = ATTENTION_FLOOR[type];
+    if (identity < floor.identity || relevance < floor.relevance) { coverage.excluded_mappings++; continue; }
     coverage.eligible_mappings++;
     const product = identity * relevance * novelty * materiality;
     const recency_weight = Math.pow(2, -(now - Date.parse(r.published_at!)) / (2 * 60 * 60_000));
@@ -130,7 +139,7 @@ export function aggregateStockAttention(rows: AttentionMapping[], pairs: Attenti
   coverage.returned_stocks = selected.length;
   const partial = !workerFresh || context.truncated || coverage.grouping_truncated || context.pending_comparisons > 0 || context.failed_comparisons > 0 || context.feed_rows_ahead_of_cursor > 0 || coverage.pending_mappings > 0 || coverage.failed_mappings > 0 || coverage.incomplete_mappings > 0;
   return {
-    status: partial ? "partial" : selected.length ? "ready" : "empty", asset: type,
+    status: partial ? "partial" : selected.length ? "ready" : "empty", asset: type, gates: ATTENTION_FLOOR[type],
     generated_at: new Date(now).toISOString(),
     valid_until: new Date(now + 60_000).toISOString(), method: "asset-attention-v1",
     window: { start: new Date(start).toISOString(), end: new Date(now).toISOString(), hours: 4, clock: "published_at" },
@@ -139,7 +148,10 @@ export function aggregateStockAttention(rows: AttentionMapping[], pairs: Attenti
       "Research attention index (0–100), not a calibrated probability, market-direction forecast, buy/sell recommendation or validated trading edge.",
       "Title-only semantic judgments. Novelty has not been verified against comprehensive prior coverage or market expectations; high novelty does not establish that news is unpriced.",
       "Equity and crypto are ranked separately and never compete in one list. The identity and relevance gates are the shared display policy, not a per-asset-class calibration; crypto tickers also collide with ordinary words, so identity errors are especially plausible there.",
-      "Report strength = identity × relevance × novelty × materiality × 2^(-age_hours/2). Requires identity >= 0.85 and relevance >= 0.70; all four scores and provenance must be present.",
+      `Report strength = identity × relevance × novelty × materiality × 2^(-age_hours/2). Requires identity >= ${ATTENTION_FLOOR[type].identity} and relevance >= ${ATTENTION_FLOOR[type].relevance}; all four scores and provenance must be present.`,
+      type === "crypto"
+        ? "The crypto identity floor is lower than the equity floor because crypto headlines are often market roundups naming several assets. The 0.75 floor is an uncalibrated research heuristic, not a claim that identity is reliable."
+        : "Equities use the app-wide display policy for accepted mappings.",
       "Exact URL/title copies or stored same-event/duplicate scores >= 0.90 form complete-link evidence clusters; only the strongest report per cluster contributes. Uncompared reports may still overlap; clusters and publisher counts do not establish independence.",
       "For the strongest three cluster strengths a,b,c: score = 100 × [a + (1-a) × (0.25b + (1-0.25b) × 0.125c)]. Remaining clusters do not increase the score. This saturation rule is heuristic, not a probability union.",
       "Rolling four-hour publication window includes both endpoints, excludes future/missing publication times, and uses no first-seen or scoring-time fallback. No full-catalog coverage is promised; feed rows include repeated topic copies and are not a mapping-completion denominator.",

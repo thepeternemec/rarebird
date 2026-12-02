@@ -27,7 +27,7 @@ const now = Date.parse("2026-12-02T20:00:00.000Z");
 function fixture(status = "ready", at = now) {
   const date = offset => new Date(at + offset).toISOString();
   return {
-    status, asset: "equity", generated_at: date(0), valid_until: date(60000), method: "asset-attention-v1",
+    status, asset: "equity", gates: { identity: .85, relevance: .7 }, generated_at: date(0), valid_until: date(60000), method: "asset-attention-v1",
     window: { start: date(-4 * 3600000), end: date(0), hours: 4, clock: "published_at" },
     ranking: [{ rank: 1, beat_id: "test-only-exact-stock", ticker: "TEST", label: "TEST ONLY Stock", score: 63.4, eligible_reports: 3, evidence_clusters: 2, suppressed_reports: 1, contributing_clusters: 2, source_count: 2, latest_source_at: date(-3600000), evidence: [
       { report_id: "test-report-1", title: "TEST ONLY strongest original headline", url: "https://example.com/test-only-report", source: "TEST ONLY Wire", published_at: date(-3600000), identity: .98, relevance: .95, novelty: .9, materiality: .8, product: .67032, recency_weight: Math.SQRT1_2, contribution: .474, cluster_reports: 2, model: "TEST-model", request_hash: "TEST-hash", scored_at: date(-3000000) },

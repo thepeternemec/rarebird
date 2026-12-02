@@ -8,7 +8,14 @@ Both the stock and crypto workspaces display the ranking above the selected asse
 
 At a single server `generated_at`, include retained reports whose publication time is within `[generated_at - 4h, generated_at]`, inclusive. A recent first-seen, scoring time or event update cannot refresh old news. Exclude missing/invalid/future publication times. This window runs outside market hours too.
 
-Restrict mappings to exact catalog `beat_id`s of the requested asset class. A crypto mapping never competes with an equity mapping, so a ticker shared by a coin and a company cannot blend the two. Require a scored mapping, finite values in [0,1] for all four factors, nonempty model/request hash, valid scoring time no later than the calculation, **identity ≥0.85 and relevance ≥0.70**. Rejected, pending, failed and legacy incomplete mappings do not contribute. Missing values are not zero. Valid zero-strength evidence is counted as complete but cannot create a ranked investigation candidate.
+Restrict mappings to exact catalog `beat_id`s of the requested asset class. A crypto mapping never competes with an equity mapping, so a ticker shared by a coin and a company cannot blend the two. Require a scored mapping, finite values in [0,1] for all four factors, nonempty model/request hash, valid scoring time no later than the calculation, and the class floor below.
+
+| Class | Identity | Relevance | Why |
+| --- | --- | --- | --- |
+| Equity | ≥0.85 | ≥0.70 | The app-wide display policy for accepted mappings. |
+| Crypto | ≥0.75 | ≥0.70 | Crypto headlines are often market roundups naming several assets, so the model's identity judgment runs lower. **This lower floor is an uncalibrated research heuristic**, not evidence that crypto identity is reliable. |
+
+The response returns the applied floors as `gates`, so a client never has to assume them. Crypto tickers also collide with ordinary words and with equity tickers; a high identity score means the headline names the exact catalog coin, not merely a shared symbol. Rejected, pending, failed and legacy incomplete mappings do not contribute. Missing values are not zero. Valid zero-strength evidence is counted as complete but cannot create a ranked investigation candidate.
 
 For each report-to-stock mapping, use the four factors from that same judgment:
 

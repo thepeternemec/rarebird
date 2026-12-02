@@ -74,6 +74,11 @@ test("identity/relevance gates use exact boundaries and asset classes never leak
   // The same judgments rank independently under the crypto class; equities stay out.
   const crypto = aggregate(rows, {}, "crypto");
   assert.equal(crypto.asset, "crypto");
+  // Crypto uses a disclosed lower identity floor; equities keep the app-wide policy.
+  assert.deepEqual(crypto.gates, { identity: 0.75, relevance: 0.70 });
+  assert.deepEqual(aggregate(rows).gates, { identity: 0.85, relevance: 0.70 });
+  assert.equal(aggregate([report("near", { beat_id: btc.beat_id, p1: .8, p2: .9 })], {}, "crypto").coverage.eligible_mappings, 1);
+  assert.equal(aggregate([report("near", { p1: .8, p2: .9 })]).coverage.eligible_mappings, 0);
   assert.deepEqual(crypto.ranking.map(r => r.beat_id), [btc.beat_id]);
   assert.equal(crypto.coverage.catalog_assets, SEED_BEATS.filter(a => a.asset === "crypto").length);
   assert.ok(StockAttentionResponseSchema.safeParse(crypto).success);

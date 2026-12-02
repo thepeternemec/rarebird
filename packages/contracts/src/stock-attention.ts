@@ -17,7 +17,8 @@ export const StockAttentionEvidenceSchema = z.object({
 });
 export const StockAttentionResponseSchema = z.object({
   status: z.enum(["ready", "partial", "empty", "unavailable"]),
-  asset: AttentionAssetSchema, generated_at: time, valid_until: time, method: z.literal("asset-attention-v1"),
+  asset: AttentionAssetSchema, gates: z.object({ identity: unit, relevance: unit }),
+  generated_at: time, valid_until: time, method: z.literal("asset-attention-v1"),
   window: z.object({ start: time, end: time, hours: z.literal(4), clock: z.literal("published_at") }),
   ranking: z.array(z.object({
     rank: z.number().int().positive(), beat_id: z.string(), ticker: z.string(), label: z.string(),

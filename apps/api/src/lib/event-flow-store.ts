@@ -84,15 +84,18 @@ async function ingest(sql: Sql, token: string) {
     // Financial keywords only rank retrieval candidates; paid identity/relevance gates remain unchanged.
     // The ledger, not a skip-to-maximum watermark, tracks each actually processed source row.
     // Limit outstanding recent jobs too, including pairs, so new arrivals cannot grow an unbounded queue.
-    // Both asset classes share the bounded lane; attention ranks each class separately.
-    const assetIds = SEED_BEATS.map(a => a.beat_id);
+    // Both asset classes share the bounded lane with a reserved half each, so crypto
+    // headlines (which rarely use equity vocabulary) cannot lose every slot to equities.
+    const equityIds = SEED_BEATS.filter(a => (a.asset ?? "equity") === "equity").map(a => a.beat_id);
+    const cryptoIds = SEED_BEATS.filter(a => a.asset === "crypto").map(a => a.beat_id);
     const financialTitle = String.raw`\m(earnings?|revenues?|profits?|guidance|outlook|mergers?|acquisitions?|acquires?|buybacks?|repurchases?|dividends?|shares?|stocks?|SEC|FDA|clinical|trials?|approvals?|regulatory|filings?|IPO|quarterly|fiscal|forecasts?|upgrades?|downgrades?|layoffs?|bankruptcy|litigation|lawsuits?|settlements?|debt|bonds?|cash[ -]flow|margins?|sales|contracts?|investments?|investors?)\M`;
-    const priority = recentQueue!.n >= EVENT_LIMITS.priorityQueue ? [] : await tx`with candidates as (
+    const laneShare = Math.ceil(EVENT_LIMITS.priorityIngest / 2);
+    const priorityFor = async (ids: string[]) => tx`with candidates as (
       select a.id::text,a.beat_id,a.title,a.url,a.source,a.provider_uri,a.published_at,a.first_indexed_at,
         a.title ~* ${financialTitle} as financial_specific
       from news_articles a
       where a.id>${state!.source_cursor}::bigint
-        and a.beat_id=any(${tx.array(assetIds)}::text[]) and a.published_at>=now()-interval '4 hours' and a.published_at<=now()
+        and a.beat_id=any(${tx.array(ids)}::text[]) and a.published_at>=now()-interval '4 hours' and a.published_at<=now()
         and not exists(select 1 from event_flow_priority_sources s where s.source_news_id=a.id)
         and not exists(select 1 from event_flow_reports r where r.source_news_id=a.id)
       ), per_beat as (
@@ -105,7 +108,9 @@ async function ingest(sql: Sql, token: string) {
       ) sampled on true
       order by p.financial_specific desc,sampled.last_sampled_at asc nulls first,
         p.published_at desc,p.first_indexed_at desc,p.id::bigint desc,p.beat_id
-      limit ${EVENT_LIMITS.priorityIngest}`;
+      limit ${laneShare}`;
+    const priority = recentQueue!.n >= EVENT_LIMITS.priorityQueue ? []
+      : [...await priorityFor(equityIds), ...await priorityFor(cryptoIds)];
     // Historical ingestion still waits for the old queue to drain; priority samples do not discard any old job.
     const rows = queue!.n > 0 ? [] : await tx`select id::text,beat_id,title,url,source,provider_uri,published_at,first_indexed_at from news_articles
       where id>${state!.source_cursor}::bigint and published_at>=now()-interval '24 hours' and published_at<=now()
