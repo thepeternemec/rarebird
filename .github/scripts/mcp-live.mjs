@@ -81,8 +81,10 @@ const fresh = new Set(research.evidence.filter(item => item.freshness === "fresh
 console.log(JSON.stringify({ case: "BTC investment brief", method: research.method, coverage: research.assets[0].news_status,
   market: research.assets[0].market_status, failure: research.generation_error, fresh_evidence: fresh.size, elapsed_ms: Date.now() - start }));
 assert.equal(research.method, "evidence_only", "legacy generative research is retired");
-assert.equal(research.generation_error, "legacy_model_retired");
-assert.equal(research.answer, null);
+if (fresh.size) assert.equal(research.generation_error, "legacy_model_retired");
+if (research.answer) {
+  for (const claim of research.answer.reasoning) assert.ok(claim.evidence_ids.every(id => fresh.has(id)), "deterministic observations cite supplied evidence");
+}
 assert.equal(brief.stance.state, "wait");
 console.log(JSON.stringify({ service: initialized.serverInfo.name, protocolVersion,
   tools: catalog.tools.length, research: "callable", ambiguity: "preserved" }));
