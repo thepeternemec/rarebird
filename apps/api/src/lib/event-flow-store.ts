@@ -15,7 +15,7 @@ type Sql = ReturnType<typeof db>;
 type Transaction = import("postgres").TransactionSql;
 const LIMITATIONS = [
   "Title-level TypeSafe semantic judgments are not verified facts, calibrated accuracy, causality or price forecasts. Null means unscored, never zero.",
-  "Coverage counts describe this returned page, not the catalog. The worker imports a bounded latest-24-hour catch-up window in ingestion-ID order, plus at most 12 latest-arrival four-hour stock candidates through a separate cursor. Each scoring batch shares capacity between recent and oldest jobs; no full catalog coverage is promised.",
+  "Coverage counts describe this returned page, not the catalog. The worker imports a bounded latest-24-hour catch-up window in ingestion-ID order, plus at most 12 unsampled four-hour stock source rows, one per topic per run. Priority retrieval prefers financial-headline keywords and least-recently sampled topics; keywords are retrieval heuristics, not accepted identity or score gates. A persistent source-ID ledger records samples without advancing the catch-up cursor. Each scoring batch shares capacity between recent and oldest jobs; no full catalog coverage is promised.",
   "Only bounded same-topic/latest-day comparison candidates are considered. Uncompared reports are not proven distinct. Candidate retrieval heuristics are not probabilities.",
   "Materialized groups contain at most four reports. Reads reconcile exact repeated originals and complete-link same-event judgments across the returned page; no missing comparison is assumed positive. Source IDs and stored judgments are preserved; larger or uncompared developments can remain fragmented.",
   "Reports waiting for initial comparisons can be absent from the event list. Failed or interrupted paid requests are not retried automatically. Source originals and completed judgments persist independently of news-feed retention.",
@@ -80,16 +80,31 @@ async function ingest(sql: Sql, token: string) {
       join event_flow_reports l on l.report_id=j.left_report_id left join event_flow_reports r on r.report_id=j.right_report_id
       where j.status='pending' and greatest(l.published_at,r.published_at)>=now()-interval '4 hours'
       and greatest(l.published_at,r.published_at)<=now()`;
-    // A separate bounded latest-arrival lane prevents a long historical backlog from making
-    // the four-hour indicator permanently empty. It never advances/skips the catch-up cursor.
+    // A separate bounded sampling lane prevents a historical backlog from hiding all current evidence.
+    // Financial keywords only rank retrieval candidates; paid identity/relevance gates remain unchanged.
+    // The ledger, not a skip-to-maximum watermark, tracks each actually processed source row.
     // Limit outstanding recent jobs too, including pairs, so new arrivals cannot grow an unbounded queue.
     const stockIds = SEED_BEATS.filter(a => (a.asset ?? "equity") === "equity").map(a => a.beat_id);
-    const priority = recentQueue!.n >= EVENT_LIMITS.priorityQueue ? [] : await tx`select * from (
-      select distinct on (beat_id) id::text,beat_id,title,url,source,provider_uri,published_at,first_indexed_at from news_articles
-      where id>greatest(${state!.source_cursor}::bigint,${state!.priority_source_cursor}::bigint)
-      and beat_id=any(${tx.array(stockIds)}::text[]) and published_at>=now()-interval '4 hours' and published_at<=now()
-      order by beat_id,news_articles.id desc
-      ) candidates order by id::bigint desc limit ${EVENT_LIMITS.priorityIngest}`;
+    const financialTitle = String.raw`\m(earnings?|revenues?|profits?|guidance|outlook|mergers?|acquisitions?|acquires?|buybacks?|repurchases?|dividends?|shares?|stocks?|SEC|FDA|clinical|trials?|approvals?|regulatory|filings?|IPO|quarterly|fiscal|forecasts?|upgrades?|downgrades?|layoffs?|bankruptcy|litigation|lawsuits?|settlements?|debt|bonds?|cash[ -]flow|margins?|sales|contracts?|investments?|investors?)\M`;
+    const priority = recentQueue!.n >= EVENT_LIMITS.priorityQueue ? [] : await tx`with candidates as (
+      select a.id::text,a.beat_id,a.title,a.url,a.source,a.provider_uri,a.published_at,a.first_indexed_at,
+        a.title ~* ${financialTitle} as financial_specific
+      from news_articles a
+      where a.id>${state!.source_cursor}::bigint
+        and a.beat_id=any(${tx.array(stockIds)}::text[]) and a.published_at>=now()-interval '4 hours' and a.published_at<=now()
+        and not exists(select 1 from event_flow_priority_sources s where s.source_news_id=a.id)
+        and not exists(select 1 from event_flow_reports r where r.source_news_id=a.id)
+      ), per_beat as (
+        select distinct on (c.beat_id) c.* from candidates c
+        order by c.beat_id,c.financial_specific desc,c.published_at desc,c.first_indexed_at desc,c.id::bigint desc
+      )
+      select p.* from per_beat p
+      left join lateral (
+        select max(s.captured_at) as last_sampled_at from event_flow_priority_sources s where s.beat_id=p.beat_id
+      ) sampled on true
+      order by p.financial_specific desc,sampled.last_sampled_at asc nulls first,
+        p.published_at desc,p.first_indexed_at desc,p.id::bigint desc,p.beat_id
+      limit ${EVENT_LIMITS.priorityIngest}`;
     // Historical ingestion still waits for the old queue to drain; priority samples do not discard any old job.
     const rows = queue!.n > 0 ? [] : await tx`select id::text,beat_id,title,url,source,provider_uri,published_at,first_indexed_at from news_articles
       where id>${state!.source_cursor}::bigint and published_at>=now()-interval '24 hours' and published_at<=now()
@@ -98,7 +113,12 @@ async function ingest(sql: Sql, token: string) {
     for (const { row, lane } of [...priority.map(row => ({ row, lane: "priority" })), ...rows.map(row => ({ row, lane: "catchup" }))]) {
       if (Date.now() > deadline) break;
       if (lane === "catchup") lastProcessed = row.id;
-      else if (priorityProcessed === null || BigInt(row.id) > BigInt(priorityProcessed)) priorityProcessed = row.id;
+      else {
+        // Record even rejected metadata in the same transaction, so invalid copies cannot stall sampling.
+        await tx`insert into event_flow_priority_sources(source_news_id,beat_id)
+          values(${row.id}::bigint,${row.beat_id}) on conflict do nothing`;
+        if (priorityProcessed === null || BigInt(row.id) > BigInt(priorityProcessed)) priorityProcessed = row.id;
+      }
       if (!catalog.has(row.beat_id) || !row.title || row.title.length > 1200 || row.url.length > 2048 || row.source.length > 200 || !/^https?:\/\//i.test(row.url)) continue;
       // One publisher record can arrive under several topics or RSS URLs. Reuse
       // its original and score each topic independently rather than creating a
@@ -132,7 +152,8 @@ async function ingest(sql: Sql, token: string) {
       }
     }
     if (lastProcessed) await tx`update event_flow_state set source_cursor=${lastProcessed}::bigint where singleton`;
-    if (priorityProcessed) await tx`update event_flow_state set priority_source_cursor=${priorityProcessed}::bigint where singleton`;
+    // Legacy observability only; this watermark no longer filters priority candidates.
+    if (priorityProcessed) await tx`update event_flow_state set priority_source_cursor=greatest(priority_source_cursor,${priorityProcessed}::bigint) where singleton`;
   });
 }
 

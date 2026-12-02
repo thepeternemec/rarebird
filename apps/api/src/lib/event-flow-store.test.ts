@@ -45,7 +45,7 @@ test("persistent events: immutable originals, append across batches, reuse, cons
     await sql.unsafe(readFileSync(new URL("../../../../db/schema.sql",import.meta.url),"utf8"));
     await sql.unsafe(readFileSync(new URL("../../../../db/event-flow.sql",import.meta.url),"utf8"));
     // Only this feature's fixtures, in the guarded dedicated local test DB.
-    await sql`truncate event_flow_jobs,event_flow_members,event_flow_events,event_flow_reports,event_flow_requests,event_flow_budget,event_flow_state restart identity`;
+    await sql`truncate event_flow_jobs,event_flow_members,event_flow_events,event_flow_reports,event_flow_requests,event_flow_budget,event_flow_state,event_flow_priority_sources restart identity`;
     await sql`insert into event_flow_state(singleton) values(true)`;
     // Start after earlier fixtures; do not remove any other test's news rows.
     const [max] = await sql`select coalesce(max(id),0)::text as id from news_articles`;
@@ -173,6 +173,8 @@ test("persistent events: immutable originals, append across batches, reuse, cons
     const [afterPriority] = await sql`select source_cursor::text,priority_source_cursor::text from event_flow_state where singleton`;
     assert.equal(afterPriority!.source_cursor,beforePriority!.source_cursor,'priority ingestion must never skip catch-up originals');
     assert.ok(BigInt(afterPriority!.priority_source_cursor)>BigInt(afterPriority!.source_cursor));
+    const [sampled] = await sql`select beat_id from event_flow_priority_sources where source_news_id=${fresh.slice(2)}::bigint`;
+    assert.equal(sampled!.beat_id,apple.beat_id,'priority source ledger records actual sampling without replacing originals');
     const attention = await readStockAttention({},sql);
     assert.ok(StockAttentionResponseSchema.safeParse(attention).success,'actual read-only transaction and array parameters');
     assert.ok(attention.ranking.some(stock=>stock.evidence.some(e=>e.report_id===fresh)));

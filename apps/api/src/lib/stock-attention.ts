@@ -133,6 +133,7 @@ export function aggregateStockAttention(rows: AttentionMapping[], pairs: Attenti
       "For the strongest three cluster strengths a,b,c: score = 100 × [a + (1-a) × (0.25b + (1-0.25b) × 0.125c)]. Remaining clusters do not increase the score. This saturation rule is heuristic, not a probability union.",
       "Rolling four-hour publication window includes both endpoints, excludes future/missing publication times, and uses no first-seen or scoring-time fallback. No full-catalog coverage is promised; feed rows include repeated topic copies and are not a mapping-completion denominator.",
       "Known pending/failed comparisons make coverage partial. A deterministic 200,000-check grouping budget can stop clustering; grouping_truncated means cluster/rank counts are lower bounds and unprocessed evidence adds no score.",
+      "Fresh-headline sampling prefers financial vocabulary and rotates topics within a bounded queue. Retrieval heuristics do not set scores, and sampled coverage is neither uniform nor a full four-hour market scan.",
       "Ranks compare available stored equity mappings only, not all stocks or an unusualness baseline. Missing scores are excluded, never imputed as zero. Reads perform no collection, inference, notifications or trades.",
     ],
   };

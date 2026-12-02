@@ -47,6 +47,14 @@ create table if not exists public.event_flow_state (
   status text not null default 'idle', reason text
 );
 alter table public.event_flow_state add column if not exists priority_source_cursor bigint not null default 0;
+-- Sampled raw source IDs survive feed retention; do not cascade or clear this ledger.
+-- A sample records retrieval, not accepted asset identity or a completed paid judgment.
+create table if not exists public.event_flow_priority_sources (
+  source_news_id bigint primary key, beat_id text not null,
+  captured_at timestamptz not null default now()
+);
+create index if not exists event_flow_priority_sources_beat_captured_idx
+  on public.event_flow_priority_sources(beat_id, captured_at);
 insert into public.event_flow_state(singleton) values(true) on conflict do nothing;
 create table if not exists public.event_flow_budget (
   day date primary key, questions_reserved integer not null default 0,
