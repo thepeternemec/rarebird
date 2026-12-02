@@ -16,6 +16,13 @@ eventFlowRoutes.get("/events", async c => {
   return c.json(response, response.status === "unavailable" ? 503 : 200);
 });
 
+eventFlowRoutes.get("/attention", async c => {
+  c.header("Cache-Control", "no-store");
+  const response = await readStockAttention(c.req.query());
+  return c.json(response, response.status === "unavailable" ? 503 : 200);
+});
+
+/** Compatibility alias for the first release; the same handler serves both asset classes. */
 eventFlowRoutes.get("/stock-attention", async c => {
   c.header("Cache-Control", "no-store");
   const response = await readStockAttention(c.req.query());

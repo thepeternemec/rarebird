@@ -42,13 +42,14 @@ function Evidence({ evidence, strongest = false }: { evidence: StockAttentionEvi
   </div>;
 }
 
+const CLASS_LABEL = { equity: "Stocks", crypto: "Crypto" } as const;
 export function StockAttentionPanel({ data, failed = false, loading = false, now }: { data: StockAttentionResponse | null; failed?: boolean; loading?: boolean; now: number }) {
   const titleId = useId();
   const view = stockAttentionView(data, failed, loading, now);
   const coverage = data?.coverage;
   const status = { loading: "Loading attention…", unavailable: "Attention unavailable", stale: "Snapshot expired · ranking hidden", empty: "No qualifying stock attention", partial: "Partial coverage", ready: "Ranked attention" }[view.state];
   return <section className="sa-panel" aria-labelledby={titleId} aria-busy={loading} data-state={view.state}>
-    <header className="sa-heading"><div><h2 id={titleId}>Stock attention <span>Rolling 4 hours</span></h2><p>Headline evidence worth investigating · not a trading signal</p></div><span className="sa-status" role="status">{status}</span></header>
+    <header className="sa-heading"><div><h2 id={titleId}>Market attention <span>{CLASS_LABEL[data?.asset ?? "equity"]} · rolling 4 hours</span></h2><p>Headline evidence worth investigating · not a trading signal</p></div><span className="sa-status" role="status">{status}</span></header>
     {view.ranking.length > 0 ? <ol className="sa-ranking" aria-label="Stocks ranked by attention score" data-lenis-prevent>{view.ranking.map(stock => {
       const evidence = [...stock.evidence].sort((a, b) => b.contribution - a.contribution);
       return <li key={stock.beat_id} value={stock.rank} className="sa-stock"><div className="sa-stock-heading"><span className="sa-rank">#{stock.rank}</span><Link href={workspaceAssetHref(stock.beat_id)} scroll={false}><strong>{stock.ticker}</strong><span>{stock.label}</span></Link><strong className="sa-score" aria-label={`${stock.score.toFixed(1)} out of 100 attention score`}>{stock.score.toFixed(1)}<small>/100</small></strong></div>
@@ -71,7 +72,7 @@ export function StockAttentionPanel({ data, failed = false, loading = false, now
   </section>;
 }
 
-export default function StockAttention({ revision }: { revision: number }) {
+export default function StockAttention({ revision, asset }: { revision: number; asset: "equity" | "crypto" }) {
   const [snapshot, setSnapshot] = useState<{ data: StockAttentionResponse | null; revision: number }>({ data: null, revision });
   const [failed, setFailed] = useState(false), [loading, setLoading] = useState(true), [now, setNow] = useState(0);
   useEffect(() => {
@@ -83,7 +84,7 @@ export default function StockAttention({ revision }: { revision: number }) {
       setLoading(true);
       timeout = window.setTimeout(() => request.abort(), 12000);
       try {
-        const response = await fetch(`${API_BASE}/v2/stock-attention?limit=10`, { cache: "no-store", signal: request.signal });
+        const response = await fetch(`${API_BASE}/v2/attention?asset=${asset}&limit=10`, { cache: "no-store", signal: request.signal });
         if (!response.ok) throw new Error("Attention unavailable");
         const data = StockAttentionResponseSchema.parse(await response.json());
         if (request.signal.aborted) throw new Error("Attention read timed out");
@@ -95,7 +96,7 @@ export default function StockAttention({ revision }: { revision: number }) {
     const poll = window.setInterval(read, 60000);
     document.addEventListener("visibilitychange", read);
     return () => { alive = false; current?.abort(); window.clearTimeout(timeout); window.clearInterval(poll); document.removeEventListener("visibilitychange", read); };
-  }, [revision]);
+  }, [revision, asset]);
   useEffect(() => {
     if (!snapshot.data) return;
     const remaining = Date.parse(snapshot.data.valid_until) - Date.now();

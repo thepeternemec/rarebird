@@ -1,6 +1,6 @@
 import { StockAttentionQuerySchema, type StockAttentionResponse } from "@rarebird/contracts";
 import { db, NewsError } from "./news.js";
-import { ATTENTION_MAPPING_LIMIT, ATTENTION_STOCKS, aggregateStockAttention, ATTENTION_WINDOW_MS,
+import { ATTENTION_MAPPING_LIMIT, attentionAssetIds, aggregateStockAttention, ATTENTION_WINDOW_MS,
   type AttentionMapping, type AttentionPair } from "./stock-attention.js";
 
 const iso = (value: unknown): string | null => value == null ? null : (value instanceof Date ? value : new Date(String(value))).toISOString();
@@ -9,14 +9,14 @@ const PAIR_LIMIT = 100_000;
 /** Reads retained rows directly, including reports not yet materialized as events. Never invokes inference. */
 export async function readStockAttention(raw: unknown, sqlOverride?: ReturnType<typeof db>, now = Date.now()): Promise<StockAttentionResponse> {
   const query = StockAttentionQuerySchema.safeParse(raw);
-  if (!query.success) throw new NewsError("invalid_request", "Use only limit (1–50). The attention window is fixed at four hours.", 400);
-  const base = aggregateStockAttention([], [], { feed_rows: 0, feed_rows_ahead_of_cursor: 0, pending_comparisons: 0, failed_comparisons: 0, worker_status: "unavailable", worker_last_success_at: null, truncated: false }, now, query.data.limit);
+  if (!query.success) throw new NewsError("invalid_request", "Use asset (equity or crypto) and limit (1–50). The attention window is fixed at four hours.", 400);
+  const base = aggregateStockAttention([], [], { feed_rows: 0, feed_rows_ahead_of_cursor: 0, pending_comparisons: 0, failed_comparisons: 0, worker_status: "unavailable", worker_last_success_at: null, truncated: false }, now, query.data.limit, query.data.asset);
   try {
     const sql = sqlOverride ?? db();
     return await sql.begin("isolation level repeatable read read only", async tx => {
       await tx`set local statement_timeout='8s'`;
       const start = new Date(now - ATTENTION_WINDOW_MS).toISOString(), end = new Date(now).toISOString();
-      const ids = ATTENTION_STOCKS.map(a => a.beat_id);
+      const ids = attentionAssetIds(query.data.asset);
       const states = await tx`select status,last_success_at,source_cursor from event_flow_state where singleton`;
       const state = states[0];
       const [feed] = await tx`select count(*)::int as rows,
@@ -43,7 +43,7 @@ export async function readStockAttention(raw: unknown, sqlOverride?: ReturnType<
         failed_comparisons: pairs.filter(p => p.status === "failed").length,
         feed_rows: feed?.rows ?? 0, feed_rows_ahead_of_cursor: feed?.unimported ?? 0, worker_status: state?.status ?? "unavailable",
         worker_last_success_at: iso(state?.last_success_at), truncated: rows.length > ATTENTION_MAPPING_LIMIT || pairs.length > PAIR_LIMIT,
-      }, now, query.data.limit);
+      }, now, query.data.limit, query.data.asset);
     }) as unknown as StockAttentionResponse;
   } catch {
     return { ...base, status: "unavailable", limitations: [...base.limitations, "Storage could not be read; zero coverage counts mean unavailable, not a quiet market."] };

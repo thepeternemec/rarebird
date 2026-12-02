@@ -79,7 +79,7 @@ export default function MarketTerminal({ selection }: { selection: ReturnType<ty
       <button className="tw-refresh" type="button" aria-label="Refresh" onClick={refresh}><RefreshCw size={14} aria-hidden="true" /><span>Refresh</span></button>
     </div>
     {selection.unavailable && <p className="tw-selection-notice" role="status">That asset is unavailable. Search by its exact name or ticker.</p>}
-    {isStock && <StockAttention revision={revision} />}
+    <StockAttention revision={revision} asset={isStock ? "equity" : "crypto"} />
     <div className="tw-layout">
       <aside className="tw-watchlist" aria-label={isStock ? "Stock watchlist" : "Crypto watchlist"}>
         <div className="tw-watchlist-tabs"><button type="button" aria-pressed={listMode === "all"} onClick={() => setListMode("all")}>All assets</button><button type="button" aria-pressed={listMode === "saved"} onClick={() => setListMode("saved")}><Star size={12} />Saved</button></div>

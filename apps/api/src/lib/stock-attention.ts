@@ -2,8 +2,16 @@ import { SEED_BEATS, type StockAttentionResponse, type StockAttentionEvidence } 
 
 export const ATTENTION_WINDOW_MS = 4 * 60 * 60 * 1000;
 export const ATTENTION_MAPPING_LIMIT = 20_000;
-export const ATTENTION_STOCKS = SEED_BEATS.filter(a => (a.asset ?? "equity") === "equity");
-const catalog = new Map(ATTENTION_STOCKS.map(a => [a.beat_id, a]));
+export type AttentionAsset = "equity" | "crypto";
+// Indices, commodities, bonds and ETFs belong to neither attention list.
+const assetClass = (value: string | undefined): AttentionAsset | null =>
+  value === "crypto" ? "crypto" : value === undefined || value === "equity" ? "equity" : null;
+export const ATTENTION_ASSETS = SEED_BEATS.flatMap(asset => {
+  const attention_class = assetClass(asset.asset);
+  return attention_class ? [{ ...asset, attention_class }] : [];
+});
+export const attentionAssetIds = (type: AttentionAsset) => ATTENTION_ASSETS.filter(a => a.attention_class === type).map(a => a.beat_id);
+const catalog = new Map(ATTENTION_ASSETS.map(a => [a.beat_id, a]));
 export type AttentionMapping = {
   beat_id: string; report_id: string; title: string; url: string; source: string; published_at: string | null;
   status: string; p1: number | null; p2: number | null; novelty_probability: number | null; materiality_probability: number | null;
@@ -24,16 +32,17 @@ export function attentionScore(strengths: number[]): number {
 }
 
 export function aggregateStockAttention(rows: AttentionMapping[], pairs: AttentionPair[], context: AttentionContext,
-  now = Date.now(), limit = 10): StockAttentionResponse {
+  now = Date.now(), limit = 10, type: AttentionAsset = "equity"): StockAttentionResponse {
   const start = now - ATTENTION_WINDOW_MS;
+  const inClass = (beatId: string) => catalog.get(beatId)?.attention_class === type;
   // Publication time, not ingestion or model time: late old reports never become fresh catalysts.
-  const windowRows = rows.filter(r => catalog.has(r.beat_id) && r.published_at !== null
+  const windowRows = rows.filter(r => inClass(r.beat_id) && r.published_at !== null
     && Date.parse(r.published_at) >= start && Date.parse(r.published_at) <= now);
   const workerTime = Date.parse(context.worker_last_success_at ?? "");
   const workerFresh = Number.isFinite(workerTime) && workerTime <= now && now - workerTime <= 5 * 60_000
     && !["failed", "disabled", "budget_exhausted", "unavailable"].includes(context.worker_status);
   const coverage: StockAttentionResponse["coverage"] = {
-    catalog_stocks: ATTENTION_STOCKS.length, feed_rows_in_window: context.feed_rows, feed_rows_ahead_of_cursor: context.feed_rows_ahead_of_cursor, mapping_candidates: windowRows.length,
+    catalog_assets: ATTENTION_ASSETS.filter(a => a.attention_class === type).length, feed_rows_in_window: context.feed_rows, feed_rows_ahead_of_cursor: context.feed_rows_ahead_of_cursor, mapping_candidates: windowRows.length,
     complete_mappings: 0, pending_mappings: 0, failed_mappings: 0, incomplete_mappings: 0, excluded_mappings: 0,
     eligible_mappings: 0, ranked_stocks: 0, returned_stocks: 0, mapping_limit: ATTENTION_MAPPING_LIMIT,
     pending_comparisons: context.pending_comparisons, failed_comparisons: context.failed_comparisons, grouping_truncated: false,
@@ -121,20 +130,22 @@ export function aggregateStockAttention(rows: AttentionMapping[], pairs: Attenti
   coverage.returned_stocks = selected.length;
   const partial = !workerFresh || context.truncated || coverage.grouping_truncated || context.pending_comparisons > 0 || context.failed_comparisons > 0 || context.feed_rows_ahead_of_cursor > 0 || coverage.pending_mappings > 0 || coverage.failed_mappings > 0 || coverage.incomplete_mappings > 0;
   return {
-    status: partial ? "partial" : selected.length ? "ready" : "empty", generated_at: new Date(now).toISOString(),
-    valid_until: new Date(now + 60_000).toISOString(), method: "stock-attention-v1",
+    status: partial ? "partial" : selected.length ? "ready" : "empty", asset: type,
+    generated_at: new Date(now).toISOString(),
+    valid_until: new Date(now + 60_000).toISOString(), method: "asset-attention-v1",
     window: { start: new Date(start).toISOString(), end: new Date(now).toISOString(), hours: 4, clock: "published_at" },
     ranking: selected, coverage,
     limitations: [
       "Research attention index (0–100), not a calibrated probability, market-direction forecast, buy/sell recommendation or validated trading edge.",
       "Title-only semantic judgments. Novelty has not been verified against comprehensive prior coverage or market expectations; high novelty does not establish that news is unpriced.",
+      "Equity and crypto are ranked separately and never compete in one list. The identity and relevance gates are the shared display policy, not a per-asset-class calibration; crypto tickers also collide with ordinary words, so identity errors are especially plausible there.",
       "Report strength = identity × relevance × novelty × materiality × 2^(-age_hours/2). Requires identity >= 0.85 and relevance >= 0.70; all four scores and provenance must be present.",
       "Exact URL/title copies or stored same-event/duplicate scores >= 0.90 form complete-link evidence clusters; only the strongest report per cluster contributes. Uncompared reports may still overlap; clusters and publisher counts do not establish independence.",
       "For the strongest three cluster strengths a,b,c: score = 100 × [a + (1-a) × (0.25b + (1-0.25b) × 0.125c)]. Remaining clusters do not increase the score. This saturation rule is heuristic, not a probability union.",
       "Rolling four-hour publication window includes both endpoints, excludes future/missing publication times, and uses no first-seen or scoring-time fallback. No full-catalog coverage is promised; feed rows include repeated topic copies and are not a mapping-completion denominator.",
       "Known pending/failed comparisons make coverage partial. A deterministic 200,000-check grouping budget can stop clustering; grouping_truncated means cluster/rank counts are lower bounds and unprocessed evidence adds no score.",
       "Fresh-headline sampling prefers financial vocabulary and rotates topics within a bounded queue. Retrieval heuristics do not set scores, and sampled coverage is neither uniform nor a full four-hour market scan.",
-      "Ranks compare available stored equity mappings only, not all stocks or an unusualness baseline. Missing scores are excluded, never imputed as zero. Reads perform no collection, inference, notifications or trades.",
+      `Ranks compare available stored ${type} mappings only, not the whole ${type} market or an unusualness baseline. Missing scores are excluded, never imputed as zero. Reads perform no collection, inference, notifications or trades.`,
     ],
   };
 }

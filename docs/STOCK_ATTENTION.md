@@ -1,14 +1,14 @@
-# Four-hour stock attention indicator
+# Four-hour market attention indicator
 
-`GET /api/v2/stock-attention?limit=10` returns the first deterministic stock investigation ranking built from stored Jev/TypeSafe identity, relevance, novelty and materiality judgments. `limit` is 1–50; unknown parameters are rejected. The rolling publication window is fixed at four hours. Reads never collect news, call a model, fetch quotes, deliver notifications or execute trades.
+`GET /api/v2/attention?asset=equity&limit=10` returns a deterministic investigation ranking built from stored Jev/TypeSafe identity, relevance, novelty and materiality judgments. `asset` is `equity` or `crypto` (default `equity`); the two classes are ranked separately and never mixed. `limit` is 1–50; unknown parameters are rejected. `GET /api/v2/stock-attention` remains a compatibility alias for the same handler. The rolling publication window is fixed at four hours. Reads never collect news, call a model, fetch quotes, deliver notifications or execute trades.
 
-The stock workspace displays the ranking above the selected stock. It answers **which covered stocks deserve a closer look?**, not which stock to buy or which price will rise. The 0–100 score is a versioned research heuristic, not a probability, confidence percentage, unusualness percentile, independently verified market indicator or backtested edge.
+Both the stock and crypto workspaces display the ranking above the selected asset; the panel follows the workspace you are in. It answers **which covered assets deserve a closer look?**, not which asset to buy or which price will rise. Crypto has especially collision-prone tickers, so a high identity score means the headline names the exact catalog coin, not merely a shared symbol. The 0–100 score is a versioned research heuristic, not a probability, confidence percentage, unusualness percentile, independently verified market indicator or backtested edge.
 
-## Method: `stock-attention-v1`
+## Method: `asset-attention-v1`
 
 At a single server `generated_at`, include retained reports whose publication time is within `[generated_at - 4h, generated_at]`, inclusive. A recent first-seen, scoring time or event update cannot refresh old news. Exclude missing/invalid/future publication times. This window runs outside market hours too.
 
-Restrict mappings to exact catalog stock `beat_id`s (equity only). Require a scored mapping, finite values in [0,1] for all four factors, nonempty model/request hash, valid scoring time no later than the calculation, **identity ≥0.85 and relevance ≥0.70**. Rejected, pending, failed and legacy incomplete mappings do not contribute. Missing values are not zero. Valid zero-strength evidence is counted as complete but cannot create a ranked investigation candidate.
+Restrict mappings to exact catalog `beat_id`s of the requested asset class. A crypto mapping never competes with an equity mapping, so a ticker shared by a coin and a company cannot blend the two. Require a scored mapping, finite values in [0,1] for all four factors, nonempty model/request hash, valid scoring time no later than the calculation, **identity ≥0.85 and relevance ≥0.70**. Rejected, pending, failed and legacy incomplete mappings do not contribute. Missing values are not zero. Valid zero-strength evidence is counted as complete but cannot create a ranked investigation candidate.
 
 For each report-to-stock mapping, use the four factors from that same judgment:
 
@@ -40,7 +40,7 @@ The reader queries retained report/job tables directly in one repeatable-read tr
 
 `coverage` distinguishes:
 
-- catalog stocks (the potential universe, not a claim of checked coverage);
+- catalog assets in the requested class (the potential universe, not a claim of checked coverage);
 - raw retained stock feed rows in the window, which can repeat across topics;
 - feed rows beyond the historical catch-up cursor (`feed_rows_ahead_of_cursor`); some may already have been imported through the fresh-headline lane, so this is not an unprocessed-row count;
 - mapping candidates within the scanned window and their complete/pending/failed/incomplete counts;
@@ -69,7 +69,8 @@ Current Jev mapping inputs provide headline, asset identity and optional attribu
 ## Example
 
 ```sh
-curl 'https://www.rarebird.network/api/v2/stock-attention?limit=10'
+curl 'https://www.rarebird.network/api/v2/attention?asset=equity&limit=10'
+curl 'https://www.rarebird.network/api/v2/attention?asset=crypto&limit=10'
 ```
 
-Read `status`, `window`, `valid_until` and `coverage` before interpreting `ranking`. Link original evidence and preserve its provenance. Open the exact stock workspace by `beat_id` for further reporting and separate price observations; do not infer price direction or causation from the attention score.
+Read `status`, `window`, `valid_until` and `coverage` before interpreting `ranking`. Link original evidence and preserve its provenance. Open the exact asset workspace by `beat_id` for further reporting and separate price observations; do not infer price direction or causation from the attention score.

@@ -15,7 +15,8 @@ const report = (id: string, changes: Partial<AttentionMapping> = {}): AttentionM
   published_at: new Date(now).toISOString(), status: "scored", p1: .95, p2: .90, novelty_probability: .85, materiality_probability: .80,
   model: "test-model", request_hash: `hash-${id}`, scored_at: new Date(now).toISOString(), ...changes,
 });
-const aggregate = (rows: AttentionMapping[], ctx: Partial<AttentionContext> = {}) => aggregateStockAttention(rows, [], { ...context, ...ctx }, now);
+const aggregate = (rows: AttentionMapping[], ctx: Partial<AttentionContext> = {}, type: "equity" | "crypto" = "equity") =>
+  aggregateStockAttention(rows, [], { ...context, ...ctx }, now, 10, type);
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-10, `${a} != ${b}`);
 
 test("attention composes four factors on one mapping and publishes provenance and strict contract", () => {
@@ -62,13 +63,21 @@ test("legacy/null/nonfinite/missing provenance/non-scored judgments never become
   assert.equal(result.coverage.complete_mappings, 0);
 });
 
-test("identity/relevance gates use exact boundaries and crypto/non-stock candidates cannot leak in", () => {
-  const result = aggregate([report("pass", { p1: .85, p2: .7 }), report("identity", { p1: .8499 }),
-    report("relevance", { p2: .6999 }), report("crypto", { beat_id: btc.beat_id }), report("unknown", { beat_id: "unknown" })]);
+test("identity/relevance gates use exact boundaries and asset classes never leak into each other", () => {
+  const rows = [report("pass", { p1: .85, p2: .7 }), report("identity", { p1: .8499 }),
+    report("relevance", { p2: .6999 }), report("crypto", { beat_id: btc.beat_id }), report("unknown", { beat_id: "unknown" })];
+  const result = aggregate(rows);
   assert.equal(result.coverage.mapping_candidates, 3);
   assert.equal(result.coverage.excluded_mappings, 2);
   assert.equal(result.coverage.eligible_mappings, 1);
   assert.equal(result.ranking[0]!.evidence[0]!.report_id, "pass");
+  // The same judgments rank independently under the crypto class; equities stay out.
+  const crypto = aggregate(rows, {}, "crypto");
+  assert.equal(crypto.asset, "crypto");
+  assert.deepEqual(crypto.ranking.map(r => r.beat_id), [btc.beat_id]);
+  assert.equal(crypto.coverage.catalog_assets, SEED_BEATS.filter(a => a.asset === "crypto").length);
+  assert.ok(StockAttentionResponseSchema.safeParse(crypto).success);
+  assert.equal(aggregate(rows).coverage.catalog_assets, SEED_BEATS.filter(a => (a.asset ?? "equity") === "equity").length);
 });
 
 test("zero is a valid complete mapping but no positive evidence yields no ranked recommendation", () => {
@@ -153,6 +162,7 @@ test("read failure is unavailable, rejects invalid query before storage; no paid
   assert.ok(StockAttentionResponseSchema.safeParse(result).success);
   await assert.rejects(() => readStockAttention({ hours: 24 }, sql, now), /four hours/);
   await assert.rejects(() => readStockAttention({ limit: 51 }, sql, now), /1–50/);
+  await assert.rejects(() => readStockAttention({ asset: "commodity" }, sql, now), /asset/);
 });
 
 test("storage read scans the full publication window independently of event pagination in one read-only snapshot", async () => {

@@ -27,13 +27,13 @@ const now = Date.parse("2026-12-02T20:00:00.000Z");
 function fixture(status = "ready", at = now) {
   const date = offset => new Date(at + offset).toISOString();
   return {
-    status, generated_at: date(0), valid_until: date(60000), method: "stock-attention-v1",
+    status, asset: "equity", generated_at: date(0), valid_until: date(60000), method: "asset-attention-v1",
     window: { start: date(-4 * 3600000), end: date(0), hours: 4, clock: "published_at" },
     ranking: [{ rank: 1, beat_id: "test-only-exact-stock", ticker: "TEST", label: "TEST ONLY Stock", score: 63.4, eligible_reports: 3, evidence_clusters: 2, suppressed_reports: 1, contributing_clusters: 2, source_count: 2, latest_source_at: date(-3600000), evidence: [
       { report_id: "test-report-1", title: "TEST ONLY strongest original headline", url: "https://example.com/test-only-report", source: "TEST ONLY Wire", published_at: date(-3600000), identity: .98, relevance: .95, novelty: .9, materiality: .8, product: .67032, recency_weight: Math.SQRT1_2, contribution: .474, cluster_reports: 2, model: "TEST-model", request_hash: "TEST-hash", scored_at: date(-3000000) },
       { report_id: "test-report-2", title: "TEST ONLY second cluster", url: "https://example.com/test-only-second", source: "TEST ONLY News", published_at: date(-7200000), identity: .9, relevance: .8, novelty: .7, materiality: .6, product: .3024, recency_weight: .5, contribution: .1512, cluster_reports: 1, model: "TEST-model", request_hash: "TEST-other-hash", scored_at: date(-3000000) },
     ] }],
-    coverage: { catalog_stocks: 1528, feed_rows_in_window: 3, feed_rows_ahead_of_cursor: 0, mapping_candidates: 3, complete_mappings: 3, pending_mappings: 0, failed_mappings: 0, incomplete_mappings: 0, excluded_mappings: 0, pending_comparisons: 0, failed_comparisons: 0, grouping_truncated: false, eligible_mappings: 3, ranked_stocks: 1, returned_stocks: 1, mapping_limit: 500, truncated: false, worker_last_success_at: date(-60000), worker_status: "ok", worker_fresh: true, latest_source_at: date(-3600000) },
+    coverage: { catalog_assets: 1528, feed_rows_in_window: 3, feed_rows_ahead_of_cursor: 0, mapping_candidates: 3, complete_mappings: 3, pending_mappings: 0, failed_mappings: 0, incomplete_mappings: 0, excluded_mappings: 0, pending_comparisons: 0, failed_comparisons: 0, grouping_truncated: false, eligible_mappings: 3, ranked_stocks: 1, returned_stocks: 1, mapping_limit: 500, truncated: false, worker_last_success_at: date(-60000), worker_status: "ok", worker_fresh: true, latest_source_at: date(-3600000) },
     limitations: ["TEST ONLY fixture limitation"],
   };
 }
@@ -120,7 +120,7 @@ test("empty, initial loading, unavailable and partial remain distinct without in
 test("ranked markup links exact stock identity and original strongest evidence with measured factors", () => {
   const data = fixture(); data.ranking[0].evidence.reverse();
   const html = render(data);
-  for (const text of ["Rolling 4 hours", "63.4", "/100", "2 clusters", "3 eligible reports", "2 sources", "Strongest evidence", "TEST ONLY strongest original headline", "TEST ONLY Wire", "0.980", "0.950", "0.900", "0.800", "0.670", "0.707", "0.474", "Product q", "Recency", "Contribution"]) assert.ok(html.includes(text), text);
+  for (const text of ["Stocks · rolling 4 hours", "Market attention", "63.4", "/100", "2 clusters", "3 eligible reports", "2 sources", "Strongest evidence", "TEST ONLY strongest original headline", "TEST ONLY Wire", "0.980", "0.950", "0.900", "0.800", "0.670", "0.707", "0.474", "Product q", "Recency", "Contribution"]) assert.ok(html.includes(text), text);
   assert.match(html, /href="\/app\?market=equity&amp;asset=test-only-exact-stock"/);
   assert.match(html, /href="https:\/\/example.com\/test-only-report"/);
   assert.match(html, /dateTime="2026-12-02T19:00:00.000Z"/i);
@@ -139,9 +139,9 @@ test("executable source URLs never become clickable evidence links", () => {
   assert.doesNotMatch(html, /javascript:/); assert.match(html, /TEST ONLY strongest original headline/);
 });
 
-test("market integration is stock-only, ahead of the main layout and receives refresh revision", () => {
+test("market integration covers both asset classes, ahead of the main layout and receives refresh revision", () => {
   const source = readFileSync(new URL("../components/site/market-terminal.tsx", import.meta.url), "utf8");
-  assert.match(source, /\{isStock && <StockAttention revision=\{revision\} \/>\}/);
+  assert.match(source, /<StockAttention revision=\{revision\} asset=\{isStock \? "equity" : "crypto"\} \/>/);
   assert.ok(source.indexOf("<StockAttention revision=") < source.indexOf('<div className="tw-layout">'));
 });
 
@@ -160,16 +160,16 @@ test("read lifecycle validates responses, hides failed refreshes and cleans poll
     globalThis.document = { hidden: false, addEventListener(name, fn) { listeners.set(name, fn); }, removeEventListener(name, fn) { if (listeners.get(name) === fn) listeners.delete(name); } };
     globalThis.fetch = async (url, options) => {
       fetchCount++; capturedSignal = options.signal;
-      assert.equal(url, "/api/v2/stock-attention?limit=10"); assert.equal(options.cache, "no-store");
+      assert.equal(url, "/api/v2/attention?asset=equity&limit=10"); assert.equal(options.cache, "no-store");
       if (mode === "hang") return new Promise((resolve, reject) => options.signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true }));
       if (mode === "fail") throw new Error("offline");
       return { ok: true, async json() { const data = fixture("ready", Date.now()); if (mode === "invalid") data.ranking[0].score = 150; return data; } };
     };
-    attention.default({ revision: 0 });
+    attention.default({ revision: 0, asset: "equity" });
     cleanup = effects[0](); await tick();
     assert.equal(states[0].data.ranking.length, 1); assert.equal(states[1], false); assert.equal(states[2], false);
     slot = 0; effects.length = 0;
-    const revised = attention.default({ revision: 1 });
+    const revised = attention.default({ revision: 1, asset: "equity" });
     assert.equal(revised.props.loading, true); assert.equal(revised.props.data, null, "a revision change hides the previous revision immediately");
     const clearExpiry = effects[1]();
     assert.ok([...timers.values()].some(timer => !timer.interval && timer.ms > 0 && timer.ms <= 60001), "snapshot expiry has a dedicated deadline, not only a polling check");
