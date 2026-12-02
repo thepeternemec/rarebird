@@ -15,6 +15,12 @@ test("all TypeSafe data stays in the stock window, including rejected mappings, 
   await expect(trace.getByLabel('TypeSafe request metadata')).toContainText('exact-provider-request');
   await expect(trace).toContainText('1234 / 56');
   await expectNoHorizontalOverflow(page); expect(api.evaluations).toBe(0);
+  if(page.viewportSize()!.width > 1000) {
+    await page.setViewportSize({width:1440,height:800});
+    const metadata=await trace.getByLabel('TypeSafe request metadata').boundingBox();
+    const panel=await trace.boundingBox();
+    expect(metadata!.y+metadata!.height).toBeLessThanOrEqual(panel!.y+panel!.height);
+  }
   await trace.evaluate(element=>element.scrollTop=0);
   await page.screenshot({path:test.info().outputPath('typesafe-full-data.png'),fullPage:true});
   await page.locator('.tw-headline').first().click();
@@ -26,7 +32,7 @@ test("empty asset coverage clearly labels the global engine and preserves histor
   await page.route('**/api/v2/typesafe-data?**',route=>route.fulfill({json:envelope(new URL(route.request().url()).searchParams.has('beat_id')?[]:[record])}));
   await page.goto('/app/stocks');
   await expect(page.getByLabel('TypeSafe data scope')).toHaveValue('all');
-  await expect(page.locator('.td-scope')).toContainText('not assigned to the selected stock or coin');
+  await expect(page.locator('.td-scope')).toContainText('each call names its own candidate assets');
   const trace=page.locator('.td-trace'); await expect(trace).toContainText('The original request JSON was not saved');
   await expect(trace.getByLabel('TypeSafe input JSON')).toContainText('"original_request": "not_recorded"');
   await expect(trace).toContainText('Identity: 1.0%'); await expect(trace).toContainText('Duplicate: 99.0%');

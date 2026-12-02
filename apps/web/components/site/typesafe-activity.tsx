@@ -23,11 +23,14 @@ export function TypeSafeTrace({ record }: { record: TypeSafeRecord }) {
       {job.right && <p>Compared with: {job.right.title}</p>}
       <strong>{job.kind === "mapping" ? "Identity" : "Same development"}: {job.probability_1 == null ? job.status : `${(job.probability_1 * 100).toFixed(1)}%`} · {job.kind === "mapping" ? "Relevance" : "Duplicate"}: {job.probability_2 == null ? job.status : `${(job.probability_2 * 100).toFixed(1)}%`}</strong>
     </article>)}</div> : Object.keys(answers).length ? <div className="td-answers">{Object.entries(answers).map(([key, answer]) => <article key={key}><p>{key}</p><strong>{(answer.noul * 100).toFixed(1)}%</strong></article>)}</div> : <p className="tw-small-note">No validated answer was recorded for this call.</p>}
-    <h3>Input · state and questions</h3>
-    {record.capture === "legacy" && <p className="tw-small-note">The original request JSON was not saved for this historical call. Retained source evidence is shown instead; it is not a reconstructed request.</p>}
-    <pre tabIndex={0} aria-label="TypeSafe input JSON">{pretty(record.input ?? { original_request: "not_recorded", retained_evidence: record.stored_judgments.map(job => ({ kind: job.kind, beat_id: job.beat_id, left: job.left, right: job.right, market: job.market })) })}</pre>
-    <h3>Output · complete validated response</h3><pre tabIndex={0} aria-label="TypeSafe output JSON">{pretty(record.output ?? { original_response: "not_recorded", stored_judgments: record.stored_judgments })}</pre>
-    <h3>Request metadata</h3><pre tabIndex={0} aria-label="TypeSafe request metadata">{pretty({ id: record.id, capture: record.capture, request_id: record.request_id, request_hash: record.request_hash, failure_code: record.failure_code })}</pre>
+    <div className="td-json-grid">
+      <section><h3>Input · state and questions</h3>
+        {record.capture === "legacy" && <p className="tw-small-note">The original request JSON was not saved for this historical call. Retained evidence is not a reconstructed request.</p>}
+        <pre tabIndex={0} aria-label="TypeSafe input JSON">{pretty(record.input ?? { original_request: "not_recorded", retained_evidence: record.stored_judgments.map(job => ({ kind: job.kind, beat_id: job.beat_id, left: job.left, right: job.right, market: job.market })) })}</pre>
+      </section>
+      <section><h3>Output · complete validated response</h3><pre tabIndex={0} aria-label="TypeSafe output JSON">{pretty(record.output ?? { original_response: "not_recorded", stored_judgments: record.stored_judgments })}</pre></section>
+      <section className="td-request-metadata"><h3>Request metadata</h3><pre tabIndex={0} aria-label="TypeSafe request metadata">{JSON.stringify({ id: record.id, capture: record.capture, request_id: record.request_id, request_hash: record.request_hash, failure_code: record.failure_code })}</pre></section>
+    </div>
   </aside>;
 }
 export default function TypeSafeActivity({ beatId, revision, onSelect, selectedId }: { beatId: string; revision: number; onSelect: (row: TypeSafeRecord | null) => void; selectedId?: string }) {
@@ -63,7 +66,7 @@ export default function TypeSafeActivity({ beatId, revision, onSelect, selectedI
   const shown = records.slice(page * 2, page * 2 + 2);
   return <section className="td-activity" aria-label="All TypeSafe processing data">
     <header><h2>TypeSafe AI data</h2><select aria-label="TypeSafe data scope" value={all ? "all" : "asset"} onChange={event => { fallback.current = true; setRecords([]); onSelect(null); setAll(event.target.value === "all"); }}><option value="asset">Selected asset</option><option value="all">All processed assets</option></select></header>
-    <p className="td-scope">{all ? "All processed assets · results below are not assigned to the selected stock or coin." : `${label(beatId)} · every retained result, including rejected mappings and older source reports.`}</p>
+    <p className="td-scope">{all ? "Global processing history · each call names its own candidate assets." : `${label(beatId)} · every retained result, including rejected mappings and older source reports.`}</p>
     {state === "error" && !!shown.length && <p role="status" className="td-error">Refresh failed; showing the previously loaded calls.</p>}
     {shown.map(record => <button key={record.id} className="td-request" type="button" aria-pressed={record.id === selectedId} onClick={() => onSelect(record)}><span><strong>{record.asset_ids.slice(0, 4).map(label).join(" · ") || "Model call"}</strong><small>{at(record.started_at)} · {record.model ?? record.requested_model} · {record.scope}</small></span><span>{record.question_count ?? "Unknown"} questions<strong>{record.status}</strong></span></button>)}
     {!shown.length && <p className="td-empty" role="status">{state === "loading" ? "Reading stored TypeSafe data…" : state === "error" ? "TypeSafe data is temporarily unavailable." : "No retained calls in this scope. Choose All processed assets to inspect the engine."}</p>}
