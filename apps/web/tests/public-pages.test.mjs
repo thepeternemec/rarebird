@@ -40,7 +40,7 @@ test("the landing and every public page family compose the same real page primit
   assert.match(read("components/site/ui-motion.tsx"), /\[pathname\]/);
 });
 
-test("landing messaging connects real-world feeds to TypeSafe probabilities without claiming unfinished interfaces", async () => {
+test("landing positions market intelligence for agents while separating live tools from predictive screening goals", async () => {
   const workflow = load(read("components/site/home-workflow.tsx"));
   const narrative = load(read("components/site/enterprise-landing/landing-narrative.tsx"));
   const preview = load(read("components/site/event-flow-preview.tsx"), { "./event-flow-preview.css": {} });
@@ -58,17 +58,18 @@ test("landing messaging connects real-world feeds to TypeSafe probabilities with
   });
   const markup = renderToStaticMarkup(await home.default({ searchParams: Promise.resolve({}) }));
   const text = markup.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-  assert.match(home.metadata.title, /Follow the event.*Not the noise/);
-  assert.match(home.metadata.description, /TypeSafe mapping and duplicate probabilities/);
-  assert.match(text, /Follow the event\. Not the noise\./);
-  assert.match(text, /Read stored evidence without starting a model call/);
-  assert.match(text, /asset identity, market relevance, same-event and duplicate probabilities/);
-  assert.match(text, /old event-prediction and generative research models are retired/);
-  assert.doesNotMatch(text, /Evidence-led predictions|experimental event estimates|forecast window/);
-  assert.match(markup, /href="\/app"[^>]*>Explore Events/);
+  assert.match(home.metadata.title, /Eyes on the markets.*Built for agents/);
+  assert.match(home.metadata.description, /autonomous agents/);
+  assert.match(text, /Eyes on the markets\. Built for agents\./);
+  assert.match(text, /structured schemas, validated inputs and outputs, and traceable evidence/);
+  assert.match(text, /Broader predictive screening is in development/);
+  assert.match(text, /semantic probabilities are not forecasts of returns/);
+  assert.match(text, /Target signal design\. Current endpoints differ/);
+  assert.doesNotMatch(text, /Follow the event|Explore Events|event-first|Every signal has/);
+  assert.match(markup, /href="\/app\/stocks"[^>]*>Explore the markets/);
   assert.match(markup, /href="\/docs\/quickstart"[^>]*>Connect your agent/);
-  assert.match(text, /Process illustration · Not live data/);
-  assert.match(text, /Model agreement is not factual verification/);
+  assert.match(text, /Target architecture · Not live data/);
+  assert.match(text, /does not make a model&#x27;s judgment automatically correct/);
   assert.match(markup, /id="home-mcp-url"[^>]*value="https:\/\/www\.rarebird\.network\/api\/mcp"/);
 });
 

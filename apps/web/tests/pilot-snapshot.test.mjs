@@ -103,9 +103,9 @@ test("the landing workflow is labeled as illustrative with an accessible static 
   assert.equal((html.match(/aria-pressed="true"/g) ?? []).length, 1);
   assert.match(html, /role="tabpanel" aria-labelledby=/);
   assert.match(html, /aria-live="polite" aria-atomic="true"/);
-  assert.match(html, /separate same-event and duplicate probabilities/);
-  assert.match(html, /not necessarily repeated reporting or independent corroboration/);
-  assert.match(html, /href="\/app"/);
+  assert.match(html, /deterministic relative-strength checks/);
+  assert.match(html, /not a forecast of future returns/);
+  assert.match(html, /href="\/docs\/connect#stock-screener"/);
   assert.doesNotMatch(html, /href="\/app\/screener"/);
 });
 

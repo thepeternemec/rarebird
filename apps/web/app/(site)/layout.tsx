@@ -8,22 +8,22 @@ import UIMotion from "@/components/site/ui-motion";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.rarebird.network"),
-  title: "Rarebird — Stock opportunity screener for AI agents",
+  title: "Rarebird — Financial-market intelligence for AI agents",
   description:
-    "Screen developing US-stock setups with relative-strength checks, source context and lifecycle updates for your AI agent.",
+    "Eyes on stocks and crypto for autonomous agents. Market data, news and structured evidence through MCP and API, with broader predictive screening in development.",
   openGraph: {
     type: "website",
     url: "https://www.rarebird.network",
     siteName: "Rarebird",
-    title: "Rarebird — Stock opportunity screener for AI agents",
+    title: "Rarebird — Financial-market intelligence for AI agents",
     description:
-      "Developing stock setups, agent alerts and measured follow-through.",
+      "Give autonomous agents eyes on the markets with structured data, traceable evidence and type-safe AI.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Rarebird — Stock opportunity screener for AI agents",
+    title: "Rarebird — Financial-market intelligence for AI agents",
     description:
-      "Give your agent the stock setup, the evidence and an update when conditions change.",
+      "Give autonomous agents eyes on the markets with structured data, traceable evidence and type-safe AI.",
   },
 };
 

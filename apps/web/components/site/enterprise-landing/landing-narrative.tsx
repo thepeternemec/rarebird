@@ -5,19 +5,19 @@ import { ArrowRight, Check, Clock3, FileQuestion, Newspaper, ShieldCheck } from 
 
 const STORIES = [
   {
-    id: "evidence", label: "Real-world feeds", title: <>Start with the real world.<br />Keep the sources.</>,
-    description: "Rarebird collects headlines across equities, crypto, indices, commodities, bonds and ETFs, with source links, publisher names and publication times. Its first news catalog spans 2,116 assets, with coverage that varies by asset. Broader real-world feeds are the direction—not today’s coverage.",
-    href: "/app/stocks", action: "Explore the evidence",
+    id: "evidence", label: "Market evidence", title: <>Start with the markets.<br />Keep the sources.</>,
+    description: "Give agents market observations and stock and crypto reporting with exact asset identities, source links and timestamps. The news catalog spans 2,116 topics; market-data coverage varies by provider and asset. Freshness and gaps stay visible.",
+    href: "/docs/data", action: "Explore the evidence",
   },
   {
-    id: "question", label: "TypeSafe AI", title: <>Turn a real question<br />into something you can test.</>,
-    description: "Select the company or cryptocurrency you mean. Jev checks the semantic relationship between each collected title and that exact identity, then judges its market relevance.",
-    href: "#prediction-engine", action: "Follow the question",
+    id: "question", label: "Type-safe AI", title: <>Defined inputs.<br />Inspectable judgments.</>,
+    description: "Instead of treating free-form LLM prose as an interface, Rarebird uses structured schemas and validated inputs and outputs. TypeSafe AI's Jev currently evaluates headline identity and relevance with explicit probabilities. Schemas make those judgments usable—not infallible.",
+    href: "/docs/connect#asset-engine", action: "Inspect the AI layer",
   },
   {
-    id: "uncertainty", label: "Probability + sources", title: <>A probability to question.<br />Sources to follow.</>,
-    description: "Inspect identity and relevance probabilities alongside the original sources. Set thresholds for accepted, review and excluded matches. A model judgment is not verification of the reporting.",
-    href: "/docs/connect#asset-engine", action: "Understand the limits",
+    id: "uncertainty", label: "Agent-ready signals", title: <>Know what supports it.<br />Know when to recheck.</>,
+    description: "Our signal design pairs supporting data with confidence and expiration. Today, stock setups expose evidence, lifecycle state and expiry; semantic judgments expose probabilities and provenance. Agents can apply their own checks while we develop broader predictive screening.",
+    href: "/docs/connect#stock-screener", action: "Explore the signal contract",
   },
 ];
 
@@ -25,7 +25,7 @@ function StoryIllustration({ index }: { index: number }) {
   if (index === 0) return <div className="rb-home-story-art rb-home-catalog-art" aria-hidden="true">
     <span className="rb-home-art-kicker"><Newspaper size={15} /> The first data feeds</span>
     <strong>2,116</strong>
-    <span className="rb-home-art-caption">stock + crypto topics.<br />Source links stay attached.</span>
+    <span className="rb-home-art-caption">news topics across markets.<br />Source links stay attached.</span>
     <span className="rb-home-art-footnote">Coverage varies by asset. Not a live feed count.</span>
   </div>;
 
@@ -37,12 +37,12 @@ function StoryIllustration({ index }: { index: number }) {
   </div>;
 
   return <div className="rb-home-story-art rb-home-uncertainty-art" aria-hidden="true">
-    <span className="rb-home-art-kicker"><ShieldCheck size={16} /> Evidence before an estimate</span>
+    <span className="rb-home-art-kicker"><ShieldCheck size={16} /> Before an agent acts</span>
     <div className="rb-home-art-check"><Newspaper size={18} /><span>Relevant reporting</span><Check size={16} /></div>
     <div className="rb-home-art-check"><Clock3 size={18} /><span>Freshness + coverage</span><Check size={16} /></div>
     <div className="rb-home-art-hold"><span className="rb-home-art-hold-dot" /> Missing or unrelated evidence</div>
     <svg className="rb-home-hold-line" viewBox="0 0 40 45" fill="none"><path d="M20 0V45" /><circle cx="20" cy="42" r="3" /></svg>
-    <strong>Review the match.</strong>
+    <strong>Recheck before use.</strong>
     <span className="rb-home-art-footnote">Illustrative evidence check. No probability has been evaluated.</span>
   </div>;
 }
@@ -74,7 +74,7 @@ export default function LandingNarrative() {
       <div className="rb-home-story-stage" data-illustration={current}>
         <StoryIllustration index={current} />
       </div>
-      <nav className="rb-home-story-progress" aria-label="Real-world feeds, TypeSafe AI and source-linked probabilities">
+      <nav className="rb-home-story-progress" aria-label="Market evidence, type-safe AI and agent-ready signals">
         {STORIES.map((story, index) => <a key={story.id} href={`#home-story-${story.id}`} aria-current={current === index ? "step" : undefined} onClick={() => setCurrent(index)}><span aria-hidden="true">0{index + 1}</span><span>{story.label}</span></a>)}
       </nav>
     </div>

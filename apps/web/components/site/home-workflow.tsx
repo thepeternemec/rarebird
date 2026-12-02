@@ -5,18 +5,18 @@ import { ArrowRight, ArrowUpRight, Bot, Braces, ChartNoAxesCombined, Check, Cloc
 
 const WORKFLOWS = [
   {
-    name: "Event flow", tab: "Events", question: "Which reports describe the same event, and which are duplicates?", href: "/app", action: "Open the event flow", engine: "TypeSafe AI",
+    name: "Market screening", tab: "Screen", question: "Which developing stock setups deserve a closer look?", href: "/docs/connect#stock-screener", action: "Explore stock screening", engine: "Screening rules",
     steps: [
-      { title: "Collect the sources", icon: Newspaper, detail: "Preserve each original headline, publisher, link and publication time. Retrieval from an asset feed is a candidate mapping, not proof of identity." },
-      { title: "Map exact topics", icon: Fingerprint, detail: "TypeSafe judges asset identity and market relevance separately. Ambiguous names and uncertain mappings remain inspectable." },
-      { title: "Connect with TypeSafe AI", icon: Cpu, detail: "Inspect separate same-event and duplicate probabilities for each assessed report pair. Related reporting is not necessarily repeated reporting or independent corroboration." },
-      { title: "Read event groups", icon: ShieldCheck, detail: "Open persisted event candidates across topics. Reads do not run a model; bounded processing requires explicit operator configuration." },
-      { title: "Trace every judgment", icon: ChartNoAxesCombined, detail: "Expand original sources, mapping probabilities, scored times and provenance. Missing scores remain unscored—not zero—and stale or failed processing stays visible." },
+      { title: "Read market data", icon: ChartNoAxesCombined, detail: "Start with identified stock prices, observation times and feed coverage. The current screener compares supported US equities with SPY." },
+      { title: "Check the inputs", icon: Fingerprint, detail: "Require sufficient market history and usable data. Warming, stale or missing inputs remain explicit holds—not fabricated signals." },
+      { title: "Screen for setups", icon: Cpu, detail: "Apply deterministic relative-strength checks to observed market conditions. The current stock screener is a foundation for broader predictive screening, not a forecast of future returns." },
+      { title: "Inspect the evidence", icon: ShieldCheck, detail: "Read the setup's measurements and supporting context. Nearby news is evidence to investigate, not proof that a headline caused the move." },
+      { title: "Check validity", icon: Clock3, detail: "Inspect status, version and expiration before downstream use. Retain setup IDs to track lifecycle changes. An expired setup is not a current opportunity." },
     ],
-    inputs: [{ title: "Original sources", icon: Newspaper }, { title: "Exact topics", icon: Check }, { title: "Scoring provenance", icon: Clock3 }],
+    inputs: [{ title: "Market data", icon: ChartNoAxesCombined }, { title: "Input checks", icon: Check }, { title: "Setup expiry", icon: Clock3 }],
   },
   {
-    name: "Market research", tab: "Research", question: "What changed in the market, and what should I investigate?", href: "/app/stocks", action: "Explore the markets", engine: "TypeSafe AI",
+    name: "Market research", tab: "Research", question: "What changed in the market, and what should I investigate?", href: "/app/stocks", action: "Explore the markets", engine: "Market evidence",
     steps: [
       { title: "Choose an asset", icon: Search, detail: "Explore a stock or coin. Start with its exact identity and the coverage available from each provider." },
       { title: "Read the reporting", icon: Newspaper, detail: "Follow original headlines, source links, publisher names and publication times. Keep reporting separate from model interpretation." },
@@ -27,12 +27,12 @@ const WORKFLOWS = [
     inputs: [{ title: "Market data", icon: ChartNoAxesCombined }, { title: "Source links", icon: Globe }, { title: "Coverage", icon: Clock3 }],
   },
   {
-    name: "Agent workflow", tab: "Connect", question: "Ask a question in the app or bring the same evidence to my agent.", href: "/docs/quickstart", action: "Connect your agent", engine: "TypeSafe AI",
+    name: "Agent workflow", tab: "Connect", question: "How can my agent consume market intelligence programmatically?", href: "/docs/quickstart", action: "Connect your agent", engine: "MCP + REST",
     steps: [
       { title: "Ask your agent", icon: Bot, detail: "Connect the remote MCP server in a compatible assistant. Public news and market reads require no account key." },
       { title: "Resolve the asset", icon: Fingerprint, detail: "Find a supported beat_id before reading evidence. Clarify symbols shared by a company and a coin." },
       { title: "Read the evidence", icon: Database, detail: "Retrieve source-linked reporting and available market observations over MCP or REST. The asset engine provides headline identity and relevance through an explicit REST request. GET evidence reads do not invoke a model." },
-      { title: "Keep the sources", icon: Braces, detail: "Return structured evidence with source links, timestamps and freshness. Keep reported facts separate from model estimates." },
+      { title: "Validate the response", icon: Braces, detail: "Use the endpoint's schema to inspect evidence, freshness and uncertainty. For stock setups, check status and expiry. Structured output is a contract—not a guarantee that an inference is correct." },
       { title: "Follow the changes", icon: Radio, detail: "Keep the returned cursor for a later authorized read. Connecting MCP does not create a notification subscription." },
     ],
     inputs: [{ title: "MCP + REST", icon: Braces }, { title: "Source evidence", icon: Database }, { title: "Change cursors", icon: Radio }],

@@ -1,55 +1,39 @@
 # Rarebird
 
-**An open interface for real-world data and AI agents, built on TypeSafe AI.**
+**Eyes on the financial markets for autonomous AI agents.**
 
-[![CI](https://github.com/thepeternemec/rarebird/actions/workflows/ci.yml/badge.svg)](https://github.com/thepeternemec/rarebird/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![CI](<https://github.com/thepeternemec/rarebird/actions/workflows/ci.yml/badge.svg>)](<https://github.com/thepeternemec/rarebird/actions/workflows/ci.yml>)
+[![License: MIT](<https://img.shields.io/badge/License-MIT-blue.svg>)](<LICENSE>)
 
-[Event flow](docs/EVENT_FLOW.md) · [Asset engine setup](docs/ASSET_ENGINE.md) · [News and market data](docs/FEEDS.md) · [Agent integration](AGENTS.md) · [Open app](https://www.rarebird.network/app) · [Contributing](CONTRIBUTING.md)
+[Explore Rarebird](<https://www.rarebird.network/app>) · [Connect your agent](<https://www.rarebird.network/docs/quickstart>) · [Documentation](<docs/README.md>) · [Contribute](<CONTRIBUTING.md>)
 
-Rarebird organizes collected reporting into an **event-first workspace**. TypeSafe AI’s Jev scores asset identity, market relevance, same-event relationships and duplicate reporting. The app displays stored judgments alongside original sources, times and coverage—not invented confidence scores or price forecasts.
+Rarebird is an open-source, AI-powered platform that gives autonomous agents eyes on the financial markets. We're developing a **real-time screening engine for emerging opportunities across stocks and crypto**, bringing together market data, news and predictive models so agents can identify what deserves attention—and inspect the evidence behind it.
 
-## Follow the event flow
+The goal is reliable AI agents in real-world financial applications: not another stream of opaque recommendations, but structured information an agent can validate, question and use within explicit policies.
 
-Open [Events](https://www.rarebird.network/app) to read grouped reporting, filter topics and inspect report-to-topic and report-to-report probabilities. Source reports remain intact; a likely duplicate is identified rather than deleted. Event titles come from original headlines, not generated summaries. Pending and failed judgments never receive placeholder percentages.
+**Today:** source-linked stock and crypto data, TypeSafe semantic judgments, and a deterministic US-equity screener are implemented. **In development:** broader cross-asset predictive screening. Current TypeSafe probabilities describe relationships in reporting, not future prices or the likelihood of a profitable trade. Deployment readiness and coverage depend on configured providers; check each response's status.
 
-`GET /api/v2/events` reads persisted results without inference. An authenticated, bounded background worker scores candidates and saves results for subsequent visits. Processing configuration, daily usage, timestamps and incomplete coverage are exposed in the response. The 2,116-topic catalog is not a promise that every report or pair has been evaluated. [Setup, limits and usage](docs/EVENT_FLOW.md).
+## Built around type-safe AI
 
-## TypeSafe asset engine
+Agents need more than persuasive prose. Rarebird is built around **structured schemas, validated inputs and outputs, and traceable evidence**. Catalog identities keep a stock distinct from a coin with the same ticker. TypeSafe AI's Jev scores defined semantic questions; code validates the returned probabilities and applies explicit routing policies. Original sources, timestamps and model provenance remain available for inspection.
 
-Open [the workbench](https://www.rarebird.network/app/engine), select an exact stock or cryptocurrency, inspect the raw collected feed, and explicitly evaluate its titles. Jev returns two probabilities per title: whether it refers to that identity and whether it is relevant to the asset’s business, network or market context. Code routes the result to accepted, review or excluded. Changing thresholds reroutes existing results without another provider call.
+Our target signal contract is a defined structure with supporting data, a meaningful confidence level and an expiration. **That is a design goal, not a claim about every current record.** Stock setups already carry lifecycle states and expiry; TypeSafe judgments carry semantic probabilities. Raw feeds and other market observations have their own contracts. Missing scores stay missing, and stale evidence must not be presented as current.
 
-The catalog supplies tickers and asset classes; the model cannot invent or rewrite them. The workbench retains sources, timestamps and model metadata, and exports judgments as JSON. It does not automatically assign headlines, send notifications or trade. Semantic accuracy and review thresholds have not been validated against labeled Rarebird outcomes.
+Schema validation makes outputs inspectable; it does not establish their truth or predictive accuracy. Semantic accuracy and review thresholds still need evaluation against labeled Rarebird outcomes.
 
-`GET /api/v2/asset-engine` discovers configuration. `GET /api/v2/asset-engine/feed?beat_id=` reads a raw feed page without inference. `POST /api/v2/asset-engine` evaluates up to 50 titles per request, subject to server-side provider configuration and bounded rate limits.
+## What you can use today
 
-```sh
-curl https://www.rarebird.network/api/v2/asset-engine \
-  -H 'Content-Type: application/json' \
-  -d '{"beat_id":"b_7d5acdda6186","limit":24}'
-```
-
-Configure `TYPESAFE_API_KEY` as a server-only Vercel environment variable. The model defaults to `jev-1.14.0`; there is no alternate model-provider fallback. [Contract, limits and verification](docs/ASSET_ENGINE.md).
-
-The old future-event prediction endpoint returns HTTP 410. Generative research, the model planner and scheduled generative intelligence are retired. Existing feed collection and deterministic market measurements remain available; old inference history is retained without promoting it as current decisions.
-
-## News and market data
-
-Prediction depends on the evidence it receives. Rarebird collects stock and crypto reporting and exposes it alongside market observations through MCP and REST. It preserves asset identities, original sources, publication and collection times, freshness and coverage.
-
-| Input | Available evidence | Coverage and limits |
+| Capability | What it provides | Important boundary |
 | --- | --- | --- |
-| Stock and crypto reporting | Original headlines, publisher links, publication times, freshness and cursor-based arrivals | Bundled news catalog: 1,528 US-listed equities, 502 crypto assets, and 86 index, commodity, bond and ETF topics. Coverage varies by asset; headline metadata, not full article text. This is the current Jev input. |
-| Market developments | Ranked recorded developments and their source evidence | Catalog news checks and a separate four-issuer filing pilot; publication time and first-recorded time are distinct. |
-| Stock prices | Last available trade or close, bid/ask quotes, observation time and feed identity | Alpaca IEX single-exchange coverage or entitled SIP. Prices remain visible outside the regular session. |
-| Crypto market data | Price snapshots, market breadth, sentiment, liquidity and chain observations | Provider-specific caches, timestamps, coverage and failure states; inspect each endpoint's contract. |
-| Official issuer records | SEC filing metadata and comparable reported financial figures | NVIDIA, Apple, Microsoft and Alphabet pilot. |
+| **Stock screening** | Developing relative-strength setups across the catalog's ~1,528 US equities versus SPY, with evidence, lifecycle updates, expiry and observed 15/60-minute outcomes | Deterministic screening, not AI price forecasts. Requires configured Alpaca IEX or entitled SIP data; read per-stock holds and coverage. |
+| **Stock and crypto reporting** | Source-linked headlines, asset identities, publication times, freshness and cursor-based arrivals across a 2,116-topic catalog | Headline metadata, not full articles. Catalog membership does not guarantee fresh reporting or market-data coverage. |
+| **Market and issuer evidence** | Stock quotes, crypto prices, sentiment, liquidity and chain observations; a four-issuer SEC filing pilot | Provider-specific coverage and refresh policies. Observations are not execution quotes or proof of causality. |
+| **TypeSafe semantic analysis** | Probabilities for asset identity, market relevance, same-event relationships and duplicate reports | Model judgments about reporting—not verified facts, price forecasts or calibrated accuracy guarantees. |
+| **Agent interfaces** | MCP and REST reads, typed tool definitions, incremental news retrieval and stock lifecycle cursors | Connecting an agent does not start a worker, subscribe it to notifications or authorize trades. |
 
-Catalog news collection is scheduled every **10 minutes**. An explicitly requested **15-minute** priority session can check one of six supported assets every minute; it expires without automatic renewal. Market utilities use their own source contracts and refresh policies. Collection cadence is a schedule, not a guaranteed delivery latency.
+Catalog news collection is scheduled every **10 minutes**, not streamed in real time. An explicitly requested **15-minute** priority session can check one of six supported assets every minute. Stock screening supports one-minute scheduled scans or a separately deployed streaming worker that evaluates closed minute bars. Neither mode guarantees end-to-end delivery latency. See [collection controls](<docs/COLLECTION.md>).
 
-The current news collector uses Google News RSS or the optional NewsAPI provider. RavenPack ingestion is not implemented.
-
-[Feed guide and boundaries](docs/FEEDS.md) · [Collection controls and schedules](docs/COLLECTION.md)
+Explore the [stock screener](<https://www.rarebird.network/app/screener>), [feed guide](<docs/FEEDS.md>), [screening methodology](<docs/STOCK-SCREENER.md>) and [current capability boundaries](<docs/STATUS.md>). Optional signed stock lifecycle webhooks require an operator-configured receiver; see [stock operations and delivery](<docs/STOCK-OPERATIONS.md>).
 
 ## Connect your agent
 
@@ -59,11 +43,16 @@ Add this remote MCP server in a client that supports Streamable HTTP:
 https://www.rarebird.network/api/mcp
 ```
 
-Public news and market reads require no account or API key. Use `rarebird_topics` to resolve an asset, `rarebird_news` to establish a baseline, and `rarebird_changes` to read later arrivals. `rarebird_watch` checks multiple saved asset cursors in one call. Keep the returned source links and timestamps when presenting evidence.
+Public news and market reads require no account or API key. Start with these tools:
 
-[MCP quickstart](https://www.rarebird.network/docs/quickstart) · [Agent reference](AGENTS.md) · [Working examples](examples/README.md)
+- `rarebird_topics` — resolve an exact asset identity.
+- `rarebird_news` — read a baseline and save its cursor.
+- `rarebird_changes` — retrieve later arrivals; `rarebird_watch` checks multiple saved asset cursors.
+- `rarebird_stock_screener` — inspect stored stock setups, coverage and lifecycle events.
 
-### Read the evidence over REST
+Keep source links and timestamps when presenting evidence. Check freshness, coverage, status and any expiry before using a result.
+
+### Or use REST
 
 ```bash
 # Resolve the asset and keep its beat_id.
@@ -74,38 +63,40 @@ curl 'https://www.rarebird.network/api/v2/news?beat_id=b_bb964843350e'
 
 # On a later check, pass that cursor for the same asset.
 curl 'https://www.rarebird.network/api/v2/changes?beat_id=b_bb964843350e&cursor=YOUR_CURSOR'
+
+# Inspect stock-screening status, coverage and stored setups.
+curl 'https://www.rarebird.network/api/v2/stock-screener'
 ```
 
-Process all pages while `has_more` is true, then retain the latest cursor. An empty page means no new matching items. A failed or stale source check is a different state. Tickers can overlap across companies and coins; use the resolved asset ID rather than guessing from a symbol.
+Process all pages while `has_more` is true, then retain the latest cursor. An empty page means no new matching items; a failed or stale source check is a different state. Stock lifecycle reads use their own `next_cursor` and `after` parameters, separate from news cursors.
 
-## Research and stock screening
+[MCP quickstart](<https://www.rarebird.network/docs/quickstart>) · [Agent reference](<AGENTS.md>) · [Working examples](<examples/README.md>)
 
-Agents can also request source-grounded research, read issuer filings, or inspect developing stock setups. The deterministic stock screener covers the catalog's ~1,528 US equities versus SPY. It preserves setup IDs, evidence, expiry and observed 15/60-minute outcomes. An optional operator-configured signed webhook delivers setup lifecycle events; connecting MCP does not subscribe an agent to notifications.
+## Inspect the evidence layer
 
-Legacy generative research is retired; source evidence and deterministic screening remain available. A qualifying stock setup is an observed screening result, not a Jev forecast. Rarebird does not place trades.
+Event grouping is supporting infrastructure: it helps agents distinguish new reporting from repeated coverage without discarding original sources. `GET /api/v2/events` reads persisted candidate groups and TypeSafe judgments without inference. An authenticated, bounded background worker scores candidates when configured. Uncertain relationships remain separate; groups are not verified events. See [event flow, setup and limits](<docs/EVENT_FLOW.md>).
 
-[Research](docs/RESEARCH.md) · [Screening methodology](docs/STOCK-SCREENER.md) · [Stock operations and delivery](docs/STOCK-OPERATIONS.md)
+For manual evaluation, open the [TypeSafe workbench](<https://www.rarebird.network/app/engine>), select an exact asset and inspect its raw feed. An explicit POST evaluates up to 50 titles for identity and relevance:
 
-## Development priorities
+```sh
+curl https://www.rarebird.network/api/v2/asset-engine \
+  -H 'Content-Type: application/json' \
+  -d '{"beat_id":"b_7d5acdda6186","limit":24}'
+```
 
-- Evaluate semantic identity and relevance against labeled headlines and entity collisions.
-- Improve feed coverage, provenance, freshness and duplicate handling.
-- Build reviewed agent workflows on typed judgments and explicit policies.
-- Add more identified market-data coverage without conflating observations with forecasts.
+The operator must configure server-only `TYPESAFE_API_KEY`; the default model is `jev-1.14.0`, with no alternate provider fallback. GET reads do not invoke a model. [Asset engine contract and verification](<docs/ASSET_ENGINE.md>).
 
-## Architecture
+The old future-event prediction endpoint returns **HTTP 410**. Generative research, the model planner and scheduled generative intelligence are retired. [Legacy research](<docs/RESEARCH.md>) returns evidence-only output, not a new model answer. Event scoring does not restore those models, send notifications or place trades. Rarebird does not execute trades or claim demonstrated trading returns.
 
-| Location | Responsibility |
-| --- | --- |
-| `apps/worker` | Provider adapters, news collection, matching, normalization and ingestion |
-| `apps/api` | TypeSafe semantic asset engine, evidence retrieval, MCP/REST, research and stock lifecycle storage |
-| `apps/web` | Market app, developer documentation, API mount and authenticated collection schedules |
-| `packages/contracts` | Typed asset judgments and routing policies, tool definitions, asset catalog and universe snapshots |
-| `packages/db`, `db` | PostgreSQL access, schema and migrations |
+## Where we're going
 
-[Architecture](docs/ARCHITECTURE.md) · [Documentation index](docs/README.md)
+- **Cross-asset screening:** extend beyond the deterministic stock screener toward real-time opportunity detection across stocks and crypto, with predictive models evaluated before operational claims.
+- **Reliable signal contracts:** develop evidence-backed schemas with explicit confidence semantics, validity windows and invalidation rules.
+- **Better evidence:** expand identified market-data coverage, improve ingestion reliability and preserve provenance through duplicates and revisions.
+- **Measured model quality:** test semantic judgments on labeled examples and evaluate prospective screening outcomes without confusing observations with executable profit.
+- **Agent-ready workflows:** make signals straightforward to inspect and consume through MCP and APIs, with explicit policies and human oversight where needed.
 
-## Development
+## Develop locally
 
 Use Node.js 22 or 24 and npm:
 
@@ -118,10 +109,18 @@ npm test
 npm run dev
 ```
 
-Open <http://localhost:3000>. The interface and standard tests can run without provider credentials. Live TypeSafe headline evaluation requires `TYPESAFE_API_KEY`; populated feeds and operational collectors require their own configuration. [Local setup](docs/DEVELOPMENT.md).
+Open <http://localhost:3000>. The interface and standard tests can run without provider credentials. Populated feeds need PostgreSQL and collection configuration; live TypeSafe evaluation and stock screening need their respective provider credentials. Follow the [local setup guide](<docs/DEVELOPMENT.md>).
 
-The refreshed website and market app share accessible dark/light tokens, self-hosted Geist fonts and a compact evidence-first workspace. See the [interface system and migration notes](docs/UI-REFRESH.md) and [rendered browser regression suite](apps/web/e2e/README.md) for styling ownership, asset licenses and local UI checks.
+| Location | Responsibility |
+| --- | --- |
+| [Worker](<apps/worker>) | Provider adapters, collection, normalization and ingestion |
+| [API](<apps/api>) | TypeSafe semantic analysis, MCP/REST, evidence retrieval and stock lifecycle storage |
+| [Web](<apps/web>) | Market app, developer documentation, API mount and authenticated schedules |
+| [Contracts](<packages/contracts>) | Typed judgments, routing policies, tool definitions and asset catalog |
+| [Database package](<packages/db>) / [schema and migrations](<db>) | PostgreSQL access and persistence |
 
-Contributions are welcome in semantic accuracy evaluation, question design, market-data integration, provider adapters, collection reliability and agent interoperability.
+[Architecture](<docs/ARCHITECTURE.md>) · [Interface system](<docs/UI-REFRESH.md>) · [Browser regression tests](<apps/web/e2e/README.md>)
 
-[Contribution guide](CONTRIBUTING.md) · [Report an issue](https://github.com/thepeternemec/rarebird/issues) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [MIT license](LICENSE)
+Contributions are welcome in model evaluation, market-data integration, provider adapters, collection reliability and agent interoperability. Help us build financial intelligence agents can inspect—not just repeat.
+
+[Contribution guide](<CONTRIBUTING.md>) · [Report an issue](<https://github.com/thepeternemec/rarebird/issues>) · [Security](<SECURITY.md>) · [Code of conduct](<CODE_OF_CONDUCT.md>) · [MIT license](<LICENSE>)

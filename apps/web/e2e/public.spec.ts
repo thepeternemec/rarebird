@@ -28,18 +28,21 @@ test("docs sidebar changes pages without reloading or returning to the hero", as
 });
 
 // These tests exercise existing interactions with no models, notifications or paid POSTs.
-test("landing points to event-first persisted evidence without promising verified truth", async ({ page, api }) => {
+test("landing leads with agent market intelligence and distinguishes predictive screening under development", async ({ page, api }) => {
   await page.goto("/");
   const hero = page.locator("[data-page-hero]");
-  await expect(hero.getByRole("heading", { level: 1 })).toContainText("Follow the event.");
-  await expect(hero.getByRole("heading", { level: 1 })).toContainText("Not the noise.");
-  await expect(hero).toContainText("TypeSafe probabilities");
-  await expect(hero.getByRole("link", { name: "Explore Events", exact: true })).toHaveAttribute("href", "/app");
+  await expect(hero.getByRole("heading", { level: 1 })).toContainText("Eyes on the markets.");
+  await expect(hero.getByRole("heading", { level: 1 })).toContainText("Built for agents.");
+  await expect(hero).toContainText("structured schemas, validated inputs and outputs");
+  await expect(hero.getByRole("link", { name: "Explore the markets", exact: true })).toHaveAttribute("href", "/app/stocks");
   await expect(hero.getByRole("link", { name: "Connect your agent", exact: true })).toHaveAttribute("href", "/docs/quickstart");
   const question = page.locator("summary").filter({ hasText: "What can I use today?" });
   await question.focus(); await page.keyboard.press("Enter");
   const answer = question.locator("..").locator(".rb-page-faq-answer");
-  await expect(answer).toContainText("operator-enabled processing");
+  await expect(answer).toContainText("Broader predictive screening across stocks and crypto is in development");
+  await expect(answer.getByRole("link", { name: "stock setups", exact: true })).toHaveAttribute("href", "/docs/connect#stock-screener");
+  await expect(page.locator(".ef-preview")).toContainText("Target architecture · Not live data");
+  await expect(page).toHaveTitle("Rarebird — Eyes on the markets. Built for agents.");
   await expect(answer.getByRole("link", { name: "manual engine", exact: true })).toHaveAttribute("href", "/app/engine");
   expect(api.blockedWrites).toEqual([]);
   await expectNoHorizontalOverflow(page);
@@ -139,12 +142,12 @@ test("mobile navigation is a real keyboard-trapped dialog with Escape, scroll lo
 test("workflow roving tabs, wrapping arrows, Home/End and step buttons work without submitting requests", async ({ page }) => {
   await page.goto("/");
   const tabs = page.getByRole("tablist", { name: "Example workflows", exact: true });
-  const predict = tabs.getByRole("tab", { name: "Event flow", exact: true });
+  const predict = tabs.getByRole("tab", { name: "Market screening", exact: true });
   const research = tabs.getByRole("tab", { name: "Market research", exact: true });
   const connect = tabs.getByRole("tab", { name: "Agent workflow", exact: true });
   const panel = page.getByRole("tabpanel");
   await expect(predict).toHaveAttribute("aria-selected", "true");
-  await expect(panel.getByRole("button", { name: "Step 3 of 5: Connect with TypeSafe AI", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("button", { name: "Step 3 of 5: Screen for setups", exact: true })).toHaveAttribute("aria-pressed", "true");
   await predict.focus();
   await page.keyboard.press("ArrowRight");
   await expect(research).toBeFocused();
@@ -165,7 +168,7 @@ test("workflow roving tabs, wrapping arrows, Home/End and step buttons work with
   await page.keyboard.press("Home");
   await expect(predict).toBeFocused();
   await expect(predict).toHaveAttribute("aria-selected", "true");
-  await expect(panel.getByRole("button", { name: "Step 3 of 5: Connect with TypeSafe AI", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("button", { name: "Step 3 of 5: Screen for setups", exact: true })).toHaveAttribute("aria-pressed", "true");
   await predict.press("ArrowLeft");
   await expect(connect).toBeFocused();
   await connect.press("ArrowRight");
