@@ -80,18 +80,9 @@ assert.ok(brief.stance);
 const fresh = new Set(research.evidence.filter(item => item.freshness === "fresh").map(item => item.id));
 console.log(JSON.stringify({ case: "BTC investment brief", method: research.method, coverage: research.assets[0].news_status,
   market: research.assets[0].market_status, failure: research.generation_error, fresh_evidence: fresh.size, elapsed_ms: Date.now() - start }));
-if (fresh.size) {
-  assert.equal(research.method, "reasoned", "fresh evidence should produce validated reasoning");
-  assert.equal(research.generation_error, null);
-  assert.ok(research.answer.answer.trim());
-  assert.ok(research.answer.next_checks.length);
-  for (const claim of research.answer.reasoning) {
-    assert.ok(claim.evidence_ids.length);
-    assert.ok(claim.evidence_ids.every(id => fresh.has(id)), "reasoning cites fresh supplied evidence");
-  }
-} else {
-  assert.equal(brief.stance.state, "wait");
-  assert.equal(research.answer, null);
-}
+assert.equal(research.method, "evidence_only", "legacy generative research is retired");
+assert.equal(research.generation_error, "legacy_model_retired");
+assert.equal(research.answer, null);
+assert.equal(brief.stance.state, "wait");
 console.log(JSON.stringify({ service: initialized.serverInfo.name, protocolVersion,
   tools: catalog.tools.length, research: "callable", ambiguity: "preserved" }));

@@ -97,7 +97,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Verify deployed read path and scheduled analysis
+      - name: Verify deployed asset engine and retired model reads
         run: node .github/scripts/intelligence-live.mjs
 
   mcp-live-read:
