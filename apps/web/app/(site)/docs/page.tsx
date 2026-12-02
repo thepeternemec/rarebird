@@ -60,6 +60,12 @@ export default function DocsOverview() {
       <p className="docs-small docs-inline-note">A working connection shows a Rarebird tool call and returns sources and dates. If data is missing or old, your assistant should say so.</p>
     </DocsSection>
 
+    <DocsSection id="stock-attention" title="Which stocks deserve a closer look?">
+      <p>The <a href="/app/stocks">stock workspace</a> ranks available headline evidence from the past four publication hours using identity × relevance × novelty × materiality, recency decay and bounded evidence-cluster boosts.</p>
+      <p>Read <code>GET /api/v2/stock-attention?limit=10</code> (REST-only; limit 1–50). Check <code>status</code>, <code>window</code>, <code>valid_until</code> and <code>coverage</code> before quoting a rank. Partial coverage is not a market-wide scan; expired snapshots are not current.</p>
+      <p>The 0–100 attention index is a research heuristic—not a probability, price forecast or buy recommendation. Headline novelty is not verified against comprehensive history or proof that news is unpriced. Reads use saved judgments only, without inference or trades. <a href="https://github.com/thepeternemec/rarebird/blob/main/docs/STOCK_ATTENTION.md">Read the formula and limitations</a>.</p>
+    </DocsSection>
+
     <DocsSection id="what-to-expect" title="What Rarebird gives you">
       <CardTray columns={2}>
         <FeatureCard title="News and research" description="Recent headline metadata, source links and answers grounded in the available evidence. Full article text is not included." />

@@ -80,7 +80,7 @@ test("persistent events: immutable originals, append across batches, reuse, cons
     await runEventScoring({ sql,config,evaluate,market });
     assert.equal(calls,2,"scores are reused, not charged again on a repeated cron");
     const [budget] = await sql`select * from event_flow_budget where day=(now() at time zone 'UTC')::date`;
-    assert.equal(Number(budget!.questions_reserved),6);
+    assert.equal(Number(budget!.questions_reserved),10); // Two mappings (4 each) and one pair (2).
     assert.equal(Number(budget!.usd_reserved),0.5);
 
     // A different topic has independently scored multi-topic hints from exact source retrieval.

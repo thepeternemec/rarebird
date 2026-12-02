@@ -48,6 +48,7 @@ export function canAppendEvent(reportId: string, members: string[], scores: Map<
   return members.length > 0 && members.length < EVENT_LIMITS.members && !members.includes(reportId)
     && members.every(member => (scores.get(pairJob(reportId, member).job_id) ?? -1) >= 0.9);
 }
+export const eventQuestionCount = (jobs: EventJob[]): number => jobs.reduce((n, j) => n + (j.kind === "mapping" ? 4 : 2), 0);
 export function eventQuestions(jobs: EventJob[], originals: Map<string, Original>, markets: Map<string, AssetEngineResponse["market"]>, model: string): TypeSafeInput {
   const questions: TypeSafeInput["questions"] = {};
   const tasks = jobs.map((job, index) => {

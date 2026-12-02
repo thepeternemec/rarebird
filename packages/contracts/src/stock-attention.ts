@@ -1,0 +1,34 @@
+import { z } from "zod";
+
+const unit = z.number().finite().min(0).max(1);
+const count = z.number().int().nonnegative();
+const time = z.string().datetime();
+export const StockAttentionQuerySchema = z.object({ limit: z.coerce.number().int().min(1).max(50).default(10) }).strict();
+export const StockAttentionEvidenceSchema = z.object({
+  report_id: z.string(), title: z.string(), url: z.string(), source: z.string(), published_at: time,
+  identity: unit, relevance: unit, novelty: unit, materiality: unit,
+  product: unit, recency_weight: unit, contribution: unit, cluster_reports: count,
+  model: z.string(), request_hash: z.string(), scored_at: time,
+});
+export const StockAttentionResponseSchema = z.object({
+  status: z.enum(["ready", "partial", "empty", "unavailable"]),
+  generated_at: time, valid_until: time, method: z.literal("stock-attention-v1"),
+  window: z.object({ start: time, end: time, hours: z.literal(4), clock: z.literal("published_at") }),
+  ranking: z.array(z.object({
+    rank: z.number().int().positive(), beat_id: z.string(), ticker: z.string(), label: z.string(),
+    score: z.number().finite().min(0).max(100), eligible_reports: count, evidence_clusters: count,
+    suppressed_reports: count, contributing_clusters: count, source_count: count,
+    latest_source_at: time, evidence: z.array(StockAttentionEvidenceSchema).max(3),
+  })),
+  coverage: z.object({
+    catalog_stocks: count, feed_rows_in_window: count, unimported_feed_rows: count, mapping_candidates: count, complete_mappings: count,
+    pending_mappings: count, failed_mappings: count, incomplete_mappings: count, excluded_mappings: count,
+    pending_comparisons: count, failed_comparisons: count, grouping_truncated: z.boolean(),
+    eligible_mappings: count, ranked_stocks: count, returned_stocks: count,
+    mapping_limit: count, truncated: z.boolean(), worker_last_success_at: time.nullable(),
+    worker_status: z.string(), worker_fresh: z.boolean(), latest_source_at: time.nullable(),
+  }),
+  limitations: z.array(z.string()),
+});
+export type StockAttentionResponse = z.infer<typeof StockAttentionResponseSchema>;
+export type StockAttentionEvidence = z.infer<typeof StockAttentionEvidenceSchema>;

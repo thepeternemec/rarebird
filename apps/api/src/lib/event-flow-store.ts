@@ -4,7 +4,7 @@ import { db, NewsError } from "./news.js";
 import { evaluateTypeSafe } from "./typesafe.js";
 import { readTypeSafeUsage } from "./typesafe-usage.js";
 import { assetMarketContext } from "./asset-engine-data.js";
-import { eventConfig, EVENT_LIMITS, eventQuestions, jobId, pairJob, candidateSimilarity, canAppendEvent,
+import { eventConfig, EVENT_LIMITS, eventQuestions, eventQuestionCount, jobId, pairJob, candidateSimilarity, canAppendEvent,
   type EventJob, type Original, type EventConfig } from "./event-flow.js";
 
 const iso = (v: unknown): string | null => v == null ? null : v instanceof Date ? v.toISOString() : new Date(String(v)).toISOString();
@@ -46,21 +46,22 @@ async function assertLease(tx: Transaction, token: string) {
  * Reserve BEFORE calling HTTP and never refund an ambiguous failure. */
 export async function reserveEventSpend(sql: Sql, token: string, config: EventConfig, jobs: EventJob[], hash: string): Promise<boolean> {
   if (!config.ready || !jobs.length || jobs.length > EVENT_LIMITS.jobs) return false;
+  const questions = eventQuestionCount(jobs);
   return sql.begin(async tx => {
     await assertLease(tx, token);
     const [clock] = await tx`select last_reserved_at is null or last_reserved_at<=now()-interval '60 seconds' as allowed from event_flow_state where singleton`;
     if (!clock?.allowed) return false;
     await tx`insert into event_flow_budget(day) values((now() at time zone 'UTC')::date) on conflict do nothing`;
-    const rows = await tx`update event_flow_budget set questions_reserved=questions_reserved+${jobs.length * 2},
+    const rows = await tx`update event_flow_budget set questions_reserved=questions_reserved+${questions},
       requests_reserved=requests_reserved+1,usd_reserved=usd_reserved+${config.requestUsd ?? 0},last_reserved_at=now()
       where day=(now() at time zone 'UTC')::date
-      and (${config.dailyQuestions}::integer is null or questions_reserved+${jobs.length * 2}<=${config.dailyQuestions})
+      and (${config.dailyQuestions}::integer is null or questions_reserved+${questions}<=${config.dailyQuestions})
       and (${config.dailyUsd}::numeric is null or usd_reserved+${config.requestUsd ?? 0}<=${config.dailyUsd})
       and (last_reserved_at is null or last_reserved_at<=now()-interval '60 seconds') returning day`;
     if (!rows.length) return false;
     await tx`update event_flow_state set last_reserved_at=now() where singleton`;
     await tx`insert into event_flow_requests(run_token,model,request_hash,questions,usd_reserved)
-      values(${token},${config.model},${hash},${jobs.length * 2},${config.requestUsd ?? 0})`;
+      values(${token},${config.model},${hash},${questions},${config.requestUsd ?? 0})`;
     for (const job of jobs) {
       const claimed = await tx`update event_flow_jobs set status='running',run_token=${token} where job_id=${job.job_id} and status='pending' returning job_id`;
       if (!claimed.length) throw new Error("event_job_already_claimed");
@@ -165,7 +166,8 @@ export async function runEventScoring(overrides: { sql?: Sql; evaluate?: typeof 
     const pending = await sql<EventJob[]>`select job_id,kind,left_report_id,right_report_id,beat_id from event_flow_jobs
       where status='pending' order by created_at,job_id limit ${EVENT_LIMITS.jobs}`;
     // Respect a smaller explicit daily cap instead of making an oversized reservation forever.
-    let jobs = pending.slice(0, config.dailyQuestions === null ? EVENT_LIMITS.jobs : Math.min(EVENT_LIMITS.jobs, Math.floor(config.dailyQuestions / 2)));
+    let jobs = pending.slice();
+    while (jobs.length && config.dailyQuestions !== null && eventQuestionCount(jobs) > config.dailyQuestions) jobs.pop();
     if (jobs.length) {
       const ids = [...new Set(jobs.flatMap(j => [j.left_report_id, ...(j.right_report_id ? [j.right_report_id] : [])]))];
       const rows = await sql`select * from event_flow_reports where report_id in ${sql(ids)}`;

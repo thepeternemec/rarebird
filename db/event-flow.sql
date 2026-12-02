@@ -73,3 +73,5 @@ drop trigger if exists event_flow_jobs_immutable on public.event_flow_jobs;
 create trigger event_flow_jobs_immutable before update or delete on public.event_flow_jobs
   for each row execute function public.event_flow_score_immutable();
 create index if not exists event_flow_jobs_run_token_idx on public.event_flow_jobs(run_token);
+-- Publication-window attention reads must not depend on event creation/pagination.
+create index if not exists event_flow_reports_published_idx on public.event_flow_reports(published_at, report_id);

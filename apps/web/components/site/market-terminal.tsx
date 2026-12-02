@@ -15,6 +15,7 @@ import { useStockScreen } from "./use-stock-screen";
 import { matchesCatalogCoin, type LookupAsset } from "./landing-lookup-data";
 import { stockPriceFor, useSignalPrices } from "./signal-prices";
 import TraderEvidencePanel, { traderTime } from "./trader-evidence-panel";
+import StockAttention from "./stock-attention";
 import "./trader-workspace.css";
 
 const catalog: LookupAsset[] = SEED_BEATS.map(row => ({ beat_id: row.beat_id, ticker: row.ticker, label: row.label, asset: row.asset ?? "equity" }));
@@ -78,6 +79,7 @@ export default function MarketTerminal({ selection }: { selection: ReturnType<ty
       <button className="tw-refresh" type="button" aria-label="Refresh" onClick={refresh}><RefreshCw size={14} aria-hidden="true" /><span>Refresh</span></button>
     </div>
     {selection.unavailable && <p className="tw-selection-notice" role="status">That asset is unavailable. Search by its exact name or ticker.</p>}
+    {isStock && <StockAttention revision={revision} />}
     <div className="tw-layout">
       <aside className="tw-watchlist" aria-label={isStock ? "Stock watchlist" : "Crypto watchlist"}>
         <div className="tw-watchlist-tabs"><button type="button" aria-pressed={listMode === "all"} onClick={() => setListMode("all")}>All assets</button><button type="button" aria-pressed={listMode === "saved"} onClick={() => setListMode("saved")}><Star size={12} />Saved</button></div>
