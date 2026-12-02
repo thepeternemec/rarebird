@@ -15,7 +15,7 @@ type Sql = ReturnType<typeof db>;
 type Transaction = import("postgres").TransactionSql;
 const LIMITATIONS = [
   "Title-level TypeSafe semantic judgments are not verified facts, calibrated accuracy, causality or price forecasts. Null means unscored, never zero.",
-  "Coverage counts describe this returned page, not the catalog. The worker incrementally scans at most 48 latest-day source rows per run in ingestion-ID order; no full catalog coverage is promised.",
+  "Coverage counts describe this returned page, not the catalog. The worker imports the latest 24-hour source window in ingestion-ID order (up to 2000 rows per run) and scores in larger bounded batches; no full catalog coverage is promised.",
   "Only bounded same-topic/latest-day comparison candidates are considered. Uncompared reports are not proven distinct. Candidate retrieval heuristics are not probabilities.",
   "Materialized groups contain at most four reports. Reads reconcile exact repeated originals and complete-link same-event judgments across the returned page; no missing comparison is assumed positive. Source IDs and stored judgments are preserved; larger or uncompared developments can remain fragmented.",
   "Reports waiting for initial comparisons can be absent from the event list. Failed or interrupted paid requests are not retried automatically. Source originals and completed judgments persist independently of news-feed retention.",

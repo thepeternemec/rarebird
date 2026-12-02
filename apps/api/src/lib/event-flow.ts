@@ -3,7 +3,7 @@ import { env } from "@rarebird/db";
 import { EVENT_FLOW_VERSION, SEED_BEATS, type AssetEngineResponse } from "@rarebird/contracts";
 import { TYPESAFE_MODEL, type TypeSafeInput } from "./typesafe.js";
 
-export const EVENT_LIMITS = { ingest: 48, jobs: 12, pairCandidates: 12, members: 4, inputBytes: 24_000, leaseSeconds: 90 } as const;
+export const EVENT_LIMITS = { ingest: 2000, jobs: 48, pairCandidates: 12, members: 4, inputBytes: 80_000, leaseSeconds: 90 } as const;
 export type EventConfig = { enabled: boolean; ready: boolean; model: string; dailyQuestions: number | null;
   dailyUsd: number | null; requestUsd: number | null; reason: string | null };
 /** The operator authorized uncapped production scoring on 2026-12-02.
