@@ -1,3 +1,5 @@
+> Current release: generative research and scheduled generative intelligence are retired. Source evidence and deterministic market measurements remain available. Use the [TypeSafe asset engine](ASSET_ENGINE.md) for headline identity and relevance judgments. Earlier generation descriptions below are historical compatibility context.
+
 # Question-driven research
 
 Ask Rarebird a question about a supported stock or crypto asset. It resolves identity, selects relevant reporting, checks available measurements and returns an answer with conditional reasoning, unknowns and observable next checks.

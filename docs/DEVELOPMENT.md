@@ -76,7 +76,7 @@ A successful collection can contain no matching articles. Freshness describes th
 
 | Capability | Configuration |
 | --- | --- |
-| Explicit question research and pilot analysis | Server-side Vercel AI Gateway credentials; `AI_GATEWAY_API_KEY` outside Vercel, or the deployment's OIDC identity on Vercel |
+| TypeSafe headline identity and relevance | Server-only `TYPESAFE_API_KEY`; optional `TYPESAFE_MODEL`; inspect `/app/engine`. Older generative models are retired. |
 | Pilot scheduled routes | `CRON_SECRET`; send the matching bearer authorization when invoking them |
 | Manual general ingestion | `RAREBIRD_CRON_SECRET` |
 | GitHub-issued account keys | `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`; callback at your local origin's `/api/keys/callback` |

@@ -1,3 +1,5 @@
+> Current release: generative research and scheduled generative intelligence are retired. Source evidence and deterministic market measurements remain available. Use the [TypeSafe asset engine](ASSET_ENGINE.md) for headline identity and relevance judgments. Earlier generation descriptions below are historical compatibility context.
+
 # Feed coverage and capability boundaries
 
 Updated 30 November 2026. This describes implementation scope; deployment readiness is reported by the live API.

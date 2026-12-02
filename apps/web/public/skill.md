@@ -1,3 +1,7 @@
+## Current TypeSafe engine and retired models
+
+Use `/v2/asset-engine/feed?beat_id=` for a raw latest-day feed preview, and `/v2/asset-engine` GET for configuration. Only an explicit POST `/v2/asset-engine` evaluates title identity and relevance with TypeSafe credits. Select an exact catalog ID; preserve each original source and time. Probabilities are semantic judgments, not price forecasts or verified facts. Route uncertain matches to review; no automatic assignments, notifications or trades. Follow returned pagination explicitly. The old `/v2/predictions` API returns HTTP 410. Generative research and scheduled generative intelligence are retired: legacy evidence-only reads must never be represented as generated analysis. Older pipeline descriptions below are historical compatibility context, not active model capabilities.
+
 ---
 name: rarebird-news
 description: Read source-linked stock and crypto feeds for AI agents, with asset identities, timestamps, freshness and incremental updates.
@@ -15,7 +19,7 @@ Call `rarebird_discovery` or `GET /api/v2/discovery` to read developments record
 
 ## Question-driven research
 
-The optional Jev engine is REST-only: `GET /api/v2/predictions` returns configuration status and unevaluated example requests; `POST /api/v2/predictions` evaluates a binary future-event question against fresh collected headlines. Include `question`, `horizon_hours` (1–720), and observable `resolution.yes`/`resolution.no` criteria; optional `beat_ids` select up to three catalog assets. The operator must configure `TYPESAFE_API_KEY`. Explicit POSTs send headline metadata to TypeSafe and consume provider credits. Read `status` before `estimate`; missing evidence, clarification and configuration states contain no estimate. These are unvalidated model judgments, separate from screening. See [setup and limits](https://github.com/thepeternemec/rarebird/blob/main/docs/PREDICTIONS.md).
+The TypeSafe asset engine is REST-only. Read `GET /api/v2/asset-engine/feed?beat_id=` without inference, then explicitly POST one exact `beat_id` to `/api/v2/asset-engine` to evaluate headline identity and relevance. Optional `limit` (1–50), `before_id` and routing `thresholds` bound each batch. The operator configures server-side `TYPESAFE_API_KEY`. Preserve source links and read freshness, pagination and limitations. See https://github.com/thepeternemec/rarebird/blob/main/docs/ASSET_ENGINE.md. The previous future-event prediction API returns HTTP 410.
 
 For an investment brief by ticker, call `rarebird_investment` with `ticker`. A shared symbol returns candidates for selection by `beat_id`. Preserve the stance, cited evidence, expiry and coverage gaps when sharing the brief.
 
@@ -23,7 +27,7 @@ Start with `rarebird_research` or `POST /api/v2/research` and pass the user's ac
 
 Read `status`, `method`, `assets` and `limitations`. A `partial` response can contain useful reasoning with missing market data. `needs_clarification` returns candidates instead of guessing an ambiguous identity. `evidence_only` means no validated model answer was produced. Missing prices cannot establish a market reaction, anomaly or entry time. Evidence is a bounded latest-day headline window, not full reporting or complete history.
 
-This explicit POST/MCP research call can generate one bounded interpretation through the existing gateway; it does not alter stored intelligence, start collection, schedule work, notify or trade. Existing GET intelligence reads continue to read stored results without model generation. Generated headline summarization is retired: `rarebird_summary` and its GET route remain only as deprecated verbatim compatibility reads. See [research behavior and limits](https://github.com/thepeternemec/rarebird/blob/main/docs/RESEARCH.md).
+Legacy POST/MCP research now returns evidence-only output; its model generation is retired. GET intelligence reads suppress old generated interpretations and can retain deterministic market observations. Generated headline summarization is also retired: `rarebird_summary` remains a deprecated verbatim compatibility read. Only an explicit asset-engine POST calls TypeSafe for current semantic judgments.
 
 ## First contextual-signal pilot
 

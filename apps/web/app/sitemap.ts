@@ -7,6 +7,7 @@ const PAGES = [
   "/",
   "/app/stocks",
   "/app/crypto",
+  "/app/engine",
   "/connect",
   "/tokens",
   "/market-checks",

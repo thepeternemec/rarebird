@@ -90,7 +90,7 @@ test("old app entry redirects to the unified market and retains saved selections
 test("desktop, mobile and footer destinations are distinct current pages", () => {
   assert.equal(navigation.SCREENER_HREF, "/app/stocks");
   assert.equal(navigation.RESEARCH_HREF, "/app/stocks");
-  assert.deepEqual(navigation.WORKSPACE_LINKS.map(link => link.label), ["Stocks", "Crypto"]);
+  assert.deepEqual(navigation.WORKSPACE_LINKS.map(link => link.label), ["Engine", "Stocks", "Crypto"]);
   const hrefs = navigation.NAVIGATION_LINKS.map(link => link.href);
   assert.equal(new Set(hrefs).size, hrefs.length);
   assert.ok(hrefs.includes("/docs/quickstart"));

@@ -12,8 +12,8 @@ export const ROADMAP = [
     "what": "A source-linked news foundation: discover assets, group related headlines, check freshness and track what changed. Original headlines, sources and timestamps stay inspectable; generated news summaries are retired."
   },
   {
-    "when": "First intelligence pilot",
-    "what": "A six-asset pilot interprets reported developments, retains event memory, and proposes conditional implications, uncertainty and follow-up checks. Task-specific relevance and stronger verification are next."
+    "when": "TypeSafe semantic engine",
+    "what": "The asset engine checks headline identity and market relevance, exposes the probabilities, and routes matches using explicit acceptance and review thresholds. Older generative intelligence is retired."
   },
   {
     "when": "Future workflows / planned",
@@ -36,7 +36,7 @@ export const FAQ = [
   },
   {
     "q": "What does Rarebird do?",
-    "a": "Rarebird is building meaningful signals for AI agents: what changed, why it may matter, and what to investigate next. Today, agents can read source-linked and grouped headlines, track changes, request bounded research and inspect the six-asset event-intelligence pilot. The optional Jev REST engine provides experimental event estimates when the operator has configured TypeSafe; these are not validated outcome probabilities."
+    "a": "Rarebird is building meaningful signals for AI agents: what changed, why it may matter, and what to investigate next. Today, agents can read source-linked and grouped headlines, track changes, inspect collected evidence and available market measurements. The TypeSafe asset engine provides explicit headline identity and relevance judgments; old event forecasts and generative models are retired."
   },
   {
     "q": "Do I need to know how to code?",
@@ -88,7 +88,7 @@ export const FAQ = [
   },
   {
     "q": "Can it help with trading or Polymarket research?",
-    "a": "Yes, it can add relevant company and crypto news to your research. The news foundation supplies reporting with sources and freshness, with bounded research and a six-asset measured pilot. Jev REST requests can produce experimental event estimates using separate TypeSafe credits, not validated probabilities or trading signals. Rarebird does not place trades or connect to your Polymarket account. Check each figure’s source and freshness."
+    "a": "Yes, it can add relevant company and crypto news to your research. The news foundation supplies reporting with sources and freshness, with source evidence and a six-asset measured pilot. The TypeSafe asset engine can evaluate headline identity and relevance using separate provider credits. It does not produce price forecasts or trading signals. Rarebird does not place trades or connect to your Polymarket account. Check each figure’s source and freshness."
   },
   {
     "q": "Can I use it in Telegram or Discord?",

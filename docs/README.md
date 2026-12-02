@@ -1,3 +1,5 @@
+The current TypeSafe decision layer is documented in [Asset identity and relevance](ASSET_ENGINE.md). The older future-event predictions and generative research models are retired.
+
 # Documentation
 
 ## Start here

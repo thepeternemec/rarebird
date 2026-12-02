@@ -1,5 +1,5 @@
 /** Measured venue data and point-in-time signal decisions. Returns are fractions; costs are basis points. */
-export const QUANT_POLICY_VERSION = "market-timing-v1";
+export const QUANT_POLICY_VERSION = "market-timing-no-legacy-model-v2";
 export const MARKET_INTERVAL_MS = 300_000;
 export interface MarketInstrument {
   id: string; symbol: string; underlying_ticker: string; kind: "tokenized_equity" | "crypto";

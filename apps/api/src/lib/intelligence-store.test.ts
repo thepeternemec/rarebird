@@ -168,7 +168,8 @@ test("Postgres requires quantitative confirmation while preserving context revis
     mode = "repeat";
     const before = calls;
     await sql`update public.newsbeat_intelligence_jobs set pipeline_version='old-version', input_hash='old-fingerprint' where beat_id=${beat.beat_id}`;
-    assert.equal((await readIntelligence(beat.beat_id)).status, "pending");
+    assert.equal((await readIntelligence(beat.beat_id)).status, "unavailable");
+    assert.equal((await readIntelligence(beat.beat_id)).analysis.error, "legacy_model_retired");
     assert.equal((await runIntelligence(null, generate)).claimed, 1);
     assert.equal(calls, before + 1);
     assert.equal((await readIntelligence(beat.beat_id)).analysis.pipeline_version, INTELLIGENCE_VERSION);

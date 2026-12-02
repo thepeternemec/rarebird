@@ -10,7 +10,7 @@ import "./mobile-navigation.css";
 import "./workspace-shell.css";
 
 export default function WorkspaceShell({ active, title, description, children }: {
-  active: "/app/stocks" | "/app/crypto" | "/tokens";
+  active: "/app/stocks" | "/app/crypto" | "/app/engine" | "/tokens";
   title?: string;
   description?: string;
   children: ReactNode;

@@ -1,6 +1,10 @@
+## Current TypeSafe engine and retired models
+
+Use `/v2/asset-engine/feed?beat_id=` for a raw latest-day feed preview, and `/v2/asset-engine` GET for configuration. Only an explicit POST `/v2/asset-engine` evaluates title identity and relevance with TypeSafe credits. Select an exact catalog ID; preserve each original source and time. Probabilities are semantic judgments, not price forecasts or verified facts. Route uncertain matches to review; no automatic assignments, notifications or trades. Follow returned pagination explicitly. The old `/v2/predictions` API returns HTTP 410. Generative research and scheduled generative intelligence are retired: legacy evidence-only reads must never be represented as generated analysis. Older pipeline descriptions below are historical compatibility context, not active model capabilities.
+
 # Rarebird
 
-Optional REST-only Jev experiment: GET /api/v2/predictions returns configuration status and unevaluated example requests. Explicit POST /api/v2/predictions accepts a binary future-event question, horizon_hours, resolution.yes/no criteria and optional beat_ids. Requires operator TypeSafe configuration. Estimates are unvalidated model judgments, with source evidence and uncertainty; see https://github.com/thepeternemec/rarebird/blob/main/docs/PREDICTIONS.md.
+The TypeSafe asset engine is REST-only. Read `GET /api/v2/asset-engine/feed?beat_id=` without inference, then explicitly POST one exact `beat_id` to `/api/v2/asset-engine` to evaluate headline identity and relevance. Optional `limit` (1–50), `before_id` and routing `thresholds` bound each batch. The operator configures server-side `TYPESAFE_API_KEY`. Preserve source links and read freshness, pagination and limitations. See https://github.com/thepeternemec/rarebird/blob/main/docs/ASSET_ENGINE.md. The previous future-event prediction API returns HTTP 410.
 
 > Source-linked stock and crypto feeds for AI agents. Resolve an asset, read its feed,
 > check freshness and retrieve later arrivals with a saved cursor. No credential required.
@@ -19,7 +23,7 @@ Start with `rarebird_research` or `POST /api/v2/research` and pass the user's ac
 
 Read `status`, `method`, `assets` and `limitations`. A `partial` response can contain useful reasoning with missing market data. `needs_clarification` returns candidates instead of guessing an ambiguous identity. `evidence_only` means no validated model answer was produced. Missing prices cannot establish a market reaction, anomaly or entry time. Evidence is a bounded latest-day headline window, not full reporting or complete history.
 
-This explicit POST/MCP research call can generate one bounded interpretation through the existing gateway; it does not alter stored intelligence, start collection, schedule work, notify or trade. Existing GET intelligence reads continue to read stored results without model generation. Generated headline summarization is retired: `rarebird_summary` and its GET route remain only as deprecated verbatim compatibility reads. See [research behavior and limits](https://github.com/thepeternemec/rarebird/blob/main/docs/RESEARCH.md).
+Legacy POST/MCP research now returns evidence-only output; its model generation is retired. GET intelligence reads suppress old generated interpretations and can retain deterministic market observations. Generated headline summarization is also retired: `rarebird_summary` remains a deprecated verbatim compatibility read. Only an explicit asset-engine POST calls TypeSafe for current semantic judgments.
 
 ## First contextual-signal pilot
 
