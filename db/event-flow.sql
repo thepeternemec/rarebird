@@ -46,6 +46,7 @@ create table if not exists public.event_flow_state (
   last_run_at timestamptz, last_success_at timestamptz, last_reserved_at timestamptz,
   status text not null default 'idle', reason text
 );
+alter table public.event_flow_state add column if not exists priority_source_cursor bigint not null default 0;
 insert into public.event_flow_state(singleton) values(true) on conflict do nothing;
 create table if not exists public.event_flow_budget (
   day date primary key, questions_reserved integer not null default 0,

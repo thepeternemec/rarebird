@@ -33,7 +33,7 @@ function fixture(status = "ready", at = now) {
       { report_id: "test-report-1", title: "TEST ONLY strongest original headline", url: "https://example.com/test-only-report", source: "TEST ONLY Wire", published_at: date(-3600000), identity: .98, relevance: .95, novelty: .9, materiality: .8, product: .67032, recency_weight: Math.SQRT1_2, contribution: .474, cluster_reports: 2, model: "TEST-model", request_hash: "TEST-hash", scored_at: date(-3000000) },
       { report_id: "test-report-2", title: "TEST ONLY second cluster", url: "https://example.com/test-only-second", source: "TEST ONLY News", published_at: date(-7200000), identity: .9, relevance: .8, novelty: .7, materiality: .6, product: .3024, recency_weight: .5, contribution: .1512, cluster_reports: 1, model: "TEST-model", request_hash: "TEST-other-hash", scored_at: date(-3000000) },
     ] }],
-    coverage: { catalog_stocks: 1528, feed_rows_in_window: 3, unimported_feed_rows: 0, mapping_candidates: 3, complete_mappings: 3, pending_mappings: 0, failed_mappings: 0, incomplete_mappings: 0, excluded_mappings: 0, pending_comparisons: 0, failed_comparisons: 0, grouping_truncated: false, eligible_mappings: 3, ranked_stocks: 1, returned_stocks: 1, mapping_limit: 500, truncated: false, worker_last_success_at: date(-60000), worker_status: "ok", worker_fresh: true, latest_source_at: date(-3600000) },
+    coverage: { catalog_stocks: 1528, feed_rows_in_window: 3, feed_rows_ahead_of_cursor: 0, mapping_candidates: 3, complete_mappings: 3, pending_mappings: 0, failed_mappings: 0, incomplete_mappings: 0, excluded_mappings: 0, pending_comparisons: 0, failed_comparisons: 0, grouping_truncated: false, eligible_mappings: 3, ranked_stocks: 1, returned_stocks: 1, mapping_limit: 500, truncated: false, worker_last_success_at: date(-60000), worker_status: "ok", worker_fresh: true, latest_source_at: date(-3600000) },
     limitations: ["TEST ONLY fixture limitation"],
   };
 }
@@ -45,9 +45,9 @@ test("attention fixtures validate through the shared contract, including every s
     if (status === "empty" || status === "unavailable") data.ranking = [];
     assert.equal(contract.StockAttentionResponseSchema.safeParse(data).success, true, status);
   }
-  const data = fixture("partial"); data.coverage.unimported_feed_rows = 7;
+  const data = fixture("partial"); data.coverage.feed_rows_ahead_of_cursor = 7;
   assert.equal(contract.StockAttentionResponseSchema.safeParse(data).success, true);
-  for (const corrupt of [d => { d.ranking[0].score = 101; }, d => { d.ranking[0].evidence[0].recency_weight = null; }, d => { d.coverage.pending_mappings = -1; }, d => { delete d.coverage.unimported_feed_rows; }, d => { delete d.coverage.pending_comparisons; }, d => { d.coverage.failed_comparisons = -1; }, d => { d.coverage.grouping_truncated = "yes"; }, d => { d.valid_until = "invalid"; }]) {
+  for (const corrupt of [d => { d.ranking[0].score = 101; }, d => { d.ranking[0].evidence[0].recency_weight = null; }, d => { d.coverage.pending_mappings = -1; }, d => { delete d.coverage.feed_rows_ahead_of_cursor; }, d => { delete d.coverage.pending_comparisons; }, d => { d.coverage.failed_comparisons = -1; }, d => { d.coverage.grouping_truncated = "yes"; }, d => { d.valid_until = "invalid"; }]) {
     const invalid = fixture(); corrupt(invalid);
     assert.equal(contract.StockAttentionResponseSchema.safeParse(invalid).success, false);
   }
@@ -72,7 +72,7 @@ test("pure guard hides leaders at expiry, after a failed refresh, while loading 
 });
 
 test("coverage gaps explicitly qualify usable rankings and empty partial processing is not an all-clear", () => {
-  for (const patch of [{ pending_mappings: 2 }, { failed_mappings: 1 }, { incomplete_mappings: 1 }, { unimported_feed_rows: 4 }, { worker_fresh: false }, { truncated: true }, { pending_comparisons: 2 }, { failed_comparisons: 1 }, { grouping_truncated: true }]) {
+  for (const patch of [{ pending_mappings: 2 }, { failed_mappings: 1 }, { incomplete_mappings: 1 }, { feed_rows_ahead_of_cursor: 4 }, { worker_fresh: false }, { truncated: true }, { pending_comparisons: 2 }, { failed_comparisons: 1 }, { grouping_truncated: true }]) {
     const data = fixture(); Object.assign(data.coverage, patch);
     const view = ui.stockAttentionView(data, false, false, now);
     assert.equal(view.state, "partial"); assert.equal(view.ranking.length, 1);
@@ -80,10 +80,11 @@ test("coverage gaps explicitly qualify usable rankings and empty partial process
     data.ranking = [];
     assert.match(render(data), /not an all-clear/);
   }
-  const data = fixture("partial"); data.coverage.unimported_feed_rows = 4; data.coverage.truncated = true;
+  const data = fixture("partial"); data.coverage.feed_rows_ahead_of_cursor = 4; data.coverage.truncated = true;
   const html = render(data);
-  assert.match(html, /4 feed rows awaiting import/); assert.match(html, /coverage truncated/); assert.match(html, /mapping scan limit 500/);
-  assert.doesNotMatch(html, /truncated at 500 mappings/);
+  assert.match(html, /4 feed rows ahead of catch-up cursor/); assert.match(html, /coverage truncated/); assert.match(html, /mapping scan limit 500/);
+  assert.doesNotMatch(html, /truncated at 500 mappings|feed rows awaiting import/);
+  assert.match(html, /some may already be priority-imported/);
   assert.match(html, /0 pending/); assert.match(html, /worker fresh \(ok\)/);
 });
 

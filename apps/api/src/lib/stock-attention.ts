@@ -10,7 +10,7 @@ export type AttentionMapping = {
   model: string | null; request_hash: string | null; scored_at: string | null;
 };
 export type AttentionPair = { left_report_id: string; right_report_id: string; p1: number | null; p2: number | null };
-export type AttentionContext = { feed_rows: number; unimported_feed_rows: number; worker_status: string; worker_last_success_at: string | null; truncated: boolean;
+export type AttentionContext = { feed_rows: number; feed_rows_ahead_of_cursor: number; worker_status: string; worker_last_success_at: string | null; truncated: boolean;
   pending_comparisons: number; failed_comparisons: number };
 const unit = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1;
 // Preserve punctuation, signs and numbers: +10% and -10%, or a question and a claim, are not exact copies.
@@ -33,7 +33,7 @@ export function aggregateStockAttention(rows: AttentionMapping[], pairs: Attenti
   const workerFresh = Number.isFinite(workerTime) && workerTime <= now && now - workerTime <= 5 * 60_000
     && !["failed", "disabled", "budget_exhausted", "unavailable"].includes(context.worker_status);
   const coverage: StockAttentionResponse["coverage"] = {
-    catalog_stocks: ATTENTION_STOCKS.length, feed_rows_in_window: context.feed_rows, unimported_feed_rows: context.unimported_feed_rows, mapping_candidates: windowRows.length,
+    catalog_stocks: ATTENTION_STOCKS.length, feed_rows_in_window: context.feed_rows, feed_rows_ahead_of_cursor: context.feed_rows_ahead_of_cursor, mapping_candidates: windowRows.length,
     complete_mappings: 0, pending_mappings: 0, failed_mappings: 0, incomplete_mappings: 0, excluded_mappings: 0,
     eligible_mappings: 0, ranked_stocks: 0, returned_stocks: 0, mapping_limit: ATTENTION_MAPPING_LIMIT,
     pending_comparisons: context.pending_comparisons, failed_comparisons: context.failed_comparisons, grouping_truncated: false,
@@ -119,7 +119,7 @@ export function aggregateStockAttention(rows: AttentionMapping[], pairs: Attenti
   coverage.ranked_stocks = ranking.length;
   const selected = ranking.slice(0, limit).map((r, i) => ({ ...r, rank: i + 1 }));
   coverage.returned_stocks = selected.length;
-  const partial = !workerFresh || context.truncated || coverage.grouping_truncated || context.pending_comparisons > 0 || context.failed_comparisons > 0 || context.unimported_feed_rows > 0 || coverage.pending_mappings > 0 || coverage.failed_mappings > 0 || coverage.incomplete_mappings > 0;
+  const partial = !workerFresh || context.truncated || coverage.grouping_truncated || context.pending_comparisons > 0 || context.failed_comparisons > 0 || context.feed_rows_ahead_of_cursor > 0 || coverage.pending_mappings > 0 || coverage.failed_mappings > 0 || coverage.incomplete_mappings > 0;
   return {
     status: partial ? "partial" : selected.length ? "ready" : "empty", generated_at: new Date(now).toISOString(),
     valid_until: new Date(now + 60_000).toISOString(), method: "stock-attention-v1",

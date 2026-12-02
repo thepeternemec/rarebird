@@ -42,7 +42,7 @@ The reader queries retained report/job tables directly in one repeatable-read tr
 
 - catalog stocks (the potential universe, not a claim of checked coverage);
 - raw retained stock feed rows in the window, which can repeat across topics;
-- feed rows beyond the ingestion cursor (`unimported_feed_rows`);
+- feed rows beyond the historical catch-up cursor (`feed_rows_ahead_of_cursor`); some may already have been imported through the fresh-headline lane, so this is not an unprocessed-row count;
 - mapping candidates within the scanned window and their complete/pending/failed/incomplete counts;
 - identity/relevance exclusions and eligible mappings;
 - ranked/returned stock counts and latest candidate publication;
@@ -52,9 +52,11 @@ The reader queries retained report/job tables directly in one repeatable-read tr
 
 Clustering precomputes normalized titles and indexes URL/title/pair-neighbor candidates rather than comparing every pair of unrelated reports. Complete-link checks have a deterministic 200,000-comparison CPU budget. If exhausted, grouping stops and coverage becomes partial: unprocessed reports/stocks add no score or speculative boosts, cluster/rank counts are lower bounds, and only actually clustered repeats count as suppressed. This is separate from database statement timeouts.
 
-Feed rows and mappings are different units; do not divide them to invent a completion percentage. Rows under the source cursor can still lack mappings because of ingestion validation, bounded processing or retention. A checked topic is not guaranteed to have current scored reporting. Ingestion itself pauses while the existing queue drains; the indicator does not silently start paid catch-up work. It makes these gaps visible.
+Feed rows and mappings are different units; do not divide them to invent a completion percentage. Rows under the source cursor can still lack mappings because of ingestion validation, bounded processing or retention. A checked topic is not guaranteed to have current scored reporting. Historical ingestion pauses while the existing queue drains. A separate bounded latest-arrival lane samples up to 12 current-window stock feed rows (one latest row per topic) using its own monotonic cursor, without advancing the catch-up cursor. It pauses while at least 192 recent mapping/pair jobs are pending; a single sample can add at most 72 jobs before the next queue check. Unsampled originals remain eligible for ordinary catch-up while within its retained ingestion window. This is fresh-evidence sampling, not full four-hour coverage.
 
-`ready` means the retained candidate window has no known pending/failed/incomplete/unimported/truncated or worker-health gap. It does **not** mean the entire market was observed. `partial` can contain useful rankings, explicitly scoped to the available evidence. `empty` means no positive fully scored qualifying evidence in retained coverage, not that nothing happened. `unavailable` means storage could not be read (HTTP 503); zero coverage in that envelope is unknown rather than a quiet market.
+The same paid request now selects up to 12 recent jobs (mappings first, then comparisons) and fills the rest from the oldest queue, deduplicating job IDs. With a full 24-job batch, the old queue retains at least 12 slots. The one-request/minute, at-most-96-question, spend, lease and terminal-failure safeguards are unchanged. The indicator's GET never starts this work; the existing authorized cron does.
+
+`ready` means the retained candidate window has no known pending/failed/incomplete/catch-up/truncated or worker-health gap. It does **not** mean the entire market was observed. `partial` can contain useful rankings, explicitly scoped to the available evidence. `empty` means no positive fully scored qualifying evidence in retained coverage, not that nothing happened. `unavailable` means storage could not be read (HTTP 503); zero coverage in that envelope is unknown rather than a quiet market.
 
 `valid_until` is sixty seconds after calculation. Clients must refresh/recalculate as time rolls, and must not show an expired or failed-refresh ranking as current. The workspace refreshes once per minute. Scores are computed on read from persistent judgments; no score history, performance outcomes, calibrated thresholds or alerts are claimed in v1.
 

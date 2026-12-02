@@ -3,7 +3,8 @@ import { randomUUID, createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { db, closeDb } from "@rarebird/db";
-import { EventFlowResponseSchema, SEED_BEATS } from "@rarebird/contracts";
+import { EventFlowResponseSchema, StockAttentionResponseSchema, SEED_BEATS } from "@rarebird/contracts";
+import { readStockAttention } from "./stock-attention-store.js";
 import { acquireEventLease, readEventFlow, reserveEventSpend, runEventScoring } from "./event-flow-store.js";
 import { eventConfig, jobId, type EventJob } from "./event-flow.js";
 import type { TypeSafeInput, TypeSafeResult } from "./typesafe.js";
@@ -148,5 +149,32 @@ test("persistent events: immutable originals, append across batches, reuse, cons
     await sql`update event_flow_jobs set status='failed',error_code='fixture_cleanup' where job_id=${throttled.job_id} and status='pending'`;
     await sql`update event_flow_state set lease_token=null,lease_until=null,status='idle' where singleton`;
     assert.equal(calls,afterFailureCalls,"reads and lease recovery never call the provider");
+
+    // A long old queue cannot starve four-hour stock evidence; its cursor and progress are preserved.
+    const [beforePriority] = await sql`select source_cursor::text from event_flow_state where singleton`;
+    const oldIds: string[] = [];
+    for (let index = 0; index < 30; index++) {
+      const [row] = await sql`insert into news_articles(beat_id,provider_uri,title,excerpt,url,source,published_at)
+        values(${apple.beat_id},${randomUUID()},${'Historical fixture '+index+' '+nonce},'',${'https://example.com/old/'+randomUUID()},'Old Fixture',now()-interval '8 hours') returning *`;
+      const id = 'r_'+row!.id; oldIds.push(id);
+      await sql`insert into event_flow_reports(report_id,source_news_id,title,url,source,provider_uri,published_at,first_seen_at)
+        values(${id},${row!.id},${row!.title},${row!.url},${row!.source},${row!.provider_uri},${row!.published_at},${row!.first_indexed_at})`;
+      await sql`insert into event_flow_jobs(job_id,kind,left_report_id,beat_id)
+        values(${jobId('mapping',id,apple.beat_id)},'mapping',${id},${apple.beat_id})`;
+    }
+    const fresh = await insert('Apple reveals a new chip architecture '+nonce);
+    await advanceMinute();
+    assert.equal((await runEventScoring({ sql,config: { ...config,dailyQuestions: null,dailyUsd: null },evaluate,market })).scored,24);
+    const [freshScore] = await sql`select status from event_flow_jobs where kind='mapping' and left_report_id=${fresh}`;
+    assert.equal(freshScore!.status,'scored');
+    const [oldProgress] = await sql`select count(*) filter(where status='scored')::int as scored,
+      count(*) filter(where status='pending')::int as pending from event_flow_jobs where kind='mapping' and left_report_id in ${sql(oldIds)}`;
+    assert.ok(oldProgress!.scored>=12 && oldProgress!.pending>0);
+    const [afterPriority] = await sql`select source_cursor::text,priority_source_cursor::text from event_flow_state where singleton`;
+    assert.equal(afterPriority!.source_cursor,beforePriority!.source_cursor,'priority ingestion must never skip catch-up originals');
+    assert.ok(BigInt(afterPriority!.priority_source_cursor)>BigInt(afterPriority!.source_cursor));
+    const attention = await readStockAttention({},sql);
+    assert.ok(StockAttentionResponseSchema.safeParse(attention).success,'actual read-only transaction and array parameters');
+    assert.ok(attention.ranking.some(stock=>stock.evidence.some(e=>e.report_id===fresh)));
   } finally { await closeDb(); delete process.env.DATABASE_URL; }
 });

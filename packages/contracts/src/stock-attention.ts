@@ -21,7 +21,7 @@ export const StockAttentionResponseSchema = z.object({
     latest_source_at: time, evidence: z.array(StockAttentionEvidenceSchema).max(3),
   })),
   coverage: z.object({
-    catalog_stocks: count, feed_rows_in_window: count, unimported_feed_rows: count, mapping_candidates: count, complete_mappings: count,
+    catalog_stocks: count, feed_rows_in_window: count, feed_rows_ahead_of_cursor: count, mapping_candidates: count, complete_mappings: count,
     pending_mappings: count, failed_mappings: count, incomplete_mappings: count, excluded_mappings: count,
     pending_comparisons: count, failed_comparisons: count, grouping_truncated: z.boolean(),
     eligible_mappings: count, ranked_stocks: count, returned_stocks: count,

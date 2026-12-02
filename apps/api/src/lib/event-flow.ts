@@ -3,7 +3,8 @@ import { env } from "@rarebird/db";
 import { EVENT_FLOW_VERSION, SEED_BEATS, type AssetEngineResponse } from "@rarebird/contracts";
 import { TYPESAFE_MODEL, type TypeSafeInput } from "./typesafe.js";
 
-export const EVENT_LIMITS = { ingest: 2000, jobs: 24, pairCandidates: 12, members: 4, inputBytes: 80_000, leaseSeconds: 90 } as const;
+export const EVENT_LIMITS = { ingest: 2000, jobs: 24, priorityIngest: 12, priorityJobs: 12, priorityQueue: 192,
+  pairCandidates: 12, members: 4, inputBytes: 80_000, leaseSeconds: 90 } as const;
 export type EventConfig = { enabled: boolean; ready: boolean; model: string; dailyQuestions: number | null;
   dailyUsd: number | null; requestUsd: number | null; reason: string | null };
 /** The operator authorized uncapped production scoring on 2026-12-02.
@@ -49,6 +50,15 @@ export function canAppendEvent(reportId: string, members: string[], scores: Map<
     && members.every(member => (scores.get(pairJob(reportId, member).job_id) ?? -1) >= 0.9);
 }
 export const eventQuestionCount = (jobs: EventJob[]): number => jobs.reduce((n, j) => n + (j.kind === "mapping" ? 4 : 2), 0);
+/** Preserve an oldest-first lane even during a continuous stream of fresh candidates. */
+export function eventScoringBatch(recent: EventJob[], oldest: EventJob[]): EventJob[] {
+  const selected = new Map(recent.slice(0, EVENT_LIMITS.priorityJobs).map(j => [j.job_id, j]));
+  for (const job of oldest) {
+    if (selected.size >= EVENT_LIMITS.jobs) break;
+    if (!selected.has(job.job_id)) selected.set(job.job_id, job);
+  }
+  return [...selected.values()];
+}
 export function eventQuestions(jobs: EventJob[], originals: Map<string, Original>, markets: Map<string, AssetEngineResponse["market"]>, model: string): TypeSafeInput {
   const questions: TypeSafeInput["questions"] = {};
   const tasks = jobs.map((job, index) => {

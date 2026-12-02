@@ -3,13 +3,13 @@ import { test } from "node:test";
 import { SEED_BEATS, StockAttentionResponseSchema } from "@rarebird/contracts";
 import { aggregateStockAttention, attentionScore, ATTENTION_WINDOW_MS, type AttentionMapping, type AttentionContext } from "./stock-attention.js";
 import { readStockAttention } from "./stock-attention-store.js";
-import { eventQuestionCount, type EventJob } from "./event-flow.js";
+import { eventQuestionCount, eventScoringBatch, type EventJob } from "./event-flow.js";
 
 const now = Date.parse("2026-12-02T22:00:00.000Z");
 const apple = SEED_BEATS.find(a => a.ticker === "AAPL")!;
 const nvidia = SEED_BEATS.find(a => a.ticker === "NVDA")!;
 const btc = SEED_BEATS.find(a => a.ticker === "BTC" && a.asset === "crypto")!;
-const context: AttentionContext = { pending_comparisons: 0, failed_comparisons: 0, feed_rows: 20, unimported_feed_rows: 0, worker_status: "idle", worker_last_success_at: new Date(now).toISOString(), truncated: false };
+const context: AttentionContext = { pending_comparisons: 0, failed_comparisons: 0, feed_rows: 20, feed_rows_ahead_of_cursor: 0, worker_status: "idle", worker_last_success_at: new Date(now).toISOString(), truncated: false };
 const report = (id: string, changes: Partial<AttentionMapping> = {}): AttentionMapping => ({
   report_id: id, beat_id: apple.beat_id, title: `A distinct development ${id}`, url: `https://example.com/${id}`, source: `Wire ${id}`,
   published_at: new Date(now).toISOString(), status: "scored", p1: .95, p2: .90, novelty_probability: .85, materiality_probability: .80,
@@ -136,7 +136,7 @@ test("stock factors are never component-wise maxima and raw score sorting preced
 
 test("partial and empty are honest about ingestion/scoring gaps, truncation and stale/disabled workers", () => {
   assert.equal(aggregate([]).status, "empty");
-  for (const change of [{ pending_comparisons: 1 }, { failed_comparisons: 1 }, { unimported_feed_rows: 1 }, { truncated: true }, { worker_status: "failed" },
+  for (const change of [{ pending_comparisons: 1 }, { failed_comparisons: 1 }, { feed_rows_ahead_of_cursor: 1 }, { truncated: true }, { worker_status: "failed" },
     { worker_status: "disabled" }, { worker_last_success_at: null }, { worker_last_success_at: new Date(now - 300001).toISOString() }]) {
     assert.equal(aggregate([report("a")], change).status, "partial");
   }
@@ -176,7 +176,7 @@ test("storage read scans the full publication window independently of event pagi
   const result = await readStockAttention({ limit: 1 }, sql, now);
   assert.equal(result.status, "partial");
   assert.equal(result.coverage.mapping_candidates, 2);
-  assert.equal(result.coverage.unimported_feed_rows, 1);
+  assert.equal(result.coverage.feed_rows_ahead_of_cursor, 1);
   assert.equal(result.coverage.pending_comparisons, 1);
   assert.equal(result.ranking[0]!.eligible_reports, 2);
   assert.equal(result.ranking[0]!.evidence_clusters, 1);
@@ -186,6 +186,19 @@ test("storage read scans the full publication window independently of event pagi
   assert.ok(values[readIndex]!.includes(new Date(now - ATTENTION_WINDOW_MS).toISOString()));
   assert.ok(values[readIndex]!.includes(new Date(now).toISOString()));
   assert.ok(StockAttentionResponseSchema.safeParse(result).success);
+});
+
+test("fresh-headline lane preserves old-queue progress, removes overlaps and keeps the same request bound", () => {
+  const job = (id: string): EventJob => ({ job_id: id, kind: "mapping", left_report_id: id, right_report_id: null, beat_id: apple.beat_id });
+  const fresh = Array.from({ length: 30 }, (_, i) => job(`fresh-${i}`));
+  const old = Array.from({ length: 24 }, (_, i) => job(`old-${i}`));
+  const batch = eventScoringBatch(fresh, old);
+  assert.equal(batch.length, 24);
+  assert.deepEqual(batch.slice(0, 12), fresh.slice(0, 12));
+  assert.deepEqual(batch.slice(12), old.slice(0, 12));
+  assert.equal(new Set(eventScoringBatch(fresh, [...fresh.slice(0, 12), ...old]).map(j => j.job_id)).size, 24);
+  assert.deepEqual(eventScoringBatch([], old), old);
+  assert.equal(eventQuestionCount(batch), 96);
 });
 
 test("paid question accounting counts four per mapping and two per pair", () => {

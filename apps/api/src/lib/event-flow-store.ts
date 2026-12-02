@@ -4,7 +4,7 @@ import { db, NewsError } from "./news.js";
 import { evaluateTypeSafe } from "./typesafe.js";
 import { readTypeSafeUsage } from "./typesafe-usage.js";
 import { assetMarketContext } from "./asset-engine-data.js";
-import { eventConfig, EVENT_LIMITS, eventQuestions, eventQuestionCount, jobId, pairJob, candidateSimilarity, canAppendEvent,
+import { eventConfig, EVENT_LIMITS, eventQuestions, eventQuestionCount, eventScoringBatch, jobId, pairJob, candidateSimilarity, canAppendEvent,
   type EventJob, type Original, type EventConfig } from "./event-flow.js";
 
 const iso = (v: unknown): string | null => v == null ? null : v instanceof Date ? v.toISOString() : new Date(String(v)).toISOString();
@@ -15,7 +15,7 @@ type Sql = ReturnType<typeof db>;
 type Transaction = import("postgres").TransactionSql;
 const LIMITATIONS = [
   "Title-level TypeSafe semantic judgments are not verified facts, calibrated accuracy, causality or price forecasts. Null means unscored, never zero.",
-  "Coverage counts describe this returned page, not the catalog. The worker imports the latest 24-hour source window in ingestion-ID order (up to 2000 rows per run) and scores in larger bounded batches; no full catalog coverage is promised.",
+  "Coverage counts describe this returned page, not the catalog. The worker imports a bounded latest-24-hour catch-up window in ingestion-ID order, plus at most 12 latest-arrival four-hour stock candidates through a separate cursor. Each scoring batch shares capacity between recent and oldest jobs; no full catalog coverage is promised.",
   "Only bounded same-topic/latest-day comparison candidates are considered. Uncompared reports are not proven distinct. Candidate retrieval heuristics are not probabilities.",
   "Materialized groups contain at most four reports. Reads reconcile exact repeated originals and complete-link same-event judgments across the returned page; no missing comparison is assumed positive. Source IDs and stored judgments are preserved; larger or uncompared developments can remain fragmented.",
   "Reports waiting for initial comparisons can be absent from the event list. Failed or interrupted paid requests are not retried automatically. Source originals and completed judgments persist independently of news-feed retention.",
@@ -74,17 +74,31 @@ async function ingest(sql: Sql, token: string) {
   const deadline = Date.now() + 8_000;
   await sql.begin(async tx => {
     await assertLease(tx, token);
-    const [state] = await tx`select source_cursor::text from event_flow_state where singleton`;
+    const [state] = await tx`select source_cursor::text,priority_source_cursor::text from event_flow_state where singleton`;
     const [queue] = await tx`select count(*)::int as n from event_flow_jobs where status='pending'`;
-    // Drain existing work before importing another bounded batch; never grow a paid backlog indefinitely.
-    if (queue!.n > 0) return;
-    const rows = await tx`select id::text,beat_id,title,url,source,provider_uri,published_at,first_indexed_at from news_articles
+    const [recentQueue] = await tx`select count(*)::int as n from event_flow_jobs j
+      join event_flow_reports l on l.report_id=j.left_report_id left join event_flow_reports r on r.report_id=j.right_report_id
+      where j.status='pending' and greatest(l.published_at,r.published_at)>=now()-interval '4 hours'
+      and greatest(l.published_at,r.published_at)<=now()`;
+    // A separate bounded latest-arrival lane prevents a long historical backlog from making
+    // the four-hour indicator permanently empty. It never advances/skips the catch-up cursor.
+    // Limit outstanding recent jobs too, including pairs, so new arrivals cannot grow an unbounded queue.
+    const stockIds = SEED_BEATS.filter(a => (a.asset ?? "equity") === "equity").map(a => a.beat_id);
+    const priority = recentQueue!.n >= EVENT_LIMITS.priorityQueue ? [] : await tx`select * from (
+      select distinct on (beat_id) id::text,beat_id,title,url,source,provider_uri,published_at,first_indexed_at from news_articles
+      where id>greatest(${state!.source_cursor}::bigint,${state!.priority_source_cursor}::bigint)
+      and beat_id=any(${tx.array(stockIds)}::text[]) and published_at>=now()-interval '4 hours' and published_at<=now()
+      order by beat_id,news_articles.id desc
+      ) candidates order by id::bigint desc limit ${EVENT_LIMITS.priorityIngest}`;
+    // Historical ingestion still waits for the old queue to drain; priority samples do not discard any old job.
+    const rows = queue!.n > 0 ? [] : await tx`select id::text,beat_id,title,url,source,provider_uri,published_at,first_indexed_at from news_articles
       where id>${state!.source_cursor}::bigint and published_at>=now()-interval '24 hours' and published_at<=now()
       order by id limit ${EVENT_LIMITS.ingest}`;
-    let lastProcessed: string | null = null;
-    for (const row of rows) {
+    let lastProcessed: string | null = null, priorityProcessed: string | null = null;
+    for (const { row, lane } of [...priority.map(row => ({ row, lane: "priority" })), ...rows.map(row => ({ row, lane: "catchup" }))]) {
       if (Date.now() > deadline) break;
-      lastProcessed = row.id;
+      if (lane === "catchup") lastProcessed = row.id;
+      else if (priorityProcessed === null || BigInt(row.id) > BigInt(priorityProcessed)) priorityProcessed = row.id;
       if (!catalog.has(row.beat_id) || !row.title || row.title.length > 1200 || row.url.length > 2048 || row.source.length > 200 || !/^https?:\/\//i.test(row.url)) continue;
       // One publisher record can arrive under several topics or RSS URLs. Reuse
       // its original and score each topic independently rather than creating a
@@ -118,6 +132,7 @@ async function ingest(sql: Sql, token: string) {
       }
     }
     if (lastProcessed) await tx`update event_flow_state set source_cursor=${lastProcessed}::bigint where singleton`;
+    if (priorityProcessed) await tx`update event_flow_state set priority_source_cursor=${priorityProcessed}::bigint where singleton`;
   });
 }
 
@@ -163,10 +178,21 @@ export async function runEventScoring(overrides: { sql?: Sql; evaluate?: typeof 
   let status = "idle", reason: string | null = null, scored = 0;
   try {
     await ingest(sql, token);
-    const pending = await sql<EventJob[]>`select job_id,kind,left_report_id,right_report_id,beat_id from event_flow_jobs
-      where status='pending' order by created_at,job_id limit ${EVENT_LIMITS.jobs}`;
+    const [recent, oldest] = await Promise.all([
+      sql<EventJob[]>`select j.job_id,j.kind,j.left_report_id,j.right_report_id,j.beat_id from event_flow_jobs j
+        join event_flow_reports l on l.report_id=j.left_report_id left join event_flow_reports r on r.report_id=j.right_report_id
+        where j.status='pending' and greatest(l.published_at,r.published_at)>=now()-interval '4 hours'
+        and greatest(l.published_at,r.published_at)<=now()
+        order by case when j.kind='mapping' then 0 else 1 end,greatest(l.published_at,r.published_at) desc,j.created_at,j.job_id
+        limit ${EVENT_LIMITS.priorityJobs}`,
+      sql<EventJob[]>`select job_id,kind,left_report_id,right_report_id,beat_id from event_flow_jobs
+        where status='pending' order by created_at,job_id limit ${EVENT_LIMITS.jobs}`,
+    ]);
+    // Fresh evidence gets at most half a full batch; the rest drains the oldest queue.
+    // Explicit small daily caps or payload trimming below can reduce that allocation.
+    // Same one-request/minute and <=96-question bounds, with no retry of completed/failed work.
+    let jobs = eventScoringBatch(recent, oldest);
     // Respect a smaller explicit daily cap instead of making an oversized reservation forever.
-    let jobs = pending.slice();
     while (jobs.length && config.dailyQuestions !== null && eventQuestionCount(jobs) > config.dailyQuestions) jobs.pop();
     if (jobs.length) {
       const ids = [...new Set(jobs.flatMap(j => [j.left_report_id, ...(j.right_report_id ? [j.right_report_id] : [])]))];

@@ -10,7 +10,7 @@ const PAIR_LIMIT = 100_000;
 export async function readStockAttention(raw: unknown, sqlOverride?: ReturnType<typeof db>, now = Date.now()): Promise<StockAttentionResponse> {
   const query = StockAttentionQuerySchema.safeParse(raw);
   if (!query.success) throw new NewsError("invalid_request", "Use only limit (1–50). The attention window is fixed at four hours.", 400);
-  const base = aggregateStockAttention([], [], { feed_rows: 0, unimported_feed_rows: 0, pending_comparisons: 0, failed_comparisons: 0, worker_status: "unavailable", worker_last_success_at: null, truncated: false }, now, query.data.limit);
+  const base = aggregateStockAttention([], [], { feed_rows: 0, feed_rows_ahead_of_cursor: 0, pending_comparisons: 0, failed_comparisons: 0, worker_status: "unavailable", worker_last_success_at: null, truncated: false }, now, query.data.limit);
   try {
     const sql = sqlOverride ?? db();
     return await sql.begin("isolation level repeatable read read only", async tx => {
@@ -41,7 +41,7 @@ export async function readStockAttention(raw: unknown, sqlOverride?: ReturnType<
       return aggregateStockAttention(mappings, pairs.slice(0, PAIR_LIMIT).filter(p => p.status === "scored") as AttentionPair[], {
         pending_comparisons: pairs.filter(p => p.status === "pending" || p.status === "running").length,
         failed_comparisons: pairs.filter(p => p.status === "failed").length,
-        feed_rows: feed?.rows ?? 0, unimported_feed_rows: feed?.unimported ?? 0, worker_status: state?.status ?? "unavailable",
+        feed_rows: feed?.rows ?? 0, feed_rows_ahead_of_cursor: feed?.unimported ?? 0, worker_status: state?.status ?? "unavailable",
         worker_last_success_at: iso(state?.last_success_at), truncated: rows.length > ATTENTION_MAPPING_LIMIT || pairs.length > PAIR_LIMIT,
       }, now, query.data.limit);
     }) as unknown as StockAttentionResponse;
