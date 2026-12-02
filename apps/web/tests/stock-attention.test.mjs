@@ -127,6 +127,18 @@ test("ranked markup links exact stock identity and original strongest evidence w
   assert.ok(html.indexOf("TEST ONLY strongest original headline") < html.indexOf("TEST ONLY second cluster"));
 });
 
+test("a short list explains itself instead of leaving an empty strip", () => {
+  const render_ = (n) => { const d = fixture(); d.ranking[0].rank = 1; d.coverage.eligible_mappings = 1; d.coverage.excluded_mappings = 61; d.coverage.mapping_candidates = 62; d.ranking = d.ranking.slice(0, n); return render(d); };
+  const short = render_(1);
+  assert.match(short, /Why this list is short/);
+  assert.match(short, /1<\/strong> of 62 mapped headlines cleared the 0\.85 identity and 0\.70 relevance floors/);
+  assert.match(short, /61 below the floor/);
+  assert.match(short, /not a full-market scan/);
+  const data = fixture(); for (let i = 0; i < 5; i++) data.ranking.push({ ...data.ranking[0], rank: i + 1, beat_id: `extra-${i}` });
+  assert.doesNotMatch(render(data), /Why this list is short/);
+  assert.doesNotMatch(render(data), /sa-quiet/);
+});
+
 test("accessible methodology states exact formula, gates, recency, cluster rule and limitations", () => {
   const html = render(fixture());
   assert.match(html, /<details class="sa-method"><summary>Methodology &amp; limitations<\/summary>/);
