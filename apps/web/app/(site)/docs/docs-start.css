@@ -21,10 +21,12 @@
 .documentation-page .docs-disclosures { padding: 4px 24px; }
 .docs-disclosure { min-width: 0; border-bottom: 1px solid var(--rb-line); }
 .docs-disclosure:last-child { border-bottom: 0; }
-.docs-disclosure > summary { position: relative; display: flex; align-items: center; gap: 16px; min-height: 72px; padding: 22px 32px 22px 0; color: var(--rb-ink); font-size: 16px; line-height: 24px; list-style: none; cursor: pointer; }
+.docs-disclosure > summary { position: relative; display: flex; align-items: center; gap: 16px; min-height: 72px; padding: 22px 32px 22px 0; color: var(--rb-ink); font-size: 16px; line-height: 24px; list-style: none; cursor: pointer; transition: color .18s ease; }
+.docs-disclosure > summary:hover { color: var(--rb-brand); }
 .docs-disclosure > summary::-webkit-details-marker { display: none; }
-.docs-disclosure > summary::after { position: absolute; top: 50%; right: 0; color: var(--rb-muted); font: 400 22px/1 var(--font-mono); transform: translateY(-50%); content: "+"; }
+.docs-disclosure > summary::after { position: absolute; top: 50%; right: 0; color: var(--rb-muted); font: 400 22px/1 var(--font-mono); transform: translateY(-50%); content: "+"; transition: color .18s ease; }
 .docs-disclosure[open] > summary::after { content: "−"; }
+.docs-disclosure[open] > :not(summary) { animation: docs-panel-in .22s var(--rb-ease) both; }
 .docs-disclosure > :last-child:not(summary) { margin-bottom: 24px; }
 .docs-disclosure-count { flex: none; margin-left: auto; color: var(--rb-muted); font: 400 12px/18px var(--font-mono); }
 .docs-advanced-guides .docs-disclosure > div > h3:first-child { margin-top: 8px; }
@@ -54,4 +56,19 @@
 }
 @media (max-width: 600px) {
   .docs-mcp-fields { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Switching a tab or opening a disclosure fades in the new content instead of
+   snapping. Animations are cancelled for reduced-motion readers. */
+@keyframes docs-panel-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+.docs-client-panel > * { animation: docs-panel-in .24s var(--rb-ease) both; }
+.docs-example-panel pre { animation: docs-panel-in .24s var(--rb-ease) both; }
+@media (prefers-reduced-motion: reduce) {
+  .docs-disclosure > summary { transition: none; }
+  .docs-disclosure[open] > :not(summary),
+  .docs-client-panel > *,
+  .docs-example-panel pre { animation: none; }
 }

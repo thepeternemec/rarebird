@@ -60,7 +60,12 @@ export default function UIMotion() {
         void animation.finished.then(() => animations.delete(animation)).catch(() => {});
       }
     }, { threshold: 0.12, rootMargin: "0px 0px -10% 0px" });
-    document.querySelectorAll<HTMLElement>("[data-reveal]").forEach(element => observer.observe(element));
+    // Content already on screen must not slide or fade when a page loads or a
+    // route changes. Only elements below the fold animate as they scroll in.
+    for (const element of document.querySelectorAll<HTMLElement>("[data-reveal]")) {
+      if (element.getBoundingClientRect().top < window.innerHeight * 0.92) continue;
+      observer.observe(element);
+    }
 
     // Gentle, explicit parallax for decorative layers only. Runs on a single rAF loop.
     const layers = document.querySelectorAll<HTMLElement>("[data-parallax]");

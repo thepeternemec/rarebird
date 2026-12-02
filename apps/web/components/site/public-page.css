@@ -1,8 +1,6 @@
 /* The landing language, not a second interior-page skin.
    These components are also used by the landing itself. */
 .rb-public { position: relative; isolation: isolate; min-width: 0; overflow: clip; background: var(--rb-canvas); color: var(--rb-ink); }
-/* A square mesh across the page, not only a small band behind the title. */
-.rb-public::before { position: absolute; inset: 0; z-index: -1; background-image: var(--rb-mesh-soft); background-size: 18px 18px; -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 96%); mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 96%); content: ""; pointer-events: none; }
 .rb-public :where(h1, h2, h3, p) { margin: 0; }
 .rb-public [id] { scroll-margin-top: 112px; }
 .rb-site-width { width: min(calc(100% - 96px), 1190px); margin-inline: auto; }
@@ -36,8 +34,9 @@
 .rb-page-button:disabled { transform: none; opacity: .65; }
 
 .rb-page-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; width: fit-content; max-width: 100%; padding: 4px; border-radius: 28px; background: var(--rb-wash); }
-.rb-page-tabs > button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 12px 18px; border: 0; border-radius: 999px; background: transparent; color: var(--rb-muted); font: 400 14px/18px var(--font-mono); text-transform: uppercase; }
+.rb-page-tabs > button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 12px 18px; border: 0; border-radius: 999px; background: transparent; color: var(--rb-muted); font: 400 14px/18px var(--font-mono); text-transform: uppercase; transition: background-color .22s var(--rb-ease), color .22s var(--rb-ease), transform .18s var(--rb-ease); }
 .rb-page-tabs > button:hover { color: var(--rb-ink); }
+.rb-page-tabs > button:active { transform: scale(.98); }
 .rb-page-tabs > button[aria-selected="true"] { background: var(--rb-action); color: var(--rb-action-ink); }
 
 .rb-section-heading { max-width: 760px; margin-bottom: 40px; }
@@ -104,10 +103,12 @@ a.rb-feature-card:hover .rb-feature-card-top > svg { transform: translateY(-3px)
 .rb-faq-layout > .rb-section-heading { position: sticky; top: 112px; }
 .rb-page-faq { min-width: 0; }
 .rb-page-faq details { border-bottom: 1px solid var(--rb-line); }
-.rb-page-faq summary { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 76px; padding-block: 22px; color: var(--rb-ink); font-size: 16px; font-weight: 400; line-height: 24px; list-style: none; cursor: pointer; }
+.rb-page-faq summary { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 76px; padding-block: 22px; color: var(--rb-ink); font-size: 16px; font-weight: 400; line-height: 24px; list-style: none; cursor: pointer; transition: color .18s ease; }
+.rb-page-faq summary:hover { color: var(--rb-brand); }
 .rb-page-faq summary::-webkit-details-marker { display: none; }
 .rb-page-faq summary > svg { flex: none; transition: transform .2s ease; }
 .rb-page-faq details[open] summary > svg { transform: rotate(180deg); }
+.rb-page-faq details[open] .rb-page-faq-answer { animation: rb-detail-reveal .22s var(--rb-ease) both; }
 .rb-page-faq-answer { padding: 0 28px 24px 0; color: var(--rb-muted); font-size: 14px; line-height: 24px; }
 .rb-page-faq-answer :is(p, ul, ol) { margin: 0 0 16px; }
 .rb-page-faq-answer > :last-child { margin-bottom: 0; }
@@ -176,8 +177,15 @@ a.rb-feature-card:hover .rb-feature-card-top > svg { transform: translateY(-3px)
   .rb-prose { font-size: 15px; }
   .rb-prose h2 { font-size: 26px; }
 }
+@keyframes rb-detail-reveal {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .rb-page-button:hover { transform: none; }
   a.rb-feature-card:hover, a.rb-feature-card:hover .rb-feature-card-top > svg,
   a.rb-feature-card:hover .rb-feature-card-action > svg { transform: none; }
+  .rb-page-tabs > button { transition: none; }
+  .rb-page-tabs > button:active { transform: none; }
+  .rb-page-faq details[open] .rb-page-faq-answer { animation: none; }
 }
