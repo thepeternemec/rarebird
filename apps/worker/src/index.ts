@@ -10,6 +10,7 @@ import { db, env, hasDatabaseEnv, claimCollection, finishCollection } from "@rar
 import { fetchNewsApiArticles, type ProviderArticle } from "./newsapi.js";
 import { searchGoogleNews, type GoogleNewsOptions } from "./googlenews.js";
 import { persistNews } from "./ingest-news.js";
+import { buildNameIndex, runCryptoFeeds } from "./cryptofeeds.js";
 
 /**
  * Which provider to pull from.
@@ -72,6 +73,8 @@ export interface IngestionResult {
   calls: number;
   inserted: number;
   results: BeatResult[];
+  /** Source-first crypto publisher results, when that lane ran. */
+  feed_lane?: Array<{ id: string; publisher: string; items: number; matched: number; inserted: number; error?: string }>;
   /** Topics left for the next run because this one ran out of time. */
   deferred?: number;
 }
@@ -89,9 +92,24 @@ async function markFailed(beatId: string): Promise<void> {
       last_article_count = 0`;
 }
 
+/** Source-first crypto lane: a few publisher feeds cover the whole coin catalog at once. */
+const CRYPTO_FEEDS_ENABLED = !/^(0|false|off|no)$/i.test((env("RAREBIRD_CRYPTO_FEEDS") ?? "on").trim());
+const CRYPTO_FEED_BUDGET_MS = Math.max(5_000, Number(env("RAREBIRD_CRYPTO_FEED_BUDGET_MS") ?? 20_000));
+const cryptoIndex = buildNameIndex(SEED_BEATS.filter(beat => beat.asset === "crypto"));
+
 export async function runIngestion(): Promise<IngestionResult> {
   if (!hasDatabaseEnv()) throw new Error("DATABASE_URL is not set");
-  if (PROVIDER === "google") return runGoogle(SEED_BEATS);
+  if (PROVIDER === "google") {
+    const startedAt = Date.now();
+    // Cheap and bounded, so it runs before the catalog sweep and cannot starve it.
+    const feeds = CRYPTO_FEEDS_ENABLED
+      ? await runCryptoFeeds({ index: cryptoIndex, persist: persistNews, budgetMs: CRYPTO_FEED_BUDGET_MS }).catch(() => null)
+      : null;
+    const budgetMs = Math.max(10_000, INGEST_BUDGET_MS - (Date.now() - startedAt));
+    const catalog = await runGoogle(SEED_BEATS, { budgetMs });
+    if (!feeds) return catalog;
+    return mergeFeedResult(catalog, feeds);
+  }
   if (PROVIDER !== "newsapi") throw new Error("RAREBIRD_PROVIDER must be google or newsapi");
   const now = new Date();
   const apiKey = env("NEWSAPI_API_KEY");
@@ -206,6 +224,28 @@ async function runGoogle(beats: readonly Beat[], options: { budgetMs?: number; g
   // Reported, not silent: a run that could not cover the catalog should say so,
   // because "ok: true" covering 60% of topics is how a stale product looks healthy.
   return { beats: results.length, calls, inserted, results, deferred };
+}
+
+/** Fold feed-lane inserts into the catalog results without inventing duplicate rows. */
+function mergeFeedResult(catalog: IngestionResult, feeds: Awaited<ReturnType<typeof runCryptoFeeds>>): IngestionResult {
+  const results = catalog.results.map(row => {
+    const extra = feeds.byBeat.get(row.beat_id);
+    return extra ? { ...row, fetched: row.fetched + extra.fetched, inserted: row.inserted + extra.inserted } : row;
+  });
+  const known = new Set(results.map(row => row.beat_id));
+  for (const [beatId, totals] of feeds.byBeat) {
+    if (known.has(beatId)) continue;
+    const beat = SEED_BEATS.find(item => item.beat_id === beatId);
+    if (beat) results.push({ beat_id: beatId, label: beat.label, fetched: totals.fetched, inserted: totals.inserted });
+  }
+  return {
+    ...catalog,
+    beats: new Set(results.map(row => row.beat_id)).size,
+    calls: catalog.calls + feeds.calls,
+    inserted: catalog.inserted + feeds.inserted,
+    results,
+    feed_lane: feeds.feeds.map(({ id, publisher, items, matched, inserted, error }) => ({ id, publisher, items, matched, inserted, error })),
+  };
 }
 
 /** One-minute cron does no provider work without an explicit unexpired request. */

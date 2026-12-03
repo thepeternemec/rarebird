@@ -4,7 +4,22 @@ Rarebird's core job is to collect identifiable source observations and make them
 
 ## Reporting and incremental reads
 
-The bundled catalog contains 2,116 asset topics: 1,528 US-listed equities, 502 crypto assets, and 86 index, commodity, bond and ETF topics. Default news collection uses English-language Google News RSS and is scheduled every ten minutes. The normal news view is a bounded recent window, not a complete historical archive or a full-article feed. A successful source check can find no matching reports.
+The bundled catalog contains 2,116 asset topics: 1,528 US-listed equities, 502 crypto assets, and 86 index, commodity, bond and ETF topics. Default news collection uses English-language Google News RSS and is scheduled every ten minutes.
+
+## Source-first crypto lane
+
+The catalog path is asset-first: one query per topic, so cost grows with the catalog. Crypto also gets a source-first lane — a fixed list of crypto-native publisher feeds fetched once per run and mapped to every asset a headline actually names. It runs before the catalog sweep, has its own 20-second budget, and a failing publisher never stops the others or the sweep. `RAREBIRD_CRYPTO_FEEDS=off` disables it; `RAREBIRD_CRYPTO_FEED_BUDGET_MS` bounds it.
+
+Current publishers: CoinDesk, Cointelegraph, Decrypt and U.Today (their public RSS). Headlines keep the publisher as `source` and the feed item id as `provider_uri`; the existing window, cleanup and per-topic dedupe rules apply unchanged.
+
+Mapping is conservative and one-way — a headline can attach to at most three assets:
+
+- The **longest non-overlapping name wins**, so "Bitcoin Cash" never also tags Bitcoin.
+- A name shared by several assets is dropped rather than assigned to all of them.
+- Bare tickers are never matched as prose. Only explicit forms do: `$SOL`, `SOL/USDT`, or `(SOL)`.
+- Labels that are ordinary English words (Cash, Safe, Four, Just, Genius, Optimism, …) additionally require an explicit market form or an identifying noun ("CASH token", "Optimism network"). A crypto publisher writes about crypto constantly, so mere topical context cannot tell "Is Safe (for Now)" from the Safe token.
+
+A mapping is still only a candidate. The existing TypeSafe identity question decides whether a headline really refers to that exact asset, and unattributed prose scores low there. Coverage of very small coins remains sparse: a coin named by an English word needs the author to write its ticker. The normal news view is a bounded recent window, not a complete historical archive or a full-article feed. A successful source check can find no matching reports.
 
 | Task | MCP tool | REST read |
 | --- | --- | --- |
