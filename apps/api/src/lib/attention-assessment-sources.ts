@@ -107,9 +107,10 @@ export async function loadAttentionCandidates(sql: Sql, now = Date.now(), fetchC
   if (!stockCurrent) notes.push("Listed-stock measurements are unavailable or the session is closed, not a quiet-market finding; stock news can still be assessed.");
   if (!crypto) notes.push("Broad crypto market data is unavailable; existing pilot observations and news remain independent.");
   const maximum = 12_000;
-  const mappings = await sql.unsafe<Array<AttentionMapping & { first_seen_at: unknown }>>(`select j.beat_id,r.report_id,r.title,r.url,r.source,r.published_at,r.first_seen_at,j.status,j.p1,j.p2,
+  const mappings = await sql.unsafe<Array<AttentionMapping & { first_seen_at: unknown; event_id: string | null }>>(`select j.beat_id,r.report_id,m.event_id,r.title,r.url,r.source,r.published_at,r.first_seen_at,j.status,j.p1,j.p2,
     j.novelty_probability,j.materiality_probability,j.model,j.request_hash,j.scored_at
     from public.event_flow_reports r join public.event_flow_jobs j on j.left_report_id=r.report_id and j.kind='mapping'
+    left join public.event_flow_members m on m.report_id=r.report_id
     where r.published_at>=to_timestamp($1)-interval '24 hours' and r.published_at<=to_timestamp($1)
     order by r.published_at desc,r.report_id,j.beat_id limit $2`, [now / 1000, maximum + 1]).catch(() => { notes.push("Stored news mappings could not be read. Missing matches do not mean no news exists."); return []; });
   const selected = mappings.slice(0, maximum), ids = [...new Set(selected.map(r => r.report_id))];
@@ -123,6 +124,7 @@ export async function loadAttentionCandidates(sql: Sql, now = Date.now(), fetchC
   const incomplete = feeds.some(feed => feed.coverage.grouping_truncated || feed.coverage.pending_mappings > 0 || feed.coverage.failed_mappings > 0 || feed.coverage.incomplete_mappings > 0 || feed.coverage.pending_comparisons > 0 || feed.coverage.failed_comparisons > 0);
   if (incomplete) notes.push("News scoring/grouping coverage is incomplete; absent matches must not be read as no relevant reporting.");
   const firstSeen = new Map(selected.map(r => [r.report_id, stamp(r.first_seen_at)]));
+  const eventIds = new Map(selected.filter(r => r.event_id).map(r => [r.report_id, r.event_id!]));
   const byNews = new Map(news.map(r => [r.beat_id, r]));
   const candidates: AttentionCandidate[] = [];
   for (const id of new Set([...market.keys(), ...byNews.keys()])) {
@@ -131,7 +133,7 @@ export async function loadAttentionCandidates(sql: Sql, now = Date.now(), fetchC
     // Quiet measurements without relevant news are coverage, not paid model candidates.
     if (!observation?.unusual && !evidence.length) continue;
     candidates.push({ beat_id: id, ticker: asset.ticker, label: asset.label, asset: asset.asset === "crypto" ? "crypto" : "equity", market: observation,
-      news: evidence.map(e => ({ report_id: e.report_id, title: e.title, url: e.url, source: e.source, published_at: e.published_at,
+      news: evidence.map(e => ({ report_id: e.report_id, ...(eventIds.has(e.report_id) ? { event_id: eventIds.get(e.report_id)! } : {}), title: e.title, url: e.url, source: e.source, published_at: e.published_at,
         known_at: firstSeen.get(e.report_id) ?? null, identity: e.identity, relevance: e.relevance, novelty: e.novelty, materiality: e.materiality, cluster_reports: e.cluster_reports })),
       news_coverage: `Bounded latest-day stored accepted Jev mappings; up to ${maximum} candidates, strongest three complete-link deduplicated clusters per asset. Sampling and incomplete scoring can miss relevant reports; an absent match is not an explanation or proof of no news.` });
   }

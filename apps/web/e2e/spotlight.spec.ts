@@ -55,3 +55,24 @@ test('an open inspector disappears when its saved finding expires', async ({ pag
   await expect(panel.getByRole('region', { name: 'Attention assessment details', exact: true })).toHaveCount(0);
   expect(api.evaluations).toBe(0);
 });
+
+test('discovery cards distinguish new reporting from ongoing watches and preserve original Jev scores', async ({ page, api }) => {
+  const data = attentionFixture();
+  const first = data.ranking[0]!;
+  first.discovery = { tracked_since: '2026-11-30T14:00:00Z', changed_at: '2026-11-30T14:59:00Z', reason: 'new_reporting', report_keys: [], anchor: null };
+  first.discovery_priority = 71;
+  const ongoing = { ...first, id: 'TEST_ONLY_ongoing', beat_id: 'b_7d5acdda6186', ticker: 'AAPL', label: 'Apple', attention_score: 95,
+    discovery_priority: 34, discovery: { ...first.discovery, reason: 'first_observed' as const, changed_at: '2026-11-30T11:00:00Z' } };
+  data.ranking.push(ongoing);
+  await page.route('**/api/{v2,public/snapshots}/attention?**', route => route.fulfill({ json: data }));
+  await page.goto('/app/stocks');
+  const panel = page.getByRole('region', { name: 'Market attention', exact: true });
+  const cards = panel.locator('[data-assessment-id]');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.nth(0)).toContainText('New reporting');
+  await expect(cards.nth(0)).toContainText('72.5');
+  await expect(cards.nth(1)).toContainText('Ongoing watch');
+  await expect(cards.nth(1)).toContainText('95.0');
+  expect(api.evaluations).toBe(0); expect(api.blockedWrites).toEqual([]);
+  await expectNoHorizontalOverflow(page);
+});

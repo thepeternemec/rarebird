@@ -145,3 +145,36 @@ test("ambiguous provider failure is not automatically retried on next tick", asy
     assert.equal(feed.coverage.truncated, true);
   } finally { process.env = saved; }
 });
+
+
+test("one priority slot per lane leaves room for waiting findings from both classes", () => {
+  const leaders = ["BTC", "ETH", "SOL", "XRP"].map((id, i) => ({ ...candidate(id), market: { ...candidate().market!, return_percent: 10 - i } }));
+  const waiting: AttentionCandidate[] = Array.from({ length: 20 }, (_, i) => ({ ...candidate(`waiting_${i}`), asset: i % 2 ? "equity" as const : "crypto" as const, market: { ...candidate().market!, return_percent: .1 } }));
+  const previous = leaders.map(c => ({ beat_id: c.beat_id, input_hash: "earlier", attempted_at: at(-120000), attempt_status: "succeeded", expires_at: at(100000) }));
+  const batch = selectAttentionBatch([...leaders, ...waiting], previous, now, 8);
+  assert.equal(batch.length, 8);
+  assert.ok(batch.filter(c => waiting.includes(c)).length >= 6);
+  assert.ok(batch.some(c => c.asset === "equity"));
+  assert.ok(batch.some(c => c.asset === "crypto"));
+});
+
+
+test("worker preserves discovery age through a paid reassessment and public/MCP feed ranks without inference", async () => {
+  const saved = { ...process.env }; configure(); const storage = fakeStorage();
+  let tick = now, current = candidate(), calls = 0;
+  try {
+    const deps = { sql: storage.sql, now: () => tick,
+      sources: async () => ({ candidates: [current], coverage: { market_assets: 1, news_assets: 0, truncated: false, notes: [] } }),
+      evaluate: async () => { calls++; return result([candidate()]); } };
+    await runAttentionAssessments(deps);
+    const first = (storage.rows.get(current.beat_id)!.record as any).discovery.changed_at;
+    tick += 180000;
+    current = { ...current, market: { ...current.market!, observed_at: new Date(tick - 1000).toISOString(), known_at: new Date(tick).toISOString(), window_end: new Date(tick - 1000).toISOString(), expires_at: new Date(tick + 299000).toISOString(), return_percent: 2.1 } };
+    await runAttentionAssessments(deps);
+    const feed = await readAttentionAssessments({}, { sql: storage.sql, now: tick });
+    assert.equal(calls, 2);
+    assert.equal(feed.ranking[0]!.discovery!.changed_at, first);
+    assert.ok(feed.ranking[0]!.discovery_priority! < feed.ranking[0]!.attention_score);
+    assert.equal(AttentionAssessmentFeedResponseSchema.safeParse(feed).success, true);
+  } finally { process.env = saved; }
+});

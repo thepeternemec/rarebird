@@ -13,7 +13,7 @@ export const AttentionMarketObservationSchema = z.object({
   unusual: z.boolean(), detector: z.string(), baseline_status: z.enum(["ready", "insufficient"]), reasons: z.array(z.string()),
 });
 export const AttentionNewsObservationSchema = z.object({
-  report_id: z.string(), title: z.string(), url: z.string(), source: z.string(), published_at: time, known_at: time.nullable(),
+  report_id: z.string(), event_id: z.string().optional(), title: z.string(), url: z.string(), source: z.string(), published_at: time, known_at: time.nullable(),
   identity: probability, relevance: probability, novelty: probability, materiality: probability,
   cluster_reports: z.number().int().positive(),
 });
@@ -34,6 +34,11 @@ export const AttentionAssessmentSchema = z.object({
   created_at: time, evaluated_at: time, expires_at: time, input_hash: z.string(),
   market: AttentionMarketObservationSchema.nullable(), news: z.array(AttentionNewsObservationSchema), news_coverage: z.string(),
   jev: z.object({ scores: AttentionJevScoresSchema, model: z.string(), request_hash: z.string(), request_id: z.string().nullable() }),
+  discovery: z.object({
+    tracked_since: time, changed_at: time, reason: z.enum(["first_observed", "new_reporting", "market_change"]),
+    report_keys: z.array(z.string()).max(64), anchor: AttentionMarketObservationSchema.nullable(),
+  }).optional(),
+  discovery_priority: finite.min(0).max(100).optional(),
   limitations: z.array(z.string()),
 });
 export const AttentionAssessmentQuerySchema = z.object({

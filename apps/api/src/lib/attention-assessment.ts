@@ -3,6 +3,7 @@ import {
   AttentionAssessmentSchema, AttentionMarketObservationSchema, AttentionNewsObservationSchema,
   type AttentionAssessment, type AttentionCandidate, type AttentionJevScores, type AttentionNewsObservation,
 } from "@rarebird/contracts";
+import { discoveryPriority } from "./attention-discovery.js";
 import { TYPESAFE_MODEL, type TypeSafeInput, type TypeSafeResult } from "./typesafe.js";
 
 export const ATTENTION_POLICY = "combined-asset-attention" as const;
@@ -183,7 +184,8 @@ export function composeAttentionAssessment(candidate: AttentionCandidate, result
   return parsed.success ? parsed.data : null;
 }
 
-/** Rank by attention, never by inferred freshness; equal scores have a stable asset/evidence tie break. */
-export function rankAttentionAssessments(assessments: AttentionAssessment[]): AttentionAssessment[] {
-  return [...assessments].sort((a, b) => b.attention_score - a.attention_score || a.beat_id.localeCompare(b.beat_id) || a.id.localeCompare(b.id));
+/** Discovery order keeps raw Jev attention unchanged; legacy callers can request raw score order. */
+export function rankAttentionAssessments(assessments: AttentionAssessment[], now?: number): AttentionAssessment[] {
+  const rows = now === undefined ? [...assessments] : assessments.map(row => ({ ...row, discovery_priority: discoveryPriority(row, now) }));
+  return rows.sort((a, b) => (b.discovery_priority ?? b.attention_score) - (a.discovery_priority ?? a.attention_score) || b.attention_score - a.attention_score || a.beat_id.localeCompare(b.beat_id) || a.id.localeCompare(b.id));
 }
