@@ -120,11 +120,18 @@ export async function usageSummary(sql: Sql, sinceHours = 24): Promise<UsageSumm
  * default 35 days is deliberately past the API's own cut-off, so retention can
  * never remove a row a request in flight could still reach.
  */
-export async function pruneOldArticles(sql: Sql, days = 35): Promise<number> {
+export async function pruneOldArticles(sql: Sql, days = 35, limit = 20_000): Promise<number> {
   const safeDays = Math.max(31, days);
+  const safeLimit = Math.max(1, Math.min(100_000, Math.trunc(limit)));
+  // Bounded chunks: the first run may have months of unreachable rows to remove,
+  // and one unbounded DELETE would hold the function open and bloat the WAL.
   const removed = await sql`
     delete from public.news_articles
-    where published_at < now() - (${safeDays} || ' days')::interval
+    where ctid in (
+      select ctid from public.news_articles
+      where published_at < now() - (${safeDays} || ' days')::interval
+      limit ${safeLimit}
+    )
     returning 1`;
   return removed.length;
 }

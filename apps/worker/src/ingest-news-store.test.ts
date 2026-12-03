@@ -15,6 +15,7 @@ test("a long emoji headline persists with its batch and advances real collection
   const article = { uri: "unicode-article", title: "x".repeat(239) + "📷 details", body: "x".repeat(319) + "📷 details", lang: "eng", url: "https://example.com/unicode-regression", dateTime: new Date().toISOString(), source: { title: "x".repeat(119) + "📷 details" } };
   try {
     await sql.unsafe(readFileSync(new URL("../../../db/schema.sql", import.meta.url), "utf8"));
+    await sql.unsafe(readFileSync(new URL("../../../db/news-ingest.sql", import.meta.url), "utf8"));
     const legacy = [{ provider_uri: article.uri, title: article.title.slice(0, 240), excerpt: "", url: article.url, source: "Publisher", published_at: article.dateTime }];
     await assert.rejects(sql`select public.append_news_articles(${beat}, ${sql.json(legacy)})`, error => (error as { code?: string }).code === "22P02");
     const result = await persistNews(beat, [article, { ...article, uri: "second", title: "A second valid company headline", url: "https://example.com/second-regression" }]);

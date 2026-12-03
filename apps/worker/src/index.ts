@@ -77,6 +77,8 @@ export interface IngestionResult {
   feed_lane?: Array<{ id: string; publisher: string; items: number; matched: number; inserted: number; error?: string }>;
   /** Topics left for the next run because this one ran out of time. */
   deferred?: number;
+  /** Topics skipped because their refresh interval had not elapsed. */
+  not_due?: number;
 }
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -178,10 +180,12 @@ async function runGoogle(beats: readonly Beat[], options: { budgetMs?: number; g
   // Most overdue first, so a run that cannot finish everything still rotates the
   // whole catalog instead of starving the tail forever. Topics never checked sort
   // first — they have waited longest.
-  const lastSeen = await lastChecks().catch(() => new Map<string, number>());
-  const ordered = [...beats].sort((a, b) => {
-    const at = lastSeen.get(a.beat_id) ?? 0;
-    const bt = lastSeen.get(b.beat_id) ?? 0;
+  const lastSeen = await lastChecks().catch(() => new Map<string, { last: number; count: number }>());
+  const clock = Date.now();
+  const due = beats.filter(beat => isPollDue(beat, lastSeen.get(beat.beat_id), clock));
+  const ordered = [...due].sort((a, b) => {
+    const at = lastSeen.get(a.beat_id)?.last ?? 0;
+    const bt = lastSeen.get(b.beat_id)?.last ?? 0;
     return at - bt;
   });
 
@@ -223,7 +227,7 @@ async function runGoogle(beats: readonly Beat[], options: { budgetMs?: number; g
   await Promise.all(Array.from({ length: Math.min(GOOGLE_CONCURRENCY, ordered.length) }, worker));
   // Reported, not silent: a run that could not cover the catalog should say so,
   // because "ok: true" covering 60% of topics is how a stale product looks healthy.
-  return { beats: results.length, calls, inserted, results, deferred };
+  return { beats: results.length, calls, inserted, results, deferred, not_due: beats.length - due.length };
 }
 
 /** Fold feed-lane inserts into the catalog results without inventing duplicate rows. */
@@ -269,13 +273,30 @@ export async function runRequestedIngestion(dependencies: { now?: () => number; 
 }
 
 /** When each topic was last checked, for ordering. */
-async function lastChecks(): Promise<Map<string, number>> {
+async function lastChecks(): Promise<Map<string, { last: number; count: number }>> {
   const sql = db();
-  const rows = await sql<Array<{ beat_id: string; last_success_at: Date | null }>>`
-    select beat_id, last_success_at from public.news_ingestion_status`;
-  const map = new Map<string, number>();
+  const rows = await sql<Array<{ beat_id: string; last_checked_at: Date | null; last_success_at: Date | null; last_article_count: number | null }>>`
+    select beat_id, last_checked_at, last_success_at, last_article_count from public.news_ingestion_status`;
+  const map = new Map<string, { last: number; count: number }>();
   for (const row of rows) {
-    map.set(row.beat_id, row.last_success_at ? new Date(row.last_success_at).getTime() : 0);
+    const at = row.last_checked_at ?? row.last_success_at;
+    map.set(row.beat_id, { last: at ? new Date(at).getTime() : 0, count: Number(row.last_article_count ?? 0) });
   }
   return map;
+}
+
+/**
+ * Whether a topic is due for a provider call.
+ *
+ * `refresh_interval_minutes` was defined on every catalog entry and never read,
+ * so all 2,116 topics were polled on the same cycle. Topics that produced nothing
+ * last time now wait three intervals, which removes most of the long tail's
+ * provider calls and status writes without touching the topics that carry news.
+ */
+export function isPollDue(beat: Pick<Beat, "refresh_interval_minutes">, state: { last: number; count: number } | undefined, now: number): boolean {
+  if (!state || !state.last) return true;
+  const base = Math.max(1, Number(beat.refresh_interval_minutes) || 10);
+  const target = state.count > 0 ? base : base * 3;
+  // Small grace so cron jitter does not skip a topic for a whole extra cycle.
+  return now - state.last >= target * 60_000 - 15_000;
 }

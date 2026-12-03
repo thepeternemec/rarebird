@@ -44,6 +44,17 @@ This is first-party monitoring, on the same Vercel deployment and database. It
 cannot independently prove availability through a complete platform outage. Use
 an external monitor for that requirement. The page labels its percentage as healthy observed checks: operational observations divided by operational, degraded and unavailable observations in the selected range. Missing and unknown windows are excluded from that denominator and remain visibly gray; this is not an uptime SLA.
 
+## Database cost controls
+
+Managed Postgres bills compute time and storage. Four controls keep both bounded, and each is visible in the code rather than an operator habit.
+
+- **Retention.** `/api/cron/retention` runs daily and deletes articles older than 35 days in 20,000-row chunks. The API only serves a 30-day window, so anything older was unreachable but still paid for. `RAREBIRD_RETENTION_DAYS` overrides the floor (never below 31). The first run after enabling it has a backlog to clear, which is why the delete is chunked and time-boxed.
+- **Adaptive polling.** `refresh_interval_minutes` on each catalog entry is now honoured. A topic that returned nothing on its last check waits three intervals, so the long tail stops costing a provider call and a status write every cycle. Topics carrying news keep the configured cadence.
+- **One writer per topic.** `append_news_articles` locks on `hashtext('news_articles:' || beat_id)` instead of a single global key, so concurrent topics no longer queue behind one another. The definition lives in `db/news-ingest.sql` and is applied by local setup, the production migration and the integration test.
+- **Cron frequency.** Discovery runs every five minutes and the stock screener every two. Event scoring and requested one-minute collection stay at one minute because their own throttles already cap them there.
+
+Watch the effect in the Neon console as compute hours and storage, and in Vercel as function GB-hours per route.
+
 ## Status page
 
 The page defaults to 24 hours (288 five-minute bars per service), with 4-hour and 12-hour options. Timelines scroll horizontally on narrow screens and support pointer, touch and keyboard inspection. Times default to the viewer’s local zone, with a UTC option. Each service shows its stable monitor ID, protocol or job type, endpoint, check method, observed duration or coverage, and expandable details.

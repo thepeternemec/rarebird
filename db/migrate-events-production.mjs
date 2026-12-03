@@ -16,9 +16,13 @@ if (process.env.VERCEL_ENV !== "production") {
   try {
     const schema = readFileSync(new URL("./event-flow.sql", import.meta.url), "utf8");
     const usage = readFileSync(new URL("./typesafe-usage.sql", import.meta.url), "utf8");
+    // Idempotent replace of the single article writer: per-topic lock instead of
+    // one global writer queue. No table or data change.
+    const ingest = readFileSync(new URL("./news-ingest.sql", import.meta.url), "utf8");
     await sql.begin(async tx => {
       await tx`set local lock_timeout='5s'`;
       await tx`set local statement_timeout='60s'`;
+      await tx.unsafe(ingest);
       await tx.unsafe(schema);
       await tx.unsafe(usage);
       const [row] = await tx`select (select count(*)::int from public.event_flow_state where singleton) as event_rows,

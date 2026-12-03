@@ -22,6 +22,7 @@ const schema = readFileSync(join(here, "schema.sql"), "utf8");
 const sql = postgres(url, { max: 1, prepare: false });
 try {
   await sql.unsafe(schema);
+  await sql.unsafe(readFileSync(join(here, "news-ingest.sql"), "utf8"));
   await sql.unsafe(readFileSync(join(here, "event-flow.sql"), "utf8"));
   await sql.unsafe(readFileSync(join(here, "typesafe-usage.sql"), "utf8"));
   const [t] = await sql`select count(*)::int as n from public.news_articles`;
