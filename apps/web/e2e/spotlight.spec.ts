@@ -76,3 +76,22 @@ test('discovery cards distinguish new reporting from ongoing watches and preserv
   expect(api.evaluations).toBe(0); expect(api.blockedWrites).toEqual([]);
   await expectNoHorizontalOverflow(page);
 });
+
+
+test('attention cards show the reported development before the small return and link its actual source', async ({ page, api }) => {
+  const data = attentionFixture(), row = data.ranking[0]!;
+  row.news.push({ ...row.news[0]!, report_id: 'TEST_ONLY_results', title: 'TEST ONLY issuer cuts annual profit outlook', source: 'TEST ONLY results wire', url: 'https://example.test/results' });
+  row.lead_report_id = 'TEST_ONLY_results';
+  row.what_changed = '“TEST ONLY issuer cuts annual profit outlook” — TEST ONLY results wire. Trading volume was 3 times its baseline. The price moved down 0.15% over the measured five-minute window. Further evidence remains available in the inspector.';
+  await page.route('**/api/{v2,public/snapshots}/attention?**', route => route.fulfill({ json: data }));
+  await page.goto('/app/stocks');
+  const panel = page.getByRole('region', { name: 'Market attention', exact: true });
+  const card = panel.locator('[data-assessment-id]').first();
+  await expect(card.locator('.ha-change')).toContainText('issuer cuts annual profit outlook');
+  await expect(card.locator('.ha-source a')).toHaveAttribute('href', 'https://example.test/results');
+  await expect(card.locator('.ha-source')).toContainText('TEST ONLY results wire');
+  await card.getByRole('button', { name: 'Inspect', exact: true }).click();
+  await expect(panel.getByRole('region', { name: 'Attention assessment details', exact: true })).toContainText('Further evidence remains available in the inspector.');
+  expect(api.evaluations).toBe(0); expect(api.blockedWrites).toEqual([]);
+  await expectNoHorizontalOverflow(page);
+});

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { db, env, hasDatabaseEnv, type Sql } from "@rarebird/db";
 import { AttentionAssessmentQuerySchema, AttentionAssessmentSchema, type AttentionAssessment, type AttentionAssessmentFeedResponse, type AttentionCandidate } from "@rarebird/contracts";
 import { buildAttentionInput, candidateFingerprint, composeAttentionAssessment, prepareAttentionCandidate, rankAttentionAssessments } from "./attention-assessment.js";
+import { explainAttentionEvidence } from "./attention-explanation.js";
 import { trackAttentionDiscovery } from "./attention-discovery.js";
 import { loadAttentionCandidates } from "./attention-assessment-sources.js";
 import { evaluateTypeSafe } from "./typesafe.js";
@@ -45,7 +46,7 @@ export async function readAttentionAssessments(raw: unknown = {}, options: { sql
       if (!parsed.success) return [];
       const a = parsed.data, marketValid = !a.market || Date.parse(a.market.expires_at) > now && Date.parse(a.market.observed_at) <= now && Date.parse(a.market.known_at) <= now;
       const newsValid = a.news.every(n => Date.parse(n.published_at) <= now && now - Date.parse(n.published_at) < 24 * 3600_000 && (n.known_at === null || Date.parse(n.known_at) <= now));
-      return marketValid && newsValid && Date.parse(a.expires_at) > now && Date.parse(a.evaluated_at) <= now ? [a] : [];
+      return marketValid && newsValid && Date.parse(a.expires_at) > now && Date.parse(a.evaluated_at) <= now ? [{ ...a, ...explainAttentionEvidence(a) }] : [];
     });
     output.ranking = rankAttentionAssessments(valid, now).slice(0, query.limit);
     output.valid_until = iso(Math.min(now + 60_000, ...output.ranking.map(a => Date.parse(a.expires_at))));
