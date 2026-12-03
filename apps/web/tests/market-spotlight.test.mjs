@@ -18,7 +18,7 @@ test('workspace uses the exact compact homepage cards, source, score, expiry and
   const html = render(data);
   for (const text of ['Market attention', 'TEST ONLY measured move', 'Expires', '72.5', 'Partial coverage', 'TEST_ONLY_assessment', 'TEST ONLY publisher', '1/3', 'ha-track', 'ha-card', 'Pause attention feed', 'id="market-attention"']) assert.ok(html.includes(text), text);
   assert.doesNotMatch(html, /TEST ONLY fresh market|TEST ONLY a corrected report|ASK RAREBIRD|<textarea/);
-  assert.match(html, /<button type="button" class="ha-inspect"/);
+  assert.match(html, /<button type="button" class="ha-details"/);
 });
 test('full stored explanation and exact provenance remain available in the on-demand inspector', () => {
   const html = renderToStaticMarkup(createElement(AttentionAssessmentDetail, { assessment: attentionFixture().ranking[0], onClose() {} }));

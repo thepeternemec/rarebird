@@ -6,6 +6,8 @@ The feed returns `policy: combined-asset-attention`, version `1`, status, genera
 
 Check feed `valid_until` and each assessment’s `expires_at`; expired records must not be presented as current. `partial`, `empty` and `unavailable` are coverage states, not claims that nothing happened. The workspace hides expired or failed-refresh rows and reads once per minute. Reads never run Jev, retry paid jobs, collect news, notify or trade. Evaluation belongs to the separately authorized bounded worker.
 
+Clicking an attention card opens its exact stock or crypto identity at `#asset-window`, bringing the selected price-and-news window into view and focus. The separate Details control opens the saved Jev assessment; original publisher links remain independent. Loop copies keep the same asset destination and stay outside keyboard and screen-reader navigation.
+
 ASK RAREBIRD routes “what newly deserves attention?” and “why was this asset flagged?” to these stored records before gathering question-specific evidence. Exact-asset current-context questions prefer a current matching assessment; unrelated questions keep the existing evidence fallback, with exact matching assessments retained in structured `attention_assessments`. Ambiguous identities require clarification. MCP research remains prose-first, with supporting evidence on request.
 
 Compatibility: `GET /api/v2/stock-attention` retains the legacy deterministic news-only contract (including optional `window_hours=4..24`); `GET /api/v2/spotlight` / `rarebird_spotlight` retain measured gainers/losers and the original market-spotlight contract. Neither is an alias for the new assessment feed.

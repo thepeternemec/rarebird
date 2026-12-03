@@ -57,7 +57,7 @@ test("a visual loop copy still opens its exact asset when clicked", async ({ pag
   const panel = await mount(page, "no-preference");
   await panel.locator(".ha-track").evaluate(element => { const animation = element.getAnimations()[0]!; animation.pause(); animation.currentTime = 59000; });
   await panel.locator(".ha-group-copy h3 a").first().click();
-  await expect(page).toHaveURL(/\/app\/stocks\?beat=b_bb964843350e$/);
+  await expect(page).toHaveURL(/\/app\/stocks\?beat=b_bb964843350e#asset-window$/);
   expect(api.evaluations).toBe(0); expect(api.blockedWrites).toEqual([]);
 });
 

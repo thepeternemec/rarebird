@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useState, useTransition } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import { ArrowDownRight, ArrowUpRight, RefreshCw, Star, ChevronDown, ListFilter, X } from "lucide-react";
 import { SEED_BEATS, type CryptoMarketRow } from "@rarebird/contracts";
 import type { workspaceSelection } from "@/lib/workspace-selection";
@@ -81,6 +81,12 @@ export default function MarketTerminal({ selection }: { selection: ReturnType<ty
   const currentPrice = isStock ? price?.price : cryptoState === "unavailable" ? null : coin?.price_usd;
   const priceChange = isStock ? price?.change_percent : cryptoState === "unavailable" || coin?.change_24h == null ? null : coin.change_24h * 100;
   const observed = isStock ? price?.observed_at : coin?.observed_at;
+  const assetWindow = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (window.location.hash !== "#asset-window") return;
+    assetWindow.current?.focus({ preventScroll: true });
+    assetWindow.current?.scrollIntoView({ block: "start" });
+  }, [asset?.beat_id, selectedCoinId]);
   function choose(href: string) { setAssetsOpen(false); transition(() => router.push(href, { scroll: false })); }
   function refresh() { setRevision(value => value + 1); if (isStock) { screen.refresh(); prices.refresh(); } else crypto.refresh(); }
   return <div className="tw-terminal" aria-busy={pending}>
@@ -109,7 +115,7 @@ export default function MarketTerminal({ selection }: { selection: ReturnType<ty
           {(isStock ? stocks.length : coins.length) > limit && listMode === "all" && <button className="tw-more-assets" type="button" onClick={() => setLimit(value => value + 50)}>More assets <ChevronDown size={12} /></button>}
         </div><div className="tw-watchlist-foot" role="status">{watch.notice ?? `${isStock ? stocks.length : coins.length} assets · Saved in this browser`}</div>
       </aside>
-      <article className="tw-asset-window" aria-label={`${focusedName} trader window`}>
+      <article ref={assetWindow} id="asset-window" tabIndex={-1} className="tw-asset-window" aria-label={`${focusedName} trader window`}>
         <header className="tw-asset-heading"><div className="tw-asset-monogram" aria-hidden="true">{symbol.slice(0, 2)}</div><div><div className="tw-asset-name"><h1>{focusedName}</h1><span>{symbol}</span><small>{isStock ? "US equity" : "Cryptocurrency"}</small></div><p>{isStock ? `Alpaca · ${stockData?.feed.toUpperCase() ?? "checking feed"}` : crypto.snapshot ? <a href="https://www.coingecko.com/" target="_blank" rel="noreferrer">Data provided by CoinGecko</a> : "Checking price source"} · USD · <span>{isStock ? price ? { trade: "Last trade", minute_close: "Minute close", daily_close: "Session close", midpoint: "Bid–ask midpoint" }[price.kind] : "Price unavailable" : "24h market snapshot"}</span></p></div><div className="tw-main-price"><strong>{money(currentPrice)}</strong><Move value={priceChange} /><small>{priceChange == null ? "Change unavailable" : isStock ? "vs prior close" : "past 24h"} · {traderTime(observed)}</small>{!isStock && cryptoState !== "fresh" && <small>{cryptoState === "stale" ? "Last available price · Stale" : asset && !selectedCoinId ? "No verified price identity · unmapped" : "Price unavailable"}</small>}{(isStock ? prices.stocks?.failed : crypto.failed) && <small>Refresh unavailable · last received quote</small>}</div><RecordedHistory coin={isStock ? undefined : coin} /></header>
         <dl className="tw-market-stats">{isStock ? <>
           <Stat label="Bid / ask" value={quote?.symbol === symbol ? `${money(quote.bid)} / ${money(quote.ask)}` : "—"} note={quote ? traderTime(quote.observed_at) : "Two-sided quote unavailable"} />

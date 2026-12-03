@@ -28,8 +28,8 @@ test("homepage excerpts use exact saved assessment identity, score, evidence and
   assert.equal([...html.matchAll(/data-assessment-id=/g)].length, 2, "copies cannot masquerade as more assessed assets");
   assert.match(html, /class="ha-group ha-group-copy" aria-hidden="true"/);
   assert.match(html, /tabindex="-1"/);
-  assert.match(html, /href="\/app\/stocks\?beat=b_bb964843350e"/);
-  assert.match(html, /href="\/app\/crypto\?beat=b_7883c6d63df4"/);
+  assert.match(html, /href="\/app\/stocks\?beat=b_bb964843350e#asset-window"/);
+  assert.match(html, /href="\/app\/crypto\?beat=b_06c91290de1c#asset-window"/);
   assert.match(html, /href="https:\/\/example.test\/report"/);
   assert.match(html, /not probabilities or price forecasts/);
   assert.doesNotMatch(html, /<textarea|<form|aria-label="Ask Rarebird"/);
