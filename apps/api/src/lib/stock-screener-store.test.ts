@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import postgres from "postgres";
-import type { StockFrame } from "@rarebird/contracts";
+import type { StockAlert, StockFrame } from "@rarebird/contracts";
+import type { Sql } from "@rarebird/db";
+import { evolveStockAlert, screenStock } from "./stock-screener-engine.js";
 import { stockFixture } from "./stock-screener-fixtures.js";
 import { STOCK_SCREENER_SCHEMA } from "./stock-screener-schema.js";
 import { readStockScreener, runStockScreener } from "./stock-screener-store.js";
@@ -219,4 +221,143 @@ test("one setup is detected, delivered, updated, expired and measured through pu
     const absent = await readStockScreener({ alert_id: "stock_absent", after: "0" }, { sql, now });
     assert.equal(absent.recent.length, 0); assert.equal(absent.events.length, 0);
   } finally { await sql.end(); process.env = saved; }
+});
+
+
+function workerSql(initial: StockAlert | null = null, dueOutcomes = false) {
+  let alert = initial, token = "", sequence = 0;
+  const calls: Array<{ query: string; params: unknown[] }> = [];
+  const bars: Array<{ symbol: string; bar: unknown; observed_at: Date }> = [];
+  const handle = {
+    begin: async (callback: (tx: Sql) => Promise<unknown>) => callback(handle as unknown as Sql),
+    savepoint: async (callback: (tx: Sql) => Promise<unknown>) => callback(handle as unknown as Sql),
+    unsafe: async (query: string, params: unknown[] = []) => {
+      calls.push({ query, params });
+      if (query.startsWith("insert into public.rarebird_stock_worker")) { token = String(params[1]); return [{ id: params[0] }]; }
+      if (query.startsWith("select lease_token")) return [{ lease_token: token }];
+      if (query.startsWith("select record from public.rarebird_stock_alerts")) return dueOutcomes && alert ? [{ record: structuredClone(alert) }] : [];
+      if (query.startsWith("select distinct on (symbol)")) return alert ? [{ record: structuredClone(alert) }] : [];
+      if (query.startsWith("insert into public.rarebird_stock_alerts")) { alert = structuredClone(params[7]) as StockAlert; return []; }
+      if (query.startsWith("insert into public.rarebird_stock_events")) return [{ sequence: String(++sequence) }];
+      if (query.startsWith("select symbol,bar,observed_at")) return structuredClone(bars);
+      if (query.startsWith("insert into public.rarebird_stock_bars")) {
+        for (const row of params[1] as Array<{ symbol: string; bar: unknown; observed_at: number }>) bars.push({ symbol: row.symbol, bar: row.bar, observed_at: new Date(row.observed_at) });
+      }
+      return [];
+    },
+  };
+  return { sql: handle as unknown as Sql, calls, bars, alert: () => alert };
+}
+
+test("closed-session scans retain holds and expiry without repeating bar IO, unchanged alert writes or schema bootstrap", async () => {
+  const saved = { ...process.env };
+  try {
+    configure(); delete process.env.RAREBIRD_STOCK_SCREENER_WEBHOOK_URL;
+    let now = Date.parse("2026-11-25T16:00:00Z");
+    const frame = stockFixture();
+    const initial = evolveStockAlert(null, screenStock(frame, "NVDA", now), now, "iex", "stock_test").alert!;
+    assert.ok(initial);
+    const mock = workerSql(initial);
+    frame.session_open = false;
+    for (const asset of Object.values(frame.instruments)) asset.bars = [];
+    const run = () => runStockScreener({ sql: mock.sql, frame: refresh(frame, now), now: () => now, deliver: false });
+    assert.equal((await run()).events, 1);
+    assert.equal(mock.alert()!.state, "data_hold");
+    const writes = () => mock.calls.filter(call => call.query.startsWith("insert into public.rarebird_stock_alerts")).length;
+    assert.equal(writes(), 1);
+    now += 60000;
+    assert.equal((await run()).events, 0);
+    assert.equal(writes(), 1, "an unchanged held alert is not persisted again");
+    const snapshots = mock.calls.filter(call => call.query.startsWith("update public.rarebird_stock_worker set snapshot"));
+    const snapshot = snapshots.at(-1)!.params[2] as { at: string; session_open: boolean; coverage: Array<{ reason_code: string }> };
+    assert.equal(snapshot.at, new Date(now).toISOString()); assert.equal(snapshot.session_open, false);
+    assert.ok(snapshot.coverage.every(row => row.reason_code === "market_closed"));
+    now = Date.parse(initial.expires_at);
+    assert.equal((await run()).events, 1);
+    assert.equal(mock.alert()!.state, "expired");
+    assert.equal(mock.calls.filter(call => call.query === STOCK_SCREENER_SCHEMA).length, 1);
+    assert.equal(mock.calls.filter(call => call.query.includes("select symbol,bar,observed_at") || call.query.startsWith("insert into public.rarebird_stock_bars")).length, 0);
+    assert.equal(mock.calls.filter(call => call.query.startsWith("insert into public.rarebird_stock_events")).length, 2, "hold and expiration remain journalled");
+  } finally { process.env = saved; }
+});
+
+test("repeated stock frames persist only unseen first observations, never revised historical prices", async () => {
+  const saved = { ...process.env };
+  try {
+    configure(); delete process.env.RAREBIRD_STOCK_SCREENER_WEBHOOK_URL;
+    const frame = stockFixture(), now = Date.parse(frame.received_at), mock = workerSql();
+    for (const asset of Object.values(frame.instruments)) asset.verified = false;
+    const run = () => runStockScreener({ sql: mock.sql, frame, now: () => now, deliver: false });
+    await run();
+    const count = mock.bars.length, first = structuredClone(mock.bars[0]);
+    assert.ok(count > 0);
+    frame.instruments.NVDA!.bars[0]!.close *= 2;
+    await run();
+    assert.equal(mock.bars.length, count);
+    assert.deepEqual(mock.bars[0], first);
+    assert.equal(mock.calls.filter(call => call.query.startsWith("insert into public.rarebird_stock_bars")).length, 1);
+  } finally { process.env = saved; }
+});
+
+
+test("persisted symbol watermarks retain old gaps until a late first observation fills them", async () => {
+  const saved = { ...process.env };
+  try {
+    configure(); delete process.env.RAREBIRD_STOCK_SCREENER_WEBHOOK_URL;
+    const frame = stockFixture(), now = Date.parse(frame.received_at), mock = workerSql();
+    for (const asset of Object.values(frame.instruments)) asset.verified = false;
+    const late = frame.instruments.NVDA!.bars.splice(30, 1)[0]!;
+    const run = () => runStockScreener({ sql: mock.sql, frame, now: () => now, deliver: false });
+    const watermark = () => (mock.calls.filter(call => call.query.startsWith("update public.rarebird_stock_worker set snapshot")).at(-1)!.params[2] as {
+      bar_watermarks: { feed: string; symbols: Record<string, { missing: number | null; latest: number }> };
+    }).bar_watermarks;
+    await run();
+    assert.equal(watermark().feed, "iex");
+    assert.equal(watermark().symbols.NVDA!.missing, late.time);
+    assert.equal(watermark().symbols.AAPL!.missing, null, "one missing symbol-minute does not corrupt peer progress");
+    const count = mock.bars.length;
+    frame.instruments.NVDA!.bars = [late];
+    await run();
+    assert.equal(mock.bars.length, count + 1);
+    assert.equal(watermark().symbols.NVDA!.missing, null);
+    const persisted = mock.bars.find(row => row.symbol === "NVDA" && (row.bar as { time: number }).time === late.time)!;
+    assert.equal(persisted.observed_at.getTime(), now, "backfilling never claims the bar was observed earlier");
+  } finally { process.env = saved; }
+});
+
+test("a closed-session clock-only scan still hydrates due outcomes from timely persisted final bars", async () => {
+  const saved = { ...process.env };
+  try {
+    configure(); delete process.env.RAREBIRD_STOCK_SCREENER_WEBHOOK_URL;
+    const frame = stockFixture(), issued = Date.parse(frame.received_at);
+    const initial = evolveStockAlert(null, screenStock(frame, "NVDA", issued), issued, "iex", "stock_final_close").alert!;
+    const now = issued + 15 * 60000, mock = workerSql(initial, true);
+    for (const [symbol, close] of [["NVDA", initial.reference.price * 1.01], ["SPY", initial.reference.benchmark_price]] as const) {
+      mock.bars.push({ symbol, observed_at: new Date(now), bar: { time: now - 60000, open: close, high: close, low: close, close, volume: 100 } });
+    }
+    frame.session_open = false;
+    for (const asset of Object.values(frame.instruments)) asset.bars = [];
+    const result = await runStockScreener({ sql: mock.sql, frame: refresh(frame, now), now: () => now, deliver: false });
+    assert.equal(result.events, 2, "measurement and expiration both remain durable lifecycle events");
+    assert.equal(mock.alert()!.outcomes[0]!.status, "observed");
+    assert.equal(mock.alert()!.state, "expired");
+    assert.equal(mock.calls.filter(call => call.query.startsWith("select symbol,bar,observed_at")).length, 1);
+  } finally { process.env = saved; }
+});
+
+
+test("unchanged closed snapshots use the durable heartbeat for freshness without masking stale holds", async () => {
+  const saved = { ...process.env };
+  try {
+    configure(); delete process.env.RAREBIRD_STOCK_SCREENER_WEBHOOK_URL;
+    const now = Date.parse("2026-11-25T22:00:00Z"), snapshotAt = new Date(now - 3600000).toISOString();
+    const sql = { unsafe: async (query: string) => query.startsWith("select snapshot,last_error,last_scan_at")
+      ? [{ snapshot: { at: snapshotAt, mode: "scheduled", session_open: false, coverage: [{ symbol: "NVDA", state: "data_hold", reason_code: "market_closed", baseline: null, metrics: null }] }, last_scan_at: new Date(now), last_error: null }]
+      : [] } as unknown as Sql;
+    const fresh = await readStockScreener({}, { sql, now });
+    assert.equal(fresh.status, "market_closed"); assert.equal(fresh.source.last_scan_at, new Date(now).toISOString());
+    assert.equal(fresh.coverage[0]!.reason_code, "market_closed");
+    const stale = await readStockScreener({}, { sql, now: now + 90001 });
+    assert.equal(stale.status, "data_hold"); assert.ok(stale.coverage.every(row => row.reason_code === "stale_market"));
+  } finally { process.env = saved; }
 });

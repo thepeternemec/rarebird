@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { StockScreenerFeed } from "@rarebird/contracts";
+import { publicSnapshotUrl } from "@/lib/public-snapshot-url";
+import { startVisiblePolling } from "@/lib/visible-polling";
 import { API_BASE } from "./content";
 
-/** One shared, visibility-aware read for the whole stock workspace. Never starts a worker. */
+/** One visibility-aware full snapshot per minute; live quotes keep their independent 15s reader. */
 export function useStockScreen(enabled = true) {
   const [feed, setFeed] = useState<StockScreenerFeed | null>(null);
   const [error, setError] = useState(false), [loading, setLoading] = useState(true), [now, setNow] = useState(0);
@@ -12,27 +14,25 @@ export function useStockScreen(enabled = true) {
   const refresh = useCallback(() => setRevision(value => value + 1), []);
   useEffect(() => {
     if (!enabled) return;
-    let current: AbortController | undefined;
     let alive = true;
-    async function read() {
-      if (document.hidden || current) return;
-      const request = new AbortController();
-      current = request;
-      const timeout = window.setTimeout(() => request.abort(), 12000);
+    const stop = startVisiblePolling(async (signal, initial) => {
       try {
-        const response = await fetch(API_BASE + "/v2/stock-screener", { cache: "no-store", signal: request.signal });
+        const response = await fetch(publicSnapshotUrl(API_BASE, "/v2/stock-screener", initial && revision > 0), { credentials: "omit", signal });
         if (!response.ok) throw new Error("unavailable");
         const next = await response.json() as StockScreenerFeed;
-        if (!Array.isArray(next.coverage) || !Array.isArray(next.recent)) throw new Error("invalid snapshot");
+        if (!Array.isArray(next.coverage) || !Array.isArray(next.recent) || !Array.isArray(next.active) || !next.source) throw new Error("invalid snapshot");
         if (alive) { setFeed(next); setError(false); }
+        // A cached scan can already be partway through its 90s life. Expiry replaces
+        // the next minute poll so a healthy producer is not held until a later tick.
+        return Math.min(...[Date.parse(next.source.last_scan_at ?? "") + 90000,
+          ...next.active.flatMap(alert => [Date.parse(alert.valid_until), Date.parse(alert.expires_at)]),
+        ].filter(at => Number.isFinite(at) && at > Date.now()));
       } catch { if (alive) setError(true); }
-      finally { window.clearTimeout(timeout); if (alive) setLoading(false); current = undefined; }
-    }
-    setNow(Date.now()); void read();
+      finally { if (alive) { setLoading(false); setNow(Date.now()); } }
+    }, { intervalMs: 60000, timeoutMs: 12000 });
+    setNow(Date.now());
     const tick = window.setInterval(() => setNow(Date.now()), 1000);
-    const poll = window.setInterval(read, 15000);
-    document.addEventListener("visibilitychange", read);
-    return () => { alive = false; current?.abort(); clearInterval(tick); clearInterval(poll); document.removeEventListener("visibilitychange", read); };
+    return () => { alive = false; stop(); clearInterval(tick); };
   }, [enabled, revision]);
   const stale = Boolean(feed?.source.last_scan_at && now - Date.parse(feed.source.last_scan_at) > 90000);
   return { feed, error, loading, now, stale, refresh };

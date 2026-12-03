@@ -8,6 +8,8 @@ import type { LookupAsset } from "./landing-lookup-data";
 import { mergeEvents, probability, sourceHref } from "./event-flow-data";
 import TypeSafeActivity, { TypeSafeTrace } from "./typesafe-activity";
 import { API_BASE } from "./content";
+import { publicSnapshotUrl } from "@/lib/public-snapshot-url";
+import { startVisiblePolling } from "@/lib/visible-polling";
 
 export const traderTime = (value: string | null | undefined) => value && Number.isFinite(Date.parse(value))
   ? new Date(value).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" }) : "Not recorded";
@@ -62,47 +64,50 @@ export default function TraderEvidencePanel({ asset, revision }: { asset: Lookup
   const expanded = useRef(false);
   const [scoreBefore, setScoreBefore] = useState<string | null>(null);
   useEffect(() => {
-    let alive = true, current: AbortController | null = null;
-    async function read() {
-      if (document.hidden || current) return;
-      const controller = new AbortController(); current = controller;
-      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]);
+    let alive = true, officialDueAt = 0;
+    const stop = startVisiblePolling(async (signal, initial) => {
       setNow(Date.now());
+      const latest = (path: string) => publicSnapshotUrl(API_BASE, path, initial && revision > 0);
       // Independent reads: a delayed scoring service must not hide current news.
       await Promise.allSettled([
         (async () => { try {
-          const response = await fetch(`${API_BASE}/v2/asset-engine/feed?beat_id=${asset.beat_id}&limit=50`, { signal, cache: "no-store" });
+          const response = await fetch(latest(`/v2/asset-engine/feed?beat_id=${asset.beat_id}&limit=50`), { signal, credentials: "omit" });
           const data = await response.json() as AssetEngineResponse;
           if (!response.ok || data.asset?.beat_id !== asset.beat_id || !Array.isArray(data.headlines)) throw new Error();
           if (alive && !signal.aborted) { setRaw(previous => previous ? { ...data, headlines: [...new Map([...data.headlines, ...previous.headlines].map(row => [row.id, row])).values()] } : data);
             if (!expanded.current) setBefore(data.feed.next_before_id); setRawState("ready"); }
-        } catch { if (alive && !controller.signal.aborted) setRawState("error"); } })(),
+        } catch { if (alive) setRawState("error"); } })(),
         (async () => { try {
-          const response = await fetch(`${API_BASE}/v2/events?beat_id=${asset.beat_id}&limit=50`, { signal, cache: "no-store" });
+          const response = await fetch(latest(`/v2/events?beat_id=${asset.beat_id}&limit=50`), { signal, credentials: "omit" });
           const data = EventFlowResponseSchema.parse(await response.json());
           if (!response.ok || data.status === "unavailable") throw new Error();
           if (alive && !signal.aborted) { setFlow(previous => previous ? { ...data, events: mergeEvents(previous.events, data.events) } : data);
             if (!expanded.current) setScoreBefore(data.pagination.next_before); setScoreState("ready"); }
-        } catch { if (alive && !controller.signal.aborted) setScoreState("error"); } })(),
-        (async () => { if (asset.asset !== "equity") return; try {
-          const response = await fetch(`${API_BASE}/v2/catalysts?beat_id=${asset.beat_id}&limit=3`, { signal, cache: "no-store" });
-          const data = await response.json();
+        } catch { if (alive) setScoreState("error"); } })(),
+        (async () => { if (asset.asset !== "equity" || Date.now() < officialDueAt) return; try {
+          const response = await fetch(latest(`/v2/catalysts?beat_id=${asset.beat_id}&limit=3`), { signal, credentials: "omit" });
+          const data = await response.json() as CatalystRadar;
           if (!response.ok || !Array.isArray(data.coverage)) throw new Error();
-          if (alive && !signal.aborted) { setOfficial(data); setOfficialState("ready"); }
-        } catch { if (alive && !controller.signal.aborted) setOfficialState("error"); } })(),
+          const unsupported = data.coverage.length > 0 && data.coverage.every(row => row.status === "unsupported");
+          if (data.status === "unavailable" && !unsupported) throw new Error("official_coverage_unavailable");
+          if (alive && !signal.aborted) {
+            setOfficial(data); setOfficialState("ready");
+            // Learn unsupported scope from the service, rather than duplicating its issuer list.
+            officialDueAt = unsupported ? Infinity : Date.now() + 300000;
+          }
+        } catch { if (alive) setOfficialState("error"); } })(),
       ]);
-      if (current === controller) current = null;
-    }
-    void read();
-    const timer = window.setInterval(read, 60000);
-    document.addEventListener("visibilitychange", read);
-    return () => { alive = false; current?.abort(); clearInterval(timer); document.removeEventListener("visibilitychange", read); };
+    }, { intervalMs: 60000, timeoutMs: 20000 });
+    return () => { alive = false; stop(); };
   }, [asset.beat_id, asset.asset, revision]);
   const evidence = useMemo(() => traderEvidence(asset.beat_id, raw?.headlines ?? [], flow, now), [asset.beat_id, raw, flow, now]);
   const currentPage = Math.min(page, Math.max(0, Math.ceil(evidence.stories.length / pageSize) - 1));
   const shown = evidence.stories.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
   const chosen = evidence.stories.find(story => story.id === selected) ?? shown[0];
-  const coverage = official?.coverage.find(row => row.beat_id === asset.beat_id);
+  const retainedCoverage = official?.coverage.find(row => row.beat_id === asset.beat_id);
+  const checked = Date.parse(retainedCoverage?.checked_at ?? "");
+  const coverage = retainedCoverage?.status === "fresh" && (officialState === "error" || !Number.isFinite(checked) || checked > now || now - checked >= 30 * 60000)
+    ? { ...retainedCoverage, status: "stale" as const } : retainedCoverage;
   const filings = coverage?.snapshot?.filings ?? [];
   async function older() {
     if ((!before && !scoreBefore) || olderLoading) return;

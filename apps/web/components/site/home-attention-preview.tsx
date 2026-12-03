@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ArrowUpRight, Clock3, Pause, Play } from "lucide-react";
-import { AttentionAssessmentFeedResponseSchema, type AttentionAssessment, type AttentionAssessmentFeedResponse } from "@rarebird/contracts";
-import { API_BASE } from "./content";
+import type { AttentionAssessment, AttentionAssessmentFeedResponse } from "@rarebird/contracts";
+import { useAttentionFeed } from "./use-attention-feed";
 import "./home-attention-preview.css";
 
 const time = (value: string) => new Date(value).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
@@ -57,33 +57,5 @@ export function HomeAttentionPreviewPanel({ data, now, loading = false, failed =
 }
 
 export default function HomeAttentionPreview() {
-  const [data, setData] = useState<AttentionAssessmentFeedResponse | null>(null);
-  const [loading, setLoading] = useState(true), [failed, setFailed] = useState(false), [now, setNow] = useState(0), [epoch, setEpoch] = useState(0);
-  useEffect(() => {
-    if (!data) return;
-    const deadline = Math.min(Date.parse(data.valid_until), ...data.ranking.map(row => Date.parse(row.expires_at)).filter(at => at > Date.now()));
-    const remaining = deadline - Date.now();
-    if (remaining <= 0) return;
-    const timer = window.setTimeout(() => setEpoch(n => n + 1), Math.min(remaining + 50, 2147483647));
-    return () => clearTimeout(timer);
-  }, [data]);
-  useEffect(() => {
-    let alive = true, active: AbortController | null = null;
-    async function read() {
-      if (document.hidden || active) return;
-      const request = new AbortController(); active = request; setLoading(true);
-      try {
-        const response = await fetch(`${API_BASE}/v2/attention?limit=3`, { cache: "no-store", signal: AbortSignal.any([request.signal, AbortSignal.timeout(22000)]) });
-        const result = AttentionAssessmentFeedResponseSchema.parse(await response.json());
-        if (!response.ok) throw new Error("attention_preview_unavailable");
-        if (alive && !request.signal.aborted) { setData(result); setFailed(false); }
-      } catch { if (alive && !request.signal.aborted) { setData(null); setFailed(true); } }
-      finally { active = null; if (alive) { setLoading(false); setNow(Date.now()); } }
-    }
-    void read();
-    const poll = window.setInterval(read, 60000), clock = window.setInterval(() => setNow(Date.now()), 1000);
-    document.addEventListener("visibilitychange", read);
-    return () => { alive = false; active?.abort(); clearInterval(poll); clearInterval(clock); document.removeEventListener("visibilitychange", read); };
-  }, [epoch]);
-  return <HomeAttentionPreviewPanel data={data} now={now || Date.now()} loading={loading} failed={failed} />;
+  return <HomeAttentionPreviewPanel {...useAttentionFeed()} />;
 }

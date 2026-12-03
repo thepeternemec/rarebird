@@ -32,7 +32,7 @@ test("docs sidebar changes pages without reloading or returning to the hero", as
 test("landing leads with live attention and evidence instead of chat", async ({ page, api }) => {
   const fixture = attentionFixture();
   fixture.ranking.push({ ...attentionFixture("crypto").ranking[0]!, id: "TEST_ONLY_crypto" });
-  await page.route("**/api/v2/attention?**", route => route.fulfill({ json: fixture }));
+  await page.route("**/api/{v2,public/snapshots}/attention?**", route => route.fulfill({ json: fixture }));
   await page.goto("/");
   const hero = page.locator("[data-page-hero]");
   await expect(hero.getByRole("heading", { level: 1 })).toContainText("TypeSafe AI for markets.");
@@ -67,12 +67,12 @@ test("landing leads with live attention and evidence instead of chat", async ({ 
 
 test("landing never displays expired or failed attention as current", async ({ page, api }) => {
   const fixture = attentionFixture(); fixture.ranking[0]!.expires_at = "2026-11-30T14:59:59Z";
-  await page.route("**/api/v2/attention?**", route => route.fulfill({ json: fixture }));
+  await page.route("**/api/{v2,public/snapshots}/attention?**", route => route.fulfill({ json: fixture }));
   await page.goto("/");
   const preview = page.getByRole("region", { name: "Market attention. In motion.", exact: true });
   await expect(preview.locator("[data-assessment-id]")).toHaveCount(0);
   await expect(preview).toContainText("not a quiet-market claim");
-  await page.route("**/api/v2/attention?**", route => route.fulfill({ status: 503, json: { error: "TEST ONLY outage" } }));
+  await page.route("**/api/{v2,public/snapshots}/attention?**", route => route.fulfill({ status: 503, json: { error: "TEST ONLY outage" } }));
   await page.reload();
   await expect(preview).toContainText("Preview unavailable");
   await expect(preview.locator("[data-assessment-id]")).toHaveCount(0);

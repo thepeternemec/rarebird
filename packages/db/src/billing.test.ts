@@ -8,7 +8,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PRICE, costFor, pruneOldArticles, recordUsage } from "./billing.js";
+import { PRICE, costFor, costRequiresBody, pruneOldArticles, recordUsage } from "./billing.js";
 import { TRIAL_MICRO, TOPUP_MIN_MICRO, TRIAL_DAYS, spend, trialWindow } from "./balance.js";
 
 test("the seven-day trial starts on use and expires at its exact deadline", () => {
@@ -26,6 +26,30 @@ test("an empty check is cheaper than one that moved", () => {
   assert.equal(costFor("/api/v2/changes", { items: [{}, {}] }), PRICE.checkMoved);
   assert.equal(costFor("/api/v2/news", { items: [] }), PRICE.checkEmpty);
   assert.equal(costFor("/api/v2/brief", { items: [] }), PRICE.brief);
+});
+
+test("only result-priced routes need response JSON; snapshot and constant prices do not", () => {
+  for (const prefix of ["", "/api"]) {
+    for (const endpoint of ["news", "changes", "watch"]) {
+      assert.equal(costRequiresBody(`${prefix}/v2/${endpoint}`), true, endpoint);
+    }
+    for (const endpoint of ["attention", "stock-screener", "events", "asset-engine/feed", "catalysts", "stock-quotes", "markets", "topics", "tools", "brief", "briefing"]) {
+      const path = `${prefix}/v2/${endpoint}`;
+      assert.equal(costRequiresBody(path), false, endpoint);
+      const body = { items: [{}], results: [{ moved: true }] };
+      assert.equal(costFor(path, body), costFor(path, null), `${path} price is body-independent`);
+    }
+  }
+  assert.equal(costRequiresBody("/api/health"), false);
+  assert.equal(costRequiresBody("/api/keys/trial"), false);
+});
+
+test("public snapshot reads remain zero-cost for every result shape", () => {
+  for (const endpoint of ["attention", "stock-screener", "events", "asset-engine/feed", "catalysts", "stock-quotes", "markets"]) {
+    for (const body of [null, {}, { status: "unavailable" }, { items: [{}], results: [{ moved: true }] }]) {
+      assert.equal(costFor(`/api/v2/${endpoint}`, body), 0, endpoint);
+    }
+  }
 });
 
 test("discovery is free", () => {

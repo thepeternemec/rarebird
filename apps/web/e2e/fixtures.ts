@@ -174,7 +174,8 @@ export const test = base.extend<{ scenario: Scenario; api: ApiHarness }>({
     await context.route("**/*", async (route: Route) => {
       const request = route.request();
       const url = new URL(request.url());
-      const path = url.pathname;
+      // Treat cached anonymous transport as the same canonical read; never forward it to a real DB.
+      const path = url.pathname.replace(/^\/api\/public\/snapshots\//, "/api/v2/");
       const isApi = /(?:^|\/)(?:api|v2|mcp)(?:\/|$)/.test(path);
       const analytics = /\/(?:_vercel|_next\/webpack-hmr)(?:\/|$)/.test(path);
       const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) });

@@ -6,7 +6,7 @@ async function mount(page: import("@playwright/test").Page, reducedMotion: "redu
   await page.emulateMedia({ reducedMotion });
   const data = attentionFixture();
   data.ranking.push({ ...attentionFixture("crypto").ranking[0]!, id: "TEST_ONLY_crypto" }, { ...data.ranking[0]!, id: "TEST_ONLY_second", ticker: "TEST", label: "TEST ONLY second asset" });
-  await page.route("**/api/v2/attention?**", route => route.fulfill({ json: data }));
+  await page.route("**/api/{v2,public/snapshots}/attention?**", route => route.fulfill({ json: data }));
   await page.goto("/");
   const panel = page.getByRole("region", { name: "Market attention. In motion.", exact: true });
   await expect(panel.locator("[data-assessment-id]")).toHaveCount(3);
@@ -14,7 +14,7 @@ async function mount(page: import("@playwright/test").Page, reducedMotion: "redu
 }
 
 test("compact live blocks move right to left, pause and resume without more reads or inference", async ({ page, api }) => {
-  let reads = 0; page.on("request", request => { if (new URL(request.url()).pathname === "/api/v2/attention") reads++; });
+  let reads = 0; page.on("request", request => { if (["/api/v2/attention", "/api/public/snapshots/attention"].includes(new URL(request.url()).pathname)) reads++; });
   const panel = await mount(page, "no-preference");
   const track = panel.locator(".ha-track"), marquee = panel.locator(".ha-marquee");
   await expect(track).toHaveCSS("animation-name", "ha-roll-left");

@@ -15,7 +15,7 @@ function load(source, stubs = {}) {
   return module.exports;
 }
 const source = read("../components/site/home-attention-preview.tsx");
-const { HomeAttentionPreviewPanel: Panel } = load(source, { "@rarebird/contracts": contracts, "./content": { API_BASE: "/api" }, "./home-attention-preview.css": {} });
+const { HomeAttentionPreviewPanel: Panel } = load(source, { "@rarebird/contracts": contracts, "./use-attention-feed": {}, "./home-attention-preview.css": {} });
 const { attentionFixture } = load(read("../e2e/attention-fixtures.ts"));
 const now = Date.parse("2026-11-30T15:00:10Z");
 const render = props => renderToStaticMarkup(h(Panel, { now, ...props }));
@@ -58,6 +58,8 @@ test("a no-news move keeps its market source and is not presented as a news-free
 test("ticker stays bounded to three saved findings and never adds inference or collection", () => {
   const data = attentionFixture(); data.ranking = Array.from({ length: 8 }, (_, n) => ({ ...data.ranking[0], id: `TEST_${n}` }));
   assert.equal([...render({ data }).matchAll(/data-assessment-id=/g)].length, 3);
-  assert.match(source, /\/v2\/attention\?limit=3/); assert.match(source, /60000/); assert.match(source, /visibilitychange/);
-  assert.doesNotMatch(source, /method:\s*["']POST|evaluateTypeSafe|\/cron\/|\/collection/);
+  const reader = read("../components/site/use-attention-feed.ts");
+  assert.match(source, /useAttentionFeed/);
+  assert.match(reader, /\/v2\/attention\?limit=3/); assert.match(reader, /intervalMs: 60000/); assert.match(reader, /startVisiblePolling/);
+  assert.doesNotMatch(source + reader, /method:\s*["']POST|evaluateTypeSafe|\/cron\/|\/collection/);
 });

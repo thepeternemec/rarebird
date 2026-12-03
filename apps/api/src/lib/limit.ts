@@ -13,6 +13,7 @@ import type { Context, Next } from "hono";
 import {
   consumeRateLimit,
   costFor,
+  costRequiresBody,
   openBalance,
   db,
   env,
@@ -37,7 +38,19 @@ function clientAddress(c: Context): string {
   return c.req.header("x-real-ip") ?? "unknown";
 }
 
-export async function rateLimit(c: Context, next: Next): Promise<Response | void> {
+const defaults = { consumeRateLimit, costFor, costRequiresBody, openBalance, db, hasDatabaseEnv, hashKey, recordUsage, resolveKey, spend, trialFor };
+export type RateLimitDependencies = typeof defaults;
+
+/** Inject storage boundaries for deterministic middleware tests, not a bypass
+ * flag. Production callers continue to use rateLimit with the real SQL helpers.
+ */
+export function createRateLimit(overrides: Partial<RateLimitDependencies> = {}) {
+  const dependencies = { ...defaults, ...overrides };
+  return (c: Context, next: Next) => rateLimit(c, next, dependencies);
+}
+
+export async function rateLimit(c: Context, next: Next, dependencies: RateLimitDependencies = defaults): Promise<Response | void> {
+  const { consumeRateLimit, costFor, costRequiresBody, openBalance, db, hasDatabaseEnv, hashKey, recordUsage, resolveKey, spend, trialFor } = dependencies;
   // Preflights and liveness probes are not work and are not counted.
   if (c.req.method === "OPTIONS" || c.req.path.endsWith("/health") || !hasDatabaseEnv()) {
     return next();
@@ -140,7 +153,7 @@ export async function rateLimit(c: Context, next: Next): Promise<Response | void
   await next();
   // Hono returns void from next(); the response it produced is on the context.
   const response = c.res;
-  const costMicro = costFor(c.req.path, await peekJson(response));
+  const costMicro = costFor(c.req.path, costRequiresBody(c.req.path) ? await peekJson(response) : null);
   c.header("X-Rarebird-Cost-Micro", String(costMicro));
 
   const keyHash = bucket.startsWith("key:") ? bucket.slice(4) : null;
@@ -164,9 +177,10 @@ export async function rateLimit(c: Context, next: Next): Promise<Response | void
     } catch (error) {
       console.error("spend failed:", error);
     }
-  } else {
-    // Anonymous and hand-issued keys: recorded so the prices can be checked
-    // against traffic, but there is no balance to spend.
+  } else if (identified || accountId !== null || costMicro > 0) {
+    // Preserve every keyed call (including zero-cost and account-key reads) and
+    // every nonzero-cost anonymous call. Only anonymous free reads omit the
+    // redundant ledger append; their per-client counter upsert above remains.
     await recordUsage(sql, {
       accountId: null,
       keyHash,

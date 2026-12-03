@@ -17,7 +17,7 @@ function load(path, stubs = {}) {
 const fixture = load("../e2e/event-fixtures.ts");
 const { traderEvidence, traderRoute } = load("../lib/trader-evidence.ts");
 const formatting = load("../components/site/event-flow-data.ts");
-const { TraderReportDetail } = load("../components/site/trader-evidence-panel.tsx", { "@/lib/trader-evidence": { traderEvidence, traderRoute }, "./event-flow-data": formatting, "./content": { API_BASE: "/api" }, "./typesafe-activity": { default: () => null, TypeSafeTrace: () => null } });
+const { TraderReportDetail } = load("../components/site/trader-evidence-panel.tsx", { "@/lib/trader-evidence": { traderEvidence, traderRoute }, "@/lib/public-snapshot-url": {}, "@/lib/visible-polling": {}, "./event-flow-data": formatting, "./content": { API_BASE: "/api" }, "./typesafe-activity": { default: () => null, TypeSafeTrace: () => null } });
 const now = Date.parse(fixture.EVENT_AT);
 const apple = fixture.EVENT_APPLE, bitcoin = fixture.EVENT_BITCOIN;
 test("probabilities remain tied to the exact selected asset and report, including null and zero", () => {

@@ -3,7 +3,7 @@ import { db, hasDatabaseEnv, type Sql } from "@rarebird/db";
 import { STOCK_SCREENER_POLICY, STOCK_SCREENER_UNIVERSE, STOCK_UNIVERSE_SNAPSHOT, StockScreenerQuerySchema,
   type StockAlert, type StockBar, type StockFrame, type StockReadinessCode, type StockScreenEvent, type StockScreenResult, type StockScreenerFeed } from "@rarebird/contracts";
 import { evolveStockAlert, screenStock, settleStockOutcomes } from "./stock-screener-engine.js";
-import { fetchStockFrame, stockFeedConfig } from "./stock-screener-provider.js";
+import { fetchStockFrame, stockFeedConfig, type StockFetchWatermarks } from "./stock-screener-provider.js";
 import { STOCK_SCREENER_SCHEMA } from "./stock-screener-schema.js";
 import { deliverStockEvents, stockWebhookConfig } from "./stock-screener-delivery.js";
 
@@ -11,7 +11,7 @@ const decode = <T>(v: unknown): T => (typeof v === "string" ? JSON.parse(v) : v)
 const json = (value: unknown) => JSON.parse(JSON.stringify(value));
 const iso = (n: number) => new Date(n).toISOString();
 const nextDue = (a: StockAlert) => a.outcomes.filter(o => o.status === "pending").map(o => o.due_at).sort()[0] ?? null;
-type Snapshot = { at: string; mode: "scheduled" | "streaming"; session_open: boolean; coverage: StockScreenResult[] };
+type Snapshot = { at: string; mode: "scheduled" | "streaming"; session_open: boolean; coverage: StockScreenResult[]; bar_watermarks?: StockFetchWatermarks };
 type Dependencies = { sql?: Sql; now?: () => number; frame?: StockFrame; fetchFrame?: typeof fetchStockFrame; deliver?: boolean };
 const limitations = [
   "Catalog US equities, regular session only, versus SPY.",
@@ -66,7 +66,7 @@ export async function readStockScreener(input: unknown = {}, options: { sql?: Sq
   try {
     const sql = options.sql ?? db(), params = [STOCK_SCREENER_POLICY, output.source.feed];
     const [workers, records, events, delivery, evaluation] = await Promise.all([
-      sql.unsafe<Array<{ snapshot: unknown; last_error: string | null }>>("select snapshot,last_error from public.rarebird_stock_worker where id=$1", [output.source.feed]),
+      sql.unsafe<Array<{ snapshot: unknown; last_error: string | null; last_scan_at?: Date | string | null }>>("select snapshot,last_error,last_scan_at from public.rarebird_stock_worker where id=$1", [output.source.feed]),
       sql.unsafe<Array<{ record: unknown }>>("with retained as (select * from public.rarebird_stock_alerts where policy=$1 and feed=$2 and ($3::text is null or id=$3) and created_at>=to_timestamp($4)-interval '30 days') select record from retained where closed_at is null or id in (select id from retained order by created_at desc,id limit 80) order by created_at desc,id", [...params, query.alert_id ?? null, now / 1000]),
       query.after !== undefined
         ? sql.unsafe<Array<{ payload: unknown }>>("select payload from public.rarebird_stock_events where policy=$1 and feed=$2 and sequence>$3::bigint and ($5::text is null or alert_id=$5) and recorded_at>=to_timestamp($6)-interval '30 days' order by sequence limit $4", [...params, query.after, query.limit + 1, query.alert_id ?? null, now / 1000])
@@ -78,8 +78,9 @@ export async function readStockScreener(input: unknown = {}, options: { sql?: Sq
     ]);
     const snapshot = workers[0]?.snapshot ? decode<Snapshot>(workers[0].snapshot) : null;
     if (snapshot) {
-      output.source.last_scan_at = snapshot.at; output.source.mode = snapshot.mode;
-      const fresh = now - Date.parse(snapshot.at) <= 90000 && Date.parse(snapshot.at) <= now + 5000;
+      const scanAt = workers[0]?.last_scan_at ? new Date(workers[0].last_scan_at).toISOString() : snapshot.at;
+      output.source.last_scan_at = scanAt; output.source.mode = snapshot.mode;
+      const fresh = now - Date.parse(scanAt) <= 90000 && Date.parse(scanAt) <= now + 5000;
       const failure = workers[0]?.last_error;
       if (!stockFeedConfig().configured) { /* A removed feed must not leave yesterday's scan looking live. */ }
       else if (!fresh || workers[0]?.last_error) {
@@ -147,20 +148,58 @@ async function appendEvent(sql: Sql, alert: StockAlert, type: StockScreenEvent["
   return 1;
 }
 
-async function persistFrame(sql: Sql, frame: StockFrame, now: number) {
-  const rows = Object.values(frame.instruments).flatMap(asset => asset.bars
-    .filter(bar => bar.time + 60000 <= now && bar.time > now - 100 * 60000)
-    .map(bar => ({ symbol: asset.symbol, time: bar.time, observed_at: bar.observed_at ?? now, bar })));
-  await sql.unsafe(`insert into public.rarebird_stock_bars(feed,symbol,started_at,observed_at,bar)
-    select $1,b.symbol,to_timestamp(b.time/1000),to_timestamp(b.observed_at/1000),b.bar
-    from jsonb_to_recordset($2::jsonb) as b(symbol text,time double precision,observed_at double precision,bar jsonb)
-    on conflict(feed,symbol,started_at) do nothing`, [frame.feed, json(rows)]);
+// Runtime bootstrap remains for existing local/dev workers; public reads never run DDL.
+// Cache per connection handle, including concurrent calls, but retry a failed initialization.
+const schemaReady = new WeakMap<Sql, Promise<void>>();
+async function ensureStockSchema(sql: Sql) {
+  let ready = schemaReady.get(sql);
+  if (!ready) {
+    ready = sql.begin(async tx => { await tx.unsafe("select pg_advisory_xact_lock(hashtext('rarebird_stock_schema'))"); await tx.unsafe(STOCK_SCREENER_SCHEMA); }).then(() => {});
+    schemaReady.set(sql, ready);
+  }
+  try { await ready; } catch (error) { if (schemaReady.get(sql) === ready) schemaReady.delete(sql); throw error; }
+}
+async function readFetchWatermarks(sql: Sql, feed: StockFrame["feed"], now: number): Promise<StockFetchWatermarks> {
+  const rows = await sql.unsafe<Array<{ symbol: string; first: number; latest: number; missing: number | null }>>(`
+    with minutes as (
+      select symbol,started_at,lag(started_at) over(partition by symbol order by started_at) as previous
+      from public.rarebird_stock_bars where feed=$1 and started_at>=to_timestamp($2)-interval '100 minutes'
+    ) select symbol,extract(epoch from min(started_at))*1000 as first,extract(epoch from max(started_at))*1000 as latest,
+      min(case when started_at>previous+interval '1 minute' then extract(epoch from previous+interval '1 minute')*1000 end) as missing
+    from minutes group by symbol`, [feed, now / 1000]);
+  return { feed, symbols: Object.fromEntries(rows.map(row => [row.symbol, { first: Number(row.first), latest: Number(row.latest), missing: row.missing === null ? null : Number(row.missing) }])) };
+}
+function frameFetchWatermarks(frame: StockFrame, now: number): StockFetchWatermarks {
+  const symbols: StockFetchWatermarks["symbols"] = {};
+  for (const asset of Object.values(frame.instruments)) {
+    const times = asset.bars.map(bar => bar.time).filter(time => time >= now - 100 * 60000 && time + 60000 <= now).sort((a, b) => a - b);
+    if (!times.length) continue;
+    const gap = times.findIndex((time, i) => i > 0 && time > times[i - 1]! + 60000);
+    symbols[asset.symbol] = { first: times[0]!, latest: times.at(-1)!, missing: gap < 0 ? null : times[gap - 1]! + 60000 };
+  }
+  return { feed: frame.feed, symbols };
+}
+async function persistFrame(sql: Sql, frame: StockFrame, now: number, dueOutcomes: boolean) {
+  // Preserve final-close outcome measurements, but clock-only idle scans need no minute-bar IO.
+  if (!frame.session_open && !dueOutcomes && Object.values(frame.instruments).every(asset => !asset.bars.length)) return;
   const stored = await sql.unsafe<Array<{ symbol: string; bar: unknown; observed_at: Date }>>(
     "select symbol,bar,observed_at from public.rarebird_stock_bars where feed=$1 and symbol=any($2::text[]) and started_at>=to_timestamp($3)-interval '100 minutes' order by symbol,started_at",
     [frame.feed, Object.keys(frame.instruments), now / 1000],
   );
+  const known = new Set(stored.map(row => `${row.symbol}:${decode<StockBar>(row.bar).time}`));
+  const rows = Object.values(frame.instruments).flatMap(asset => asset.bars
+    .filter(bar => {
+      const key = `${asset.symbol}:${bar.time}`;
+      if (!(bar.time + 60000 <= now && bar.time > now - 100 * 60000) || known.has(key)) return false;
+      known.add(key); return true;
+    }).map(bar => ({ symbol: asset.symbol, time: bar.time, observed_at: bar.observed_at ?? now, bar })));
+  if (rows.length) await sql.unsafe(`insert into public.rarebird_stock_bars(feed,symbol,started_at,observed_at,bar)
+    select $1,b.symbol,to_timestamp(b.time/1000),to_timestamp(b.observed_at/1000),b.bar
+    from jsonb_to_recordset($2::jsonb) as b(symbol text,time double precision,observed_at double precision,bar jsonb)
+    on conflict(feed,symbol,started_at) do nothing`, [frame.feed, json(rows)]);
   for (const asset of Object.values(frame.instruments)) asset.bars = [];
   for (const row of stored) frame.instruments[row.symbol]!.bars.push({ ...decode<StockBar>(row.bar), observed_at: new Date(row.observed_at).getTime() });
+  for (const row of rows) frame.instruments[row.symbol]!.bars.push({ ...row.bar, observed_at: row.observed_at });
 }
 /** Explicit scheduled/stream worker, leased across processes. No LLM calls or trade endpoints. */
 export async function runStockScreener(options: Dependencies = {}) {
@@ -168,25 +207,28 @@ export async function runStockScreener(options: Dependencies = {}) {
   if (!config.configured && !options.frame && !options.fetchFrame) return { status: "not_configured", alerts: 0, events: 0 };
   if (!options.sql && !hasDatabaseEnv()) return { status: "storage_not_configured", alerts: 0, events: 0 };
   const sql = options.sql ?? db(), clock = options.now ?? Date.now, token = randomUUID(), started = clock(), feed = options.frame?.feed ?? config.feed;
-  await sql.begin(async tx => { await tx.unsafe("select pg_advisory_xact_lock(hashtext('rarebird_stock_schema'))"); await tx.unsafe(STOCK_SCREENER_SCHEMA); });
-  const lease = await sql.unsafe<Array<{ id: string }>>(`insert into public.rarebird_stock_worker(id,lease_token,lease_until) values($1,$2,to_timestamp($3)+interval '90 seconds')
+  await ensureStockSchema(sql);
+  const lease = await sql.unsafe<Array<{ id: string; bar_watermarks: unknown }>>(`insert into public.rarebird_stock_worker(id,lease_token,lease_until) values($1,$2,to_timestamp($3)+interval '90 seconds')
     on conflict(id) do update set lease_token=excluded.lease_token,lease_until=excluded.lease_until
     where (rarebird_stock_worker.lease_until is null or rarebird_stock_worker.lease_until<to_timestamp($3))
-      and ($4::boolean or rarebird_stock_worker.snapshot->>'mode' is distinct from 'streaming' or rarebird_stock_worker.last_error is not null or rarebird_stock_worker.last_scan_at<to_timestamp($3)-interval '90 seconds') returning id`, [feed, token, started / 1000, options.frame?.mode === "streaming"]);
+      and ($4::boolean or rarebird_stock_worker.snapshot->>'mode' is distinct from 'streaming' or rarebird_stock_worker.last_error is not null or rarebird_stock_worker.last_scan_at<to_timestamp($3)-interval '90 seconds') returning id,snapshot->'bar_watermarks' as bar_watermarks`, [feed, token, started / 1000, options.frame?.mode === "streaming"]);
   if (!lease.length) return { status: "leased", alerts: 0, events: 0 };
+  const persistedWatermarks = lease[0]!.bar_watermarks ? decode<StockFetchWatermarks>(lease[0]!.bar_watermarks) : undefined;
   let frame: StockFrame | null = null, error: string | null = null;
-  try { frame = structuredClone(options.frame ?? await (options.fetchFrame ?? fetchStockFrame)(started)); }
+  try { frame = structuredClone(options.frame ?? await (options.fetchFrame
+    ? options.fetchFrame(started)
+    : fetchStockFrame(started, undefined, undefined, async () => persistedWatermarks ?? await readFetchWatermarks(sql, feed, started)))); }
   catch (e) { error = e instanceof Error && /^stock_[a-z_]+$/.test(e.message) ? e.message : "stock_feed_unavailable"; }
   const now = clock();
-  let events = 0, alerts = 0;
+  let events = 0, alerts = 0, released = false;
   try {
     await sql.begin(async tx => {
       const owner = await tx.unsafe<Array<{ lease_token: string }>>("select lease_token from public.rarebird_stock_worker where id=$1 for update", [feed]);
       if (owner[0]?.lease_token !== token) throw new Error("stock_lease_lost");
       if (frame && frame.feed !== feed) throw new Error("stock_feed_changed");
-      if (frame) await persistFrame(tx as unknown as Sql, frame, now);
-      const coverage = frame ? STOCK_SCREENER_UNIVERSE.map(s => screenStock(frame!, s.symbol, now)) : coverageHold("source_error", "The US-share feed is unavailable; the setup is on hold.");
       const pending = await tx.unsafe<Array<{ record: unknown }>>("select record from public.rarebird_stock_alerts where policy=$1 and feed=$2 and next_due_at<=to_timestamp($3) order by next_due_at limit 5000", [STOCK_SCREENER_POLICY, feed, now / 1000]);
+      if (frame) await persistFrame(tx as unknown as Sql, frame, now, pending.length > 0);
+      const coverage = frame ? STOCK_SCREENER_UNIVERSE.map(s => screenStock(frame!, s.symbol, now)) : coverageHold("source_error", "The US-share feed is unavailable; the setup is on hold.");
       for (const row of pending) {
         let record = decode<StockAlert>(row.record);
         const before = record.outcomes.map(outcome => outcome.status).join(",");
@@ -194,8 +236,10 @@ export async function runStockScreener(options: Dependencies = {}) {
         record.outcomes = record.outcomes.map(o => o.status === "pending" && now > Date.parse(o.due_at) + 120000 ? { ...o, status: "missing" } : o);
         const measured = before !== record.outcomes.map(outcome => outcome.status).join(",");
         if (measured) record = { ...record, version: record.version + 1, updated_at: iso(now), last_event_at: iso(now) };
-        await saveAlert(tx as unknown as Sql, record);
-        if (measured) events += await appendEvent(tx as unknown as Sql, record, "measured", now);
+        if (measured) {
+          await saveAlert(tx as unknown as Sql, record);
+          events += await appendEvent(tx as unknown as Sql, record, "measured", now);
+        }
       }
       const latest = await tx.unsafe<Array<{ record: unknown }>>("select distinct on (symbol) record from public.rarebird_stock_alerts where policy=$1 and feed=$2 order by symbol,created_at desc", [STOCK_SCREENER_POLICY, feed]);
       const previousBySymbol = new Map(latest.map(row => { const alert = decode<StockAlert>(row.record); return [alert.symbol, alert]; }));
@@ -212,21 +256,29 @@ export async function runStockScreener(options: Dependencies = {}) {
           alert.evidence = evidence.map(e => ({ title: e.title, url: e.url, source: e.source, published_at: new Date(e.published_at).toISOString(), known_at: new Date(e.first_indexed_at).toISOString() }));
           alerts++;
         }
-        await saveAlert(tx as unknown as Sql, alert);
+        if (JSON.stringify(alert) !== JSON.stringify(previousBySymbol.get(screen.symbol))) await saveAlert(tx as unknown as Sql, alert);
         if (evolved.type) events += await appendEvent(tx as unknown as Sql, alert, evolved.type, now);
       }
       // A disconnected streaming process must allow the scheduled REST fallback to take over.
-      const snapshot: Snapshot = { at: iso(now), mode: frame?.mode ?? "scheduled", session_open: frame?.session_open ?? true, coverage };
+      const bar_watermarks = frame && (frame.session_open || Object.values(frame.instruments).some(asset => asset.bars.length))
+        ? frameFetchWatermarks(frame, now) : persistedWatermarks;
+      const snapshot: Snapshot = { at: iso(now), mode: frame?.mode ?? "scheduled", session_open: frame?.session_open ?? true, coverage, bar_watermarks };
       if (!error && coverage.every(c => c.state === "data_hold") && frame?.session_open) error = "stock_measurements_unavailable";
-      await tx.unsafe("update public.rarebird_stock_worker set snapshot=$3::jsonb,last_scan_at=$4,last_error=$5,lease_until=null,lease_token=null where id=$1 and lease_token=$2", [feed, token, json(snapshot), iso(now), error]);
+      // Heartbeat freshness is separate from the large coverage payload: unchanged closed/held scans
+      // keep their existing JSONB value rather than repeatedly replacing it just to advance `at`.
+      await tx.unsafe(`update public.rarebird_stock_worker set snapshot=case
+        when snapshot-'at' is not distinct from $3::jsonb-'at' then snapshot else $3::jsonb end,
+        last_scan_at=$4,last_error=$5,lease_until=null,lease_token=null where id=$1 and lease_token=$2`, [feed, token, json(snapshot), iso(now), error]);
       // Bound storage, preserving the 30-day replay window and evaluation records.
-      await tx.unsafe("delete from public.rarebird_stock_bars where started_at<to_timestamp($1)-interval '2 days'", [now / 1000]);
-      await tx.unsafe("delete from public.rarebird_stock_events where recorded_at<to_timestamp($1)-interval '30 days'", [now / 1000]);
-      await tx.unsafe("delete from public.rarebird_stock_alerts where created_at<to_timestamp($1)-interval '30 days' and closed_at is not null", [now / 1000]);
+      await tx.unsafe(`with bars as (delete from public.rarebird_stock_bars where started_at<to_timestamp($1)-interval '2 days'),
+        events as (delete from public.rarebird_stock_events where recorded_at<to_timestamp($1)-interval '30 days'),
+        alerts as (delete from public.rarebird_stock_alerts where created_at<to_timestamp($1)-interval '30 days' and closed_at is not null)
+        select 1`, [now / 1000]);
     });
+    released = true;
     if (options.deliver !== false) await deliverStockEvents(sql).catch(() => console.warn("stock notification delivery deferred"));
     return { status: error ? "data_hold" : "scanned", alerts, events };
   } finally {
-    await sql.unsafe("update public.rarebird_stock_worker set lease_until=null,lease_token=null where id=$1 and lease_token=$2", [feed, token]);
+    if (!released) await sql.unsafe("update public.rarebird_stock_worker set lease_until=null,lease_token=null where id=$1 and lease_token=$2", [feed, token]);
   }
 }

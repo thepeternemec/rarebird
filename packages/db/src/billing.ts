@@ -26,6 +26,14 @@ export const PRICE = {
 
 export const TRIAL_MICRO = 6 * MICRO_PER_DOLLAR;
 
+/** Keep aligned with costFor: only these prices depend on response JSON.
+ * Free snapshots and the constant-priced brief must not clone large bodies.
+ * Match the existing pricing predicates exactly; this does not change prices.
+ */
+export function costRequiresBody(path: string): boolean {
+  return path.includes("/v2/changes") || path.includes("/v2/news") || path.includes("/v2/watch");
+}
+
 /**
  * What a response costs.
  *

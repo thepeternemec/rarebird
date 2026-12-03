@@ -1,8 +1,23 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { PRIORITY_BEAT_IDS, type CollectionStatus, type CollectionResult } from "@rarebird/contracts";
-import { db } from "./client.js";
+import { db, type Sql } from "./client.js";
 
 export const FAST_COLLECTION_SCHEMA = "create table if not exists public.newsbeat_fast_collection (beat_id text primary key,token_hash text not null,requested_at timestamptz not null,expires_at timestamptz not null,lease_token text,lease_until timestamptz,last_attempt_at timestamptz,last_success_at timestamptz,last_error text)";
+// Keep local/dev bootstrap, but do not repeat DDL on every collection claim.
+// Only schema readiness is cached: active sessions and leases always remain durable DB reads/writes.
+const schemaReady = new WeakMap<Sql, Promise<void>>();
+export async function ensureFastCollectionSchema(sql: Sql): Promise<void> {
+  let ready = schemaReady.get(sql);
+  if (!ready) {
+    ready = (async () => { await sql.unsafe(FAST_COLLECTION_SCHEMA); })();
+    schemaReady.set(sql, ready);
+  }
+  try { await ready; }
+  catch (error) {
+    if (schemaReady.get(sql) === ready) schemaReady.delete(sql);
+    throw error;
+  }
+}
 type Row = { beat_id: string; expires_at: Date | string; last_attempt_at: Date | string | null; last_success_at: Date | string | null; last_error: string | null };
 const iso = (value: Date | string | null) => value === null ? null : new Date(value).toISOString();
 const digest = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -19,7 +34,7 @@ export async function readCollection(beatId: string, now = Date.now()): Promise<
 export async function startCollection(beatId: string, now = Date.now()): Promise<CollectionResult> {
   if (!(PRIORITY_BEAT_IDS as readonly string[]).includes(beatId)) throw new Error("unsupported_priority_asset");
   const sql = db(), token = randomBytes(32).toString("hex"), at = new Date(now).toISOString();
-  await sql.unsafe(FAST_COLLECTION_SCHEMA);
+  await ensureFastCollectionSchema(sql);
   const rows = await sql.unsafe<Row[]>("insert into public.newsbeat_fast_collection(beat_id,token_hash,requested_at,expires_at) values($1,$2,$3::timestamptz,$3::timestamptz+interval '15 minutes') on conflict(beat_id) do update set token_hash=excluded.token_hash,requested_at=excluded.requested_at,expires_at=excluded.expires_at,last_error=null where newsbeat_fast_collection.expires_at<=$3::timestamptz returning beat_id,expires_at,last_attempt_at,last_success_at,last_error", [beatId, digest(token), at]);
   return rows[0] ? { ...status(beatId, rows[0], now), started: true, session_token: token } : { ...(await readCollection(beatId, now)), started: false };
 }
@@ -29,7 +44,7 @@ export async function stopCollection(beatId: string, token: string, now = Date.n
   return { ...(rows[0] ? status(beatId, rows[0], now) : await readCollection(beatId, now)), stopped: rows.length > 0 };
 }
 export async function claimCollection(now = Date.now()): Promise<Array<{ beat_id: string; lease_token: string }>> {
-  const sql = db(); await sql.unsafe(FAST_COLLECTION_SCHEMA);
+  const sql = db(); await ensureFastCollectionSchema(sql);
   return sql.unsafe("update public.newsbeat_fast_collection set lease_token=$1,lease_until=to_timestamp($2)+interval '90 seconds',last_attempt_at=to_timestamp($2) where beat_id=any($3::text[]) and expires_at>to_timestamp($2) and (last_attempt_at is null or last_attempt_at<=to_timestamp($2)-interval '55 seconds') and (lease_until is null or lease_until<=to_timestamp($2)) returning beat_id,lease_token", [randomUUID(), now / 1000, [...PRIORITY_BEAT_IDS]]);
 }
 export async function finishCollection(beatId: string, lease: string, error: string | null, now = Date.now()) {

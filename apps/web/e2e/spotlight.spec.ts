@@ -32,7 +32,7 @@ test('crypto preserves exact class; failed reads remove current blocks and inspe
   await expect(panel).toContainText('Bitcoin'); await expect(panel).not.toContainText('NVIDIA');
   await panel.getByRole('button', { name: 'Inspect', exact: true }).click();
   await expect(panel.getByRole('region', { name: 'Attention assessment details', exact: true })).toBeVisible();
-  await page.route('**/api/v2/attention?**', route => route.fulfill({ status: 503, json: { error: 'fixture outage' } }));
+  await page.route('**/api/{v2,public/snapshots}/attention?**', route => route.fulfill({ status: 503, json: { error: 'fixture outage' } }));
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(panel).toContainText('Preview unavailable'); await expect(panel.locator('[data-assessment-id]')).toHaveCount(0);
   await expect(panel.getByRole('region', { name: 'Attention assessment details', exact: true })).toHaveCount(0);
@@ -41,7 +41,7 @@ test('crypto preserves exact class; failed reads remove current blocks and inspe
 
 test('expired assessments cannot appear current even if storage returns them', async ({ page }) => {
   const fixture = attentionFixture(); fixture.ranking[0]!.expires_at = '2026-11-30T14:59:59.000Z';
-  await page.route('**/api/v2/attention?**', route => route.fulfill({ json: fixture }));
+  await page.route('**/api/{v2,public/snapshots}/attention?**', route => route.fulfill({ json: fixture }));
   await page.goto('/app/stocks'); const panel = page.getByRole('region', { name: 'Market attention', exact: true });
   await expect(panel.locator('[data-assessment-id]')).toHaveCount(0); await expect(panel).toContainText('not a quiet-market claim');
 });

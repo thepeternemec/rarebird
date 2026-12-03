@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fetchStockFrame, stockFeedConfig, STOCK_SYMBOLS } from "./stock-screener-provider.js";
+import { fetchStockFrame, stockBarFetchStart, stockFeedConfig, STOCK_SYMBOLS, type StockFetchWatermarks } from "./stock-screener-provider.js";
 import { stockWebhookConfig, stockWebhookSignature } from "./stock-screener-delivery.js";
 import { readStockScreener, runStockScreener } from "./stock-screener-store.js";
 
@@ -89,5 +89,60 @@ test("a full constituent scan uses bounded batches and one bulk identity read", 
     assert.equal(identities, 1);
     assert.equal(bars, 31); assert.equal(quotes, 31);
     assert.equal(frame.instruments["BRK.B"]!.verified, true);
+  } finally { process.env = saved; }
+});
+
+
+test("stock fetch starts are per-feed and per-symbol, with bounded overlap and old-hole repair", () => {
+  const minute = 60000, now = Date.parse("2026-11-25T18:00:00Z"), bootstrap = now - 100 * minute;
+  const watermarks: StockFetchWatermarks = { feed: "iex", symbols: {
+    NVDA: { first: bootstrap + minute, latest: now - minute, missing: null },
+    SPY: { first: bootstrap + minute, latest: now - minute, missing: now - 80 * minute },
+    OLD: { first: bootstrap + minute, latest: now - 11 * minute, missing: null },
+    SHORT: { first: now - 50 * minute, latest: now - minute, missing: null },
+  } };
+  assert.equal(stockBarFetchStart(now, "NVDA", "iex", watermarks), now - 6 * minute);
+  assert.equal(stockBarFetchStart(now, "SPY", "iex", watermarks), now - 80 * minute);
+  for (const symbol of ["MISSING", "OLD", "SHORT"]) assert.equal(stockBarFetchStart(now, symbol, "iex", watermarks), bootstrap);
+  assert.equal(stockBarFetchStart(now, "NVDA", "sip", watermarks), bootstrap, "never borrow progress across feed identities");
+  const early = Date.parse("2026-11-25T15:00:00Z");
+  assert.equal(stockBarFetchStart(early, "NVDA", "iex", { feed: "iex", symbols: { NVDA: { first: early - 30 * minute, latest: early - minute, missing: null } } }), early - 6 * minute, "the first regular-session minute is a complete early-session baseline");
+});
+
+test("incremental stock requests isolate missing symbols and page repaired history", async () => {
+  const saved = { ...process.env }, minute = 60000, now = Date.parse("2026-11-25T18:00:00Z");
+  try {
+    process.env.ALPACA_API_KEY = "test"; process.env.ALPACA_SECRET_KEY = "test"; process.env.RAREBIRD_STOCK_FEED = "iex";
+    const requests: URL[] = [], symbols = ["NVDA", "SPY", "AAPL"];
+    const fetcher: typeof fetch = async input => {
+      const url = new URL(String(input)); requests.push(url);
+      const body = url.pathname === "/v2/clock" ? { is_open: true, timestamp: new Date(now).toISOString() }
+        : url.pathname === "/v2/assets" ? symbols.map(symbol => ({ symbol, class: "us_equity", exchange: "NASDAQ", status: "active", tradable: true }))
+        : url.pathname.endsWith("/bars") ? { bars: {}, next_page_token: null } : { quotes: {} };
+      return new Response(JSON.stringify(body));
+    };
+    await fetchStockFrame(now, fetcher, symbols, { feed: "iex", symbols: {
+      NVDA: { first: now - 99 * minute, latest: now - minute, missing: null },
+      SPY: { first: now - 99 * minute, latest: now - minute, missing: now - 80 * minute },
+    } });
+    const bars = requests.filter(url => url.pathname.endsWith("/bars"));
+    assert.equal(bars.length, 3);
+    const starts = Object.fromEntries(bars.map(url => [url.searchParams.get("symbols"), Date.parse(url.searchParams.get("start")!)]));
+    assert.deepEqual(starts, { NVDA: now - 6 * minute, SPY: now - 80 * minute, AAPL: now - 100 * minute });
+  } finally { process.env = saved; }
+});
+
+test("closed stock clock skips bar, quote and lazy persisted-watermark reads", async () => {
+  const saved = { ...process.env }, now = Date.parse("2026-11-25T22:00:00Z"), requests: string[] = [];
+  try {
+    process.env.ALPACA_API_KEY = "test"; process.env.ALPACA_SECRET_KEY = "test"; process.env.RAREBIRD_STOCK_FEED = "iex";
+    const frame = await fetchStockFrame(now, async input => {
+      const url = new URL(String(input)); requests.push(url.pathname);
+      assert.ok(["/v2/clock", "/v2/assets"].includes(url.pathname));
+      return new Response(JSON.stringify(url.pathname === "/v2/clock" ? { is_open: false, timestamp: new Date(now).toISOString() }
+        : [{ symbol: "SPY", class: "us_equity", exchange: "ARCA", status: "active", tradable: true }]));
+    }, ["SPY"], async () => { assert.fail("closed sessions must not load watermarks"); });
+    assert.equal(frame.session_open, false); assert.equal(frame.instruments.SPY!.bars.length, 0);
+    assert.deepEqual(requests, ["/v2/clock", "/v2/assets"]);
   } finally { process.env = saved; }
 });

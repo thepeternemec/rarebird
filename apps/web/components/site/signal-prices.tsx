@@ -6,6 +6,8 @@ import type { CryptoMarketRow, CryptoMarketsPayload, Sourced } from "@rarebird/c
 import type { ResearchStockQuotes, ResearchStockPrice } from "@rarebird/api";
 import type { LookupAsset } from "./landing-lookup-data";
 import { API_BASE } from "./content";
+import { publicSnapshotUrl } from "@/lib/public-snapshot-url";
+import { startVisiblePolling } from "@/lib/visible-polling";
 import "./market-discovery.css";
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumSignificantDigits: 7 });
@@ -24,17 +26,12 @@ export function useSignalPrices(assets: LookupAsset[]) {
 
   useEffect(() => {
     if (!ids) return;
-    let current: AbortController | undefined;
     let stopped = false;
-    async function refresh() {
-      if (document.hidden || current) return;
-      const request = new AbortController();
-      current = request;
+    const stop = startVisiblePolling(async (signal, initial) => {
       try {
         const selected = ids.split(",");
-        const signal = AbortSignal.any([request.signal, AbortSignal.timeout(12_000)]);
         const batches = await Promise.all(Array.from({ length: Math.ceil(selected.length / 100) }, async (_, index) => {
-          const response = await fetch(API_BASE + "/v2/stock-quotes?beats=" + encodeURIComponent(selected.slice(index * 100, (index + 1) * 100).join(",")), { signal });
+          const response = await fetch(publicSnapshotUrl(API_BASE, "/v2/stock-quotes?beats=" + encodeURIComponent(selected.slice(index * 100, (index + 1) * 100).join(",")), initial && revision > 0), { signal, credentials: "omit" });
           if (!response.ok) throw new Error("Stock quotes unavailable");
           return await response.json() as ResearchStockQuotes;
         }));
@@ -44,12 +41,9 @@ export function useSignalPrices(assets: LookupAsset[]) {
           : data, failed: false }));
       } catch {
         if (!stopped) setStocks(previous => ({ ids, data: previous?.ids === ids ? previous.data : null, failed: true }));
-      } finally { current = undefined; }
-    }
-    void refresh();
-    const timer = window.setInterval(refresh, 15_000);
-    document.addEventListener("visibilitychange", refresh);
-    return () => { stopped = true; current?.abort(); window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
+      }
+    }, { intervalMs: 15_000, timeoutMs: 12_000 });
+    return () => { stopped = true; stop(); };
   }, [ids, revision]);
 
   useEffect(() => {

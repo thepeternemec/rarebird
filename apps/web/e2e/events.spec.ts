@@ -42,7 +42,7 @@ test("repeated original reports from separate stored groups appear once", async 
   const flow = eventFixture();
   const original = flow.events[0]!;
   flow.events.push({ ...original, event_id: "old-duplicate-group", reports: original.reports.map(row => ({ ...row, report_id: row.report_id + "-duplicate" })) });
-  await page.route("**/api/v2/events?*", route => route.fulfill({ json: flow }));
+  await page.route("**/api/{v2,public/snapshots}/events?*", route => route.fulfill({ json: flow }));
   await page.goto(`/app/stocks?beat=${EVENT_APPLE}`);
   await expect(page.locator(".tw-headline").filter({ hasText: original.title })).toHaveCount(1);
   await expect(page.locator(".tw-inspector")).toContainText("97.3%");
@@ -50,7 +50,7 @@ test("repeated original reports from separate stored groups appear once", async 
 test("excluded asset mappings do not lend another report their probabilities", async ({ page }) => {
   const flow = eventFixture();
   flow.events[0]!.reports[0]!.topics[0] = { ...flow.events[0]!.reports[0]!.topics[0]!, identity_probability: .01 };
-  await page.route("**/api/v2/events?*", route => route.fulfill({ json: flow }));
+  await page.route("**/api/{v2,public/snapshots}/events?*", route => route.fulfill({ json: flow }));
   await page.goto(`/app/stocks?beat=${EVENT_APPLE}`);
   await expect(page.locator(".tw-headline").filter({ hasText: flow.events[0]!.reports[0]!.title })).toHaveCount(0);
   await expect(page.locator(".tw-inspector")).not.toContainText("1.0%");
@@ -58,7 +58,7 @@ test("excluded asset mappings do not lend another report their probabilities", a
 test("failed scoring refresh preserves source evidence and reports the failure", async ({ page }) => {
   await page.goto(`/app/stocks?beat=${AAPL.beat_id}`);
   await expect(page.locator(".tw-inspector")).toContainText("97.3%");
-  await page.route("**/api/v2/events?*", route => route.fulfill({ status: 503, json: { error: "test-only" } }));
+  await page.route("**/api/{v2,public/snapshots}/events?*", route => route.fulfill({ status: 503, json: { error: "test-only" } }));
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(page.locator(".tw-processing")).toContainText("Scoring refresh unavailable");
   await expect(page.locator(".tw-news")).toContainText("Cupertino's iPhone maker launches a new product");
