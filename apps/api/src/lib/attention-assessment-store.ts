@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { db, env, hasDatabaseEnv, type Sql } from "@rarebird/db";
 import { AttentionAssessmentQuerySchema, AttentionAssessmentSchema, type AttentionAssessment, type AttentionAssessmentFeedResponse, type AttentionCandidate } from "@rarebird/contracts";
 import { buildAttentionInput, candidateFingerprint, composeAttentionAssessment, prepareAttentionCandidate, rankAttentionAssessments } from "./attention-assessment.js";
+import { trackAttentionDiscovery } from "./attention-discovery.js";
 import { loadAttentionCandidates } from "./attention-assessment-sources.js";
 import { evaluateTypeSafe } from "./typesafe.js";
 import { eventConfig } from "./event-flow.js";
@@ -11,6 +12,7 @@ const iso = (n: number) => new Date(n).toISOString();
 const json = (value: unknown) => JSON.parse(JSON.stringify(value));
 const decode = <T>(value: unknown): T => (typeof value === "string" ? JSON.parse(value) : value) as T;
 const LIMITATIONS = [
+  "Discovery order discounts continuing evidence with a 30-minute half-life and 35% weight floor; raw Jev attention scores stay unchanged. Routine reassessments do not reset the meaningful-change clock. Tracking is prospective, not a reconstruction of historical first detection.",
   "Asset-level Jev judgments combine saved market observations and bounded deduplicated headline evidence. Semantic assessments are not verified causes, probabilities of a future return or trading instructions.",
   "Stock, venue-pilot and broad crypto movement screens have different coverage and baselines. The broad hourly crypto screen is an uncalibrated magnitude/Bitcoin-relative heuristic, not a historical anomaly test. Missing data stays unknown.",
   "Only a bounded subset is evaluated per background run. No full-market continuous coverage, full article text or comprehensive news search is claimed. Missing matched reporting does not mean there is no explanation.",
@@ -45,7 +47,7 @@ export async function readAttentionAssessments(raw: unknown = {}, options: { sql
       const newsValid = a.news.every(n => Date.parse(n.published_at) <= now && now - Date.parse(n.published_at) < 24 * 3600_000 && (n.known_at === null || Date.parse(n.known_at) <= now));
       return marketValid && newsValid && Date.parse(a.expires_at) > now && Date.parse(a.evaluated_at) <= now ? [a] : [];
     });
-    output.ranking = rankAttentionAssessments(valid).slice(0, query.limit);
+    output.ranking = rankAttentionAssessments(valid, now).slice(0, query.limit);
     output.valid_until = iso(Math.min(now + 60_000, ...output.ranking.map(a => Date.parse(a.expires_at))));
     const workerFresh = last !== null && Date.parse(last) <= now && now - Date.parse(last) < 6 * 60_000;
     output.status = !workerFresh || state?.status !== "ready" || output.coverage.truncated ? "partial" : output.ranking.length ? "ready" : "empty";
@@ -53,7 +55,7 @@ export async function readAttentionAssessments(raw: unknown = {}, options: { sql
   } catch { return output; }
 }
 
-type Attempt = { beat_id: string; input_hash: string; attempted_at: string | Date; attempt_status: string; expires_at: string | Date | null };
+type Attempt = { beat_id: string; input_hash: string; attempted_at: string | Date; attempt_status: string; expires_at: string | Date | null; record?: unknown };
 /** First choose unusual moves independently, then news-led candidates. Each lane rotates least-recently evaluated assets. */
 export function selectAttentionBatch(candidates: AttentionCandidate[], attempts: Attempt[], now: number, limit = 8): AttentionCandidate[] {
   const byId = new Map(attempts.map(row => [row.beat_id, row]));
@@ -72,12 +74,20 @@ export function selectAttentionBatch(candidates: AttentionCandidate[], attempts:
   // observations alive while rotating other assets; pure oldest-first would let a
   // long tail of never-assessed headlines starve important five-minute watches.
   const priority = (c: AttentionCandidate) => Math.max(
-    ...c.news.map(n => n.identity * n.relevance * n.novelty * n.materiality),
+    ...c.news.map(n => n.identity * n.relevance * n.novelty * n.materiality * 2 ** (-Math.max(0, now - Date.parse(n.published_at)) / (2 * 3600_000))),
     c.market?.unusual ? Math.max(Math.min(Math.abs(c.market.residual_z ?? 0) / 5, 1),
       Math.min((c.market.relative_volume ?? 0) / 4, 1), Math.min(Math.abs(c.market.return_percent ?? 0) / 3, 1)) : 0);
   const take = (lane: AttentionCandidate[], size: number) => {
-    const strong = [...lane].sort((a, b) => priority(b) - priority(a) || oldest(a, b)).slice(0, Math.ceil(size / 2));
-    return [...strong, ...lane.filter(c => !strong.includes(c)).sort(oldest).slice(0, size - strong.length)];
+    const strong = [...lane].sort((a, b) => priority(b) - priority(a) || oldest(a, b)).slice(0, Math.ceil(size / 4));
+    const waiting = lane.filter(c => !strong.includes(c)).sort(oldest);
+    // Alternate classes inside the rotation lane when both have waiting assets.
+    const queues: [AttentionCandidate[], AttentionCandidate[]] = [waiting.filter(c => c.asset === "equity"), waiting.filter(c => c.asset === "crypto")];
+    if (queues[0][0] && queues[1][0] && oldest(queues[0][0], queues[1][0]) > 0) queues.reverse();
+    const rotating: AttentionCandidate[] = [];
+    while (rotating.length < size - strong.length && queues.some(q => q.length)) {
+      for (const queue of queues) { const next = queue.shift(); if (next && rotating.length < size - strong.length) rotating.push(next); }
+    }
+    return [...strong, ...rotating];
   };
   const moves = due.filter(c => c.market?.unusual), news = due.filter(c => !c.market?.unusual);
   const batch = take(moves, Math.ceil(limit / 2));
@@ -107,7 +117,7 @@ export async function runAttentionAssessments(options: Dependencies = {}) {
     const { candidates: rawCandidates, coverage: sources } = await (options.sources ?? loadAttentionCandidates)(sql, started);
     const now = clock();
     const candidates = rawCandidates.map(c => prepareAttentionCandidate(c, iso(now))).filter(c => c.market !== null || c.news.length > 0);
-    const attempts = await sql.unsafe<Attempt[]>("select beat_id,input_hash,attempted_at,attempt_status,expires_at from public.attention_assessments");
+    const attempts = await sql.unsafe<Attempt[]>("select beat_id,input_hash,attempted_at,attempt_status,expires_at,record from public.attention_assessments");
     const batchLimit = Math.min(8, config.dailyQuestions === null ? 8 : Math.floor(config.dailyQuestions / 5));
     const due = selectAttentionBatch(candidates, attempts, now, Math.max(candidates.length, 1));
     const batch = selectAttentionBatch(candidates, attempts, now, batchLimit);
@@ -142,7 +152,12 @@ export async function runAttentionAssessments(options: Dependencies = {}) {
     reserved = batch;
     const result = await (options.evaluate ?? evaluateTypeSafe)(input, fetch, { scope: "events", group_id: `attention:${token}`, asset_ids: batch.map(c => c.beat_id) });
     const assessedAt = clock();
-    const assessments = batch.map((candidate, index) => composeAttentionAssessment(candidate, result, index, iso(assessedAt)));
+    const previous = new Map(attempts.map(a => [a.beat_id, AttentionAssessmentSchema.safeParse(a.record ? decode(a.record) : null)]));
+    const assessments = batch.map((candidate, index) => {
+      const record = composeAttentionAssessment(candidate, result, index, iso(assessedAt));
+      const prior = previous.get(candidate.beat_id);
+      return record ? trackAttentionDiscovery(record, prior?.success ? prior.data : null) : null;
+    });
     await sql.begin(async tx => {
       const owned = await tx.unsafe<Array<{ singleton: boolean }>>("select singleton from public.attention_assessment_state where singleton and lease_token=$1 and lease_until>now() for update", [token]);
       if (!owned.length) throw new Error("attention_lease_lost");

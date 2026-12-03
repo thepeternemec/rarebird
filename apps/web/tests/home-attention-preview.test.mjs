@@ -63,3 +63,18 @@ test("ticker stays bounded to three saved findings and never adds inference or c
   assert.match(reader, /\/v2\/attention\?limit=3/); assert.match(reader, /intervalMs: 60000/); assert.match(reader, /startVisiblePolling/);
   assert.doesNotMatch(source + reader, /method:\s*["']POST|evaluateTypeSafe|\/cron\/|\/collection/);
 });
+
+
+test("shared cards distinguish newly attached reporting from continuing watches without altering scores", () => {
+  for (const [reason, changed_at, label] of [
+    ["new_reporting", "2026-11-30T14:59:00Z", "New reporting"],
+    ["market_change", "2026-11-30T14:59:00Z", "Market changed"],
+    ["first_observed", "2026-11-30T13:00:00Z", "Ongoing watch"],
+  ]) {
+    const data = attentionFixture();
+    data.ranking[0].discovery = { tracked_since: "2026-11-30T14:00:00Z", changed_at, reason, report_keys: [], anchor: null };
+    const html = render({ data });
+    assert.ok(html.includes(label)); assert.ok(html.includes("72.5"));
+    assert.ok(html.includes("Evidence changed"));
+  }
+});

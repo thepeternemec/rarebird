@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { AttentionAssessmentQuerySchema, AttentionAssessmentSchema, type AttentionCandidate, type AttentionMarketObservation, type AttentionNewsObservation } from "@rarebird/contracts";
 import { buildAttentionInput, candidateFingerprint, composeAttentionAssessment, prepareAttentionCandidate, rankAttentionAssessments } from "./attention-assessment.js";
+import { discoveryPriority, trackAttentionDiscovery } from "./attention-discovery.js";
 import type { TypeSafeResult } from "./typesafe.js";
 
 const now = "2026-12-03T16:00:00.000Z";
@@ -184,4 +185,57 @@ test("empty candidates preserve original batch indices; news bounded and query d
   assert.equal(prepareAttentionCandidate(candidate({ news: many }), now).news.length, 6);
   assert.deepEqual(AttentionAssessmentQuerySchema.parse({}), { limit: 20 });
   for (const limit of [0, 51, "not-a-number"]) assert.equal(AttentionAssessmentQuerySchema.safeParse({ limit }).success, false);
+});
+
+
+test("reassessment and rolling timestamps do not turn an unchanged watch into a new discovery", () => {
+  const initial = trackAttentionDiscovery(compose(candidate()), null);
+  const later = { ...compose(candidate()), market: market({ id: "next_tick", observed_at: "2026-12-03T16:01:00Z", known_at: "2026-12-03T16:01:00Z", return_percent: 3.1 }), id: "new_assessment_id", evaluated_at: "2026-12-03T16:02:00Z" };
+  const ongoing = trackAttentionDiscovery(later, initial);
+  assert.equal(ongoing.discovery!.changed_at, initial.discovery!.changed_at);
+  assert.deepEqual(ongoing.discovery!.anchor, initial.discovery!.anchor);
+  assert.equal(ongoing.attention_score, later.attention_score);
+  const accumulated = trackAttentionDiscovery({ ...later, market: { ...later.market!, return_percent: 3.8 } }, ongoing);
+  assert.equal(accumulated.discovery!.reason, "market_change");
+  assert.equal(Date.parse(accumulated.discovery!.changed_at), Date.parse(later.market!.observed_at));
+});
+
+test("copied, removed and late reporting cannot rejuvenate an existing development", () => {
+  const initial = trackAttentionDiscovery(compose(candidate({ market: null })), null);
+  const copy = compose(candidate({ market: null, news: [news({ report_id: "copy", title: "ISSUER announces a material development!", published_at: "2026-12-03T15:50:00Z", known_at: "2026-12-03T15:51:00Z" })] }));
+  assert.equal(trackAttentionDiscovery(copy, initial).discovery!.changed_at, initial.discovery!.changed_at);
+  const late = compose(candidate({ market: null, news: [news({ title: "Different but older reporting", published_at: "2026-12-03T14:00:00Z", known_at: "2026-12-03T15:55:00Z" })] }));
+  assert.equal(trackAttentionDiscovery(late, initial).discovery!.changed_at, initial.discovery!.changed_at);
+  const update = compose(candidate({ market: null, news: [news({ title: "Issuer corrects its financial results", published_at: "2026-12-03T15:50:00Z", known_at: "2026-12-03T15:51:00Z" })] }));
+  const changed = trackAttentionDiscovery(update, initial);
+  assert.equal(changed.discovery!.reason, "new_reporting");
+  assert.equal(Date.parse(changed.discovery!.changed_at), Date.parse(update.news[0]!.published_at));
+  const removed = trackAttentionDiscovery({ ...update, news: [] }, changed);
+  assert.equal(removed.discovery!.changed_at, changed.discovery!.changed_at);
+});
+
+test("fresh qualified discoveries can lead persistent high scores without changing or hiding raw judgments", () => {
+  const at = Date.parse(now), base = compose(candidate({ market: null }));
+  const fresh = { ...base, beat_id: "new_asset", attention_score: 70, discovery: { tracked_since: now, changed_at: now, reason: "new_reporting" as const, report_keys: [], anchor: null } };
+  const old = { ...fresh, beat_id: "ongoing_major", attention_score: 95, discovery: { ...fresh.discovery, changed_at: "2026-12-03T12:00:00Z" } };
+  const ranked = rankAttentionAssessments([old, fresh], at);
+  assert.deepEqual(ranked.map(r => r.beat_id), ["new_asset", "ongoing_major"]);
+  assert.equal(ranked[1]!.attention_score, 95);
+  assert.equal(ranked.length, 2);
+  assert.ok(discoveryPriority(old, at) < discoveryPriority(fresh, at));
+  assert.equal(rankAttentionAssessments([fresh, old], at)[0]!.beat_id, "new_asset");
+});
+
+
+test("a different headline in the same persisted event does not become a new discovery", () => {
+  const initial = trackAttentionDiscovery(compose(candidate({ market: null, news: [news({ event_id: "event_stable" })] })), null);
+  const rewrite = compose(candidate({ market: null, news: [news({ event_id: "event_stable", report_id: "different_publisher", title: "A reworded headline about the same development", published_at: "2026-12-03T15:50:00Z", known_at: "2026-12-03T15:51:00Z" })] }));
+  assert.equal(trackAttentionDiscovery(rewrite, initial).discovery!.changed_at, initial.discovery!.changed_at);
+});
+
+
+test("small price reversals during an ongoing volume watch do not restart discovery", () => {
+  const initial = trackAttentionDiscovery(compose(candidate({ market: market({ return_percent: .01, relative_return_percent: .01, direction: "up" }) })), null);
+  const next = { ...initial, evaluated_at: "2026-12-03T16:02:00Z", market: { ...initial.market!, observed_at: "2026-12-03T16:01:00Z", known_at: "2026-12-03T16:01:00Z", return_percent: -.01, relative_return_percent: -.01, direction: "down" as const } };
+  assert.equal(trackAttentionDiscovery(next, initial).discovery!.changed_at, initial.discovery!.changed_at);
 });
