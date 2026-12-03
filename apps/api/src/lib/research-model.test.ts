@@ -15,6 +15,7 @@ test("a request-scoped OIDC token authenticates the writer instead of being igno
 test("provider failures are reported as their class, never as raw detail", () => {
   assert.match(classifyAnswerFailure({ statusCode: 401 }), /^not_configured/);
   assert.match(classifyAnswerFailure({ statusCode: 403 }), /^not_configured/);
+  assert.match(classifyAnswerFailure({ statusCode: 402 }), /^answer_no_credit/);
   assert.match(classifyAnswerFailure({ statusCode: 429 }), /^answer_rate_limited/);
   assert.match(classifyAnswerFailure({ statusCode: 404 }), /^answer_model_unavailable/);
   assert.match(classifyAnswerFailure({ name: "TimeoutError" }), /^answer_timeout/);

@@ -41,6 +41,7 @@ export function classifyAnswerFailure(error: unknown): string {
   const suffix = `${name ? `:${name}` : ""}${Number.isFinite(status) && status > 0 ? `:${status}` : ""}`;
   const code =
     status === 401 || status === 403 ? "not_configured"
+    : status === 402 ? "answer_no_credit"
     : status === 429 ? "answer_rate_limited"
     : status === 404 || status === 400 ? "answer_model_unavailable"
     : status === 408 || status === 504 ? "answer_timeout"
