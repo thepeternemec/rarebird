@@ -10,20 +10,22 @@ The existing asset resolver identifies up to three exact catalog assets and asks
 
 Stock reference prices use the existing Alpaca adapter, retaining IEX/SIP source scope; crypto uses exact name-and-symbol matches in the existing CoinGecko provider page, with the established identified-quote fallback for Bitcoin/Ethereum/Solana. Broader catalog news coverage does not imply complete price coverage. Deeper measured anomaly checks remain the existing six-asset pilot. Current answers exclude stale/future evidence and never substitute another asset's quote. The evidence panel retains stale records with their real timestamps.
 
-## On-demand generation
+## How the answer is written
 
-A single structured-output writing call runs only for an explicitly submitted research question or interactive agent question. The call has a 20-second deadline, no automatic retry and at most four concurrent answers per server instance. Existing public request rate limits remain in force.
+The answer is **composed from TypeSafe (Jev) judgments, not written by another model.** Jev's question types are Choice, Score, Noul and Box: it classifies and scores, it does not emit prose. So Rarebird assembles the explanation from judgments the pipeline already paid for — identity, relevance, novelty and materiality — plus the attributed headline itself.
 
-The writer picks its transport in this order:
+The consequences matter: there is one metered provider instead of two, no second credit balance, no per-answer token spend, and every sentence traces to a stored judgment rather than a paragraph nobody can audit. No request leaves the deployment when a question is answered.
 
-1. **`OPENAI_API_KEY`** — any OpenAI-compatible endpoint, set `OPENAI_BASE_URL` to point elsewhere (OpenRouter, Groq, Together, a self-hosted gateway). Model: `RAREBIRD_ANSWER_MODEL`, default `gpt-4o-mini`. The response is constrained with a strict JSON Schema, so an incompatible model fails cleanly rather than returning prose.
-2. **`AI_GATEWAY_API_KEY`**, then the request's Vercel OIDC token — the Vercel AI Gateway, default model `openai/gpt-5.4-mini`, overridable with `RAREBIRD_ANSWER_MODEL`, also verifiable against the Gateway catalog.
+Selection and wording:
 
-An operator's own provider key takes precedence because Gateway credit is a separate wallet that can be empty; a deployment with neither reports `not_configured` and still returns the evidence.
+- Only fresh evidence with a stored judgment is considered, and only when identity and relevance clear the same floors the event flow uses.
+- Headlines are ranked by identity × relevance × novelty × materiality, so the strongest judged report leads rather than the newest.
+- The four judgments become plain words — strong or reasonable match, new information or a restatement, could matter near term or unlikely to change a view. The numbers themselves stay in the evidence panel; they are not recited in the answer.
+- Evidence whose text carries a URL or markup is never quoted, because the answer must not smuggle in links or HTML.
+- No figure is introduced by Rarebird. The only numbers that can appear are those already inside the quoted headline, and the grounding validator checks them against the cited evidence.
+- When nothing fresh, citable and judged is available, the response stays `evidence_only` with `generation_error` set to `insufficient_evidence`. An unfounded paragraph is worse than an honest gap.
 
-Provider failures are reported as a class, never as raw detail: `not_configured`, `answer_no_credit` (HTTP 402 from the Gateway), `answer_rate_limited`, `answer_timeout`, `answer_model_unavailable` (401/400/404, e.g. a wrong model id), `answer_invalid_output` (rejected structure or grounding) and `answer_unavailable`. The class and HTTP status are appended to `generation_error` so an operator can tell an unfunded wallet from a bad model id without server log access.
-
-Jev supplies semantic judgments; the writer explains the collected information. This does not re-enable the retired forecasts, scheduled generative intelligence or legacy investment generation. GETs, page loads, scored-feed/spotlight reads and evidence expansion do not run the writer. Straightforward current-price questions use measured quote text without generation.
+Jev supplies semantic judgments; Rarebird explains the collected information. This does not re-enable the retired forecasts, scheduled generative intelligence or legacy investment generation. GETs, page loads, scored-feed/spotlight reads and evidence expansion never compose an answer. Straightforward current-price questions use measured quote text without composition.
 
 The writer must answer in everyday language and preserve the difference between attributed reporting, observed prices and conditional interpretation. A matching headline and move cannot establish causality. Runtime checks enforce output structure, known fresh citation IDs, unchanged observation claims and numeric grounding. These checks do not prove every interpretation true. Missing evidence, provider failure or rejected output produces an honest unavailable explanation with the retained evidence still inspectable; it must never be presented as a completed analysis.
 
