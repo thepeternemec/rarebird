@@ -19,17 +19,83 @@ export async function groundedResearchAnswer(input: ResearchModelInput, generate
 }
 
 /**
- * The Gateway is authenticated per call. `@ai-sdk/gateway` only reads
- * AI_GATEWAY_API_KEY from the environment, so a Vercel deployment that relies on
- * runtime OIDC has to hand the token over explicitly — the route already reads it
- * from the request header, and ignoring it was why every answer failed closed.
+ * Where the writing call goes.
+ *
+ * A provider key the operator already pays for wins over the Vercel Gateway,
+ * because gateway credit is a separate wallet that can be empty. `OPENAI_API_KEY`
+ * may point at any OpenAI-compatible endpoint through `OPENAI_BASE_URL`.
+ * Otherwise the Gateway is used — `@ai-sdk/gateway` only reads its own env key,
+ * so the request's OIDC token has to be handed over explicitly.
  */
-export function answerCredential(requestToken?: string | null): string | null {
-  for (const value of [requestToken, env("AI_GATEWAY_API_KEY"), env("VERCEL_OIDC_TOKEN")]) {
+export type AnswerProvider =
+  | { kind: "openai"; apiKey: string; baseUrl: string }
+  | { kind: "gateway"; apiKey: string };
+
+export function answerProvider(requestToken?: string | null): AnswerProvider | null {
+  const openai = env("OPENAI_API_KEY")?.trim();
+  if (openai) return { kind: "openai", apiKey: openai, baseUrl: (env("OPENAI_BASE_URL")?.trim() || "https://api.openai.com/v1").replace(/\/+$/, "") };
+  for (const value of [env("AI_GATEWAY_API_KEY"), requestToken, env("VERCEL_OIDC_TOKEN")]) {
     const token = value?.trim();
-    if (token) return token;
+    if (token) return { kind: "gateway", apiKey: token };
   }
   return null;
+}
+
+/** Kept for callers that only need to know whether writing is configured at all. */
+export function answerCredential(requestToken?: string | null): string | null {
+  return answerProvider(requestToken)?.apiKey ?? null;
+}
+
+/** Strict JSON Schema for OpenAI-compatible structured output; mirrors ResearchAnswerSchema. */
+export const ANSWER_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["answer", "reasoning", "unknowns", "next_checks"],
+  properties: {
+    answer: { type: "string" },
+    reasoning: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["kind", "claim", "evidence_ids"],
+        properties: {
+          kind: { type: "string", enum: ["observation", "interpretation"] },
+          claim: { type: "string" },
+          evidence_ids: { type: "array", items: { type: "string" } },
+        },
+      },
+    },
+    unknowns: { type: "array", items: { type: "string" } },
+    next_checks: { type: "array", items: { type: "string" } },
+  },
+} as const;
+
+/** One OpenAI-compatible chat completion constrained to the answer schema. */
+export async function openAiCompatibleAnswer(provider: Extract<AnswerProvider, { kind: "openai" }>, payload: ResearchModelInput,
+  request: typeof fetch = fetch): Promise<unknown> {
+  const response = await request(`${provider.baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${provider.apiKey}` },
+    body: JSON.stringify({
+      model: env("RAREBIRD_ANSWER_MODEL")?.trim() || "gpt-4o-mini",
+      messages: [
+        { role: "system", content: ANSWER_INSTRUCTIONS },
+        { role: "user", content: JSON.stringify({ ...payload, evidence: payload.evidence.map(e => ({ ...e, role: researchEvidenceRole(e) })) }) },
+      ],
+      response_format: { type: "json_schema", json_schema: { name: "rarebird_answer", strict: true, schema: ANSWER_JSON_SCHEMA } },
+    }),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok) {
+    const error = new Error("answer provider failed") as Error & { statusCode?: number };
+    error.name = "AnswerProviderError";
+    error.statusCode = response.status;
+    throw error;
+  }
+  const body = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
+  const content = body.choices?.[0]?.message?.content;
+  return JSON.parse(String(content ?? ""));
 }
 
 /** A safe, public failure code: callers see the class of failure, never provider detail.
@@ -46,7 +112,7 @@ export function classifyAnswerFailure(error: unknown): string {
     : status === 404 || status === 400 ? "answer_model_unavailable"
     : status === 408 || status === 504 ? "answer_timeout"
     : /timeout|abort/i.test(name) ? "answer_timeout"
-    : /validation|schema|parse|invalid/i.test(name) ? "answer_invalid_output"
+    : /validation|schema|parse|syntax|invalid/i.test(name) ? "answer_invalid_output"
     : /noobjectgenerated/i.test(name) ? "answer_invalid_output"
     : "answer_unavailable";
   return code + suffix;
@@ -54,12 +120,13 @@ export function classifyAnswerFailure(error: unknown): string {
 
 /** One bounded, on-demand writing call. GETs, scoring workers and legacy investment briefs never call this. */
 export async function reasonAboutQuestion(input: ResearchModelInput, oidcToken?: string | null, request: typeof fetch = fetch, onFailure?: (reason: string) => void): Promise<ResearchAnswer | null> {
-  const apiKey = answerCredential(oidcToken);
-  if (!apiKey) { onFailure?.("not_configured"); return null; }
+  const provider = answerProvider(oidcToken);
+  if (!provider) { onFailure?.("not_configured"); return null; }
   if (activeAnswers >= 4) { onFailure?.("answer_busy"); return null; }
   activeAnswers++;
   try { return await groundedResearchAnswer(input, async payload => {
-    const gateway = createGateway({ fetch: request, apiKey });
+    if (provider.kind === "openai") return openAiCompatibleAnswer(provider, payload, request);
+    const gateway = createGateway({ fetch: request, apiKey: provider.apiKey });
     const { output } = await generateText({ model: gateway(env("RAREBIRD_ANSWER_MODEL")?.trim() || ANSWER_MODEL),
       system: ANSWER_INSTRUCTIONS, prompt: JSON.stringify({ ...payload, evidence: payload.evidence.map(e => ({ ...e, role: researchEvidenceRole(e) })) }),
       output: Output.object({ schema: ResearchAnswerSchema }), maxOutputTokens: 1800, maxRetries: 0, abortSignal: AbortSignal.timeout(20000),

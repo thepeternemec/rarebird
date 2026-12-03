@@ -12,7 +12,16 @@ Stock reference prices use the existing Alpaca adapter, retaining IEX/SIP source
 
 ## On-demand generation
 
-A single AI SDK structured-output writing call runs only for an explicitly submitted research question or interactive agent question. The default writer is `openai/gpt-5.4-mini`, verified against the Gateway model catalog on 2026-12-03; operators can select another compatible model with `RAREBIRD_ANSWER_MODEL`. Vercel runtime OIDC or server-only `AI_GATEWAY_API_KEY` authenticates it. The call has a 20-second deadline, 1,800 output-token ceiling, no automatic retry and at most four concurrent answers per server instance. Existing public request rate limits remain in force.
+A single structured-output writing call runs only for an explicitly submitted research question or interactive agent question. The call has a 20-second deadline, no automatic retry and at most four concurrent answers per server instance. Existing public request rate limits remain in force.
+
+The writer picks its transport in this order:
+
+1. **`OPENAI_API_KEY`** — any OpenAI-compatible endpoint, set `OPENAI_BASE_URL` to point elsewhere (OpenRouter, Groq, Together, a self-hosted gateway). Model: `RAREBIRD_ANSWER_MODEL`, default `gpt-4o-mini`. The response is constrained with a strict JSON Schema, so an incompatible model fails cleanly rather than returning prose.
+2. **`AI_GATEWAY_API_KEY`**, then the request's Vercel OIDC token — the Vercel AI Gateway, default model `openai/gpt-5.4-mini`, overridable with `RAREBIRD_ANSWER_MODEL`, also verifiable against the Gateway catalog.
+
+An operator's own provider key takes precedence because Gateway credit is a separate wallet that can be empty; a deployment with neither reports `not_configured` and still returns the evidence.
+
+Provider failures are reported as a class, never as raw detail: `not_configured`, `answer_no_credit` (HTTP 402 from the Gateway), `answer_rate_limited`, `answer_timeout`, `answer_model_unavailable` (401/400/404, e.g. a wrong model id), `answer_invalid_output` (rejected structure or grounding) and `answer_unavailable`. The class and HTTP status are appended to `generation_error` so an operator can tell an unfunded wallet from a bad model id without server log access.
 
 Jev supplies semantic judgments; the writer explains the collected information. This does not re-enable the retired forecasts, scheduled generative intelligence or legacy investment generation. GETs, page loads, scored-feed/spotlight reads and evidence expansion do not run the writer. Straightforward current-price questions use measured quote text without generation.
 

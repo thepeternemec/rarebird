@@ -1,10 +1,52 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { groundedResearchAnswer, ANSWER_INSTRUCTIONS, reasonAboutQuestion, answerCredential, classifyAnswerFailure } from "./research-model.js";
+import { groundedResearchAnswer, ANSWER_INSTRUCTIONS, reasonAboutQuestion, answerCredential, classifyAnswerFailure, answerProvider, openAiCompatibleAnswer } from "./research-model.js";
 import { planAgent } from "./agent-plan.js";
 import { env } from "@rarebird/db";
 import { generateIntelligence } from "./intelligence-model.js";
 import { runIntelligence } from "./intelligence.js";
+test("an operator's own provider key is preferred over gateway credit", () => {
+  const keys = ["OPENAI_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_OIDC_TOKEN"] as const;
+  const before = Object.fromEntries(keys.map(k => [k, process.env[k]]));
+  try {
+    for (const key of keys) delete process.env[key];
+    // Nothing configured, or only a request token: the gateway is the fallback.
+    assert.equal(answerProvider(null), null);
+    assert.equal(answerProvider("oidc-token")?.kind, "gateway");
+    // A provider key the operator already pays for wins over gateway credit.
+    process.env.OPENAI_API_KEY = "sk-operator";
+    const provider = answerProvider("oidc-token");
+    assert.equal(provider?.kind, "openai");
+    assert.equal(provider?.apiKey, "sk-operator");
+  } finally {
+    for (const key of keys) {
+      if (before[key] === undefined) delete process.env[key]; else process.env[key] = before[key];
+    }
+  }
+});
+
+test("the OpenAI-compatible call constrains the response and maps provider errors", async () => {
+  let seen: { url: string; body: any; auth: string | null } | undefined;
+  const request: typeof fetch = async (url, init) => {
+    seen = { url: String(url), body: JSON.parse(String(init?.body)), auth: new Headers(init?.headers).get("authorization") };
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ answer: "ok" }) } }] }), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  const result = await openAiCompatibleAnswer({ kind: "openai", apiKey: "sk-test", baseUrl: "https://example.test/v1" },
+    { question: "q", intent: "context", context: "fundamentals", assets: [], evidence: [], limitations: [] }, request);
+  assert.deepEqual(result, { answer: "ok" });
+  assert.equal(seen?.url, "https://example.test/v1/chat/completions");
+  assert.equal(seen?.auth, "Bearer sk-test");
+  assert.equal(seen?.body.response_format.type, "json_schema");
+  assert.equal(seen?.body.response_format.json_schema.strict, true);
+  assert.equal(seen?.body.response_format.json_schema.schema.additionalProperties, false);
+  assert.match(seen?.body.messages[0].content, /plain language/);
+
+  const failing: typeof fetch = async () => new Response("nope", { status: 402 });
+  await assert.rejects(() => openAiCompatibleAnswer({ kind: "openai", apiKey: "k", baseUrl: "https://example.test/v1" },
+    { question: "q", intent: "context", context: "fundamentals", assets: [], evidence: [], limitations: [] }, failing),
+    (error: any) => error.statusCode === 402);
+});
+
 test("a request-scoped OIDC token authenticates the writer instead of being ignored", () => {
   // The route supplies this header; the gateway SDK only reads its own env key.
   assert.equal(answerCredential("oidc-token-from-request"), "oidc-token-from-request");
