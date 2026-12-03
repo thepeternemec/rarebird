@@ -6,5 +6,5 @@ export default async function AskPage({ searchParams }: { searchParams: Promise<
   const query = await searchParams;
   const hasTickerScope = [query.ticker, query.beat_id].some(value => typeof value === "string" && value.trim());
   const href = hasTickerScope ? tickerWorkspaceHref(query) : legacyResearchHref(query) ?? tickerWorkspaceHref(query);
-  permanentRedirect(href + "#ask-rarebird");
+  permanentRedirect(href + "#market-attention");
 }

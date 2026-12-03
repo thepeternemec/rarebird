@@ -21,7 +21,7 @@ For feed collection, resolve the asset with `rarebird_topics`, read a baseline w
 
 ## Shared market attention
 
-Use `rarebird_attention` or `GET /api/v2/attention` for newly meaningful stock/crypto developments and unusual measured moves. Optional `asset=equity|crypto`, exact `beat_id`, and `limit` (1–50) bound the persisted read. The workspace and ASK RAREBIRD share the same assessment IDs, what changed, why now, invalidation, expiry, original market/news evidence and Jev provenance. Check `status`, `coverage`, feed `valid_until` and assessment `expires_at`; partial or missing coverage is not a quiet-market claim. Scores are heuristic attention indices, not probabilities or price forecasts. Public reads and questions never run inference, start collection, notify or trade. `GET /v2/stock-attention` retains the legacy news-only ranking; `/v2/spotlight` retains measured movers. See https://github.com/thepeternemec/rarebird/blob/main/docs/STOCK_ATTENTION.md.
+Use `rarebird_attention` or `GET /api/v2/attention` for newly meaningful stock/crypto developments and unusual measured moves. Optional `asset=equity|crypto`, exact `beat_id`, and `limit` (1–50) bound the persisted read. The workspace and question research through MCP or REST share the same assessment IDs, what changed, why now, invalidation, expiry, original market/news evidence and Jev provenance. Check `status`, `coverage`, feed `valid_until` and assessment `expires_at`; partial or missing coverage is not a quiet-market claim. Scores are heuristic attention indices, not probabilities or price forecasts. Public reads and questions never run inference, start collection, notify or trade. `GET /v2/stock-attention` retains the legacy news-only ranking; `/v2/spotlight` retains measured movers. See https://github.com/thepeternemec/rarebird/blob/main/docs/STOCK_ATTENTION.md.
 
 ## Catalog discovery
 
@@ -57,7 +57,7 @@ The pilot adds `quantitative`: verified Kraken xStock/crypto prices, five-minute
 
 ## Product direction and current capability
 
-Rarebird surfaces newly meaningful market developments and unusual measured moves through shared persisted asset-level Jev assessments. Measured market evidence, accepted source-linked reporting, exact identities, uncertainty, invalidation and expiry remain attached across the workspace, MCP and ASK RAREBIRD. Reliable feed collection, deterministic screens and provenance are the evidence foundation. Coverage is bounded and may be partial; this is not a claim that every asset is continuously monitored or that semantic judgments predict returns.
+Rarebird surfaces newly meaningful market developments and unusual measured moves through shared persisted asset-level Jev assessments. Measured market evidence, accepted source-linked reporting, exact identities, uncertainty, invalidation and expiry remain attached across the workspace, MCP and REST question research. Reliable feed collection, deterministic screens and provenance are the evidence foundation. Coverage is bounded and may be partial; this is not a claim that every asset is continuously monitored or that semantic judgments predict returns.
 
 ## When to use Rarebird
 

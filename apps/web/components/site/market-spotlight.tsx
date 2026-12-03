@@ -1,36 +1,46 @@
 "use client";
-import { useEffect, useState } from "react";
-import Link from "next/link";
-import { AttentionAssessmentFeedResponseSchema, type AttentionAssessmentFeedResponse } from "@rarebird/contracts";
-import { workspaceAssetHref } from "@/lib/workspace-links";
+import { useEffect, useRef, useState } from "react";
+import { AttentionAssessmentFeedResponseSchema, type AttentionAssessment, type AttentionAssessmentFeedResponse } from "@rarebird/contracts";
+import { HomeAttentionPreviewPanel } from "./home-attention-preview";
 import { API_BASE } from "./content";
 import "./market-spotlight.css";
 const time = (value: string) => new Date(value).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
 
+/** Full stored evidence stays available on demand, not in every scrolling block. */
+export function AttentionAssessmentDetail({ assessment: row, onClose }: { assessment: AttentionAssessment; onClose: () => void }) {
+  const detail = useRef<HTMLElement>(null);
+  useEffect(() => { detail.current?.focus({ preventScroll: true }); detail.current?.scrollIntoView({ block: "nearest" }); }, [row.id]);
+  return <section ref={detail} tabIndex={-1} className="ms-detail" aria-label="Attention assessment details" onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); onClose(); } }}>
+    <header><h3>{row.ticker} · {row.label}</h3><button type="button" onClick={onClose}>Close finding</button></header>
+    <p className="ms-change">{row.what_changed}</p><dl><div><dt>Why now</dt><dd>{row.why_now}</dd></div><div><dt>What would change this</dt><dd>{row.invalidation}</dd></div></dl>
+    <p className="ms-assessment-meta">{row.finding.replaceAll("_", " ")} · {row.attention_score.toFixed(1)} attention /100 · Assessed {time(row.evaluated_at)} · Expires <time dateTime={row.expires_at}>{time(row.expires_at)}</time></p>
+    <details className="ms-method"><summary>Evidence and model provenance</summary>
+      {row.market && <p>Market: {row.market.return_percent === null ? "Return unavailable" : `${row.market.return_percent > 0 ? "+" : ""}${row.market.return_percent.toFixed(2)}% observed return`} · {time(row.market.window_start)}–{time(row.market.window_end)} · {row.market.scope}. <a href={row.market.source_url} target="_blank" rel="noreferrer">{row.market.source}</a></p>}
+      {row.news.map(report => <p key={report.report_id}><a href={report.url} target="_blank" rel="noreferrer">{report.title}</a> · {report.source} · {time(report.published_at)}</p>)}
+      <p>News coverage: {row.news_coverage}</p><p>Assessment {row.id} · {row.jev.model} · evidence hash {row.input_hash} · request hash {row.jev.request_hash}</p>
+      {row.limitations.map(text => <p key={text}>{text}</p>)}
+    </details>
+  </section>;
+}
+
 export function MarketSpotlightPanel({ data, now, failed = false, loading = false, asset = "equity" }: {
   data: AttentionAssessmentFeedResponse | null; now: number; failed?: boolean; loading?: boolean; asset?: "equity" | "crypto";
 }) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const panel = useRef<HTMLElement>(null);
   const usable = !failed && data && Date.parse(data.valid_until) > now && data.status !== "unavailable" ? data : null;
-  const rows = usable?.ranking.filter(row => row.asset === asset && Date.parse(row.evaluated_at) <= now && Date.parse(row.expires_at) > now) ?? [];
-  return <section className="ms-panel" aria-label="Market attention" aria-busy={loading}>
-    <header><div><h2>Market attention <span>{asset === "crypto" ? "Crypto" : "Stocks"}</span></h2><p>Shared asset-level Jev assessments · market observations and reporting</p></div><span role="status">{loading ? "Reading…" : failed ? "Refresh unavailable" : usable ? usable.status : "No current snapshot"}</span></header>
-    {usable ? <>
-      <ol className="ms-assessments" aria-label="Assets ranked for investigation">{rows.map((row, index) => <li key={row.id} className="ms-assessment">
-        <div className="ms-assessment-heading"><Link href={workspaceAssetHref(row.beat_id)} scroll={false}><span>#{index + 1}</span> <strong>{row.ticker}</strong> {row.label}</Link><span>{row.attention_score.toFixed(1)}<small>attention /100</small></span></div>
-        <p className="ms-change">{row.what_changed}</p><p><strong>Why now:</strong> {row.why_now}</p>
-        <p><strong>What would change this:</strong> {row.invalidation}</p>
-        <p className="ms-assessment-meta">{row.finding.replaceAll("_", " ")} · Assessed {time(row.evaluated_at)} · Expires <time dateTime={row.expires_at}>{time(row.expires_at)}</time></p>
-        <details className="ms-method"><summary>Evidence and model provenance</summary>
-          {row.market && <p>Market: {row.market.return_percent === null ? "Return unavailable" : `${row.market.return_percent > 0 ? "+" : ""}${row.market.return_percent.toFixed(2)}% observed return`} · {time(row.market.window_start)}–{time(row.market.window_end)} · {row.market.scope}. <a href={row.market.source_url} target="_blank" rel="noreferrer">{row.market.source}</a></p>}
-          {row.news.map(report => <p key={report.report_id}><a href={report.url} target="_blank" rel="noreferrer">{report.title}</a> · {report.source} · {time(report.published_at)}</p>)}
-          <p>News coverage: {row.news_coverage}</p><p>Assessment {row.id} · {row.jev.model} · evidence hash {row.input_hash} · request hash {row.jev.request_hash}</p>
-          {row.limitations.map(text => <p key={text}>{text}</p>)}
-        </details>
-      </li>)}</ol>
-      {!rows.length && <p className="ms-empty">No current persisted assessment in covered {asset === "crypto" ? "crypto" : "stock"} evidence. This is not proof that nothing happened.</p>}
+  const selected = usable?.ranking.find(row => row.id === selectedId && row.asset === asset && Date.parse(row.evaluated_at) <= now && Date.parse(row.expires_at) > now);
+  function close() {
+    const original = Array.from(panel.current?.querySelectorAll<HTMLElement>("[data-assessment-id]") ?? []).find(element => element.dataset.assessmentId === selectedId);
+    setSelectedId(null); original?.querySelector<HTMLButtonElement>(".ha-inspect")?.focus({ preventScroll: true });
+  }
+  return <section ref={panel} id="market-attention" className="ms-panel" aria-label="Market attention" aria-busy={loading}>
+    <HomeAttentionPreviewPanel data={data} now={now} failed={failed} loading={loading} workspaceAsset={asset} onInspect={row => setSelectedId(row.id)} />
+    {selected && <AttentionAssessmentDetail assessment={selected} onClose={close} />}
+    {usable && <>
       <p className="ms-coverage">{usable.coverage.evaluated_assets}/{usable.coverage.candidate_assets} candidate assets assessed · {usable.coverage.market_assets} with market observations · {usable.coverage.news_assets} with reporting · worker {usable.coverage.worker_status}{usable.coverage.truncated ? " · truncated coverage" : ""}</p>
-      <details className="ms-method"><summary>Coverage and limitations</summary><p>A heuristic investigation ranking, not a probability, forecast or trading recommendation. The same persisted assessment is used by ASK RAREBIRD and rarebird_attention. Reading never runs Jev.</p>{usable.limitations.map(text => <p key={text}>{text}</p>)}</details>
-    </> : <p className="ms-empty">{loading ? "Reading persisted asset assessments…" : "A current assessment snapshot is unavailable. Missing or expired coverage cannot establish that nothing deserves attention."}</p>}
+      <details className="ms-method"><summary>Coverage and limitations</summary><p>A heuristic investigation ranking, not a probability, forecast or trading recommendation. The workspace and rarebird_attention read the same persisted assessments. Reading never runs Jev.</p>{usable.limitations.map(text => <p key={text}>{text}</p>)}</details>
+    </>}
   </section>;
 }
 export default function MarketSpotlight({ asset, revision }: { asset: "equity" | "crypto"; revision: number }) {

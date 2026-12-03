@@ -23,7 +23,7 @@ const WORKFLOWS = [
     steps: [
       { title: "Choose an asset", icon: Search, detail: "Open a stock or coin in the app. Start with its exact identity and the available market and news coverage." },
       { title: "Explore findings", icon: Newspaper, detail: "Explore stored attention findings, measured moves and original reporting. Follow source links and keep observation and publication times in view." },
-      { title: "Read assessments", icon: Database, detail: "ASK RAREBIRD lives only inside the app. It explains the same stored asset-level Jev assessments shown in the workspace; reading or asking does not call a writing model." },
+      { title: "Read assessments", icon: Database, detail: "Read the stored asset-level Jev assessments in the workspace, with evidence, uncertainty and expiry attached. Reading does not call a writing model." },
       { title: "Check the sources", icon: Fingerprint, detail: "Inspect what changed, why now and what would invalidate the finding. Distinguish measured evidence from Jev's assessment; a nearby headline does not establish cause." },
       { title: "Look closer", icon: Globe, detail: "Check expiry, uncertainty and missing coverage before deciding what to investigate next. A stored finding is a starting point, not a trade recommendation." },
     ],

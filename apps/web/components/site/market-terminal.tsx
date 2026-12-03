@@ -15,7 +15,6 @@ import { useStockScreen } from "./use-stock-screen";
 import { matchesCatalogCoin, type LookupAsset } from "./landing-lookup-data";
 import { stockPriceFor, useSignalPrices } from "./signal-prices";
 import TraderEvidencePanel, { traderTime } from "./trader-evidence-panel";
-import ResearchQuestion from "./research-question";
 import StockAttention from "./market-spotlight";
 import "./trader-workspace.css";
 
@@ -92,7 +91,6 @@ export default function MarketTerminal({ selection }: { selection: ReturnType<ty
       <button className="tw-refresh" type="button" aria-label="Refresh" onClick={refresh}><RefreshCw size={14} aria-hidden="true" /><span>Refresh</span></button>
     </div>
     {selection.unavailable && <p className="tw-selection-notice" role="status">That asset is unavailable. Search by its exact name or ticker.</p>}
-    <ResearchQuestion key={asset?.beat_id ?? selection.market} compact label={asset?.label} beatIds={asset ? [asset.beat_id] : undefined} />
     <StockAttention revision={revision} asset={isStock ? "equity" : "crypto"} />
     <div className="tw-layout">
       {assetsOpen && <button className="tw-sheet-backdrop" type="button" tabIndex={-1} aria-label="Close asset list" onClick={() => setAssetsOpen(false)} />}

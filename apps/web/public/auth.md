@@ -85,7 +85,7 @@ Returns research, stock-screening and reference tools plus explicit collection c
 | `rarebird_scored_feed` | Original TypeSafe-scored reports and pagination; exact beat_id, limit and before |
 | `rarebird_stock_screener` | Developing setups in four US shares versus SPY, with source coverage, expiry, lifecycle events and forward outcomes. Read-only; notifications require separate operator configuration. | `GET /v2/stock-screener` |
 | `rarebird_research` | Question → shared persisted assessment for attention/current context, otherwise asset-specific evidence → answer, uncertainty and next checks. No new model call; quantitative coverage is limited. | `POST /v2/research` |
-| `rarebird_investment` | The ticker brief shown on Ask Rarebird, with its stance, supporting evidence and limits. | `POST /v2/investment` |
+| `rarebird_investment` | Legacy evidence-only ticker brief, with a wait stance, supporting evidence and limits. | `POST /v2/investment` |
 | `rarebird_collection` | Explicitly request one-minute collection for 15 minutes, read status, or stop with your token. | `GET/POST /v2/collection` |
 | `rarebird_intelligence` | Stored event memory, conditional implications and follow-up checks for the six-asset pilot | `GET /v2/intelligence?beat_id=` |
 | `rarebird_discovery` | Scheduled catalog discoveries with source links and first-recorded times | `GET /v2/discovery` |

@@ -30,17 +30,15 @@ test("public landing has no embedded question form", () => {
   assert.doesNotMatch(read("app/(site)/page.tsx"), /ResearchQuestion|research-question/);
 });
 
-test("the app retains scoped research at the Ask anchor", () => {
-  assert.match(read("components/site/market-terminal.tsx"), /<ResearchQuestion\b[^>]*beatIds=\{asset \? \[asset\.beat_id\]/);
-  const ResearchQuestion = load("components/site/research-question.tsx", { "./research-request": {} }).default;
-  const html = renderToStaticMarkup(h(ResearchQuestion, { compact: true, label: "NVIDIA", beatIds: ["b_bb964843350e"] }));
-  assert.match(html, /id="ask-rarebird"/);
-  assert.match(html, /aria-label="Ask Rarebird"/);
-  assert.match(html, /<textarea\b/);
-  assert.match(html, /ASK RAREBIRD · NVIDIA/);
+test("the app removes question entry points while preserving selected-asset evidence", () => {
+  const source = read("components/site/market-terminal.tsx");
+  assert.doesNotMatch(source, /ResearchQuestion|research-question|ask-rarebird/);
+  assert.match(source, /<StockAttention\b/);
+  assert.match(source, /<TraderEvidencePanel\b[^>]*key=\{asset\.beat_id\}[^>]*asset=\{asset\}/);
+  assert.match(source, /workspaceAssetHref\(item\.beat_id\)/);
 });
 
-test("the public research guide links to stock and crypto app questions instead of embedding chat", () => {
+test("the research guide links to attention and preserves agent and REST question research", () => {
   const source = read("app/(site)/docs/try/page.tsx");
   assert.doesNotMatch(source, /ResearchQuestion|research-question/);
   const wrapper = ({ children }) => h("div", null, children);
@@ -53,24 +51,26 @@ test("the public research guide links to stock and crypto app questions instead 
     },
   });
   const html = renderToStaticMarkup(h(page.default));
-  assert.match(html, /href="\/app\/stocks#ask-rarebird"/);
-  assert.match(html, /href="\/app\/crypto#ask-rarebird"/);
-  assert.doesNotMatch(html, /<textarea\b|<form\b|The browser above/);
+  assert.match(html, /href="\/app\/stocks#market-attention"/);
+  assert.match(html, /href="\/app\/crypto#market-attention"/);
+  assert.match(html, /rarebird_research/);
+  assert.match(html, /api\/v2\/research/);
+  assert.doesNotMatch(html, /<textarea\b|<form\b|ask-rarebird|Open Ask Rarebird|Ask inside the market workspace/);
 });
 
-test("legacy Ask bookmarks open app chat and retain exact stock, crypto and ambiguous scope", async () => {
+test("legacy Ask bookmarks open market attention and retain exact stock, crypto and ambiguous scope", async () => {
   const page = load("app/(site)/ask/page.tsx", {
     "next/navigation": { permanentRedirect: href => { throw new Error("redirect:" + href); } },
   });
   const cases = [
-    [{}, "/app/stocks#ask-rarebird"],
-    [{ ticker: "NVDA" }, "/app/stocks?beat=b_bb964843350e#ask-rarebird"],
-    [{ beat_id: "b_06c91290de1c" }, "/app/crypto?beat=b_06c91290de1c#ask-rarebird"],
-    [{ ticker: "BTC", market: "crypto" }, "/app/crypto?beat=b_06c91290de1c#ask-rarebird"],
-    [{ ticker: "SUI" }, "/app/stocks?q=SUI#ask-rarebird"],
-    [{ beat: "b_bb964843350e", q: "NVIDIA" }, "/app/stocks?beat=b_bb964843350e&q=NVIDIA#ask-rarebird"],
-    [{ coin: "bitcoin" }, "/app/crypto?coin=bitcoin#ask-rarebird"],
-    [{ market: "crypto", q: "Bitcoin" }, "/app/crypto?market=crypto&q=Bitcoin#ask-rarebird"],
+    [{}, "/app/stocks#market-attention"],
+    [{ ticker: "NVDA" }, "/app/stocks?beat=b_bb964843350e#market-attention"],
+    [{ beat_id: "b_06c91290de1c" }, "/app/crypto?beat=b_06c91290de1c#market-attention"],
+    [{ ticker: "BTC", market: "crypto" }, "/app/crypto?beat=b_06c91290de1c#market-attention"],
+    [{ ticker: "SUI" }, "/app/stocks?q=SUI#market-attention"],
+    [{ beat: "b_bb964843350e", q: "NVIDIA" }, "/app/stocks?beat=b_bb964843350e&q=NVIDIA#market-attention"],
+    [{ coin: "bitcoin" }, "/app/crypto?coin=bitcoin#market-attention"],
+    [{ market: "crypto", q: "Bitcoin" }, "/app/crypto?market=crypto&q=Bitcoin#market-attention"],
   ];
   for (const [query, expected] of cases) {
     await assert.rejects(page.default({ searchParams: Promise.resolve(query) }), error => error.message === "redirect:" + expected, JSON.stringify(query));

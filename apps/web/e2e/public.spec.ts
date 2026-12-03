@@ -29,7 +29,7 @@ test("docs sidebar changes pages without reloading or returning to the hero", as
 });
 
 // These tests exercise existing interactions with no models, notifications or paid POSTs.
-test("landing leads with live attention and keeps all chat inside the app", async ({ page, api }) => {
+test("landing leads with live attention and evidence instead of chat", async ({ page, api }) => {
   const fixture = attentionFixture();
   fixture.ranking.push({ ...attentionFixture("crypto").ranking[0]!, id: "TEST_ONLY_crypto" });
   await page.route("**/api/v2/attention?**", route => route.fulfill({ json: fixture }));
@@ -57,7 +57,8 @@ test("landing leads with live attention and keeps all chat inside the app", asyn
   const question = page.locator("summary").filter({ hasText: "What can I use today?" });
   await question.focus(); await page.keyboard.press("Enter");
   const answer = question.locator("..").locator(".rb-page-faq-answer");
-  await expect(answer).toContainText("ASK RAREBIRD inside the app");
+  await expect(answer).toContainText("Open a finding to inspect its evidence, assessment and expiry.");
+  await expect(answer).not.toContainText("ASK RAREBIRD");
   await expect(answer.getByRole("link", { name: "crypto attention feeds", exact: true })).toHaveAttribute("href", "/app/crypto");
   await expect(page).toHaveTitle("Rarebird — TypeSafe AI for markets");
   expect(api.blockedWrites).toEqual([]); expect(api.evaluations).toBe(0);

@@ -14,7 +14,7 @@ const MCP_CONFIG = RAREBIRD_MCP_CONFIG;
 const TOOLS = [
   ["rarebird_stock_screener", "Read US-equity setup records, lifecycle events, forward outcomes. Check source coverage, scan time and expiry.", "GET /v2/stock-screener"],
   ["rarebird_catalysts", "Inspect official filings and comparable reported figures for the four pilot issuers.", "GET /v2/catalysts"],
-  ["rarebird_investment", "Get the same ticker brief shown on Ask Rarebird, with a stance and its evidence.", "POST /v2/investment"],
+  ["rarebird_investment", "Read a legacy evidence-only ticker brief, with a wait stance and supporting evidence.", "POST /v2/investment"],
   ["rarebird_research", "Answer a question with asset-specific evidence, conditional reasoning, unknowns and next checks.", "POST /v2/research"],
   ["rarebird_collection", "Explicitly request one-minute collection for 15 minutes, read status, or stop your session.", "GET/POST /v2/collection"],
   ["rarebird_intelligence", "Read stored event interpretations, evidence and follow-up checks for the six-asset pilot.", "GET /v2/intelligence?beat_id=…"],

@@ -16,7 +16,7 @@ const STORIES = [
   },
   {
     id: "uncertainty", label: "For people + agents", title: <>One shared assessment.<br />Ready to inspect.</>,
-    description: "People explore findings in the workspace and ASK RAREBIRD inside the app. Agents read the exact same persisted Jev assessments through rarebird_attention over MCP or REST. IDs, sources, coverage and expiry travel with each finding. Reads and questions never invoke a model.",
+    description: "People explore findings and their supporting evidence in the workspace. Agents read the exact same persisted Jev assessments through rarebird_attention over MCP or REST. IDs, sources, coverage and expiry travel with each finding. Reads and questions never invoke a model.",
     href: "/docs/quickstart", action: "Connect your agent",
   },
 ];
