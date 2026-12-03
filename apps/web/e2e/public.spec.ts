@@ -159,6 +159,8 @@ test("workflow roving tabs, wrapping arrows, Home/End and step buttons work with
   await research.press("End");
   await expect(connect).toBeFocused();
   await expect(connect).toHaveAttribute("aria-selected", "true");
+  await expect(panel).toContainText("rarebird_scored_feed");
+  await expect(panel).toContainText("rarebird_spotlight");
   const step = panel.getByRole("button", { name: "Step 1 of 5: Ask your agent", exact: true });
   await step.focus();
   await page.keyboard.press("Space");
