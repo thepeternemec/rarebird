@@ -178,3 +178,12 @@ test("worker preserves discovery age through a paid reassessment and public/MCP 
     assert.equal(AttentionAssessmentFeedResponseSchema.safeParse(feed).success, true);
   } finally { process.env = saved; }
 });
+
+
+test("the news priority slot favors fresh strong evidence over a higher but hours-old semantic score", () => {
+  const old = candidate("old_news", false), fresh = candidate("fresh_news", false);
+  old.news = [{ ...old.news[0]!, identity: .99, relevance: .99, novelty: .99, materiality: .99, published_at: at(-8 * 3600000), known_at: at(-8 * 3600000 + 1000) }];
+  fresh.news = [{ ...fresh.news[0]!, identity: .9, relevance: .9, novelty: .8, materiality: .8, published_at: at(-60000), known_at: at(-59000) }];
+  const previous = [old, fresh].map(c => ({ beat_id: c.beat_id, input_hash: "earlier", attempted_at: at(-10 * 60000), attempt_status: "succeeded", expires_at: at(100000) }));
+  assert.equal(selectAttentionBatch([old, fresh], previous, now, 2)[0]!.beat_id, fresh.beat_id);
+});

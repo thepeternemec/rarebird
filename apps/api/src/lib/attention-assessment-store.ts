@@ -74,7 +74,7 @@ export function selectAttentionBatch(candidates: AttentionCandidate[], attempts:
   // observations alive while rotating other assets; pure oldest-first would let a
   // long tail of never-assessed headlines starve important five-minute watches.
   const priority = (c: AttentionCandidate) => Math.max(
-    ...c.news.map(n => n.identity * n.relevance * n.novelty * n.materiality),
+    ...c.news.map(n => n.identity * n.relevance * n.novelty * n.materiality * 2 ** (-Math.max(0, now - Date.parse(n.published_at)) / (2 * 3600_000))),
     c.market?.unusual ? Math.max(Math.min(Math.abs(c.market.residual_z ?? 0) / 5, 1),
       Math.min((c.market.relative_volume ?? 0) / 4, 1), Math.min(Math.abs(c.market.return_percent ?? 0) / 3, 1)) : 0);
   const take = (lane: AttentionCandidate[], size: number) => {
