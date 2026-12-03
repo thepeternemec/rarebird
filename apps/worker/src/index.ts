@@ -293,10 +293,13 @@ async function lastChecks(): Promise<Map<string, { last: number; count: number }
  * last time now wait three intervals, which removes most of the long tail's
  * provider calls and status writes without touching the topics that carry news.
  */
-export function isPollDue(beat: Pick<Beat, "refresh_interval_minutes">, state: { last: number; count: number } | undefined, now: number): boolean {
+export function isPollDue(beat: Pick<Beat, "refresh_interval_minutes" | "freshness_slo_minutes">, state: { last: number; count: number } | undefined, now: number): boolean {
   if (!state || !state.last) return true;
   const base = Math.max(1, Number(beat.refresh_interval_minutes) || 10);
-  const target = state.count > 0 ? base : base * 3;
+  const slo = Math.max(base, Number(beat.freshness_slo_minutes) || base * 3);
+  // Backing off must never push a topic past its own freshness SLO, or a quiet
+  // topic would be reported stale purely because we chose not to look at it.
+  const target = state.count > 0 ? base : Math.min(base * 3, Math.max(base, slo - 10));
   // Small grace so cron jitter does not skip a topic for a whole extra cycle.
   return now - state.last >= target * 60_000 - 15_000;
 }
