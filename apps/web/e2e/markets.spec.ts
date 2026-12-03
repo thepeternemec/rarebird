@@ -102,7 +102,7 @@ test("matching ticker and name cannot price an unmapped catalog beat or a differ
 test("a nearly expired shared basket refreshes at its original deadline, not two minutes later", async ({ page }) => {
   let reads = 0;
   await page.route(/\/(?:v2\/markets|public\/snapshots\/markets)(?:\?|$)/, route => {
-    const snapshot = cryptoMarkets(); reads++;
+    const snapshot = cryptoMarkets(); reads++; snapshot.ttl_seconds = 120;
     snapshot.fetched_at = new Date(Date.parse(AT) + (reads === 1 ? -115000 : 6000)).toISOString();
     snapshot.data.assets[0]!.price_usd = reads === 1 ? 63456.78 : 64000;
     return route.fulfill({ json: snapshot });
