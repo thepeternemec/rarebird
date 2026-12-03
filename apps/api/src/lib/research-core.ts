@@ -45,6 +45,13 @@ export function resolveResearchAssets(question: string, ids?: string[]) {
   return { assets: chosen, candidates: [], issue: null };
 }
 
+/** Explicitly named assets override the current window; selected IDs resolve context or an actual collision. */
+export function resolveQuestionAssets(question: string, ids?: string[]) {
+  const mentioned = resolveResearchAssets(question);
+  const selectedDisambiguates = ids?.length && mentioned.candidates.length && ids.every(id => mentioned.candidates.some(a => a.beat_id === id));
+  return selectedDisambiguates || (!mentioned.assets.length && !mentioned.candidates.length) ? resolveResearchAssets(question, ids) : mentioned;
+}
+
 export function qualifiesReport(title: string, asset: Beat): boolean {
   if (normalize(asset.label) === "apple" && words(title, "apple")) {
     return /\b(?:aapl|iphone|ipad|macbook|ios|siri|tim cook|app store|earnings|revenue|shares|stock|antitrust|tariffs?|supply chain|apple intelligence)\b/i.test(title);

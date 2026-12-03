@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SEED_BEATS, type ResearchEvidence } from "@rarebird/contracts";
-import { qualifiesReport, resolveResearchAssets, validateResearchAnswer, researchFigures, researchEvidenceRole } from "./research-core.js";
+import { qualifiesReport, resolveResearchAssets, resolveQuestionAssets, validateResearchAnswer, researchFigures, researchEvidenceRole } from "./research-core.js";
 import { researchQuestion, priceIdsForAsset } from "./research.js";
 
 test("every catalog identity can be researched by its stable ID", () => {
@@ -117,4 +117,12 @@ test("a cited observation timestamp is not mistaken for an invented market figur
   assert.ok(validateResearchAnswer(result, [dated]));
   result.answer = "The source observation was recorded at 2027-01-08T16:04:56.000Z.";
   assert.equal(validateResearchAnswer(result, [dated]), null);
+});
+
+test("questions honor explicit asset changes and selected ticker disambiguation",()=>{
+ const apple=SEED_BEATS.find(a=>a.ticker==="AAPL")!,sui=SEED_BEATS.find(a=>a.ticker==="SUI"&&a.asset==="crypto")!;
+ assert.equal(resolveQuestionAssets("What matters for Bitcoin?",[apple.beat_id]).assets[0]!.ticker,"BTC");
+ assert.equal(resolveQuestionAssets("What are the risks?",[apple.beat_id]).assets[0]!.ticker,"AAPL");
+ assert.equal(resolveQuestionAssets("What is happening with SUI?",[sui.beat_id]).assets[0]!.beat_id,sui.beat_id);
+ assert.ok(resolveQuestionAssets("What is happening with SUI?",[apple.beat_id]).issue);
 });

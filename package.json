@@ -5,7 +5,7 @@
   "description": "Rarebird — open-source feed collection for AI agents. Source-linked stock and crypto news, market data, freshness and incremental updates over MCP and REST.",
   "license": "MIT",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "workspaces": [
     "apps/*",

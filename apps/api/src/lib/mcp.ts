@@ -5,6 +5,8 @@ import { env } from "@rarebird/db";
 import { NEWS_TOOLS, NEWS_AGENT_INSTRUCTIONS } from "@rarebird/contracts";
 import { callNewsTool, canonicalToolName } from "./news-routes.js";
 import { NewsError } from "./news.js";
+import { researchAnswerText } from "./research-presentation.js";
+import type { ResearchResponse } from "@rarebird/contracts";
 import { recordServiceCall } from "./telemetry.js";
 
 const knownTools = new Set<string>(NEWS_TOOLS.map(tool => tool.name));
@@ -32,7 +34,7 @@ export async function mcpResponse(request: Request) {
         let outcome: "success" | "tool_error" = "tool_error";
         try {
             const result = await callNewsTool(call.params.name, call.params.arguments ?? {}, oidcToken);
-            const text = JSON.stringify(result);
+            const text = toolName === "rarebird_research" ? researchAnswerText(result as ResearchResponse) : JSON.stringify(result);
             outcome = "success";
             return { content: [{ type: "text", text }], structuredContent: result };
         }

@@ -10,6 +10,7 @@ export const ResearchRequestSchema = z.object({
 export type ResearchRequest = z.infer<typeof ResearchRequestSchema>;
 export interface ResearchEvidence {
   id: string; beat_id: string; kind: "report" | "measurement"; text: string;
+  judgments?: { identity: number | null; relevance: number | null; novelty: number | null; materiality: number | null; favorable: number | null; adverse: number | null; model: string | null; scored_at: string | null };
   source: string; url: string; observed_at: string; freshness: "fresh" | "stale" | "unavailable";
 }
 export const ResearchAnswerSchema = z.object({
@@ -36,4 +37,10 @@ export interface ResearchResponse {
   assets: ResearchAsset[]; candidates: Array<{ beat_id: string; ticker: string; label: string; asset: string }>;
   evidence: ResearchEvidence[]; limitations: string[];
   flow: Array<{ step: string; status: "complete" | "limited" | "skipped" }>;
+}
+
+/** Evidence is available on request; negated requests keep the answer concise. */
+export function requestsResearchEvidence(question: string): boolean {
+  return !/\b(?:no|without) (?:supporting )?(?:evidence|sources|citations)\b|\b(?:don't|do not) (?:show|include|list|provide) (?:the )?(?:evidence|sources|citations)\b/i.test(question)
+    && /\b(?:evidence|sources|citations|proof|supporting data)\b|\bwhat (?:is|are) (?:this|that|you) based on\b/i.test(question);
 }

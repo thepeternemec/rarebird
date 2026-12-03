@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight, Sparkles } from "lucide-react";
+import { requestsResearchEvidence } from "@rarebird/contracts";
 import type { ResearchResponse } from "@rarebird/contracts";
 import { requestResearch } from "./research-request";
 import "./research-question.css";
@@ -18,6 +19,7 @@ export default function ResearchQuestion({ beatIds, label, compact = false }: {
   const id = useId();
   const [question, setQuestion] = useState("");
   const [result, setResult] = useState<ResearchResponse | null>(null);
+  const [reveal, setReveal] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const active = useRef<AbortController | null>(null);
@@ -26,14 +28,15 @@ export default function ResearchQuestion({ beatIds, label, compact = false }: {
 
   async function research(text: string, selected?: string[]) {
     if (text.trim().length < 3) return;
+    if (result && /^(?:please\s+)?(?:show|give)(?:\s+me)?(?:\s+the)?(?:\s+supporting)?\s+(?:evidence|sources|citations|proof)[.!?]?$/i.test(text.trim())) { setQuestion(text); setReveal(true); return; }
     active.current?.abort();
     const controller = new AbortController();
     active.current = controller;
     const current = ++revision.current;
-    const timeout = window.setTimeout(() => controller.abort(), 35000);
-    setQuestion(text); setLoading(true); setError(""); setResult(null);
+    const timeout = window.setTimeout(() => controller.abort(), 45000);
+    setQuestion(text); setLoading(true); setError(""); setReveal(false); setResult(null);
     try {
-      const data = await requestResearch(text, selected ?? beatIds, controller.signal);
+      const data = await requestResearch(text, selected ?? beatIds ?? result?.assets.map(asset => asset.beat_id), controller.signal);
       if (current === revision.current) setResult(data);
     } catch (cause) {
       if (current === revision.current) setError(controller.signal.aborted ? "The request took too long. Please try again." : cause instanceof Error ? cause.message : "Research is unavailable.");
@@ -48,23 +51,21 @@ export default function ResearchQuestion({ beatIds, label, compact = false }: {
       <form onSubmit={event => { event.preventDefault(); void research(question); }}>
         <label htmlFor={id}>{compact ? "What do you want to understand?" : "Ask about a company, a market move or a risk."}</label>
         <div className="research-question-input">
-          <textarea id={id} rows={compact ? 2 : 3} value={question} onChange={event => setQuestion(event.target.value)}
-            minLength={3} maxLength={600} required placeholder={label ? "What could change the outlook for " + label + "?" : "What could change the outlook for NVIDIA?"} />
-          <button type="submit" disabled={loading || question.trim().length < 3} aria-label="Research this question"><ArrowRight size={19} /></button>
+          <textarea id={id} rows={compact ? 1 : 2} value={question} onChange={event => setQuestion(event.target.value)}
+            minLength={3} maxLength={600} required placeholder={label ? "What is happening with " + label + "?" : "Why is Bitcoin moving? What matters for Apple?"} />
+          <button type="submit" disabled={loading || question.trim().length < 3} aria-label="Ask Rarebird"><ArrowRight size={19} /></button>
         </div>
       </form>
       {!compact && !result && !loading && <div className="research-question-examples">{EXAMPLES.map(text =>
         <button type="button" key={text} onClick={() => void research(text)}>{text}<ArrowUpRight size={12} /></button>)}</div>}
       <div aria-live="polite" aria-busy={loading}>
-        {loading && <p className="research-question-loading" role="status"><span aria-hidden="true" />Checking reporting and available market evidence…</p>}
+        {loading && <p className="research-question-loading" role="status"><span aria-hidden="true" />Reading the latest reporting and preparing your answer…</p>}
         {error && <p role="status">{error}</p>}
         {result && <div className="research-question-result">
-          <div className="research-question-flow" aria-label="Research coverage">{result.flow.map(step =>
-            <span key={step.step} data-state={step.status}><i aria-hidden="true" />{step.step}</span>)}</div>
-          <ResearchDetails result={result} onSelect={beatId => void research(result.question, [beatId])} />
+          <ResearchDetails key={result.generated_at + result.question + reveal} result={result} showReasoning={reveal || requestsResearchEvidence(result.question)} onSelect={beatId => void research(result.question, [beatId])} />
         </div>}
       </div>
-      {!compact && <p className="research-question-note">Question research across 2,116 stocks, crypto, indices, commodities, bonds and ETFs. Measured market checks cover a six-asset pilot; missing evidence stays visible.</p>}
+      {!compact && <p className="research-question-note">A clear answer first. Open the evidence whenever you want to check the sources.</p>}
     </section>
   );
 }
@@ -72,31 +73,23 @@ export default function ResearchQuestion({ beatIds, label, compact = false }: {
 export function ResearchDetails({ result, onSelect, showReasoning = false }: {
   result: ResearchResponse; onSelect?: (beatId: string) => void; showReasoning?: boolean;
 }) {
+  const [expanded, setExpanded] = useState(showReasoning);
+  const evidenceId = useId();
   return <>
-          {result.answer ? <>
-            <h3>The answer</h3><p className="research-question-answer">{result.answer.answer}</p>
-            {result.message && <p className="research-question-coverage">{result.message}</p>}
-            <details open={showReasoning || undefined}><summary>Why this view</summary>
-              {result.answer.reasoning.map((reason, index) => <div className="research-question-reason" key={index}>
-                <span>{reason.kind === "observation" ? "Reported / measured" : "Possible interpretation"}</span>
-                <p>{reason.claim}</p><div className="research-question-sources">{reason.evidence_ids.map(eid => {
-                  const item = result.evidence.find(e => e.id === eid);
-                  return item ? <a key={eid} href={item.url} target="_blank" rel="noreferrer">{item.source}<ArrowUpRight size={11} /></a> : null;
-                })}</div>
-              </div>)}
-            </details>
-            {result.answer.unknowns.length > 0 && <details><summary>What remains uncertain</summary><ul>{result.answer.unknowns.map(text => <li key={text}>{text}</li>)}</ul></details>}
-            <div className="research-question-next"><h4>What to check next</h4><ul>{result.answer.next_checks.map(text => <li key={text}>{text}</li>)}</ul></div>
-          </> : <p role="status">{result.message}</p>}
-          {onSelect && result.candidates.length > 0 && <div className="research-question-candidates">{result.candidates.map(asset =>
-            <button type="button" key={asset.beat_id} onClick={() => void onSelect?.(asset.beat_id)}>{asset.label} · {asset.ticker} · {asset.asset === "crypto" ? "Crypto" : "Stock"}</button>)}</div>}
-          {result.assets.length > 0 && <p className="research-question-coverage">{result.assets.map(asset => asset.label + ": news " + asset.news_status + ", market " + asset.market_status).join(" · ")}</p>}
-          <details><summary>Evidence and coverage</summary>
-            {result.evidence.map(item => <div className="research-question-evidence" key={item.id}>
-              <a href={item.url} target="_blank" rel="noreferrer">{item.text}<ArrowUpRight size={12} /></a>
-              <small>{item.source} · {new Date(item.observed_at).toLocaleString("en-GB", { timeZone: "UTC" })} UTC · {item.freshness}</small>
-            </div>)}
-            <ul>{result.limitations.map(text => <li key={text}>{text}</li>)}</ul>
-          </details>
+    {result.answer ? <p className="research-question-answer">{result.answer.answer}</p> : <p role="status">{result.message}</p>}
+    {onSelect && result.candidates.length > 0 && <div className="research-question-candidates">{result.candidates.map(asset =>
+      <button type="button" key={asset.beat_id} onClick={() => onSelect(asset.beat_id)}>{asset.label} · {asset.ticker} · {asset.asset === "crypto" ? "Crypto" : "Stock"}</button>)}</div>}
+    {(result.evidence.length > 0 || result.answer) && <button className="research-evidence-toggle" type="button" aria-expanded={expanded} aria-controls={evidenceId} onClick={() => setExpanded(value => !value)}>{expanded ? "Hide evidence" : "Show evidence"}<ArrowUpRight size={13} aria-hidden="true" /></button>}
+    {expanded && <div id={evidenceId} className="research-support" role="region" aria-label="Supporting evidence">
+      {result.answer?.reasoning.map((reason,index) => <div className="research-question-reason" key={index}><p>{reason.claim}</p><div className="research-question-sources">{reason.evidence_ids.map(eid => {
+        const item = result.evidence.find(e => e.id === eid);
+        return item ? <a key={eid} href={item.url} target="_blank" rel="noreferrer">{item.source}<ArrowUpRight size={11} /></a> : null;
+      })}</div></div>)}
+      {result.answer && result.answer.unknowns.length > 0 && <><h4>What remains uncertain</h4><ul>{result.answer.unknowns.map(text => <li key={text}>{text}</li>)}</ul></>}
+      {result.answer && <><h4>What to check next</h4><ul>{result.answer.next_checks.map(text => <li key={text}>{text}</li>)}</ul></>}
+      <h4>Sources and dates</h4>
+      {result.evidence.map(item => <div className="research-question-evidence" key={item.id}><a href={item.url} target="_blank" rel="noreferrer">{item.text}<ArrowUpRight size={12} /></a><small>{item.source} · {new Date(item.observed_at).toLocaleString("en-GB", {timeZone:"UTC"})} UTC · {item.freshness}</small></div>)}
+      <h4>Coverage</h4><ul>{result.limitations.map(text => <li key={text}>{text}</li>)}</ul>
+    </div>}
   </>;
 }

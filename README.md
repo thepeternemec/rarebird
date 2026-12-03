@@ -200,3 +200,5 @@ Start with the [contribution guide](CONTRIBUTING.md), [report a bug](https://git
   <a href="CODE_OF_CONDUCT.md">Code of conduct</a> ·
   <a href="LICENSE">MIT license</a>
 </p>
+
+Ask a stock or crypto question on [Rarebird](https://www.rarebird.network), or call `rarebird_research` over MCP. The response leads with a plain-language explanation; supporting evidence is available on request. [Answer flow and validation](docs/ANSWERS.md).

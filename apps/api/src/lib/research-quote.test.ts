@@ -14,8 +14,9 @@ test("current quote reads preserve values, attribution and time without model ge
   assert.equal(isReferenceQuoteQuestion("What are the current prices for Bitcoin and Ethereum?"), true);
   const answer = referenceQuoteAnswer([asset], [quote])!;
   assert.ok(answer.answer.includes("USD 75636.15"));
-  assert.ok(answer.answer.includes("CoinGecko"));
-  assert.ok(answer.answer.includes(quote.observed_at));
+  assert.ok(!answer.answer.includes("CoinGecko"), "source attribution is available in requested evidence");
+  assert.ok(answer.answer.includes("7 Nov 2026"));
+  assert.ok(answer.answer.includes("UTC"));
   assert.equal(answer.reasoning[0]!.claim, quote.text);
   assert.equal(referenceQuoteAnswer([asset], [{ ...quote, freshness: "stale" }]), null);
   assert.equal(referenceQuoteAnswer([asset], [{ ...quote, id: "news:test", kind: "report" }]), null);

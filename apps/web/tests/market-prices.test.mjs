@@ -44,7 +44,7 @@ function renderDesk(market = "equity", failed = false) {
   const Desk = load("components/site/market-terminal.tsx", {
     "next/navigation": { useRouter: () => ({ push() {} }) },
     "next/link": { default: ({ href, scroll, children, ...rest }) => createElement("a", { href, ...rest }, children) },
-    "./catalog-search": { default: empty },
+    "./catalog-search": { default: empty }, "./research-question": { default: empty },
     "./landing-lookup-data": load("components/site/landing-lookup-data.ts"),
     "./trader-evidence-panel": { default: empty, traderTime: value => value ?? "Not recorded" }, "./market-workspace": { AssetWorkspace: empty, CoinWorkspace: empty },
     "./crypto-market-board": { useCryptoMarkets: () => crypto }, "./market-discovery": { default: empty },
