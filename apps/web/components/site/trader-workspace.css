@@ -257,3 +257,6 @@
   .td-json-grid:has(.tw-small-note) pre { max-height: 50px; }
 }
 @media (max-width:760px) { .td-json-grid { grid-template-columns: minmax(0,1fr); } .td-request-metadata pre { max-height: 160px; } }
+
+/* Asset links land below the fixed workspace navigation. */
+#asset-window { scroll-margin-top: 76px; }
