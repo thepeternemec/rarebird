@@ -55,6 +55,18 @@ Managed Postgres bills compute time and storage. Four controls keep both bounded
 
 Watch the effect in the Neon console as compute hours and storage, and in Vercel as function GB-hours per route.
 
+## Combined attention worker
+
+`/api/cron/attention` runs every two minutes, offset from stock collection, and requires the same timing-safe `CRON_SECRET` authentication as event scoring. This adds 720 scheduled invocations/day; a run sends **at most one Jev request, eight assets and 40 Noul judgments**, never one call per catalog asset or public read. Source reads, selection and expiry are bounded. The latest-record table has at most one row per evaluated asset; it does not create another market-history archive.
+
+Production inherits the existing `EVENT_SCORING_ENABLED` authorization and `TYPESAFE_API_KEY`. Explicit `EVENT_SCORING_ENABLED=false` stops both workers; `ATTENTION_SCORING_ENABLED=false` stops only combined assessment. Local/preview defaults remain disabled. Existing optional daily question/USD caps are atomically shared with headline scoring via `event_flow_budget`; reservations are not actual charges. Full input/output and measured usage use the existing TypeSafe ledger with an `attention:` group ID. No OpenAI/Gateway credentials or calls are involved.
+
+An expiring cross-instance lease prevents overlapping paid calls. Asset lanes reserve space for independently flagged moves and news-led candidates, rotating least-recently attempted assets. A changed candidate waits at least two minutes; unchanged evidence waits five. A failed/ambiguous input is not automatically retried; changed evidence waits at least ten minutes after failure. Current assets remain readable only until their original evidence-bounded expiry. A read cannot extend it, and source/queue gaps keep coverage partial.
+
+Inputs preserve source identity: actual Alpaca US-share measurements are not replaced with tokenized stocks. Stock triggers include relative moves (2.5 deviations and 20bp), volume at least twice baseline and valid observed spreads at least 15bp (a liquidity watch, not a tradable setup). Pilot crypto retains pre-window fits, volume and volatility context and consecutive-five-minute residual acceleration (0.2 percentage-point magnitude threshold). Broad CoinGecko coverage uses a disclosed rolling-hour screen (absolute move 1%, or 0.75pp from Bitcoin), not a historical statistical anomaly. Missing baselines, liquidity and prices stay null. All new detector/publication/ranking thresholds are descriptive, uncalibrated research policies—not forecasts or validated trading edges.
+
+Storage is additive in `db/attention-assessments.sql`, applied by normal setup and the production build migration. Deploy migrations before the scheduler runs. Inspect `/api/v2/attention` worker status, last success, source/candidate counts and returned `expires_at`; `unavailable`, expired or partial must never be presented as a quiet market. `/api/v2/stock-attention` and `/api/v2/spotlight` keep their legacy news-only and measured-mover contracts respectively.
+
 ## Status page
 
 The page defaults to 24 hours (288 five-minute bars per service), with 4-hour and 12-hour options. Timelines scroll horizontally on narrow screens and support pointer, touch and keyboard inspection. Times default to the viewer’s local zone, with a UTC option. Each service shows its stable monitor ID, protocol or job type, endpoint, check method, observed duration or coverage, and expandable details.

@@ -1,8 +1,39 @@
-# Four-hour market attention indicator
+# Shared persisted asset attention
 
-`GET /api/v2/attention?asset=equity&limit=10` returns a deterministic investigation ranking built from stored Jev/TypeSafe identity, relevance, novelty and materiality judgments. `asset` is `equity` or `crypto` (default `equity`); the two classes are ranked separately and never mixed. `limit` is 1–50; unknown parameters are rejected. `GET /api/v2/stock-attention` remains a compatibility alias for the same handler. The rolling publication window is fixed at four hours. Reads never collect news, call a model, fetch quotes, deliver notifications or execute trades.
+`GET /api/v2/attention` and MCP `rarebird_attention` now read the same persisted asset-level Jev assessments shown by the stock/crypto workspace and used by ASK RAREBIRD for attention questions. Optional `asset=equity|crypto`, exact `beat_id`, and `limit=1..50` bound the read. Unknown parameters are rejected. This endpoint no longer returns the legacy news-only ranking described below.
 
-Both the stock and crypto workspaces display the ranking above the selected asset; the panel follows the workspace you are in. It answers **which covered assets deserve a closer look?**, not which asset to buy or which price will rise. Crypto has especially collision-prone tickers, so a high identity score means the headline names the exact catalog coin, not merely a shared symbol. The 0–100 score is a versioned research heuristic, not a probability, confidence percentage, unusualness percentile, independently verified market indicator or backtested edge.
+The feed returns `policy: combined-asset-attention`, version `1`, status, generation/validity clocks, ranked assessments and worker/evidence coverage. Every assessment retains its stable ID, exact asset identity, heuristic attention score, `what_changed`, `why_now`, `invalidation`, evaluated/expiry clocks, input hash, market observation, accepted original reporting, news coverage, Jev scores and model/request provenance. Missing scores remain null. Market-only and news-only findings remain explicit; an attached report does not prove causality. The score is not a probability, price forecast or trade instruction.
+
+Check feed `valid_until` and each assessment’s `expires_at`; expired records must not be presented as current. `partial`, `empty` and `unavailable` are coverage states, not claims that nothing happened. The workspace hides expired or failed-refresh rows and reads once per minute. Reads never run Jev, retry paid jobs, collect news, notify or trade. Evaluation belongs to the separately authorized bounded worker.
+
+ASK RAREBIRD routes “what newly deserves attention?” and “why was this asset flagged?” to these stored records before gathering question-specific evidence. Exact-asset current-context questions prefer a current matching assessment; unrelated questions keep the existing evidence fallback, with exact matching assessments retained in structured `attention_assessments`. Ambiguous identities require clarification. MCP research remains prose-first, with supporting evidence on request.
+
+Compatibility: `GET /api/v2/stock-attention` retains the legacy deterministic news-only contract (including optional `window_hours=4..24`); `GET /api/v2/spotlight` / `rarebird_spotlight` retain measured gainers/losers and the original market-spotlight contract. Neither is an alias for the new assessment feed.
+
+## Combined assessment method (version 1)
+
+One bounded Jev request contains each selected asset’s market observation **and** up to six source-linked deduplicated report representatives together. Five Noul judgments assess meaningfulness, current attention-worthiness, news significance, measured support, and contradiction. The worker currently supplies the strongest three stored news clusters per asset. An independently flagged market move is eligible with no matched news; unavailable or incomplete news coverage remains attached.
+
+The published investigation score is an explicitly uncalibrated index, not a joint probability:
+
+```
+100 × (0.4 × current_attention + 0.3 × meaningful
+       + 0.2 × news_significance + 0.1 × max(market_support, contradiction))
+```
+
+News-only/quiet-market candidates require meaningfulness and current attention both at least 0.5. Independently flagged moves remain visible as watches even with low combined scores. Findings distinguish supported moves, unexplained moves, reporting without a clear response, conflicting evidence, news-only evidence and market watches. These routing thresholds are descriptive research choices, not validated signal cutoffs.
+
+A supported-move label requires meaningful matched reporting, Jev market support at least 0.6, a ready market baseline and a complete measured window **after both publication and first-known time** of every significant attached report. No-clear-response requires that same post-information gate, significant news, low support (below 0.4), absolute and relative returns each at most 0.1%, and absolute residual z below 1. Missing figures or baselines cannot satisfy it. These are conservative temporal/measurement gates, not proof of causality or a forecast of a later reaction.
+
+The assessment expires no later than fifteen minutes after evaluation, the market observation’s original expiry, or any included report’s twenty-four-hour publication boundary. Invalid/future/stale/unsafe evidence is excluded, never replaced by zero. Source timestamps and exact numeric observations stay in structured evidence; primary prose is deterministic, rounded and conditional, driven by the combined Jev judgments rather than another generative writer. Invalidations identify the observation or reporting change that would alter the finding.
+
+The authenticated two-minute worker makes at most one request/eight assets/forty questions, shares operator caps with event scoring and records full provider input/output in the existing usage ledger. A public read cannot reserve credits or refresh expiry. See [operations](OPERATIONS.md#combined-attention-worker) for detectors, scope, cost controls and switches. Coverage counts describe the most recent worker run and its source candidates, not a comprehensive market scan or the total retained record count.
+
+## Legacy news-only attention indicator
+
+`GET /api/v2/stock-attention?asset=equity&limit=10` returns a deterministic investigation ranking built from stored Jev/TypeSafe identity, relevance, novelty and materiality judgments. `asset` is `equity` or `crypto` (default `equity`); the two classes are ranked separately and never mixed. `limit` is 1–50; unknown parameters are rejected. The default rolling publication window is four hours; optional `window_hours` is 4–24. The method below describes the default four-hour v1 ranking. Reads never collect news, call a model, fetch quotes, deliver notifications or execute trades.
+
+This legacy ranking remains available to compatibility clients. The stock and crypto workspace panel now displays the shared asset assessment feed described above. It answers **which covered assets deserve a closer look?**, not which asset to buy or which price will rise. Crypto has especially collision-prone tickers, so a high identity score means the headline names the exact catalog coin, not merely a shared symbol. The 0–100 score is a versioned research heuristic, not a probability, confidence percentage, unusualness percentile, independently verified market indicator or backtested edge.
 
 ## Method: `asset-attention-v1`
 
@@ -76,8 +107,8 @@ Current Jev mapping inputs provide headline, asset identity and optional attribu
 ## Example
 
 ```sh
-curl 'https://www.rarebird.network/api/v2/attention?asset=equity&limit=10'
-curl 'https://www.rarebird.network/api/v2/attention?asset=crypto&limit=10'
+curl 'https://www.rarebird.network/api/v2/stock-attention?asset=equity&limit=10'
+curl 'https://www.rarebird.network/api/v2/stock-attention?asset=crypto&limit=10'
 ```
 
 Read `status`, `window`, `valid_until` and `coverage` before interpreting `ranking`. Link original evidence and preserve its provenance. Open the exact asset workspace by `beat_id` for further reporting and separate price observations; do not infer price direction or causation from the attention score.

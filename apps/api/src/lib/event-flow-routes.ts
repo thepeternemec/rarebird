@@ -4,6 +4,7 @@ import { readTypeSafeData } from "./typesafe-data.js";
 import { readEventFlow } from "./event-flow-store.js";
 import { readMarketSpotlight } from "./market-spotlight-store.js";
 import { readStockAttention } from "./stock-attention-store.js";
+import { readAttentionAssessments } from "./attention-assessment-store.js";
 
 export const eventFlowRoutes = new Hono();
 eventFlowRoutes.onError((error, c) => {
@@ -19,11 +20,11 @@ eventFlowRoutes.get("/events", async c => {
 
 eventFlowRoutes.get("/attention", async c => {
   c.header("Cache-Control", "no-store");
-  const response = await readStockAttention(c.req.query());
+  const response = await readAttentionAssessments(c.req.query());
   return c.json(response, response.status === "unavailable" ? 503 : 200);
 });
 
-/** Compatibility alias for the first release; the same handler serves both asset classes. */
+/** Legacy news-only ranking; /attention now serves shared persisted asset assessments. */
 eventFlowRoutes.get("/stock-attention", async c => {
   c.header("Cache-Control", "no-store");
   const response = await readStockAttention(c.req.query());

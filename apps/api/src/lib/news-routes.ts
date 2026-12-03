@@ -19,6 +19,7 @@ import { readDiscovery } from "./discovery.js";
 import { readStockScreener } from "./stock-screener-store.js";
 import { readEventFlow } from "./event-flow-store.js";
 import { readMarketSpotlight } from "./market-spotlight-store.js";
+import { readAttentionAssessments } from "./attention-assessment-store.js";
 export const newsRoutes = new Hono();
 newsRoutes.onError((error, c) => { if (error instanceof NewsError)
     return c.json({ error: { code: error.code, message: error.message } }, error.status as 400 | 404 | 410 | 503); console.error("news request failed", error.name); return c.json({ error: { code: "service_unavailable", message: "News is temporarily unavailable." } }, 503); });
@@ -158,6 +159,7 @@ export function canonicalToolName(name: string): string {
 
 export async function callNewsTool(name: string, args: unknown, oidcToken?: string | null) {
     name = canonicalToolName(name);
+    if (name === "rarebird_attention") return readAttentionAssessments(args);
     if (name === "rarebird_spotlight") return readMarketSpotlight(args);
     if (name === "rarebird_scored_feed") return readEventFlow(args);
     if (name === "rarebird_stock_screener") return readStockScreener(args);

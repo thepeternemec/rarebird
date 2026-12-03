@@ -1,4 +1,4 @@
-Use `rarebird_research` for an explicitly requested stock/crypto question. Lead with its plain-language answer; show sources, scores and detailed evidence only when asked. Structured evidence remains available for agents. The on-demand writer uses current reporting and TypeSafe judgments; it does not re-enable forecasts or scheduled generative intelligence. See [answers](https://github.com/thepeternemec/rarebird/blob/main/docs/ANSWERS.md).
+Use `rarebird_research` for an explicitly requested stock/crypto question. Lead with its plain-language answer; show sources, scores and detailed evidence only when asked. Structured evidence remains available for agents. Attention questions explain the same persisted asset-level Jev assessment as the workspace and MCP; unrelated questions retain evidence-based fallback. Research reads never invoke Jev or another writing model, forecasts or scheduled generative intelligence. See [answers](https://github.com/thepeternemec/rarebird/blob/main/docs/ANSWERS.md).
 
 Use `rarebird_spotlight` / `GET /v2/spotlight?asset=equity|crypto` for measured gainers and losers with TypeSafe evidence. Preserve primary_horizon, context_horizon, timestamps, scope and partial coverage. `rarebird_scored_feed` exposes the same original scored evidence as `GET /v2/events`, with exact beat_id and returned before cursor. Missing scores stay null; reads never invoke Jev. See [market spotlight](https://github.com/thepeternemec/rarebird/blob/main/docs/MARKET_SPOTLIGHT.md).
 
@@ -10,7 +10,7 @@ Use `GET /v2/events` for persisted event groups and TypeSafe probabilities for a
 
 ---
 name: rarebird-news
-description: Read source-linked stock and crypto feeds for AI agents, with asset identities, timestamps, freshness and incremental updates.
+description: Read shared persisted stock and crypto attention assessments with measured market evidence, source-linked reporting, explicit uncertainty and expiry; retrieve original feeds and incremental updates.
 ---
 Use the Rarebird MCP connection or its public HTTPS API. This instruction file alone does not connect an account or install an MCP server.
 
@@ -18,6 +18,10 @@ Base: https://www.rarebird.network/api
 MCP: https://www.rarebird.network/api/mcp
 
 For feed collection, resolve the asset with `rarebird_topics`, read a baseline with `rarebird_news`, and retain its cursor for `rarebird_changes`. Use `rarebird_watch` for multiple asset cursors. Read freshness and preserve original source links and timestamps. Public reads do not start faster collection.
+
+## Shared market attention
+
+Use `rarebird_attention` or `GET /api/v2/attention` for newly meaningful stock/crypto developments and unusual measured moves. Optional `asset=equity|crypto`, exact `beat_id`, and `limit` (1–50) bound the persisted read. The workspace and ASK RAREBIRD share the same assessment IDs, what changed, why now, invalidation, expiry, original market/news evidence and Jev provenance. Check `status`, `coverage`, feed `valid_until` and assessment `expires_at`; partial or missing coverage is not a quiet-market claim. Scores are heuristic attention indices, not probabilities or price forecasts. Public reads and questions never run inference, start collection, notify or trade. `GET /v2/stock-attention` retains the legacy news-only ranking; `/v2/spotlight` retains measured movers. See https://github.com/thepeternemec/rarebird/blob/main/docs/STOCK_ATTENTION.md.
 
 ## Catalog discovery
 
@@ -33,7 +37,7 @@ Start with `rarebird_research` or `POST /api/v2/research` and pass the user's ac
 
 Read `status`, `method`, `assets` and `limitations`. A `partial` response can contain useful reasoning with missing market data. `needs_clarification` returns candidates instead of guessing an ambiguous identity. `evidence_only` means no validated model answer was produced. Missing prices cannot establish a market reaction, anomaly or entry time. Evidence is a bounded latest-day headline window, not full reporting or complete history.
 
-Legacy investment generation remains retired. Explicit question research now uses a bounded on-demand writer. GET intelligence reads suppress old generated interpretations and can retain deterministic market observations. Generated headline summarization is also retired: `rarebird_summary` remains a deprecated verbatim compatibility read. Current TypeSafe judgments come from explicit asset-engine POSTs or operator-enabled bounded event scoring; public reads never invoke inference.
+Legacy investment generation remains retired. Question research explains saved asset assessments or attributed evidence without a new writing-model call. GET intelligence reads suppress old generated interpretations and can retain deterministic market observations. Generated headline summarization is also retired: `rarebird_summary` remains a deprecated verbatim compatibility read. Current TypeSafe judgments come from explicit asset-engine POSTs or operator-enabled bounded event scoring; public reads never invoke inference.
 
 ## First contextual-signal pilot
 
@@ -53,7 +57,7 @@ The pilot adds `quantitative`: verified Kraken xStock/crypto prices, five-minute
 
 ## Product direction and current capability
 
-Rarebird focuses on reliable feed collection for AI agents: source-linked stock and crypto reporting, supporting market observations, correct asset identities, explicit timestamps and freshness, and incremental reads through MCP and REST. Research and deterministic stock screening are supporting consumers of the collected evidence. Development priorities are provider coverage, ingestion reliability, duplicate/revision handling, provenance and agent integration; broader coverage is planned work, not a claim that every asset is continuously monitored.
+Rarebird surfaces newly meaningful market developments and unusual measured moves through shared persisted asset-level Jev assessments. Measured market evidence, accepted source-linked reporting, exact identities, uncertainty, invalidation and expiry remain attached across the workspace, MCP and ASK RAREBIRD. Reliable feed collection, deterministic screens and provenance are the evidence foundation. Coverage is bounded and may be partial; this is not a claim that every asset is continuously monitored or that semantic judgments predict returns.
 
 ## When to use Rarebird
 

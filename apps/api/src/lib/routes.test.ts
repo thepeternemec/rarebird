@@ -229,6 +229,16 @@ test("unknown signal contexts are rejected before analysis is read", async () =>
   assert.equal(response.status, 400);
 });
 
+test("shared assessment feed validates its contract separately from legacy news attention", async () => {
+  const invalid = await app.request("/v2/attention?window_hours=4");
+  assert.equal(invalid.status, 400);
+  assert.equal(invalid.headers.get("cache-control"), "no-store");
+  const wrongAsset = await app.request("/v2/attention?asset=all");
+  assert.equal(wrongAsset.status, 400);
+  const legacyInvalid = await app.request("/v2/stock-attention?window_hours=3");
+  assert.equal(legacyInvalid.status, 400);
+});
+
 test("research discovery does not generate, and POST validates its scope", async () => {
   const discovery = await app.request("/v2/research");
   assert.equal(discovery.status, 200);

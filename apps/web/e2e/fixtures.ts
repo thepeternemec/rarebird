@@ -2,6 +2,7 @@ import { test as base, expect, type Route } from "@playwright/test";
 import type { AssetEngineResponse, CryptoMarketsPayload, DiscoveryFeed, Sourced, StockScreenerFeed } from "@rarebird/contracts";
 import type { ResearchStockQuotes } from "@rarebird/api";
 import { spotlightFixture } from "./spotlight-fixtures";
+import { attentionFixture } from "./attention-fixtures";
 import { eventFixture, type EventScenario } from "./event-fixtures";
 
 /** Synthetic, TEST-ONLY observations. They are never installed in application code. */
@@ -200,7 +201,9 @@ export const test = base.extend<{ scenario: Scenario; api: ApiHarness }>({
         return;
       }
       api.reads.push({ path, search: url.search });
-      if (path === "/api/v2/spotlight") {
+      if (path === "/api/v2/attention") {
+        await json(attentionFixture(url.searchParams.get("asset") === "crypto" ? "crypto" : "equity"));
+      } else if (path === "/api/v2/spotlight") {
         await json(spotlightFixture(url.searchParams.get("asset") === "crypto" ? "crypto" : "equity"));
       } else if (path === "/api/v2/events") {
         if (scenario.events === "http_error") { await json({ error: "TEST_ONLY_event_read_failed" }, 503); return; }

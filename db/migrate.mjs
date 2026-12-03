@@ -25,6 +25,7 @@ try {
   await sql.unsafe(readFileSync(join(here, "news-ingest.sql"), "utf8"));
   await sql.unsafe(readFileSync(join(here, "event-flow.sql"), "utf8"));
   await sql.unsafe(readFileSync(join(here, "typesafe-usage.sql"), "utf8"));
+  await sql.unsafe(readFileSync(join(here, "attention-assessments.sql"), "utf8"));
   const [t] = await sql`select count(*)::int as n from public.news_articles`;
   console.log(`schema applied. news_articles currently holds ${t.n} row(s).`);
 } catch (error) {

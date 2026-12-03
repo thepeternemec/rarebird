@@ -1,0 +1,127 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Sql } from "@rarebird/db";
+import { AttentionAssessmentFeedResponseSchema, type AttentionCandidate, type StockScreenResult } from "@rarebird/contracts";
+import { buildAttentionInput, candidateFingerprint, composeAttentionAssessment } from "./attention-assessment.js";
+import { cryptoAttentionObservations, stockAttentionObservation } from "./attention-assessment-sources.js";
+import { readAttentionAssessments, runAttentionAssessments, selectAttentionBatch } from "./attention-assessment-store.js";
+import type { TypeSafeResult } from "./typesafe.js";
+
+const now = Date.parse("2026-12-03T16:30:00Z"), at = (delta = 0) => new Date(now + delta).toISOString();
+const candidate = (id = "b_bb964843350e", move = true): AttentionCandidate => ({ beat_id: id, asset: "crypto", ticker: "BTC", label: "Bitcoin",
+  market: move ? { id: `market:${id}`, observed_at: at(-1000), known_at: at(), window_start: at(-3601000), window_end: at(-1000), expires_at: at(299000),
+    source: "CoinGecko", source_url: "https://www.coingecko.com", scope: "Hourly movement heuristic", direction: "up", return_percent: 2, relative_return_percent: null,
+    residual_z: null, relative_volume: null, volatility_ratio: null, spread_bps: null, unusual: true, detector: "movement-test", baseline_status: "insufficient", reasons: [] } : null,
+  news: move ? [] : [{ report_id: `report:${id}`, title: "A new asset-specific network update", source: "Publisher", url: "https://example.com/update", published_at: at(-3600_000), known_at: at(-3500_000),
+    identity: .98, relevance: .95, novelty: .9, materiality: .9, cluster_reports: 1 }], news_coverage: "Bounded stored mappings, not exhaustive" });
+const result = (rows: AttentionCandidate[]): TypeSafeResult => ({ model: "jev-1.14.0", request_hash: "request-test", request_id: "test", cached: false,
+  usage: { input_tokens: 200, output_tokens: 20 }, answers: Object.fromEntries(Object.keys(buildAttentionInput(rows, at()).questions).map(key => [key, { type: "noul", noul: .8 }])) });
+
+test("broad crypto movement is independent of news and honestly lacks a historical baseline", () => {
+  const rows = cryptoAttentionObservations([{ symbol: "BTC", name: "Bitcoin", observed_at: at(-1000), change_1h: .01234, change_24h: .03 }], "https://www.coingecko.com", now);
+  const btc = [...rows.values()][0]!;
+  assert.equal(btc.unusual, true); assert.equal(btc.return_percent, 1.234); assert.equal(btc.baseline_status, "insufficient"); assert.equal(btc.relative_volume, null);
+  const c = { ...candidate(), market: btc };
+  const assessment = composeAttentionAssessment(c, result([c]), 0, at())!;
+  assert.equal(assessment.finding, "unexplained_move"); assert.ok(assessment.market, "the real source observation survives input validation");
+  assert.equal(assessment.news.length, 0);
+  assert.equal(cryptoAttentionObservations([{ symbol: "BTC", name: "Unrelated Bitcoin", observed_at: at(-1000), change_1h: .1, change_24h: .3 }], "https://www.coingecko.com", now).size, 0);
+  assert.equal(cryptoAttentionObservations([{ symbol: "BTC", name: "Bitcoin", observed_at: at(1), change_1h: .1, change_24h: .3 }], "https://www.coingecko.com", now).size, 0);
+});
+
+test("stock volume can independently flag attention while held or stale data cannot", () => {
+  const row: StockScreenResult = { symbol: "AAPL", label: "Apple", beat_id: "b_test", state: "quiet", reason: "fixture", metrics: {
+    measured_at: at(-1000), window_minutes: 5, price: 200, benchmark_price: 500, asset_return_bps: 1, benchmark_return_bps: 0, relative_return_bps: 1,
+    residual_z: .1, relative_volume: 3, spread_bps: 2, beta: 1, baseline_samples: 60, baseline_end_at: at(-301000), quote_at: at(-1000) } };
+  assert.equal(stockAttentionObservation(row, "Alpaca iex", now)?.unusual, true);
+  assert.equal(stockAttentionObservation({ ...row, state: "data_hold" }, "Alpaca iex", now), null);
+  const wide = stockAttentionObservation({ ...row, state: "data_hold", reason_code: "wide_spread", metrics: { ...row.metrics!, spread_bps: 20, relative_volume: 1 } }, "Alpaca iex", now);
+  assert.equal(wide?.unusual, true, "valid measured wide liquidity can deserve investigation even when it holds a tradable setup");
+  assert.match(wide!.reasons.join(" "), /liquidity watch/);
+  assert.equal(stockAttentionObservation(row, "Alpaca iex", now + 150_000), null);
+});
+
+test("batch keeps independent moves and news-led assets, rotates fairly, and blocks ambiguous retries", () => {
+  const moves = Array.from({ length: 10 }, (_, n) => candidate(`move_${n}`));
+  const news = Array.from({ length: 10 }, (_, n) => candidate(`news_${n}`, false));
+  const first = selectAttentionBatch([...news, ...moves], [], now);
+  assert.equal(first.length, 8); assert.equal(first.filter(c => c.market?.unusual).length, 4);
+  const attempts = first.map(c => ({ beat_id: c.beat_id, input_hash: candidateFingerprint(c), attempted_at: at(), attempt_status: "succeeded", expires_at: at(300000) }));
+  const second = selectAttentionBatch([...news, ...moves], attempts, now);
+  assert.ok(second.every(c => !first.includes(c)));
+  const failed = [{ ...attempts[0]!, attempt_status: "failed", attempted_at: at(-3600_000) }];
+  assert.equal(selectAttentionBatch([first[0]!], failed, now).length, 0, "same failed fingerprint never automatically retries");
+  assert.equal(selectAttentionBatch([candidate("only_move")], [], now).length, 1);
+});
+
+type Saved = { beat_id: string; input_hash: string; attempted_at: string; attempt_status: string; expires_at: string | null; record?: unknown };
+function fakeStorage() {
+  let status = "idle", lease = false, budget = true, last: string | null = null, coverage = {};
+  const rows = new Map<string, Saved>(), statements: string[] = [];
+  const sql = { async unsafe(query: string, params: any[] = []): Promise<unknown[]> {
+    statements.push(query);
+    if (query.startsWith("update public.attention_assessment_state\n")) { if (lease) return []; lease = true; status = "running"; return [{ singleton: true }]; }
+    if (query.startsWith("select singleton")) return lease ? [{ singleton: true }] : [];
+    if (query.startsWith("select beat_id,input_hash")) return [...rows.values()];
+    if (query.startsWith("update public.event_flow_budget")) return budget ? [{ day: "2026-12-03" }] : [];
+    if (query.startsWith("insert into public.attention_assessments")) {
+      const [beat_id, , input_hash, time] = params; rows.set(beat_id, { ...rows.get(beat_id), beat_id, input_hash, attempted_at: new Date(time * 1000).toISOString(), attempt_status: "running", expires_at: null }); return [];
+    }
+    if (query.startsWith("update public.attention_assessments set attempt_status=$3")) {
+      const [id, , attempt_status, , expires_at, , record] = params; Object.assign(rows.get(id)!, { attempt_status, expires_at, record }); return [];
+    }
+    if (query.startsWith("update public.attention_assessments set attempt_status='failed'")) { for (const id of params[0]) rows.get(id)!.attempt_status = "failed"; return []; }
+    if (query.startsWith("update public.attention_assessment_state set status")) { status = params[1]; if (params[2]) coverage = params[2]; if (params[3]) last = new Date(params[4] * 1000).toISOString(); lease = false; return []; }
+    if (query.startsWith("select status,last_success_at")) return [{ status, last_success_at: last, coverage }];
+    if (query.startsWith("select record")) return [...rows.values()].filter(r => r.record && Date.parse(r.expires_at!) > params[0] * 1000).map(r => ({ record: r.record }));
+    return [];
+  }, async begin(fn: (tx: unknown) => Promise<unknown>) { return fn(sql); } };
+  return { sql: sql as unknown as Sql, rows, statements, setBudget: (v: boolean) => { budget = v; }, setLease: (v: boolean) => { lease = v; } };
+}
+function configure() { process.env.EVENT_SCORING_ENABLED = "true"; process.env.TYPESAFE_API_KEY = "test-never-sent"; delete process.env.ATTENTION_SCORING_ENABLED; }
+
+test("worker persists one combined paid assessment and feed expires without any inference on read", async () => {
+  const saved = { ...process.env }; configure();
+  const storage = fakeStorage(); let calls = 0;
+  const rows = [candidate()];
+  try {
+    const deps = { sql: storage.sql, now: () => now, sources: async () => ({ candidates: rows, coverage: { market_assets: 1, news_assets: 0, truncated: false, notes: [] } }),
+      evaluate: async () => { calls++; return result(rows); } };
+    assert.equal((await runAttentionAssessments(deps)).evaluated, 1);
+    assert.equal(calls, 1);
+    const feed = await readAttentionAssessments({}, { sql: storage.sql, now });
+    assert.equal(feed.status, "ready"); assert.equal(feed.ranking.length, 1); assert.ok(AttentionAssessmentFeedResponseSchema.safeParse(feed).success);
+    assert.equal(feed.ranking[0]!.finding, "unexplained_move");
+    assert.equal((await runAttentionAssessments(deps)).evaluated, 0); assert.equal(calls, 1);
+    const before = storage.statements.length;
+    await readAttentionAssessments({}, { sql: storage.sql, now });
+    assert.ok(storage.statements.slice(before).every(q => q.startsWith("select")), "public read performs only SELECT");
+    const expired = await readAttentionAssessments({}, { sql: storage.sql, now: now + 600000 });
+    assert.equal(expired.ranking.length, 0); assert.equal(calls, 1);
+  } finally { process.env = saved; }
+});
+
+test("lease, shared budget and emergency stop all prevent provider spending", async () => {
+  const saved = { ...process.env }; configure(); const storage = fakeStorage(); let calls = 0;
+  const deps = { sql: storage.sql, now: () => now, sources: async () => ({ candidates: [candidate()], coverage: { market_assets: 1, news_assets: 0, truncated: false, notes: [] } }),
+    evaluate: async () => { calls++; return result([candidate()]); } };
+  try {
+    storage.setLease(true); assert.equal((await runAttentionAssessments(deps)).status, "leased");
+    storage.setLease(false); storage.setBudget(false); assert.equal((await runAttentionAssessments(deps)).status, "budget_exhausted");
+    process.env.ATTENTION_SCORING_ENABLED = "false"; assert.equal((await runAttentionAssessments(deps)).status, "disabled");
+    assert.equal(calls, 0);
+  } finally { process.env = saved; }
+});
+
+test("ambiguous provider failure is not automatically retried on next tick", async () => {
+  const saved = { ...process.env }; configure(); const storage = fakeStorage(); let calls = 0;
+  const deps = { sql: storage.sql, now: () => now, sources: async () => ({ candidates: [candidate()], coverage: { market_assets: 1, news_assets: 0, truncated: false, notes: [] } }),
+    evaluate: async (): Promise<TypeSafeResult> => { calls++; throw new Error("ambiguous timeout"); } };
+  try {
+    assert.equal((await runAttentionAssessments(deps)).status, "failed");
+    assert.equal((await runAttentionAssessments(deps)).evaluated, 0); assert.equal(calls, 1);
+    const feed = await readAttentionAssessments({}, { sql: storage.sql, now });
+    assert.equal(feed.status, "partial", "a terminal failed candidate cannot turn into an all-clear on the next scan");
+    assert.equal(feed.coverage.truncated, true);
+  } finally { process.env = saved; }
+});

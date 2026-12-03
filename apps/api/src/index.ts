@@ -16,6 +16,7 @@ import { agentRoutes } from "./lib/agent-routes.js";
 import { assetEngineRoutes } from "./lib/asset-engine-routes.js";
 import { eventFlowRoutes } from "./lib/event-flow-routes.js";
 export { runEventScoring } from "./lib/event-flow-store.js";
+export { runAttentionAssessments, readAttentionAssessments } from "./lib/attention-assessment-store.js";
 import { rateLimit, rateLimits } from "./lib/limit.js";
 import { keyRoutes } from "./lib/key-routes.js";
 import { mcpResponse } from "./lib/mcp.js";
