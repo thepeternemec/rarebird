@@ -125,6 +125,26 @@ test("bounded valid structured criteria, rounded distributions and tied choices 
   assert.deepEqual((await evaluateTypeSafeTyped(single, async () => Response.json({ model: "jev-test", answers: { q: singleAnswer }, usage: output().usage }))).answers.q, singleAnswer);
 });
 
+test("adapter accepts feasible independently rounded Score/Choice values without rewriting output", async () => {
+  for (const [probabilities, score] of [
+    [[.10, .10, .20, .30, .30], 2.63],
+    [[.24, .24, .24, .13, .13], 1.66],
+    [[.11, .11, .21, .30, .29], 2.56],
+  ] as Array<[number[], number]>) {
+    const request = input(), response = output();
+    response.answers.materiality.score = score;
+    response.answers.materiality.probabilities = Object.fromEntries(probabilities.map((value, index) => [String(index), value])) as typeof response.answers.materiality.probabilities;
+    const options = ["revenue", "costs", "financing", "regulation", "tokensupplydemand"];
+    request.questions.mechanism = { type: "choice", instructions: "Which channel?", criteria: Object.fromEntries(options.map(option => [option, option])) };
+    response.answers.mechanism.choice = options[probabilities.indexOf(Math.max(...probabilities))]!;
+    response.answers.mechanism.probabilities = Object.fromEntries(options.map((option, index) => [option, probabilities[index]!])) as typeof response.answers.mechanism.probabilities;
+    const result = await evaluateTypeSafeTyped(request, async () => Response.json(response));
+    assert.deepEqual(result.answers, response.answers);
+    response.answers.materiality.score = 0;
+    await assert.rejects(evaluateTypeSafeTyped(request, async () => Response.json(response)), invalidResponse);
+  }
+});
+
 test("100 questions and 128k request/response bounds fail before transport or acceptance", async () => {
   let calls = 0;
   const fetcher: typeof fetch = async (_, init) => { calls++; const submitted = JSON.parse(String(init?.body)); return Response.json({ model: "jev-test", answers: Object.fromEntries(Object.keys(submitted.questions).map(id => [id, { type: "noul", noul: 0.5 }])), usage: { input_tokens: 1, output_tokens: 1 } }); };

@@ -45,6 +45,22 @@ test("TTL uses earliest feed, assessment and nested market expiry, floored with 
   for (const body of [null, {}, attention({ error: {} }), attention({ status: "unavailable" }), attention({ generated_at: "bad" }), attention({ generated_at: iso(5000) })]) assert.equal(snapshotTtl("attention", body, now), 0);
 });
 
+test("attention cache bounds current evidence, not the frozen historical discovery anchor", async () => {
+  for (const expires_at of [iso(-60000), "legacy unknown"]) {
+    const body = attention();
+    body.ranking[0].discovery = { anchor: { expires_at, market: { expires_at } } };
+    const before = structuredClone(body);
+    assert.equal(snapshotTtl("attention", body, now), 20);
+    const result = await servePublicSnapshot(request(), () => response(body), () => now);
+    assert.match(cache(result), /max-age=20/);
+    assert.deepEqual(await result.json(), before, "historical evidence is never deleted or retimestamped");
+    body.ranking[0].market.expires_at = iso(-1);
+    assert.equal(snapshotTtl("attention", body, now), 0, "actual expired current market data still fails closed");
+  }
+  for (const row of [null, "bad", { expires_at: iso(10000), market: {} }, { expires_at: iso(10000), market: "bad" }])
+    assert.equal(snapshotTtl("attention", attention({ ranking: [row] }), now), 0);
+});
+
 test("cache eligibility respects endpoint contracts, preserving partial coverage", () => {
   assert.equal(snapshotTtl("events", { status: "partial", generated_at: iso(0), events: [] }, now), 20);
   assert.equal(snapshotTtl("events", { status: "pending", generated_at: iso(0), events: [] }, now), 0);

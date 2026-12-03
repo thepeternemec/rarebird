@@ -4,6 +4,7 @@ import { createTypeSafeUsageLedger, withTypeSafeUsageDeadline, type TypeSafeUsag
 import { z } from "zod";
 import { env } from "@rarebird/db";
 import { NewsError } from "./news.js";
+import { consistentRoundedProbabilities } from "./typesafe-probabilities.js";
 
 export const TYPESAFE_MODEL = "jev-1.14.0";
 export const typesafeConfigured = () => Boolean(env("TYPESAFE_API_KEY")?.trim());
@@ -46,13 +47,11 @@ function matchesQuestion(answer: TypeSafeAnswer, question: TypeSafeQuestion): bo
   const levels = question.type === "score" ? Object.fromEntries(question.criteria.map((value, index) => [String(index), value])) : question.criteria;
   if (!sameKeys(answer.probabilities, levels)) return false;
   const probabilities = Object.values(answer.probabilities);
-  // The provider documents approximate sums; allow rounded wire values, never normalize them.
-  if (Math.abs(probabilities.reduce((sum, value) => sum + value, 0) - 1) > 0.01 + Number.EPSILON) return false;
-  if (answer.type === "choice") return Object.hasOwn(levels, answer.choice)
+  if (answer.type === "choice") return consistentRoundedProbabilities(probabilities) && Object.hasOwn(levels, answer.choice)
     && answer.probabilities[answer.choice]! >= Math.max(...probabilities);
   if (question.type !== "score" || answer.score > question.criteria.length - 1 || !isDeepStrictEqual(answer.legend, levels)) return false;
-  const expectedScore = Object.entries(answer.probabilities).reduce((sum, [level, value]) => sum + Number(level) * value, 0);
-  return Math.abs(answer.score - expectedScore) <= 0.02 + Number.EPSILON;
+  // Explicit index order: object member order is not the order of the requested rubric.
+  return consistentRoundedProbabilities(question.criteria.map((_, index) => answer.probabilities[String(index)]!), answer.score);
 }
 
 /** JSON.parse silently overwrites duplicate object members. Reject them before accepting answers,

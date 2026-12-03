@@ -243,6 +243,21 @@ test("a later quiet rolling window cannot recover early status after an unobserv
   assert.equal(staleEvent.market_response, "unknown", "initial alignment cannot bypass observation freshness");
 });
 
+test("independently rounded valid materiality remains the original reported Score", () => {
+  const c = candidate(), result = output(c), answer = result.answers[questionKey("materiality")]!;
+  assert.equal(answer.type, "score");
+  if (answer.type !== "score") return;
+  answer.score = 2.63;
+  answer.probabilities = { "0": .10, "1": .10, "2": .20, "3": .30, "4": .30 };
+  const before = structuredClone(result);
+  const event = composeEmergingEvent(c, result, 0, now)!;
+  assert.equal(event.materiality, 2.63, "preserve reported value, do not reconstruct it as 2.60");
+  assert.equal(event.qualifies, true);
+  assert.deepEqual(result, before);
+  answer.score = 2.8;
+  assert.equal(composeEmergingEvent(c, result, 0, now)!.materiality, null, "incoherent scores still fail closed");
+});
+
 test("already elapsed milestones cannot be selected as an upcoming checkpoint", () => {
   const c = candidate();
   c.emerging_context!.milestones.push({ ...c.emerging_context!.milestones[0]!, id: "past", text: "Previously scheduled announcement", scheduled_at: "2026-12-03T15:59:00.000Z" });

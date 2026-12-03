@@ -76,7 +76,16 @@ export function snapshotTtl(endpoint: string, payload: unknown, now: number): nu
       } else visit(child);
     }
   }
-  if (endpoint === "stock-screener") {
+  if (endpoint === "attention") {
+    // Discovery anchors are frozen historical comparisons, not current evidence.
+    // Their old expiry must not disable caching of a fresh saved assessment.
+    visit({ valid_until: payload.valid_until });
+    for (const row of payload.ranking) {
+      if (!object(row) || row.market != null && !object(row.market)) return 0;
+      visit({ expires_at: row.expires_at });
+      if (row.market != null) visit({ expires_at: row.market.expires_at });
+    }
+  } else if (endpoint === "stock-screener") {
     if (!['monitoring', 'warming_up', 'market_closed', 'data_hold'].includes(payload.status)
       || !Array.isArray(payload.active) || !Array.isArray(payload.recent) || !Array.isArray(payload.events)) return 0;
     const scanned = Date.parse(payload.source?.last_scan_at);

@@ -4,6 +4,7 @@ import {
   type AttentionCandidate, type EmergingContext, type EmergingEvidence, type EmergingEvent,
 } from "@rarebird/contracts";
 import type { TypeSafeTypedInput, TypeSafeTypedResult } from "./typesafe.js";
+import { consistentRoundedProbabilities } from "./typesafe-probabilities.js";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -177,14 +178,14 @@ export function composeEmergingEvent(candidate: AttentionCandidate, result: Type
     if (!values || typeof values !== "object" || Array.isArray(values)) return false;
     const entries = Object.entries(values);
     return entries.length === options.length && entries.every(([option, value]) => options.includes(option) && probability(value)) &&
-      Math.abs(entries.reduce((sum, [, value]) => sum + (value as number), 0) - 1) <= 0.01 + Number.EPSILON;
+      consistentRoundedProbabilities(entries.map(([, value]) => value as number));
   };
   const s = answer("materiality");
   const levels = materialityRubric.map((_, i) => String(i));
   const materiality = s?.type === "score" && Number.isFinite(s.score) && s.score >= 0 && s.score <= 4 && probability(s.confidence) &&
     distribution(s.probabilities, levels) && s.legend && Object.keys(s.legend).length === 5 &&
     levels.every(level => s.legend[level] === materialityRubric[Number(level)]) &&
-    Math.abs(s.score - levels.reduce((sum, level) => sum + Number(level) * s.probabilities[level]!, 0)) <= 0.02 + Number.EPSILON ? s.score : null;
+    consistentRoundedProbabilities(levels.map(level => s.probabilities[level]!), s.score) ? s.score : null;
   const choice = (dimension: string): string | null => {
     const a = answer(dimension), q = questions[key(index, dimension)];
     return a?.type === "choice" && probability(a.confidence) && q?.type === "choice" && Object.hasOwn(q.criteria, a.choice) &&
