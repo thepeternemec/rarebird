@@ -28,8 +28,8 @@ test("homepage excerpts use exact saved assessment identity, score, evidence and
   assert.equal([...html.matchAll(/data-assessment-id=/g)].length, 2, "copies cannot masquerade as more assessed assets");
   assert.match(html, /class="ha-group ha-group-copy" aria-hidden="true"/);
   assert.match(html, /tabindex="-1"/);
-  assert.match(html, /href="\/app\/stocks\?beat=b_bb964843350e"/);
-  assert.match(html, /href="\/app\/crypto\?beat=b_7883c6d63df4"/);
+  assert.match(html, /href="\/app\/stocks\?beat=b_bb964843350e#asset-window"/);
+  assert.match(html, /href="\/app\/crypto\?beat=b_06c91290de1c#asset-window"/);
   assert.match(html, /href="https:\/\/example.test\/report"/);
   assert.match(html, /not probabilities or price forecasts/);
   assert.doesNotMatch(html, /<textarea|<form|aria-label="Ask Rarebird"/);
@@ -115,13 +115,13 @@ test("Emerging requires qualifying status AND an explicitly quiet structured res
   }
 });
 
-test("qualifying development cards lead with prose and significance, leaving original scores for Inspect", () => {
+test("qualifying development cards lead with prose and significance, leaving original scores for Details", () => {
   const data = emergingAttentionFixture("crypto"), original = structuredClone(data.ranking[0]);
   const html = render({ data });
   assert.match(html, /TEST ONLY issuer reports a new supply agreement/);
   assert.match(html, /TEST ONLY supply terms could change revenue/);
   assert.match(html, /Emerging · Crypto/);
   assert.doesNotMatch(html, /class="ha-score"|72\.5|unpriced|before the market|early opportunity/i);
-  assert.match(html, /href="\/app\/crypto\?beat=b_7883c6d63df4"/);
+  assert.match(html, /href="\/app\/crypto\?beat=b_06c91290de1c#asset-window"/);
   assert.deepEqual(data.ranking[0], original);
 });

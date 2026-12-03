@@ -74,7 +74,7 @@ export function MarketSpotlightPanel({ data, now, failed = false, loading = fals
   const selected = usable?.ranking.find(row => row.id === selectedId && row.asset === asset && Date.parse(row.evaluated_at) <= now && Date.parse(row.expires_at) > now);
   function close() {
     const original = Array.from(panel.current?.querySelectorAll<HTMLElement>("[data-assessment-id]") ?? []).find(element => element.dataset.assessmentId === selectedId);
-    setSelectedId(null); original?.querySelector<HTMLButtonElement>(".ha-inspect")?.focus({ preventScroll: true });
+    setSelectedId(null); original?.querySelector<HTMLButtonElement>(".ha-details")?.focus({ preventScroll: true });
   }
   return <section ref={panel} id="market-attention" className="ms-panel" aria-label="Market attention" aria-busy={loading}>
     <HomeAttentionPreviewPanel data={data} now={now} failed={failed} loading={loading} workspaceAsset={asset} onInspect={row => setSelectedId(row.id)} />
