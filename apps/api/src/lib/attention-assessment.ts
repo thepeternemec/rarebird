@@ -131,12 +131,12 @@ export function composeAttentionAssessment(candidate: AttentionCandidate, result
   if (expiry <= at) return null;
   const input_hash = digest(canonical(prepared));
   const descriptions: Record<AttentionAssessment["finding"], string> = {
-    news_supported_move: "An unusual measured move and relevant reporting have a temporally aligned supporting assessment; causality is not established.",
-    unexplained_move: "A flagged measured market move warrants investigation; the available reporting does not establish a supported explanation.",
-    news_without_response: "Relevant reporting is present, but no clear measured price response is established in the complete post-information window. This says nothing about a later response.",
-    conflicting_evidence: "The combined assessment identifies conflicting available evidence; review the distinct sources and measured windows.",
-    news_only: "Current reporting is available, but a supported post-information market response is not established.",
-    market_watch: "A current measured market observation is available without a supported matching news assessment.",
+    news_supported_move: "Recent reporting is consistent with the observed market activity. That does not prove the news caused the move.",
+    unexplained_move: "The move stands out, but the checked reporting does not establish an explanation.",
+    news_without_response: "Important reporting has not been followed by a clear price response in the measured period. That does not predict what happens next.",
+    conflicting_evidence: "The checked reports and market evidence do not tell a consistent story.",
+    news_only: "The reporting deserves a look, but there is not enough timely market evidence to judge a response.",
+    market_watch: "The market activity deserves a check; a matching news explanation has not been established.",
   };
   const invalidations: Record<AttentionAssessment["finding"], string> = {
     news_supported_move: "Reassess if a new complete window loses or reverses the measured support, or the supporting report is corrected or withdrawn.",
@@ -170,7 +170,7 @@ export function composeAttentionAssessment(candidate: AttentionCandidate, result
   if (market?.spread_bps !== null && market?.spread_bps !== undefined && market.spread_bps >= 15) measuredReasons.push(`The observed quote spread was ${Number(market.spread_bps.toFixed(2))} basis points; this is a liquidity watch, not an executable setup.`);
   if (market?.volatility_ratio !== null && market?.volatility_ratio !== undefined && market.volatility_ratio >= 1.8) measuredReasons.push(`Relative volatility was ${Number(market.volatility_ratio.toFixed(2))} times its fitted baseline.`);
   if (market?.acceleration_percent !== null && market?.acceleration_percent !== undefined && Math.abs(market.acceleration_percent) >= 0.2) measuredReasons.push(`Consecutive five-minute adjusted returns changed by ${Number(market.acceleration_percent.toFixed(2))} percentage points.`);
-  const whyNow = [...measuredReasons.slice(0, 2), `${scores.meaningful! >= 0.6 ? "Jev finds the combined development or measured move meaningful" : "Jev finds limited evidence of a meaningful development"}; ${scores.current_attention! >= 0.6 ? "it merits current review" : "current attention is limited"}. ${finding === "unexplained_move" ? "The flagged market move remains on watch even without a supported news explanation." : significantNews ? "Relevant reporting adds context, without establishing a cause for the price action." : "Available reporting does not establish a significant matching development."}`].join(" ");
+  const whyNow = [...measuredReasons.slice(0, 2), `${scores.meaningful! >= 0.6 ? "Jev finds the combined evidence worth investigating" : "Jev finds limited evidence of a meaningful development"}; ${scores.current_attention! >= 0.6 ? "it merits current review" : "current attention is limited"}. ${finding === "unexplained_move" ? "The flagged market move remains on watch even without a supported news explanation." : significantNews ? "Relevant reporting adds context, without establishing a cause for the price action." : "Available reporting does not establish a significant matching development."}`].join(" ");
   const value = { policy: ATTENTION_POLICY, version: ATTENTION_VERSION, id: `aa_${digest(`${input_hash}:${result.request_hash}`).slice(0, 24)}`,
     beat_id: prepared.beat_id, ticker: prepared.ticker, label: prepared.label, asset: prepared.asset,
     attention_score, score_kind: "heuristic_attention_not_probability" as const, finding,
