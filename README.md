@@ -43,6 +43,8 @@ Rarebird uses **TypeSafe AI's Jev** to evaluate explicit questions over structur
 
 - **Identity:** does this report concern the exact entity being evaluated?
 - **Relevance:** does it contain substantive information about that entity's business, network, or market context?
+- **Novelty:** does the title suggest new information, within the limits of headline-only evidence?
+- **Materiality:** does the reported development appear meaningful to the asset's near-term assessment?
 - **Same development:** do two reports describe the same specific occurrence?
 - **Duplication:** do the reports substantially repeat the same reported information?
 
@@ -100,6 +102,9 @@ curl 'https://www.rarebird.network/api/v2/news?beat_id=b_bb964843350e'
 # Read persisted reports and their TypeSafe relevance/relationship judgments.
 curl 'https://www.rarebird.network/api/v2/events?beat_id=b_bb964843350e&limit=10'
 
+# Read the financial-domain attention ranking and its supporting score factors.
+curl 'https://www.rarebird.network/api/v2/attention?asset=crypto&limit=10'
+
 # Inspect retained TypeSafe request data, validated output and provenance.
 curl 'https://www.rarebird.network/api/v2/typesafe-data?limit=5'
 ```
@@ -125,14 +130,14 @@ The current adapters collect financial reporting and market observations. The sa
 | Area | Implemented scope |
 | --- | --- |
 | **News catalog** | 2,116 asset identities: 1,528 US-listed equities, 502 crypto assets, and 86 index, commodity, bond, and ETF topics |
-| **TypeSafe scoring** | Bounded stored candidates evaluated for identity, relevance, same-development relationships, and duplicate reporting |
+| **TypeSafe scoring** | Bounded stored candidates evaluated for identity, relevance, novelty, materiality, same-development relationships, and duplicate reporting |
 | **Market observations** | Provider-specific stock and crypto prices, breadth, liquidity, sentiment, and chain readings |
 | **Official records** | NVIDIA, Apple, Microsoft, and Alphabet filing pilot |
 | **Stock screening** | Catalog US equities versus SPY, with measured conditions and setup lifecycles; requires configured market-data access |
 
 Catalog size describes supported identities. Actual coverage comes from each response's status, timestamps, and source information. Catalog news collection is scheduled every **10 minutes**; market-data workers and utilities have their own refresh policies. Broader source domains and lower-latency collection are development directions. News records currently contain headline metadata and source links.
 
-[Collection and cadence](docs/COLLECTION.md) · [Current feeds](docs/FEEDS.md) · [Screening methodology](docs/STOCK-SCREENER.md)
+[Collection and cadence](docs/COLLECTION.md) · [Current feeds](docs/FEEDS.md) · [Attention scoring](docs/STOCK_ATTENTION.md)
 
 ## Architecture
 
