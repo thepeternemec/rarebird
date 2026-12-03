@@ -29,6 +29,7 @@ export const AttentionAssessmentSchema = z.object({
   policy: z.literal("combined-asset-attention"), version: z.literal("1"), id: z.string(),
   beat_id: z.string(), ticker: z.string(), label: z.string(), asset: AttentionAssetSchema,
   attention_score: finite.min(0).max(100), score_kind: z.literal("heuristic_attention_not_probability"),
+  lead_report_id: z.string().nullable().optional(),
   what_changed: z.string(), why_now: z.string(), invalidation: z.string(),
   finding: z.enum(["news_supported_move", "unexplained_move", "news_without_response", "conflicting_evidence", "news_only", "market_watch"]),
   created_at: time, evaluated_at: time, expires_at: time, input_hash: z.string(),

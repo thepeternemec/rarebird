@@ -29,6 +29,12 @@ The assessment expires no later than fifteen minutes after evaluation, the marke
 
 The authenticated two-minute worker makes at most one request/eight assets/forty questions, shares operator caps with event scoring and records full provider input/output in the existing usage ledger. A public read cannot reserve credits or refresh expiry. See [operations](OPERATIONS.md#combined-attention-worker) for detectors, scope, cost controls and switches. Coverage counts describe the most recent worker run and its source candidates, not a comprehensive market scan or the total retained record count.
 
+## Evidence-first descriptions
+
+Attention prose leads with a source-attributed development when the retained Jev mappings and combined significance assessment support one, or the specific measured volume, liquidity, adjusted-price, volatility or acceleration observation. A small absolute return does not replace the detector's actual qualifying metric. The lead report is selected by identity × relevance × novelty × materiality among qualifying reports (publication time breaks ties), rather than blindly taking the newest headline. `lead_report_id` links this description to its exact retained report; null means the market observation leads, and older clients can omit the field.
+
+The text is composed from saved observations and original headlines, not a free-form Jev rationale. The five Jev judgments, raw evidence, limitations and timestamps remain available in the inspector and through MCP/API. The canonical read applies the same deterministic presentation to older saved assessments without calling a model, writing to storage, changing scores or extending expiry. Source headlines do not establish cause, and missing market data cannot establish a non-response.
+
 ## Discovery ordering and continuing watches
 
 The shared feed now orders by `discovery_priority`, separately from the unchanged raw Jev `attention_score`. Priority is `attention_score × (0.35 + 0.65 × 2^(-age_minutes/30))`. Age uses the saved meaningful-change clock, not the latest reassessment time. An ongoing watch retains at least 35% weight; fresh qualified findings can lead without hiding persistent important moves. BTC/ETH receive no automatic slots or ticker-specific penalties. Original scores, evidence, expiry and nulls remain intact across app, MCP and research.

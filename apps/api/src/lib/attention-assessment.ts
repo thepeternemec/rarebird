@@ -3,6 +3,7 @@ import {
   AttentionAssessmentSchema, AttentionMarketObservationSchema, AttentionNewsObservationSchema,
   type AttentionAssessment, type AttentionCandidate, type AttentionJevScores, type AttentionNewsObservation,
 } from "@rarebird/contracts";
+import { explainAttentionEvidence } from "./attention-explanation.js";
 import { discoveryPriority } from "./attention-discovery.js";
 import { TYPESAFE_MODEL, type TypeSafeInput, type TypeSafeResult } from "./typesafe.js";
 
@@ -131,14 +132,6 @@ export function composeAttentionAssessment(candidate: AttentionCandidate, result
     ...news.map(n => millis(n.published_at) + DAY));
   if (expiry <= at) return null;
   const input_hash = digest(canonical(prepared));
-  const descriptions: Record<AttentionAssessment["finding"], string> = {
-    news_supported_move: "Recent reporting is consistent with the observed market activity. That does not prove the news caused the move.",
-    unexplained_move: "The move stands out, but the checked reporting does not establish an explanation.",
-    news_without_response: "Important reporting has not been followed by a clear price response in the measured period. That does not predict what happens next.",
-    conflicting_evidence: "The checked reports and market evidence do not tell a consistent story.",
-    news_only: "The reporting deserves a look, but there is not enough timely market evidence to judge a response.",
-    market_watch: "The market activity deserves a check; a matching news explanation has not been established.",
-  };
   const invalidations: Record<AttentionAssessment["finding"], string> = {
     news_supported_move: "Reassess if a new complete window loses or reverses the measured support, or the supporting report is corrected or withdrawn.",
     unexplained_move: "Reassess if the measured deviation normalizes or reverses and is no longer flagged, or new reporting establishes supported context that changes the unexplained-watch assessment.",
@@ -157,25 +150,10 @@ export function composeAttentionAssessment(candidate: AttentionCandidate, result
   if (news.some(n => n.known_at === null)) limitations.push("Some report known times are unknown and are not reconstructed from publication times.");
   if (candidate.news.length > MAX_ATTENTION_NEWS) limitations.push("News evidence is bounded to six current distinct reports per asset, not exhaustive coverage.");
   if (finding === "news_without_response") limitations.push("No-clear-response is a descriptive heuristic: complete ready post-information baseline, absolute and relative return each within 0.1%, residual magnitude below one, and low assessed market support. It is not evidence that reporting was ignored or will move prices later.");
-  const minutes = market ? Math.round((millis(market.window_end) - millis(market.window_start)) / 60_000) : 0;
-  const horizon = minutes === 60 ? "hour" : minutes > 0 && minutes % 60 === 0 ? `${minutes / 60}-hour window` : `${minutes}-minute window`;
-  const change = market?.return_percent;
-  const measuredChange = market ? change !== null && change !== undefined
-    ? `${prepared.label} moved ${change > 0 ? "up " : change < 0 ? "down " : ""}${Number(Math.abs(change).toFixed(2))}% over the measured ${horizon}. `
-    : `${prepared.label} has a current market observation, but its price change is unknown. ` : `${prepared.label} has current reporting without a valid current market measurement. `;
-  const reportedChange = news.length ? ` ${news[0]!.source} reports: “${news[0]!.title}”.` : "";
-  const measuredReasons: string[] = [];
-  if (market?.relative_volume !== null && market?.relative_volume !== undefined && market.relative_volume >= 2) measuredReasons.push(`Measured volume was ${Number(market.relative_volume.toFixed(2))} times its stated baseline.`);
-  if (market?.residual_z !== null && market?.residual_z !== undefined && Math.abs(market.residual_z) >= 2.5) measuredReasons.push(`The adjusted move was ${Number(Math.abs(market.residual_z).toFixed(2))} deviations from its fitted baseline.`);
-  if (market?.relative_return_percent !== null && market?.relative_return_percent !== undefined && Math.abs(market.relative_return_percent) >= 0.75) measuredReasons.push(`The relative or baseline-adjusted move was ${market.relative_return_percent >= 0 ? "+" : ""}${Number(market.relative_return_percent.toFixed(2))} percentage points against the stated benchmark.`);
-  if (market?.spread_bps !== null && market?.spread_bps !== undefined && market.spread_bps >= 15) measuredReasons.push(`The observed quote spread was ${Number(market.spread_bps.toFixed(2))} basis points; this is a liquidity watch, not an executable setup.`);
-  if (market?.volatility_ratio !== null && market?.volatility_ratio !== undefined && market.volatility_ratio >= 1.8) measuredReasons.push(`Relative volatility was ${Number(market.volatility_ratio.toFixed(2))} times its fitted baseline.`);
-  if (market?.acceleration_percent !== null && market?.acceleration_percent !== undefined && Math.abs(market.acceleration_percent) >= 0.2) measuredReasons.push(`Consecutive five-minute adjusted returns changed by ${Number(market.acceleration_percent.toFixed(2))} percentage points.`);
-  const whyNow = [...measuredReasons.slice(0, 2), `${scores.meaningful! >= 0.6 ? "Jev finds the combined evidence worth investigating" : "Jev finds limited evidence of a meaningful development"}; ${scores.current_attention! >= 0.6 ? "it merits current review" : "current attention is limited"}. ${finding === "unexplained_move" ? "The flagged market move remains on watch even without a supported news explanation." : significantNews ? "Relevant reporting adds context, without establishing a cause for the price action." : "Available reporting does not establish a significant matching development."}`].join(" ");
   const value = { policy: ATTENTION_POLICY, version: ATTENTION_VERSION, id: `aa_${digest(`${input_hash}:${result.request_hash}`).slice(0, 24)}`,
     beat_id: prepared.beat_id, ticker: prepared.ticker, label: prepared.label, asset: prepared.asset,
     attention_score, score_kind: "heuristic_attention_not_probability" as const, finding,
-    what_changed: measuredChange + descriptions[finding] + reportedChange, why_now: whyNow,
+    ...explainAttentionEvidence({ label: prepared.label, finding, market, news, jev: { scores, model: result.model, request_hash: result.request_hash, request_id: result.request_id ?? null } }),
     invalidation: invalidations[finding],
     created_at: iso(at), evaluated_at: iso(at), expires_at: iso(expiry), input_hash,
     market, news, news_coverage: prepared.news_coverage,

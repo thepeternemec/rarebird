@@ -78,3 +78,19 @@ test("shared cards distinguish newly attached reporting from continuing watches 
     assert.ok(html.includes("Evidence changed"));
   }
 });
+
+
+test("card excerpt exposes the development and attributes its exact lead report", () => {
+  const data = attentionFixture(), row = data.ranking[0];
+  row.news.push({ ...row.news[0], report_id: "material", title: "Issuer cuts annual profit outlook", source: "Results wire", url: "https://example.test/results" });
+  row.lead_report_id = "material";
+  row.what_changed = "“Issuer cuts annual profit outlook” — Results wire. " + "Supporting measurements and limitations remain in the full assessment. ".repeat(4);
+  const html = render({ data });
+  assert.match(html, /class="ha-change">“Issuer cuts annual profit outlook”/);
+  assert.match(html, /class="ha-source"><a href="https:\/\/example.test\/results"/);
+  assert.doesNotMatch(html, /class="ha-source"><a href="https:\/\/example.test\/report"/);
+  row.lead_report_id = null;
+  row.what_changed = "TEST ONLY trading volume was 3 times its baseline; price moved down 0.15%.";
+  const market = render({ data });
+  assert.match(market, /class="ha-source"><a href="https:\/\/example.test\/market"/);
+});

@@ -17,6 +17,7 @@ function AttentionBlock({ row, now, duplicate = false, onInspect }: { row: Atten
   const href = `${row.asset === "crypto" ? "/app/crypto" : "/app/stocks"}?beat=${encodeURIComponent(row.beat_id)}`;
   // Visual copies remain clickable, but never duplicate the keyboard or screen-reader list.
   const tabIndex = duplicate ? -1 : undefined;
+  const report = row.lead_report_id === undefined ? row.news[0] : row.news.find(n => n.report_id === row.lead_report_id);
   const changedAt = row.discovery?.changed_at;
   const continuing = changedAt && now - Date.parse(changedAt) >= 30 * 60_000;
   const discovery = !changedAt ? null : continuing ? "Ongoing watch" : row.discovery?.reason === "new_reporting" ? "New reporting" : row.discovery?.reason === "market_change" ? "Market changed" : "Recently observed";
@@ -24,7 +25,7 @@ function AttentionBlock({ row, now, duplicate = false, onInspect }: { row: Atten
     <header><h3><a href={href} tabIndex={tabIndex}>{row.ticker}<span>{row.label}</span></a></h3><span className="ha-score">{row.attention_score.toFixed(1)}<small>attention /100</small></span></header>
     <p className="ha-finding" title={changedAt ? `Evidence changed ${new Date(changedAt).toLocaleString()}` : undefined}>{discovery && <>{discovery} · </>}{row.asset === "crypto" ? "Crypto" : "Stock"} · {row.finding.replaceAll("_", " ")}</p>
     <p className="ha-change">{excerpt(row.what_changed, 155)}</p>
-    <p className="ha-source">{row.news.length ? <a href={row.news[0]!.url} target="_blank" rel="noreferrer" tabIndex={tabIndex} title={`Published ${new Date(row.news[0]!.published_at).toLocaleString()}`}>{row.news[0]!.source}</a> : row.market ? <><a href={row.market.source_url} target="_blank" rel="noreferrer" tabIndex={tabIndex}>{row.market.source}</a> · No supported news match</> : "Market evidence unavailable"}</p>
+    <p className="ha-source">{report ? <a href={report.url} target="_blank" rel="noreferrer" tabIndex={tabIndex} title={`Published ${new Date(report.published_at).toLocaleString()}`}>{report.source}</a> : row.market ? <><a href={row.market.source_url} target="_blank" rel="noreferrer" tabIndex={tabIndex}>{row.market.source}</a> · No supported news match</> : "Market evidence unavailable"}</p>
     <footer><span className="ha-times" title={`Assessed ${new Date(row.evaluated_at).toLocaleString()}`}><Clock3 size={12} aria-hidden="true" />Expires <time dateTime={row.expires_at}>{time(row.expires_at)}</time></span>{onInspect ? <button type="button" className="ha-inspect" tabIndex={tabIndex} onClick={() => onInspect(row)}>Inspect <ArrowUpRight size={13} aria-hidden="true" /></button> : <a className="ha-inspect" href={href} tabIndex={tabIndex}>Inspect <ArrowUpRight size={13} aria-hidden="true" /></a>}</footer>
   </article>;
 }

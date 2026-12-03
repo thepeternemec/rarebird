@@ -195,3 +195,19 @@ test("the news priority slot favors fresh strong evidence over a higher but hour
   const previous = [old, fresh].map(c => ({ beat_id: c.beat_id, input_hash: "earlier", attempted_at: at(-10 * 60000), attempt_status: "succeeded", expires_at: at(100000) }));
   assert.equal(selectAttentionBatch([old, fresh], previous, now, 2)[0]!.beat_id, fresh.beat_id);
 });
+
+
+test("canonical reads improve legacy prose for app and agents without new inference or altered provenance", async () => {
+  const storage = fakeStorage();
+  const original = composeAttentionAssessment(candidate(), result([candidate()]), 0, at(0))!;
+  const legacy = { ...original, what_changed: "Old generic boilerplate", why_now: "Old generic reason" };
+  delete legacy.lead_report_id;
+  storage.rows.set(original.beat_id, { record: legacy, expires_at: original.expires_at } as any);
+  const feed = await readAttentionAssessments({}, { sql: storage.sql, now });
+  const a = feed.ranking[0]!;
+  assert.ok(a); assert.notEqual(a.what_changed, legacy.what_changed);
+  for (const key of ["id", "attention_score", "input_hash", "evaluated_at", "expires_at", "market", "news", "jev", "invalidation"] as const)
+    assert.deepEqual(a[key], original[key], key);
+  assert.equal(storage.rows.get(original.beat_id)!.record, legacy, "presentation does not rewrite the saved record");
+  assert.ok(storage.statements.every(q => q.startsWith("select")));
+});
