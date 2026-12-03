@@ -15,16 +15,43 @@ export async function groundedResearchAnswer(input: ResearchModelInput, generate
   const evidence = input.evidence.filter(e => e.freshness === "fresh" && Number.isFinite(Date.parse(e.observed_at)) && Date.parse(e.observed_at) <= Date.now());
   if (!evidence.length) { onFailure?.("insufficient_evidence"); return null; }
   try { return validateResearchAnswer(await generate({ ...input, evidence: evidence.slice(0, 32) }), evidence.slice(0, 32), onFailure); }
-  catch { onFailure?.("answer_unavailable"); return null; }
+  catch (error) { onFailure?.(classifyAnswerFailure(error)); return null; }
+}
+
+/**
+ * The Gateway is authenticated per call. `@ai-sdk/gateway` only reads
+ * AI_GATEWAY_API_KEY from the environment, so a Vercel deployment that relies on
+ * runtime OIDC has to hand the token over explicitly — the route already reads it
+ * from the request header, and ignoring it was why every answer failed closed.
+ */
+export function answerCredential(requestToken?: string | null): string | null {
+  for (const value of [requestToken, env("AI_GATEWAY_API_KEY"), env("VERCEL_OIDC_TOKEN")]) {
+    const token = value?.trim();
+    if (token) return token;
+  }
+  return null;
+}
+
+/** A safe, public failure code: callers see the class of failure, never provider detail. */
+export function classifyAnswerFailure(error: unknown): string {
+  const status = Number((error as { statusCode?: number; status?: number })?.statusCode ?? (error as { status?: number })?.status);
+  const name = String((error as { name?: string })?.name ?? "");
+  if (status === 401 || status === 403) return "not_configured";
+  if (status === 429) return "answer_rate_limited";
+  if (status === 404 || status === 400) return "answer_model_unavailable";
+  if (status === 408 || status === 504 || /timeout|abort/i.test(name)) return "answer_timeout";
+  if (/validation|schema|parse|invalid/i.test(name)) return "answer_invalid_output";
+  return "answer_unavailable";
 }
 
 /** One bounded, on-demand writing call. GETs, scoring workers and legacy investment briefs never call this. */
-export async function reasonAboutQuestion(input: ResearchModelInput, _oidcToken?: string | null, request: typeof fetch = fetch, onFailure?: (reason: string) => void): Promise<ResearchAnswer | null> {
-  if (!env("AI_GATEWAY_API_KEY") && !env("VERCEL_OIDC_TOKEN") && env("VERCEL") !== "1") { onFailure?.("not_configured"); return null; }
+export async function reasonAboutQuestion(input: ResearchModelInput, oidcToken?: string | null, request: typeof fetch = fetch, onFailure?: (reason: string) => void): Promise<ResearchAnswer | null> {
+  const apiKey = answerCredential(oidcToken);
+  if (!apiKey) { onFailure?.("not_configured"); return null; }
   if (activeAnswers >= 4) { onFailure?.("answer_busy"); return null; }
   activeAnswers++;
   try { return await groundedResearchAnswer(input, async payload => {
-    const gateway = createGateway({ fetch: request });
+    const gateway = createGateway({ fetch: request, apiKey });
     const { output } = await generateText({ model: gateway(env("RAREBIRD_ANSWER_MODEL")?.trim() || ANSWER_MODEL),
       system: ANSWER_INSTRUCTIONS, prompt: JSON.stringify({ ...payload, evidence: payload.evidence.map(e => ({ ...e, role: researchEvidenceRole(e) })) }),
       output: Output.object({ schema: ResearchAnswerSchema }), maxOutputTokens: 1800, maxRetries: 0, abortSignal: AbortSignal.timeout(20000),

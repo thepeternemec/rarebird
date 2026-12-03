@@ -1,15 +1,34 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { groundedResearchAnswer, ANSWER_INSTRUCTIONS, reasonAboutQuestion } from "./research-model.js";
+import { groundedResearchAnswer, ANSWER_INSTRUCTIONS, reasonAboutQuestion, answerCredential, classifyAnswerFailure } from "./research-model.js";
 import { planAgent } from "./agent-plan.js";
+import { env } from "@rarebird/db";
 import { generateIntelligence } from "./intelligence-model.js";
 import { runIntelligence } from "./intelligence.js";
+test("a request-scoped OIDC token authenticates the writer instead of being ignored", () => {
+  // The route supplies this header; the gateway SDK only reads its own env key.
+  assert.equal(answerCredential("oidc-token-from-request"), "oidc-token-from-request");
+  assert.equal(answerCredential("  spaced  "), "spaced");
+  assert.equal(answerCredential(null), env("AI_GATEWAY_API_KEY") ?? env("VERCEL_OIDC_TOKEN") ?? null);
+});
+
+test("provider failures are reported as their class, never as raw detail", () => {
+  assert.equal(classifyAnswerFailure({ statusCode: 401 }), "not_configured");
+  assert.equal(classifyAnswerFailure({ statusCode: 403 }), "not_configured");
+  assert.equal(classifyAnswerFailure({ statusCode: 429 }), "answer_rate_limited");
+  assert.equal(classifyAnswerFailure({ statusCode: 404 }), "answer_model_unavailable");
+  assert.equal(classifyAnswerFailure({ name: "TimeoutError" }), "answer_timeout");
+  assert.equal(classifyAnswerFailure(new Error("private provider details")), "answer_unavailable");
+});
+
 test("legacy generation stays retired and unconfigured question answers never spend credits", async () => {
   let calls = 0;
   const request: typeof fetch = async () => { calls++; throw new Error("must not call another provider"); };
   let reason = "";
+  // A credential is accepted, so the writer reaches the grounding gate and still
+  // makes no provider call when there is no fresh evidence to stand on.
   assert.equal(await reasonAboutQuestion({ question: "Apple risks", intent: "risk", context: "risk", assets: [], evidence: [], limitations: [] }, "fixture", request, value => { reason = value; }), null);
-  assert.equal(reason, "not_configured");
+  assert.equal(reason, "insufficient_evidence");
   assert.ok((await planAgent({ question: "Apple news", history: [] }, "fixture", request)).tools.includes("reporting"));
   await assert.rejects(generateIntelligence([], [], { label: "Apple", ticker: "AAPL" }, "fixture"), /legacy_model_retired/);
   assert.equal((await runIntelligence("fixture")).claimed, 0);
