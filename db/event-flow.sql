@@ -84,3 +84,7 @@ create trigger event_flow_jobs_immutable before update or delete on public.event
 create index if not exists event_flow_jobs_run_token_idx on public.event_flow_jobs(run_token);
 -- Publication-window attention reads must not depend on event creation/pagination.
 create index if not exists event_flow_reports_published_idx on public.event_flow_reports(published_at, report_id);
+
+-- Semantic valence for new calls only; retained completed judgments are never rescored.
+alter table public.event_flow_jobs add column if not exists positive_development_probability double precision check (positive_development_probability between 0 and 1);
+alter table public.event_flow_jobs add column if not exists negative_development_probability double precision check (negative_development_probability between 0 and 1);

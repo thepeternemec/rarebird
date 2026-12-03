@@ -1,3 +1,5 @@
+Use `rarebird_spotlight` / `GET /v2/spotlight?asset=equity|crypto` for measured gainers and losers with TypeSafe evidence. Preserve primary_horizon, context_horizon, timestamps, scope and partial coverage. `rarebird_scored_feed` exposes the same original scored evidence as `GET /v2/events`, with exact beat_id and returned before cursor. Missing scores stay null; reads never invoke Jev. See [market spotlight](https://github.com/thepeternemec/rarebird/blob/main/docs/MARKET_SPOTLIGHT.md).
+
 Use `GET /v2/typesafe-data` for pageable complete retained TypeSafe call data, including rejected mappings, older publications, failed/pending attempts and every saved comparison. Optional exact `beat_id` is candidate scope, not accepted identity. New calls retain public JSON input and validated output; legacy payloads are explicitly missing, never reconstructed. Preserve provenance and null values. Reads never invoke inference. See [trader workspace](docs/TRADER_WORKSPACE.md).
 
 ## Current event flow, TypeSafe engine and retired models

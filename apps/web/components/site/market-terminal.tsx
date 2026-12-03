@@ -15,7 +15,7 @@ import { useStockScreen } from "./use-stock-screen";
 import { matchesCatalogCoin, type LookupAsset } from "./landing-lookup-data";
 import { stockPriceFor, useSignalPrices } from "./signal-prices";
 import TraderEvidencePanel, { traderTime } from "./trader-evidence-panel";
-import StockAttention from "./stock-attention";
+import StockAttention from "./market-spotlight";
 import "./trader-workspace.css";
 
 const catalog: LookupAsset[] = SEED_BEATS.map(row => ({ beat_id: row.beat_id, ticker: row.ticker, label: row.label, asset: row.asset ?? "equity" }));

@@ -217,7 +217,7 @@ export async function runEventScoring(overrides: { sql?: Sql; evaluate?: typeof 
     ]);
     // Fresh evidence gets at most half a full batch; the rest drains the oldest queue.
     // Explicit small daily caps or payload trimming below can reduce that allocation.
-    // Same one-request/minute and <=96-question bounds, with no retry of completed/failed work.
+    // Same one-request/minute and <=100-question adapter bound, with no retry of completed/failed work.
     let jobs = eventScoringBatch(recent, oldest);
     // Respect a smaller explicit daily cap instead of making an oversized reservation forever.
     while (jobs.length && config.dailyQuestions !== null && eventQuestionCount(jobs) > config.dailyQuestions) jobs.pop();
@@ -257,6 +257,8 @@ export async function runEventScoring(overrides: { sql?: Sql; evaluate?: typeof 
             const materiality = job.kind === "mapping" ? result.answers[`q${index}_4`]!.noul : null;
             await tx`update event_flow_jobs set status='scored',p1=${result.answers[`q${index}_1`]!.noul},p2=${result.answers[`q${index}_2`]!.noul},
               novelty_probability=${novelty},materiality_probability=${materiality},
+              positive_development_probability=${job.kind === "mapping" ? result.answers[`q${index}_5`]!.noul : null},
+              negative_development_probability=${job.kind === "mapping" ? result.answers[`q${index}_6`]!.noul : null},
               model=${result.model},request_hash=${result.request_hash},request_id=${result.request_id},scored_at=now(),market=${market ? tx.json(market) : null}
               where job_id=${job.job_id} and run_token=${token} and status='running'`;
           }
@@ -333,7 +335,7 @@ export async function readEventFlow(raw: unknown, sqlOverride?: Sql): Promise<Ev
         reports: members.map(r => ({ ...original(r), topics: jobs.filter(j => j.kind === "mapping" && j.left_report_id === r.report_id).map(j => {
           const asset = catalog.get(j.beat_id)!;
           return { beat_id: j.beat_id,label: asset?.label ?? j.beat_id,ticker: asset?.ticker ?? "",asset: asset?.asset ?? "equity",
-            identity_probability: j.p1 ?? null,relevance_probability: j.p2 ?? null,novelty_probability: j.novelty_probability ?? null,materiality_probability: j.materiality_probability ?? null,status: j.status === "running" ? "pending" : j.status,...provenance(j),market: j.market ?? null };
+            identity_probability: j.p1 ?? null,relevance_probability: j.p2 ?? null,novelty_probability: j.novelty_probability ?? null,materiality_probability: j.materiality_probability ?? null,positive_development_probability: j.positive_development_probability ?? null,negative_development_probability: j.negative_development_probability ?? null,status: j.status === "running" ? "pending" : j.status,...provenance(j),market: j.market ?? null };
         }) })),
         relationships: eventJobs.filter(j => j.kind === "pair").map(j => ({ left_report_id: j.left_report_id,right_report_id: j.right_report_id,
           same_event_probability: j.p1 ?? null,duplicate_probability: j.p2 ?? null,status: j.status === "running" ? "pending" : j.status,...provenance(j) })),

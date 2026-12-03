@@ -49,7 +49,7 @@ export function canAppendEvent(reportId: string, members: string[], scores: Map<
   return members.length > 0 && members.length < EVENT_LIMITS.members && !members.includes(reportId)
     && members.every(member => (scores.get(pairJob(reportId, member).job_id) ?? -1) >= 0.9);
 }
-export const eventQuestionCount = (jobs: EventJob[]): number => jobs.reduce((n, j) => n + (j.kind === "mapping" ? 4 : 2), 0);
+export const eventQuestionCount = (jobs: EventJob[]): number => jobs.reduce((n, j) => n + (j.kind === "mapping" ? 6 : 2), 0);
 /** Preserve an oldest-first lane even during a continuous stream of fresh candidates. */
 export function eventScoringBatch(recent: EventJob[], oldest: EventJob[]): EventJob[] {
   const selected = new Map(recent.slice(0, EVENT_LIMITS.priorityJobs).map(j => [j.job_id, j]));
@@ -75,6 +75,10 @@ export function eventQuestions(jobs: EventJob[], originals: Map<string, Original
         criteria: { true: "A newly reported development, change or detail not already reflected in recent coverage or an established, widely known trend.", false: "Already broadly covered, a continuation of a known trend, or information that recent reporting has already incorporated." } };
       questions[`q${index}_4`] = { type: "noul", instructions: { task: `Is state.tasks[${index}].left.title the kind of development that would meaningfully change a trader's assessment of state.tasks[${index}].asset's near-term value?`, rules },
         criteria: { true: "A valuation-relevant development with a clear mechanism that could shift near-term expectations about the asset.", false: "Routine, cosmetic, or incremental information unlikely to change a near-term assessment." } };
+      questions[`q${index}_5`] = { type: "noul", instructions: { task: `Does state.tasks[${index}].left.title report a favorable asset-specific development for state.tasks[${index}].asset?`, rules },
+        criteria: { true: "Concrete favorable operational, financial, adoption or network development for this exact asset.", false: "Adverse, neutral, ambiguous, promotional or unrelated reporting. A rising price alone does not establish a favorable fundamental development." } };
+      questions[`q${index}_6`] = { type: "noul", instructions: { task: `Does state.tasks[${index}].left.title report an adverse asset-specific development for state.tasks[${index}].asset?`, rules },
+        criteria: { true: "Concrete adverse operational, financial, regulatory, security or network development for this exact asset.", false: "Favorable, neutral, ambiguous, promotional or unrelated reporting. A falling price alone does not establish an adverse fundamental development." } };
       return { left, asset: { beat_id: asset.beat_id, label: asset.label, ticker: asset.ticker, asset: asset.asset ?? "equity", known_names: asset.keywords }, market: markets.get(asset.beat_id) ?? null };
     }
     const right = originals.get(job.right_report_id!);

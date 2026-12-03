@@ -7,6 +7,7 @@ import { EventFlowResponseSchema, StockAttentionResponseSchema, SEED_BEATS } fro
 import { readStockAttention } from "./stock-attention-store.js";
 import { acquireEventLease, readEventFlow, reserveEventSpend, runEventScoring } from "./event-flow-store.js";
 import { eventConfig, jobId, type EventJob } from "./event-flow.js";
+import { callNewsTool } from "./news-routes.js";
 import type { TypeSafeInput, TypeSafeResult } from "./typesafe.js";
 
 const connection = process.env.RAREBIRD_INTELLIGENCE_TEST_DATABASE_URL;
@@ -64,6 +65,10 @@ test("persistent events: immutable originals, append across batches, reuse, cons
     assert.equal(first.reports[0]!.topics[0]!.identity_probability,0.96);
     assert.equal(first.reports[0]!.topics[0]!.novelty_probability,0.82);
     assert.equal(first.reports[0]!.topics[0]!.materiality_probability,0.82);
+    assert.equal(first.reports[0]!.topics[0]!.positive_development_probability,0.82);
+    assert.equal(first.reports[0]!.topics[0]!.negative_development_probability,0.82);
+    const agentFeed=await callNewsTool("rarebird_scored_feed",{beat_id:apple.beat_id,limit:10}) as Awaited<ReturnType<typeof readEventFlow>>;
+    assert.equal(agentFeed.events[0]!.reports[0]!.topics[0]!.identity_probability,0.96);
     assert.equal(first.reports[0]!.topics[0]!.model,"fixture-model");
     assert.ok(first.reports[0]!.topics[0]!.request_hash);
     await assert.rejects(() => sql`update event_flow_reports set title='mutation' where report_id=${a}`, /immutable/);
@@ -81,7 +86,7 @@ test("persistent events: immutable originals, append across batches, reuse, cons
     await runEventScoring({ sql,config,evaluate,market });
     assert.equal(calls,2,"scores are reused, not charged again on a repeated cron");
     const [budget] = await sql`select * from event_flow_budget where day=(now() at time zone 'UTC')::date`;
-    assert.equal(Number(budget!.questions_reserved),10); // Two mappings (4 each) and one pair (2).
+    assert.equal(Number(budget!.questions_reserved),14); // Two mappings (6 each) and one pair (2).
     assert.equal(Number(budget!.usd_reserved),0.5);
 
     // A different topic has independently scored multi-topic hints from exact source retrieval.

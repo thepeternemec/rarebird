@@ -29,3 +29,4 @@ export * from "./event-flow.js";
 export * from "./event-grouping.js";
 export * from "./typesafe-data.js";
 export * from "./stock-attention.js";
+export * from "./market-spotlight.js";
