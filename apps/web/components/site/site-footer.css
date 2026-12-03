@@ -4,6 +4,11 @@ footer.site.rb-site-footer { padding: 56px 0 max(24px, env(safe-area-inset-botto
 .rb-footer-brand { min-width: 0; }
 .rb-footer-home { display: inline-flex; align-items: center; min-height: 44px; color: var(--rb-ink); }
 .rb-footer-brand p { max-width: 26ch; margin: 12px 0 0; color: var(--rb-muted); font-size: 14px; line-height: 1.65; }
+.rb-footer-social { display: flex; flex-wrap: wrap; gap: 4px; margin: 16px 0 0 -12px; }
+.rb-footer-social a { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 8px; color: var(--rb-ink); }
+.rb-footer-social a:hover { background: var(--rb-wash); }
+.rb-footer-social a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.rb-footer-social svg { display: block; flex: none; }
 .rb-footer-links { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
 .rb-footer-links nav { min-width: 0; }
 .rb-footer-group-title { display: block; margin: 10px 0 16px; color: var(--rb-muted); font: 400 12px/1.5 var(--font-mono); letter-spacing: .04em; text-transform: uppercase; }
