@@ -163,9 +163,11 @@
 .rb-home-endpoint .copy-btn { margin-top: 8px; }
 .rb-home-connect { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); align-items: center; gap: 64px; }
 .rb-home-connect h2 { margin-top: 24px; }
-.rb-home-connect-copy > p { max-width: 405px; margin-top: 24px; color: var(--rb-muted); font-size: 16px; line-height: 24px; }
-.rb-home-connect-copy > .rb-page-button { margin-top: 28px; }
-.rb-home-connect-copy > .rb-home-text-link { display: flex; width: fit-content; margin-top: 12px; }
+.rb-home-connect-copy > p { max-width: 46ch; margin-top: 24px; color: var(--rb-muted); font-size: 16px; line-height: 24px; }
+/* The buttons sit inside .rb-home-actions, so the old rule on .rb-page-button never
+   matched and the row butted against the paragraph. */
+.rb-home-connect-copy > .rb-home-actions { margin-top: 28px; }
+.rb-home-connect-copy > .rb-home-text-link { display: flex; width: fit-content; margin-top: 18px; }
 .rb-home-endpoint { margin: 24px; padding: 20px; border: 1px solid var(--rb-line); border-radius: 16px; background: var(--rb-canvas); }
 .rb-home-endpoint > label { display: block; color: var(--rb-muted); font-size: 13px; line-height: 20px; }
 .rb-home-endpoint > input { display: block; width: 100%; min-height: 44px; margin-top: 8px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--rb-ink); font: 400 13px/22px var(--font-mono); }
