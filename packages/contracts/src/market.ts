@@ -94,7 +94,12 @@ export interface PricesPayload {
 }
 
 export interface CryptoMarketRow {
+  /** Stable provider ID; never a ticker-derived guess. */
   id: string;
+  /** Exact bundled catalog link, when there is a pinned provider identity. */
+  beat_id?: string;
+  /** Successful upstream fetch time for this row's batch, distinct from observation time. */
+  fetched_at?: string;
   symbol: string;
   name: string;
   rank: number | null;
@@ -110,8 +115,20 @@ export interface CryptoMarketRow {
 }
 
 export interface CryptoMarketsPayload {
-  coverage: "market_cap_ranked" | "tracked_basket";
+  coverage: "market_cap_ranked" | "tracked_basket" | "catalog";
   assets: CryptoMarketRow[];
+  /** Arrays use catalog beat IDs. A mapping is not a guarantee of a live quote. */
+  catalog_coverage?: {
+    total: number;
+    mapped: number;
+    returned: number;
+    quoted: number;
+    unmapped: string[];
+    /** Successful batch, but provider supplied no usable row for this identity. */
+    missing: string[];
+    /** Provider batch failed; this is not evidence that an asset is unsupported. */
+    unavailable: string[];
+  };
 }
 
 /** One call, one screen: everything a dashboard needs, each part attributed separately. */

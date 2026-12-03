@@ -7,6 +7,8 @@ import type { CryptoMarketRow, CryptoMarketsPayload, Sourced } from "@rarebird/c
 import { API_BASE } from "./content";
 import { workspaceCoinHref } from "@/lib/workspace-links";
 import { useWorkspaceWatchlist } from "@/lib/use-workspace-watchlist";
+import { publicSnapshotUrl } from "@/lib/public-snapshot-url";
+import { startVisiblePolling } from "@/lib/visible-polling";
 import "./crypto-market-board.css";
 
 type Markets = Sourced<CryptoMarketsPayload>;
@@ -19,36 +21,23 @@ export function useCryptoMarkets(enabled: boolean) {
   const [state, setState] = useState<MarketState>({ snapshot: null, loading: true, failed: false, now: 0 });
   useEffect(() => {
     if (!enabled) return;
-    let current: AbortController | undefined;
-    async function refresh() {
-      if (document.visibilityState === "hidden" || current) return;
-      const request = new AbortController();
-      current = request;
-      const timeout = window.setTimeout(() => request.abort("timeout"), 20_000);
+    let stopped = false;
+    const stop = startVisiblePolling(async (signal, initial) => {
       setState(previous => ({ ...previous, loading: true, now: Date.now() }));
       try {
-        const response = await fetch(API_BASE + "/v2/markets", { signal: request.signal });
+        const response = await fetch(publicSnapshotUrl(API_BASE, "/v2/markets", initial && revision > 0), { signal, credentials: "omit" });
         if (!response.ok) throw new Error("Crypto prices unavailable");
         const snapshot: Markets = await response.json();
         if (!Array.isArray(snapshot.data?.assets)) throw new Error("Invalid market snapshot");
-        if (current === request) setState({ snapshot, loading: false, failed: false, now: Date.now() });
+        if (!stopped) setState({ snapshot, loading: false, failed: false, now: Date.now() });
+        // Follow the original basket expiry, including a nearly-expired CDN hit.
+        return Date.parse(snapshot.fetched_at) + snapshot.ttl_seconds * 1000;
       } catch {
-        if (current === request) setState(previous => ({ ...previous, loading: false, failed: true, now: Date.now() }));
-      } finally {
-        window.clearTimeout(timeout);
-        if (current === request) current = undefined;
+        if (!stopped) setState(previous => ({ ...previous, loading: false, failed: true, now: Date.now() }));
       }
-    }
-    void refresh();
-    const interval = window.setInterval(refresh, refreshMs);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      const request = current;
-      current = undefined;
-      request?.abort();
-      window.clearInterval(interval);
-      document.removeEventListener("visibilitychange", refresh);
-    };
+    }, { intervalMs: refreshMs, timeoutMs: 20_000, intervalFromCompletion: true });
+    const clock = window.setInterval(() => setState(previous => ({ ...previous, now: Date.now() })), 5000);
+    return () => { stopped = true; stop(); window.clearInterval(clock); };
   }, [enabled, revision]);
   return { ...state, refresh: () => setRevision(previous => previous + 1) };
 }
@@ -59,9 +48,24 @@ const percent = new Intl.NumberFormat("en-US", { style: "percent", signDisplay: 
 const stamp = (value: string) => new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 const value = (number: number | null, formatter: Intl.NumberFormat) => number === null ? "—" : formatter.format(number);
 
+export function cryptoQuoteState(coin: CryptoMarketRow | undefined, snapshot: Markets | null | undefined, now: number, failed = false): "unavailable" | "stale" | "fresh" {
+  const age = now - Date.parse(coin?.observed_at ?? "");
+  if (!coin || coin.price_usd === null || !Number.isFinite(coin.price_usd) || !Number.isFinite(age) || age < -60_000) return "unavailable";
+  if (!snapshot) return "stale";
+  const fetchedAge = now - Date.parse(coin.fetched_at ?? snapshot.fetched_at);
+  return failed || snapshot.freshness.status !== "fresh" || age > freshnessMs || !Number.isFinite(fetchedAge)
+    || fetchedAge < -60_000 || fetchedAge > snapshot.ttl_seconds * 1000 ? "stale" : "fresh";
+}
+
 function recent(coin: CryptoMarketRow, now: number) {
   const age = now - Date.parse(coin.observed_at ?? "");
   return age >= -60_000 && age <= freshnessMs;
+}
+
+export function cryptoCoverageLabel(snapshot: Markets): string {
+  const coverage = snapshot.data.catalog_coverage;
+  if (coverage) return `${coverage.quoted} of ${coverage.total} catalog assets priced · ${coverage.mapped} mapped · ${coverage.returned} returned · ${coverage.unmapped.length} unmapped · ${coverage.missing.length} missing · ${coverage.unavailable.length} unavailable`;
+  return snapshot.data.coverage === "market_cap_ranked" ? `${snapshot.data.assets.length} coins in the market-cap rankings` : `Rankings unavailable · ${snapshot.data.assets.length} tracked coins`;
 }
 
 function CoinIcon({ coin }: { coin: CryptoMarketRow }) {
@@ -148,11 +152,11 @@ export default function CryptoMarketBoard({ market }: { market: ReturnType<typeo
   const [query, setQuery] = useState("");
   const [size, setSize] = useState(20);
   const assets = market.snapshot?.data.assets ?? [];
-  const measured = assets.filter(coin => recent(coin, market.now) && coin.change_24h !== null);
+  const measured = assets.filter(coin => cryptoQuoteState(coin, market.snapshot, market.now, market.failed) === "fresh" && coin.change_24h !== null);
   const up = measured.filter(coin => coin.change_24h! > 0);
   const down = measured.filter(coin => coin.change_24h! < 0);
   const top = sortedCoins(up, { key: "change_24h", ascending: false })[0];
-  const volume = assets.filter(coin => recent(coin, market.now) && coin.volume_24h_usd !== null);
+  const volume = assets.filter(coin => cryptoQuoteState(coin, market.snapshot, market.now, market.failed) === "fresh" && coin.volume_24h_usd !== null);
   const trackedVolume = volume.reduce((total, coin) => total + coin.volume_24h_usd!, 0);
   const scope = view === "Gainers" ? up : view === "Losers" ? down
     : view === "Watchlist" ? assets.filter(coin => saved.includes(coin.id)) : assets;
@@ -225,9 +229,7 @@ export default function CryptoMarketBoard({ market }: { market: ReturnType<typeo
         </div>
       </div>
       <div className="rb-coin-panel-meta">
-        {market.snapshot && <p>{market.snapshot.data.coverage === "market_cap_ranked"
-          ? assets.length + " coins in the market-cap rankings"
-          : "Rankings unavailable · " + assets.length + " tracked coins"} · USD</p>}
+        {market.snapshot && <p>{cryptoCoverageLabel(market.snapshot)} · USD</p>}
         {market.snapshot && <MarketSource snapshot={market.snapshot} now={market.now} />}
       </div>
       {notice && <p className="rb-coin-watch-note" role="status">{notice}</p>}
@@ -254,7 +256,7 @@ export default function CryptoMarketBoard({ market }: { market: ReturnType<typeo
             <th scope="row" className="rb-coin-name">
               <Link href={workspaceCoinHref(coin.id)} prefetch={false}><CoinIcon coin={coin} /><span><strong>{coin.name}</strong><small>{coin.symbol}</small></span></Link>
             </th>
-            <td className="rb-coin-quote">{value(coin.price_usd, money)}{!recent(coin, market.now) && <small>Stale</small>}</td>
+            <td className="rb-coin-quote">{cryptoQuoteState(coin, market.snapshot, market.now, market.failed) === "unavailable" ? "—" : value(coin.price_usd, money)}{cryptoQuoteState(coin, market.snapshot, market.now, market.failed) !== "fresh" && <small>{cryptoQuoteState(coin, market.snapshot, market.now, market.failed) === "stale" ? "Last available · Stale" : "Unavailable"}</small>}</td>
             <td data-priority="detail"><Change change={coin.change_1h} /></td>
             <td><Change change={coin.change_24h} /></td>
             <td data-priority="detail"><Change change={coin.change_7d} /></td>
@@ -287,7 +289,7 @@ export function CryptoPricePanels({ coin, snapshot, now }: { coin: CryptoMarketR
   return <div className="rb-coin-detail-grid">
     <section className="rb-coin-price">
       <h2>Price</h2>
-      <p className="rb-coin-large-price">{value(coin.price_usd, money)} <span className="rb-coin-daily-change"><Change change={coin.change_24h} /><small>24h</small></span></p>
+      <p className="rb-coin-large-price">{cryptoQuoteState(coin, snapshot, now) === "unavailable" ? "—" : value(coin.price_usd, money)} <span className="rb-coin-daily-change"><Change change={coin.change_24h} /><small>24h</small></span></p>
       <p className="rb-coin-observed">{coin.observed_at
         ? <>{recent(coin, now) && snapshot.freshness.status === "fresh" ? "Observed" : "Last available observation"} · <time dateTime={coin.observed_at}>{stamp(coin.observed_at)}</time></>
         : "Observation time unavailable"}</p>
@@ -298,7 +300,7 @@ export function CryptoPricePanels({ coin, snapshot, now }: { coin: CryptoMarketR
     </section>
     <section className="rb-coin-stat">
       <h2>Market data</h2>
-      <p className="rb-coin-coverage">{snapshot.data.coverage === "tracked_basket" ? "Tracked basket · no global market-cap rank or 7-day series is supplied." : "Market-cap ranked coverage from the source snapshot."}</p>
+      <p className="rb-coin-coverage">{snapshot.data.coverage === "tracked_basket" ? "Tracked basket · no global market-cap rank or 7-day series is supplied." : snapshot.data.coverage === "catalog" ? cryptoCoverageLabel(snapshot) : "Market-cap ranked coverage from the source snapshot."}</p>
       <dl>
         <div><dt>Market cap rank</dt><dd>{coin.rank ?? "—"}</dd></div>
         <div><dt>Market cap</dt><dd>{value(coin.market_cap_usd, compact)}</dd></div>

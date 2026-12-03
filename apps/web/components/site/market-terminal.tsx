@@ -10,9 +10,9 @@ import { terminalAlert } from "@/lib/market-terminal-data";
 import { useWorkspaceWatchlist } from "@/lib/use-workspace-watchlist";
 import { workspaceAssetHref, workspaceCoinHref } from "@/lib/workspace-links";
 import CatalogSearch from "./catalog-search";
-import { useCryptoMarkets } from "./crypto-market-board";
+import { cryptoCoverageLabel, cryptoQuoteState, useCryptoMarkets } from "./crypto-market-board";
 import { useStockScreen } from "./use-stock-screen";
-import { matchesCatalogCoin, type LookupAsset } from "./landing-lookup-data";
+import { cryptoCatalogAssetForCoinId, cryptoCatalogProviderId, type LookupAsset } from "./landing-lookup-data";
 import { stockPriceFor, useSignalPrices } from "./signal-prices";
 import TraderEvidencePanel, { traderTime } from "./trader-evidence-panel";
 import StockAttention from "./market-spotlight";
@@ -54,9 +54,11 @@ export default function MarketTerminal({ selection }: { selection: ReturnType<ty
   const screen = useStockScreen(isStock), crypto = useCryptoMarkets(!isStock);
   const watch = useWorkspaceWatchlist(selection.market);
   const coins = crypto.snapshot?.data.assets ?? [];
-  const coin = coins.find(row => selection.coinId ? row.id === selection.coinId : selection.asset ? matchesCatalogCoin(selection.asset, row) : row.id === "bitcoin");
-  const asset = selection.asset ?? (selection.unavailable ? undefined : selection.coinId ? catalog.find(row => row.asset === "crypto" && coin && matchesCatalogCoin(row, coin))
+  const selectedCoinId = selection.coinId ?? (selection.asset ? cryptoCatalogProviderId(selection.asset.beat_id) : selection.unavailable ? undefined : "bitcoin");
+  const coin = coins.find(row => row.id === selectedCoinId);
+  const asset = selection.asset ?? (selection.unavailable ? undefined : selection.coinId ? cryptoCatalogAssetForCoinId(selection.coinId)
     : catalog.find(row => row.ticker === (isStock ? "AAPL" : "BTC") && row.asset === selection.market));
+  const cryptoState = cryptoQuoteState(coin, crypto.snapshot, crypto.now, crypto.failed);
   const stocks = useMemo(() => [...stockCatalog].sort((a, b) => {
     const featured = ["AAPL", "NVDA", "MSFT", "TSLA", "AMZN", "GOOGL", "META"];
     const x = featured.indexOf(a.ticker), y = featured.indexOf(b.ticker);
@@ -76,8 +78,8 @@ export default function MarketTerminal({ selection }: { selection: ReturnType<ty
   const setup = alert && screen.feed ? terminalAlert(alert, screen.feed, screen.now, held) : undefined;
   const focusedName = asset?.label ?? coin?.name ?? selection.coinId ?? "Choose an asset";
   const symbol = asset?.ticker ?? coin?.symbol.toUpperCase() ?? "—";
-  const currentPrice = isStock ? price?.price : coin?.price_usd;
-  const priceChange = isStock ? price?.change_percent : coin?.change_24h == null ? null : coin.change_24h * 100;
+  const currentPrice = isStock ? price?.price : cryptoState === "unavailable" ? null : coin?.price_usd;
+  const priceChange = isStock ? price?.change_percent : cryptoState === "unavailable" || coin?.change_24h == null ? null : coin.change_24h * 100;
   const observed = isStock ? price?.observed_at : coin?.observed_at;
   function choose(href: string) { setAssetsOpen(false); transition(() => router.push(href, { scroll: false })); }
   function refresh() { setRevision(value => value + 1); if (isStock) { screen.refresh(); prices.refresh(); } else crypto.refresh(); }
@@ -102,13 +104,13 @@ export default function MarketTerminal({ selection }: { selection: ReturnType<ty
           {isStock ? visibleStocks.map(item => {
             const price = stockPriceFor(stockData, item.beat_id);
             return <div className="tw-list-row" key={item.beat_id} data-selected={asset?.beat_id === item.beat_id}><button className="tw-star" type="button" onClick={() => watch.toggle(item.ticker)} aria-label={`${watch.saved.includes(item.ticker) ? "Unsave" : "Save"} ${item.ticker}`} aria-pressed={watch.saved.includes(item.ticker)}><Star size={12} fill={watch.saved.includes(item.ticker) ? "currentColor" : "none"} /></button><Link href={workspaceAssetHref(item.beat_id)} scroll={false} aria-current={asset?.beat_id === item.beat_id ? "page" : undefined}><span><strong>{item.ticker}</strong><small>{item.label}</small></span><span><b>{money(price?.price)}</b><Move value={price?.change_percent} /></span></Link></div>;
-          }) : visibleCoins.map(item => <div className="tw-list-row" key={item.id} data-selected={coin?.id === item.id}><button className="tw-star" type="button" onClick={() => watch.toggle(item.id)} aria-label={`${watch.saved.includes(item.id) ? "Unsave" : "Save"} ${item.symbol}`} aria-pressed={watch.saved.includes(item.id)}><Star size={12} fill={watch.saved.includes(item.id) ? "currentColor" : "none"} /></button><Link href={workspaceCoinHref(item.id)} scroll={false} aria-current={coin?.id === item.id ? "page" : undefined}><span><strong>{item.symbol.toUpperCase()}</strong><small>{item.name}</small></span><span><b>{money(item.price_usd)}</b><Move value={item.change_24h == null ? null : item.change_24h * 100} /></span></Link></div>)}
+          }) : visibleCoins.map(item => <div className="tw-list-row" key={item.id} data-selected={coin?.id === item.id}><button className="tw-star" type="button" onClick={() => watch.toggle(item.id)} aria-label={`${watch.saved.includes(item.id) ? "Unsave" : "Save"} ${item.symbol}`} aria-pressed={watch.saved.includes(item.id)}><Star size={12} fill={watch.saved.includes(item.id) ? "currentColor" : "none"} /></button><Link href={workspaceCoinHref(item.id)} scroll={false} aria-current={coin?.id === item.id ? "page" : undefined}><span><strong>{item.symbol.toUpperCase()}</strong><small>{item.name}</small></span><span><b>{money(cryptoQuoteState(item, crypto.snapshot, crypto.now, crypto.failed) === "unavailable" ? null : item.price_usd)}</b><Move value={cryptoQuoteState(item, crypto.snapshot, crypto.now, crypto.failed) === "unavailable" || item.change_24h == null ? null : item.change_24h * 100} />{cryptoQuoteState(item, crypto.snapshot, crypto.now, crypto.failed) === "stale" && <small>Stale</small>}</span></Link></div>)}
           {listMode === "saved" && !(isStock ? visibleStocks : visibleCoins).length && <p className="tw-empty">Save assets with the star.</p>}
           {(isStock ? stocks.length : coins.length) > limit && listMode === "all" && <button className="tw-more-assets" type="button" onClick={() => setLimit(value => value + 50)}>More assets <ChevronDown size={12} /></button>}
         </div><div className="tw-watchlist-foot" role="status">{watch.notice ?? `${isStock ? stocks.length : coins.length} assets · Saved in this browser`}</div>
       </aside>
       <article className="tw-asset-window" aria-label={`${focusedName} trader window`}>
-        <header className="tw-asset-heading"><div className="tw-asset-monogram" aria-hidden="true">{symbol.slice(0, 2)}</div><div><div className="tw-asset-name"><h1>{focusedName}</h1><span>{symbol}</span><small>{isStock ? "US equity" : "Cryptocurrency"}</small></div><p>{isStock ? `Alpaca · ${stockData?.feed.toUpperCase() ?? "checking feed"}` : crypto.snapshot?.source ?? "Checking price source"} · USD · <span>{isStock ? price ? { trade: "Last trade", minute_close: "Minute close", daily_close: "Session close", midpoint: "Bid–ask midpoint" }[price.kind] : "Price unavailable" : "24h market snapshot"}</span></p></div><div className="tw-main-price"><strong>{money(currentPrice)}</strong><Move value={priceChange} /><small>{priceChange == null ? "Change unavailable" : isStock ? "vs prior close" : "past 24h"} · {traderTime(observed)}</small>{(isStock ? prices.stocks?.failed : crypto.failed) && <small>Refresh unavailable · last received quote</small>}</div><RecordedHistory coin={isStock ? undefined : coin} /></header>
+        <header className="tw-asset-heading"><div className="tw-asset-monogram" aria-hidden="true">{symbol.slice(0, 2)}</div><div><div className="tw-asset-name"><h1>{focusedName}</h1><span>{symbol}</span><small>{isStock ? "US equity" : "Cryptocurrency"}</small></div><p>{isStock ? `Alpaca · ${stockData?.feed.toUpperCase() ?? "checking feed"}` : crypto.snapshot ? <a href="https://www.coingecko.com/" target="_blank" rel="noreferrer">Data provided by CoinGecko</a> : "Checking price source"} · USD · <span>{isStock ? price ? { trade: "Last trade", minute_close: "Minute close", daily_close: "Session close", midpoint: "Bid–ask midpoint" }[price.kind] : "Price unavailable" : "24h market snapshot"}</span></p></div><div className="tw-main-price"><strong>{money(currentPrice)}</strong><Move value={priceChange} /><small>{priceChange == null ? "Change unavailable" : isStock ? "vs prior close" : "past 24h"} · {traderTime(observed)}</small>{!isStock && cryptoState !== "fresh" && <small>{cryptoState === "stale" ? "Last available price · Stale" : asset && !selectedCoinId ? "No verified price identity · unmapped" : "Price unavailable"}</small>}{(isStock ? prices.stocks?.failed : crypto.failed) && <small>Refresh unavailable · last received quote</small>}</div><RecordedHistory coin={isStock ? undefined : coin} /></header>
         <dl className="tw-market-stats">{isStock ? <>
           <Stat label="Bid / ask" value={quote?.symbol === symbol ? `${money(quote.bid)} / ${money(quote.ask)}` : "—"} note={quote ? traderTime(quote.observed_at) : "Two-sided quote unavailable"} />
           <Stat label="Spread" value={quote && quote.midpoint > 0 ? bps((quote.ask - quote.bid) / quote.midpoint * 10000) : bps(metrics?.spread_bps)} note="Observed bid–ask spread" />
@@ -119,7 +121,7 @@ export default function MarketTerminal({ selection }: { selection: ReturnType<ty
           <Stat label="Market cap" value={coin?.market_cap_usd == null ? "—" : `$${compact(coin.market_cap_usd)}`} note={coin?.rank ? `Market rank #${coin.rank}` : "Rank unavailable"} />
           <Stat label="24h volume" value={coin?.volume_24h_usd == null ? "—" : `$${compact(coin.volume_24h_usd)}`} note="Provider-reported turnover" />
           <Stat label="24h change" value={change(priceChange)} note="Observed price movement" />
-          <Stat label="Price coverage" value={crypto.snapshot?.freshness.status ?? "Checking"} note={crypto.snapshot?.data.coverage.replaceAll("_", " ")} />
+          <Stat label="Price coverage" value={cryptoState === "fresh" ? "Fresh" : cryptoState === "stale" ? "Stale" : "Unavailable"} note={crypto.snapshot ? cryptoCoverageLabel(crypto.snapshot) : "Checking catalog price coverage"} />
           <Stat label="Observation" value={traderTime(observed)} note="Timestamp from price provider" />
         </>}</dl>
         {isStock && <div className="tw-measurement-note"><span>{setup ? `${setup.state.replaceAll("_", " ")} setup · ${setup.reason}` : row?.reason ?? (screen.loading ? "Checking the selected stock’s measurements…" : "No qualifying setup in the current snapshot.")}</span><span>{setup ? `Valid until ${traderTime(setup.valid_until)} · Expires ${traderTime(setup.expires_at)}` : `Measured ${traderTime(metrics?.measured_at)}`}</span></div>}

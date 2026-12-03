@@ -8,7 +8,9 @@ const { outputText } = ts.transpileModule(source, { compilerOptions: { module: t
 const module = { exports: {} };
 let response;
 const calls = [];
-new Function("exports", "fetch", outputText)(module.exports, async (url, options) => { calls.push({ url, options }); return { ok: true, json: async () => response }; });
+const registry = { exports: {} };
+new Function("exports", ts.transpileModule(readFileSync(new URL("../../../packages/contracts/src/crypto-catalog-prices.ts", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(registry.exports);
+new Function("exports", "fetch", "require", outputText)(module.exports, async (url, options) => { calls.push({ url, options }); return { ok: true, json: async () => response }; }, name => { assert.equal(name, "@rarebird/contracts"); return registry.exports; });
 const { findAssets, chooseSearchResult, readCoverage, coverageLabel, workspaceSuggestions, matchesCatalogCoin } = module.exports;
 const signal = new AbortController().signal;
 const id = "b_bb964843350e";
@@ -57,9 +59,11 @@ test("a stale page or unavailable collection cannot claim to be up to date", () 
 test("market suggestions preserve shared ticker identities and merge the same coin", () => {
   const stock = { beat_id: "b_012345678901", ticker: "SUI", label: "Sun Communities", asset: "equity" };
   const sui = { id: "sui", symbol: "SUI", name: "Sui" };
-  const catalogCoin = { beat_id: "b_012345678902", ticker: "SUI", label: "Sui", asset: "crypto" };
+  const catalogCoin = { beat_id: "b_06e7611f39e5", ticker: "SUI", label: "Sui", asset: "crypto" };
   assert.equal(matchesCatalogCoin(stock, sui), false);
-  assert.equal(matchesCatalogCoin({ ...catalogCoin, label: "A different coin" }, sui), false);
+  assert.equal(matchesCatalogCoin({ ...catalogCoin, label: "A renamed catalog label" }, sui), true);
+  assert.equal(matchesCatalogCoin(catalogCoin, { ...sui, id: "another-sui" }), false);
+  assert.equal(matchesCatalogCoin({ ...catalogCoin, beat_id: "b_012345678902" }, sui), false);
   assert.equal(matchesCatalogCoin(catalogCoin, sui), true);
 
   const mixed = workspaceSuggestions([stock], [sui], "$SUI");

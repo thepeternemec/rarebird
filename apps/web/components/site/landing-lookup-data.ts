@@ -1,3 +1,5 @@
+import { CRYPTO_CATALOG_PRICES } from "@rarebird/contracts";
+
 export type LookupAsset = { beat_id: string; label: string; ticker: string; asset: string };
 type SearchIdentity = Pick<LookupAsset, "ticker" | "label">;
 export type MarketCoin = { id: string; name: string; symbol: string };
@@ -21,13 +23,19 @@ export function chooseSearchResult<T extends SearchIdentity>(topics: T[], query:
   return exact.length === 1 ? exact[0] : topics.length === 1 ? topics[0] : undefined;
 }
 
-const coinName = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+const cryptoByBeat = new Map(CRYPTO_CATALOG_PRICES.map(row => [row.beat_id, row]));
+export function cryptoCatalogProviderId(beatId: string): string | undefined {
+  return cryptoByBeat.get(beatId)?.coingecko_id ?? undefined;
+}
+export function cryptoCatalogAssetForCoinId(id: string): LookupAsset | undefined {
+  const matches = CRYPTO_CATALOG_PRICES.filter(row => row.coingecko_id === id);
+  const row = matches.length === 1 ? matches[0] : undefined;
+  return row ? { beat_id: row.beat_id, label: row.label, ticker: row.ticker, asset: "crypto" } : undefined;
+}
 const searchTerm = (value: string) => value.normalize("NFKC").trim().replace(/^\$/, "").toLowerCase();
 
 export function matchesCatalogCoin(topic: LookupAsset, coin: MarketCoin) {
-  const name = coinName(topic.label);
-  return topic.asset === "crypto" && topic.ticker.toUpperCase() === coin.symbol.toUpperCase()
-    && Boolean(name) && (name === coinName(coin.name) || name === coinName(coin.id));
+  return topic.asset === "crypto" && cryptoCatalogProviderId(topic.beat_id) === coin.id;
 }
 
 export function workspaceSuggestions(topics: LookupAsset[], coins: readonly MarketCoin[], query: string) {

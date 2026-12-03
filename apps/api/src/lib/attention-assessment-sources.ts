@@ -1,4 +1,4 @@
-import { SEED_BEATS, type AttentionCandidate, type AttentionMarketObservation, type QuantBundle, type StockScreenResult } from "@rarebird/contracts";
+import { SEED_BEATS, cryptoCatalogBeatId, type AttentionCandidate, type AttentionMarketObservation, type QuantBundle, type StockScreenResult } from "@rarebird/contracts";
 import type { Sql } from "@rarebird/db";
 import { cryptoMarkets } from "./market.js";
 import { aggregateStockAttention, type AttentionMapping, type AttentionPair } from "./stock-attention.js";
@@ -56,24 +56,24 @@ export function pilotAttentionObservation(beatId: string, bundle: QuantBundle, n
       accelerating ? "Consecutive five-minute residual returns differ by at least 0.2 percentage points; an uncalibrated acceleration screen, not a prediction." : ""].filter(Boolean) };
 }
 
-type CryptoRow = { symbol: string; name: string; observed_at: string | null; change_1h: number | null; change_24h: number | null };
+type CryptoRow = { id: string; symbol: string; name: string; observed_at: string | null; change_1h: number | null; change_24h: number | null };
 /** Broad coverage is a disclosed movement screen, NOT an anomaly statistic or liquidity measurement. */
 export function cryptoAttentionObservations(rows: CryptoRow[], sourceUrl: string, now: number): Map<string, AttentionMarketObservation> {
   const output = new Map<string, AttentionMarketObservation>();
   // A cash-pegged token is expected to diverge from BTC. Its own move can still
   // flag a possible depeg, but BTC-relative movement alone must not flag it.
   const pegged = new Set(["USDT", "USDC", "DAI", "USDE", "FDUSD", "PYUSD", "TUSD", "USDD", "USDS", "USDP", "RLUSD", "FRAX", "USDG", "GUSD", "USDT0", "LUSD", "EURC", "EURS"]);
-  const btc = rows.find(r => r.symbol.toLowerCase() === "btc" && r.name.toLowerCase() === "bitcoin" && r.observed_at && current(r.observed_at, now, 5 * 60_000));
+  const btc = rows.find(r => r.id === "bitcoin" && r.observed_at && current(r.observed_at, now, 5 * 60_000));
   for (const row of rows) {
     if (!row.observed_at || !current(row.observed_at, now, 5 * 60_000) || !finite(row.change_1h)) continue;
-    const matches = SEED_BEATS.filter(a => a.asset === "crypto" && a.ticker.toLowerCase() === row.symbol.toLowerCase() && a.label.toLowerCase() === row.name.toLowerCase());
-    if (matches.length !== 1) continue;
-    const asset = matches[0]!, change = row.change_1h * 100;
+    const beatId = cryptoCatalogBeatId(row.id), asset = beatId ? catalog.get(beatId) : undefined;
+    if (!asset || asset.asset !== "crypto") continue;
+    const change = row.change_1h * 100;
     const relative = !pegged.has(asset.ticker.toUpperCase()) && btc && finite(btc.change_1h) && Math.abs(Date.parse(btc.observed_at!) - Date.parse(row.observed_at)) <= 60_000 ? (row.change_1h - btc.change_1h) * 100 : null;
     const unusual = Math.abs(change) >= 1 || relative !== null && Math.abs(relative) >= 0.75;
     output.set(asset.beat_id, { id: `crypto:${asset.beat_id}:${row.observed_at}`, observed_at: row.observed_at, known_at: iso(now),
       window_start: iso(Date.parse(row.observed_at) - 3600_000), window_end: row.observed_at, expires_at: iso(Date.parse(row.observed_at) + 5 * 60_000),
-      source: "CoinGecko", source_url: sourceUrl, scope: "Exact catalog name-and-symbol match; provider rolling one-hour return. Broad movement screen only; no per-asset historical unusualness, volume or liquidity baseline. Recognized cash-pegged tokens are screened on their own return, not against Bitcoin.",
+      source: "CoinGecko", source_url: sourceUrl, scope: "Pinned CoinGecko provider ID linked to the catalog; provider rolling one-hour return. Broad movement screen only; no per-asset historical unusualness, volume or liquidity baseline. Recognized cash-pegged tokens are screened on their own return, not against Bitcoin.",
       direction: direction(change), return_percent: change, relative_return_percent: relative, residual_z: null, relative_volume: null, volatility_ratio: null, spread_bps: null,
       unusual, detector: "crypto-hourly-movement-heuristic-v2", baseline_status: "insufficient",
       reasons: unusual ? ["Hourly move exceeds 1% or differs from Bitcoin by at least 0.75 percentage points; an uncalibrated movement threshold, not an anomaly probability."] : [] });
@@ -106,6 +106,10 @@ export async function loadAttentionCandidates(sql: Sql, now = Date.now(), fetchC
   }
   if (!stockCurrent) notes.push("Listed-stock measurements are unavailable or the session is closed, not a quiet-market finding; stock news can still be assessed.");
   if (!crypto) notes.push("Broad crypto market data is unavailable; existing pilot observations and news remain independent.");
+  const cryptoCoverage = crypto?.data.catalog_coverage;
+  if (cryptoCoverage && (cryptoCoverage.unmapped.length || cryptoCoverage.missing.length || cryptoCoverage.unavailable.length || cryptoCoverage.quoted < cryptoCoverage.total)) {
+    notes.push(`Crypto price coverage: ${cryptoCoverage.quoted} quoted of ${cryptoCoverage.total} catalog assets; ${cryptoCoverage.unmapped.length} unresolved identities, ${cryptoCoverage.missing.length} missing rows and ${cryptoCoverage.unavailable.length} unavailable catalog-batch identities. Returned observations still require current timestamps and hourly movement data.`);
+  }
   const maximum = 12_000;
   const mappings = await sql.unsafe<Array<AttentionMapping & { first_seen_at: unknown }>>(`select j.beat_id,r.report_id,r.title,r.url,r.source,r.published_at,r.first_seen_at,j.status,j.p1,j.p2,
     j.novelty_probability,j.materiality_probability,j.model,j.request_hash,j.scored_at

@@ -2,7 +2,7 @@ type Visibility = { readonly hidden: boolean; addEventListener(type: "visibility
 export type PollEnvironment = { now(): number; setTimer(callback: () => void, delay: number): number; clearTimer(timer: number): void; visibility: Visibility };
 
 /** One request and one next-read timer. Expiry and visibility cannot create a second poll loop. */
-export function startVisiblePolling(read: (signal: AbortSignal, initial: boolean) => Promise<number | void>, options: { intervalMs: number; timeoutMs?: number; environment?: PollEnvironment }) {
+export function startVisiblePolling(read: (signal: AbortSignal, initial: boolean) => Promise<number | void>, options: { intervalMs: number; timeoutMs?: number; intervalFromCompletion?: boolean; environment?: PollEnvironment }) {
   const environment: PollEnvironment = options.environment ?? { now: Date.now, setTimer: (callback, delay) => window.setTimeout(callback, delay), clearTimer: timer => window.clearTimeout(timer), visibility: document };
   const { intervalMs, timeoutMs = 22000 } = options;
   let stopped = false, initial = true, dueAt = 0, timer: number | undefined, active: AbortController | null = null;
@@ -24,7 +24,7 @@ export function startVisiblePolling(read: (signal: AbortSignal, initial: boolean
       if (!stopped) {
         const now = environment.now();
         // Never hammer an expired/error response. An upcoming deadline replaces, not adds to, the interval.
-        dueAt = Math.max(now + 1000, Math.min(startedAt + intervalMs, typeof deadline === "number" && Number.isFinite(deadline) && deadline > now ? deadline + 50 : Infinity));
+        dueAt = Math.max(now + 1000, Math.min((options.intervalFromCompletion ? now : startedAt) + intervalMs, typeof deadline === "number" && Number.isFinite(deadline) && deadline > now ? deadline + 50 : Infinity));
         schedule();
       }
     }

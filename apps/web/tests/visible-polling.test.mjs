@@ -57,6 +57,18 @@ test("hidden pages stop timers, and a fresh visibility return does not refetch",
   time.visible(true); await flush(); assert.equal(reads, 2);
   stop();
 });
+test("provider clocks schedule after cache expiry rather than prematurely at request-start cadence", async () => {
+  const time = clock(); let reads = 0, finish;
+  const stop = startVisiblePolling(async () => {
+    reads++; if (reads === 1) await new Promise(resolve => { finish = resolve; });
+    return 125000; // Provider fetch finished at 5s; its original 120s TTL expires at 125s.
+  }, { intervalMs: 120000, intervalFromCompletion: true, environment: time.environment });
+  await time.advance(5000); finish(); await flush();
+  await time.advance(115000); assert.equal(reads, 1);
+  await time.advance(4999); assert.equal(reads, 1);
+  await time.advance(1); assert.equal(reads, 2); stop();
+});
+
 test("inflight reads never overlap and cleanup aborts without scheduling another read", async () => {
   const time = clock(); let reads = 0, signal, finish;
   const stop = startVisiblePolling(next => { reads++; signal = next; return new Promise(resolve => { finish = resolve; }); }, { intervalMs: 60000, environment: time.environment });
@@ -75,8 +87,10 @@ test("only same-deployment anonymous reads use the cache facade; explicit refres
   assert.equal(publicSnapshotUrl("/api", "/v2/attention?limit=3"), "/api/public/snapshots/attention?limit=3");
   assert.equal(publicSnapshotUrl("https://app.test/api", "/v2/stock-screener", false, "https://app.test"), "/api/public/snapshots/stock-screener");
   assert.equal(publicSnapshotUrl("https://other.test/api", "/v2/attention", false, "https://app.test"), "https://other.test/api/v2/attention");
-  for (const path of ["/v2/research", "/v2/typesafe-data", "/v2/collection", "/v2/markets"]) assert.equal(publicSnapshotUrl("/api", path), "/api" + path);
+  for (const path of ["/v2/research", "/v2/typesafe-data", "/v2/collection"]) assert.equal(publicSnapshotUrl("/api", path), "/api" + path);
   assert.equal(publicSnapshotUrl("/api", "/v2/attention?limit=3", true), "/api/v2/attention?limit=3");
+  assert.equal(publicSnapshotUrl("/api", "/v2/markets"), "/api/public/snapshots/markets");
+  assert.equal(publicSnapshotUrl("/api", "/v2/markets", true), "/api/v2/markets");
 });
 test("stock reader replaces its minute timer with an aged scan or earlier alert deadline", async () => {
   const originalWindow = globalThis.window, originalFetch = globalThis.fetch;

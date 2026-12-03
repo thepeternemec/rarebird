@@ -1,4 +1,4 @@
-import { test, expect, NVDA, AAPL, BTC, PRICE_HISTORY } from "./fixtures";
+import { test, expect, NVDA, AAPL, BTC, PRICE_HISTORY, cryptoMarkets, AT } from "./fixtures";
 import { expectNoHorizontalOverflow, expectReadable, expectProviderSeries } from "./assertions";
 
 test("one stock window combines the selected quote, measurements, reporting and metadata", async ({ page, api }) => {
@@ -70,6 +70,73 @@ test("crypto identity, supplied price history and reporting share the same windo
   expect(api.evaluations).toBe(0);
   await expectNoHorizontalOverflow(page);
 });
+test("catalog price selection beyond rank fifty uses the mapped ID despite provider name drift", async ({ page }) => {
+  const snapshot = cryptoMarkets();
+  const template = snapshot.data.assets[0]!;
+  snapshot.data = {
+    coverage: "catalog",
+    catalog_coverage: { total: 502, mapped: 468, returned: 1, quoted: 1, unmapped: ["b_2793e0832d69"], missing: [BTC.beat_id], unavailable: [] },
+    assets: [{ ...template, id: "zilliqa", beat_id: "b_881779654f6c", name: "Provider renamed coin", symbol: "NEW", rank: 501, price_usd: 0.123, sparkline_7d: [], change_1h: null, change_7d: null }],
+  };
+  await page.route(/\/(?:v2\/markets|public\/snapshots\/markets)(?:\?|$)/, route => route.fulfill({ json: snapshot }));
+  await page.goto("/app/crypto?beat=b_881779654f6c");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Zilliqa");
+  await expect(page.locator(".tw-main-price")).toContainText("$0.123");
+  await expect(page.locator(".tw-market-stats")).toContainText("1 of 502 catalog assets priced");
+  await expect(page.locator(".tw-market-stats")).toContainText("1 unmapped");
+  await expect(page.locator(".tw-price-history svg")).toHaveCount(0);
+});
+
+test("matching ticker and name cannot price an unmapped catalog beat or a different provider ID", async ({ page }) => {
+  const snapshot = cryptoMarkets();
+  snapshot.data.assets = [{ ...snapshot.data.assets[0]!, id: "another-bitcoin" }];
+  await page.route(/\/(?:v2\/markets|public\/snapshots\/markets)(?:\?|$)/, route => route.fulfill({ json: snapshot }));
+  await page.goto(`/app/crypto?beat=${BTC.beat_id}`);
+  await expect(page.locator(".tw-main-price > strong")).toHaveText("—");
+  await page.goto("/app/crypto?beat=b_2793e0832d69");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dash");
+  await expect(page.locator(".tw-main-price > strong")).toHaveText("—");
+  await expect(page.locator(".tw-main-price")).toContainText("No verified price identity");
+});
+
+test("a nearly expired shared basket refreshes at its original deadline, not two minutes later", async ({ page }) => {
+  let reads = 0;
+  await page.route(/\/(?:v2\/markets|public\/snapshots\/markets)(?:\?|$)/, route => {
+    const snapshot = cryptoMarkets(); reads++;
+    snapshot.fetched_at = new Date(Date.parse(AT) + (reads === 1 ? -115000 : 6000)).toISOString();
+    snapshot.data.assets[0]!.price_usd = reads === 1 ? 63456.78 : 64000;
+    return route.fulfill({ json: snapshot });
+  });
+  await page.goto("/app/crypto?coin=bitcoin");
+  await expect(page.locator(".tw-main-price")).toContainText("$63,456.78");
+  expect(reads).toBe(1);
+  await page.clock.setFixedTime(new Date(Date.parse(AT) + 6000));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.locator(".tw-main-price")).toContainText("$64,000");
+  expect(reads).toBe(2);
+  await expect(page.locator(".tw-main-price")).not.toContainText("Stale");
+});
+
+test("a failed refresh retains the selected price but explicitly marks it stale", async ({ page }) => {
+  let failed = false;
+  await page.route(/\/(?:v2\/markets|public\/snapshots\/markets)(?:\?|$)/, route => route.fulfill(failed ? { status: 503, json: { error: "TEST_ONLY" } } : { json: cryptoMarkets() }));
+  await page.goto("/app/crypto?coin=bitcoin");
+  await expect(page.locator(".tw-main-price")).toContainText("$63,456.78");
+  failed = true;
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.locator(".tw-main-price")).toContainText("Last available price · Stale");
+  await expect(page.locator(".tw-main-price")).toContainText("$63,456.78");
+});
+
+test("future selected observations do not become current prices", async ({ page }) => {
+  const snapshot = cryptoMarkets();
+  snapshot.data.assets[0]!.observed_at = new Date(Date.parse(AT) + 120000).toISOString();
+  await page.route(/\/(?:v2\/markets|public\/snapshots\/markets)(?:\?|$)/, route => route.fulfill({ json: snapshot }));
+  await page.goto("/app/crypto?coin=bitcoin");
+  await expect(page.locator(".tw-main-price > strong")).toHaveText("—");
+  await expect(page.locator(".tw-main-price")).toContainText("Price unavailable");
+});
+
 test.describe("source failures", () => {
   test.use({ scenario: { stockQuotes: "unavailable", reporting: "unavailable", events: "unavailable" } });
   test("outages never turn into invented prices or empty success", async ({ page }) => {

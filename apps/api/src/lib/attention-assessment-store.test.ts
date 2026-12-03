@@ -18,21 +18,29 @@ const result = (rows: AttentionCandidate[]): TypeSafeResult => ({ model: "jev-1.
   usage: { input_tokens: 200, output_tokens: 20 }, answers: Object.fromEntries(Object.keys(buildAttentionInput(rows, at()).questions).map(key => [key, { type: "noul", noul: .8 }])) });
 
 test("broad crypto movement is independent of news and honestly lacks a historical baseline", () => {
-  const rows = cryptoAttentionObservations([{ symbol: "BTC", name: "Bitcoin", observed_at: at(-1000), change_1h: .01234, change_24h: .03 }], "https://www.coingecko.com", now);
+  const rows = cryptoAttentionObservations([{ id: "bitcoin", symbol: "BTC", name: "Bitcoin", observed_at: at(-1000), change_1h: .01234, change_24h: .03 }], "https://www.coingecko.com", now);
   const btc = [...rows.values()][0]!;
   assert.equal(btc.unusual, true); assert.equal(btc.return_percent, 1.234); assert.equal(btc.baseline_status, "insufficient"); assert.equal(btc.relative_volume, null);
   const c = { ...candidate(), market: btc };
   const assessment = composeAttentionAssessment(c, result([c]), 0, at())!;
   assert.equal(assessment.finding, "unexplained_move"); assert.ok(assessment.market, "the real source observation survives input validation");
   assert.equal(assessment.news.length, 0);
-  assert.equal(cryptoAttentionObservations([{ symbol: "BTC", name: "Unrelated Bitcoin", observed_at: at(-1000), change_1h: .1, change_24h: .3 }], "https://www.coingecko.com", now).size, 0);
-  assert.equal(cryptoAttentionObservations([{ symbol: "BTC", name: "Bitcoin", observed_at: at(1), change_1h: .1, change_24h: .3 }], "https://www.coingecko.com", now).size, 0);
+  assert.equal(cryptoAttentionObservations([{ id: "unrelated-bitcoin", symbol: "BTC", name: "Unrelated Bitcoin", observed_at: at(-1000), change_1h: .1, change_24h: .3 }], "https://www.coingecko.com", now).size, 0);
+  assert.equal(cryptoAttentionObservations([{ id: "bitcoin", symbol: "BTC", name: "Bitcoin", observed_at: at(1), change_1h: .1, change_24h: .3 }], "https://www.coingecko.com", now).size, 0);
+});
+
+test("crypto movement uses pinned IDs despite name drift and refuses same-name impostors or unresolved catalog entries", () => {
+  const row = { id: "sui", symbol: "RENAMED", name: "Provider display name changed", observed_at: at(-1000), change_1h: .02, change_24h: .03 };
+  const linked = [...cryptoAttentionObservations([row], "https://www.coingecko.com", now).values()];
+  assert.equal(linked.length, 1); assert.match(linked[0]!.scope, /Pinned CoinGecko provider ID/);
+  assert.equal(cryptoAttentionObservations([{ ...row, id: "unrelated-sui", symbol: "SUI", name: "Sui" }], "https://www.coingecko.com", now).size, 0);
+  assert.equal(cryptoAttentionObservations([{ ...row, id: "dash", symbol: "DASH", name: "Dash" }], "https://www.coingecko.com", now).size, 0);
 });
 
 test("a stablecoin does not become unusual merely because Bitcoin moved, but a large own move remains eligible", () => {
   const rows = [
-    { symbol: "BTC", name: "Bitcoin", observed_at: at(-1000), change_1h: -.02, change_24h: -.03 },
-    { symbol: "PYUSD", name: "PayPal USD", observed_at: at(-1000), change_1h: .0003, change_24h: 0 },
+    { id: "bitcoin", symbol: "BTC", name: "Bitcoin", observed_at: at(-1000), change_1h: -.02, change_24h: -.03 },
+    { id: "paypal-usd", symbol: "PYUSD", name: "PayPal USD", observed_at: at(-1000), change_1h: .0003, change_24h: 0 },
   ];
   const quiet = [...cryptoAttentionObservations(rows, "https://www.coingecko.com", now).values()].find(r => r.id.includes("crypto:") && r.return_percent === .03)!;
   assert.ok(quiet); assert.equal(quiet.unusual, false); assert.equal(quiet.relative_return_percent, null);

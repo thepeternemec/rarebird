@@ -9,7 +9,7 @@
 import { researchQuoteIds, researchStockQuotes } from "./stock-research-quotes.js";
 import { referenceQuotes } from "./reference-quotes.js";
 import { Hono } from "hono";
-import { chainTvl, cryptoMarkets, DEFAULT_PRICE_IDS, fearGreed, overview, prices } from "./market.js";
+import { chainTvl, currentCryptoMarkets, DEFAULT_PRICE_IDS, fearGreed, overview, prices } from "./market.js";
 import { chainPulse, contractToken } from "./chain.js";
 import { ask } from "./ask.js";
 import { signals } from "./signals.js";
@@ -81,7 +81,7 @@ marketRoutes.get("/chain", async (c) => {
 });
 
 marketRoutes.get("/markets", async (c) => {
-  const payload = await cryptoMarkets();
+  const payload = await currentCryptoMarkets();
   attributed(c, payload.source, payload.fetched_at, payload.ttl_seconds);
   return c.json(payload);
 });

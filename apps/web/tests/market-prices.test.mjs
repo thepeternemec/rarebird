@@ -17,6 +17,8 @@ function load(path, overrides = {}) {
     if (name === "@rarebird/contracts") return contracts;
     if (name.endsWith(".css")) return {};
     if (name.startsWith("@/lib/")) return load("lib/" + name.slice(6) + ".ts", overrides);
+    if (name === "./landing-lookup-data") return load("components/site/landing-lookup-data.ts", overrides);
+    if (name === "./crypto-market-board") return load("components/site/crypto-market-board.tsx", overrides);
     if (name.startsWith("./")) return load("lib/" + name.slice(2) + ".ts", overrides);
     return require(name);
   });
@@ -47,7 +49,7 @@ function renderDesk(market = "equity", failed = false) {
     "./catalog-search": { default: empty }, "./research-question": { default: empty },
     "./landing-lookup-data": load("components/site/landing-lookup-data.ts"),
     "./trader-evidence-panel": { default: empty, traderTime: value => value ?? "Not recorded" }, "./market-workspace": { AssetWorkspace: empty, CoinWorkspace: empty },
-    "./crypto-market-board": { useCryptoMarkets: () => crypto }, "./market-discovery": { default: empty },
+    "./crypto-market-board": { ...load("components/site/crypto-market-board.tsx", { "./content": { API_BASE: "/api" } }), useCryptoMarkets: () => crypto }, "./market-discovery": { default: empty },
     "./stock-screener": { default: empty }, "./stock-attention": { default: empty }, "./market-spotlight": { default: empty },
     "./stock-setup-record": { default: empty }, "./use-stock-screen": { useStockScreen: () => screen },
     "./connection-details": { RAREBIRD_MCP_URL: "https://www.rarebird.network/mcp" },

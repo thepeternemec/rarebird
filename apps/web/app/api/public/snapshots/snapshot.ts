@@ -7,6 +7,7 @@ const BEAT = /^b_[0-9a-f]{12}$/;
 const integer = (value: string, max: number) => /^[1-9][0-9]{0,2}$/.test(value) && Number(value) <= max;
 const cursor = (value: string) => /^[1-9][0-9]{0,18}$/.test(value) && BigInt(value) <= 9223372036854775807n;
 const rules: Record<string, Record<string, (value: string) => boolean>> = {
+  markets: {},
   attention: { asset: v => v === "equity" || v === "crypto", beat_id: v => BEAT.test(v), limit: v => integer(v, 50) },
   events: { beat_id: v => BEAT.test(v), limit: v => integer(v, 50), before: cursor },
   "stock-screener": { alert_id: v => /^stock_[a-zA-Z0-9_-]{1,80}$/.test(v), after: v => /^\d{1,18}$/.test(v), limit: v => integer(v, 50) },
@@ -58,6 +59,14 @@ export function snapshotTtl(endpoint: string, payload: unknown, now: number): nu
   if (endpoint === "catalysts" && (!['ready', 'partial'].includes(payload.status) || !Array.isArray(payload.coverage))) return 0;
   if (endpoint === "stock-quotes" && (payload.source !== "alpaca" || !object(payload.quotes) || !Object.keys(payload.quotes).length && (!object(payload.prices) || !Object.keys(payload.prices).length))) return 0;
   let until = generated + (endpoint === "stock-quotes" ? 10_000 : 20_000);
+  if (endpoint === "markets") {
+    // The provider basket itself is shared for up to two minutes. Cache only a
+    // fresh envelope, never extend that basket's original clock on an edge fill.
+    if (payload.source !== "coingecko" || payload.freshness?.status !== "fresh"
+      || !['catalog', 'market_cap_ranked', 'tracked_basket'].includes(payload.data?.coverage) || !Array.isArray(payload.data?.assets)
+      || !Number.isInteger(payload.ttl_seconds) || payload.ttl_seconds <= 0 || payload.ttl_seconds > 300) return 0;
+    until = Math.min(now + 20_000, generated + payload.ttl_seconds * 1000);
+  }
   function visit(value: unknown): void {
     if (!value || typeof value !== "object") return;
     for (const [key, child] of Object.entries(value)) {

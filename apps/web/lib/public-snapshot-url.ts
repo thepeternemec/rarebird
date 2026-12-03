@@ -1,4 +1,4 @@
-const SNAPSHOTS = new Set(["attention", "stock-screener", "events", "asset-engine/feed", "catalysts", "stock-quotes"]);
+const SNAPSHOTS = new Set(["attention", "stock-screener", "events", "asset-engine/feed", "catalysts", "stock-quotes", "markets"]);
 
 /** Only this deployment's anonymous, zero-cost latest reads use the public CDN facade. */
 export function publicSnapshotUrl(apiBase: string, endpoint: string, bypass = false, origin = typeof window === "undefined" ? undefined : window.location.origin): string {

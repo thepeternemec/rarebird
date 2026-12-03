@@ -18,6 +18,7 @@ The website uses `GET /api/public/snapshots/<endpoint>` for these anonymous, zer
 - `events`
 - `asset-engine/feed`
 - `catalysts`
+- `markets` (expanded crypto catalog; shared TTL also respects the original provider basket clock)
 
 The canonical `/api/v2` API, keyed accounting, MCP, history pagination, collection controls and explicit model POSTs remain unchanged. Custom external API bases keep using their canonical endpoints. Manual workspace refresh bypasses the public snapshot facade for its initial read.
 

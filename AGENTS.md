@@ -252,7 +252,7 @@ ticker is ambiguous across chains. These are public endpoints read through a cac
 a value may be a few minutes old; `refresh_in_seconds` says when it will be re-read.
 These market readings are reference data.
 
-`GET /v2/markets` returns the Rarebird market board. Read `data.coverage` before interpreting ranks. A `tracked_basket` response has null ranks and no seven-day series. Each coin includes an observation timestamp when the provider supplies one.
+`GET /v2/markets` returns the crypto market board and pinned catalog price coverage. Read `data.coverage` and `data.catalog_coverage`: `catalog` currently maps 468 of 502 crypto identities; 34 ambiguous/missing provider identities remain unlinked. Returned/quoted counts are not a guarantee of fresh observations. Join catalog `beat_id` to prices only through the pinned CoinGecko ID registry, never ticker/name/rank guessing. Preserve per-batch fetch times, observation times and partial/missing/unavailable categories. A `tracked_basket` response has null ranks and no seven-day series. GET and Inspect never invoke inference. See [crypto prices](docs/CRYPTO_PRICES.md).
 
 ### Ask, chain and contracts
 

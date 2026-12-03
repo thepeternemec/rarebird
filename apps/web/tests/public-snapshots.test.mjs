@@ -24,15 +24,15 @@ const cache = res => res.headers.get("vercel-cdn-cache-control");
 
  test("frontend mapper allows only bounded zero-cost reads and canonicalizes query order", () => {
   assert.equal(publicSnapshotPath(`/api/v2/attention?limit=10&asset=equity`), "/api/public/snapshots/attention?asset=equity&limit=10");
-  for (const path of [`events?before=9223372036854775807&beat_id=${beat}`, `asset-engine/feed?beat_id=${beat}&limit=50`, `catalysts?limit=12`, `stock-quotes?beats=${beat}`]) assert.ok(publicSnapshotPath("/api/v2/" + path), path);
-  for (const path of ["news", "changes", "watch", "brief", "research", "agent", "markets", "asset-engine", "typesafe-data", "../attention", "attention/", "attention#x", "attention?refresh=1", "attention?limit=1&limit=2", "attention?asset=all", "attention?limit=51", "attention?limit=01", "attention?limit=1e1", "attention?limit=", "attention?beat_id=no", "events?before=9223372036854775808", "events?before=0", "asset-engine/feed", `asset-engine/feed?beat_id=${beat}&thresholds=1`, "stock-quotes", `stock-quotes?beats=${beat},${beat}`, "catalysts?limit=13", "attention?x=" + "x".repeat(2048)]) assert.equal(publicSnapshotPath("/api/v2/" + path), null, path);
+  for (const path of [`events?before=9223372036854775807&beat_id=${beat}`, `asset-engine/feed?beat_id=${beat}&limit=50`, `catalysts?limit=12`, `stock-quotes?beats=${beat}`, "markets"]) assert.ok(publicSnapshotPath("/api/v2/" + path), path);
+  for (const path of ["news", "changes", "watch", "brief", "research", "agent", "markets?ids=bitcoin", "markets?refresh=1", "asset-engine", "typesafe-data", "../attention", "attention/", "attention#x", "attention?refresh=1", "attention?limit=1&limit=2", "attention?asset=all", "attention?limit=51", "attention?limit=01", "attention?limit=1e1", "attention?limit=", "attention?beat_id=no", "events?before=9223372036854775808", "events?before=0", "asset-engine/feed", `asset-engine/feed?beat_id=${beat}&thresholds=1`, "stock-quotes", `stock-quotes?beats=${beat},${beat}`, "catalysts?limit=13", "attention?x=" + "x".repeat(2048)]) assert.equal(publicSnapshotPath("/api/v2/" + path), null, path);
   assert.equal(publicSnapshotPath("https://evil.test/api/v2/attention"), null);
   assert.equal(publicSnapshotPath("//evil.test/api/v2/attention"), null);
 });
 
 test("every whitelisted endpoint is zero-cost under canonical billing rules", () => {
   const { costFor } = compile("../../../packages/db/src/billing.ts");
-  for (const endpoint of ["attention", "stock-screener", "events", "asset-engine/feed", "catalysts", "stock-quotes"]) assert.equal(costFor("/api/v2/" + endpoint, { items: [{}] }), 0, endpoint);
+  for (const endpoint of ["attention", "stock-screener", "events", "asset-engine/feed", "catalysts", "stock-quotes", "markets"]) assert.equal(costFor("/api/v2/" + endpoint, { items: [{}] }), 0, endpoint);
   assert.ok(costFor("/api/v2/news", { items: [{}] }) > 0);
 });
 
@@ -55,6 +55,19 @@ test("cache eligibility respects endpoint contracts, preserving partial coverage
   assert.equal(snapshotTtl("catalysts", { status: "partial", generated_at: iso(0), coverage: [] }, now), 20);
   assert.equal(snapshotTtl("stock-quotes", { source: "alpaca", fetched_at: iso(0), quotes: {}, prices: {} }, now), 0);
   assert.equal(snapshotTtl("stock-quotes", { source: "alpaca", fetched_at: iso(0), quotes: { [beat]: { observed_at: iso(-2000) } } }, now), 10);
+});
+
+test("catalog markets cache clips the original provider clock and never relabels stale or failed coverage", async () => {
+  const body = { source: "coingecko", fetched_at: iso(-90000), ttl_seconds: 120, freshness: { status: "fresh" },
+    data: { coverage: "catalog", assets: [{ id: "bitcoin", price_usd: null, observed_at: null }], catalog_coverage: { total: 502, mapped: 468, quoted: 0, unmapped: [beat], missing: [], unavailable: ["b_missing_batch"] } } };
+  assert.equal(snapshotTtl("markets", body, now), 20);
+  assert.equal(snapshotTtl("markets", { ...body, fetched_at: iso(-110000) }, now), 10);
+  assert.equal(snapshotTtl("markets", { ...body, fetched_at: iso(-120000) }, now), 0);
+  assert.equal(snapshotTtl("markets", { ...body, freshness: { status: "stale" } }, now), 0);
+  assert.equal(snapshotTtl("markets", { ...body, ttl_seconds: 10000 }, now), 0);
+  assert.equal(snapshotTtl("markets", { ...body, source: "unknown" }, now), 0);
+  const result = await servePublicSnapshot(request("markets"), () => response(body), () => now);
+  assert.deepEqual(await result.json(), body); assert.match(cache(result), /max-age=20/);
 });
 
 test("screener TTL bounds current rows and scan freshness without altering historical journal", async () => {
