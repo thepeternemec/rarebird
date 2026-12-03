@@ -68,10 +68,21 @@ export function selectAttentionBatch(candidates: AttentionCandidate[], attempts:
   const oldest = (a: AttentionCandidate, b: AttentionCandidate) => (Date.parse(String(byId.get(a.beat_id)?.attempted_at ?? "")) || 0) - (Date.parse(String(byId.get(b.beat_id)?.attempted_at ?? "")) || 0)
     || a.beat_id.localeCompare(b.beat_id);
   if (limit === 1) return due.sort(oldest).slice(0, 1);
-  const moves = due.filter(c => c.market?.unusual).sort(oldest), news = due.filter(c => !c.market?.unusual).sort(oldest);
-  const moveSlots = Math.ceil(limit / 2), batch = moves.slice(0, moveSlots);
-  batch.push(...news.slice(0, limit - batch.length));
-  batch.push(...moves.slice(moveSlots, moveSlots + limit - batch.length));
+  // Retrieval priority is not the published Jev score. Keep the strongest current
+  // observations alive while rotating other assets; pure oldest-first would let a
+  // long tail of never-assessed headlines starve important five-minute watches.
+  const priority = (c: AttentionCandidate) => Math.max(
+    ...c.news.map(n => n.identity * n.relevance * n.novelty * n.materiality),
+    c.market?.unusual ? Math.max(Math.min(Math.abs(c.market.residual_z ?? 0) / 5, 1),
+      Math.min((c.market.relative_volume ?? 0) / 4, 1), Math.min(Math.abs(c.market.return_percent ?? 0) / 3, 1)) : 0);
+  const take = (lane: AttentionCandidate[], size: number) => {
+    const strong = [...lane].sort((a, b) => priority(b) - priority(a) || oldest(a, b)).slice(0, Math.ceil(size / 2));
+    return [...strong, ...lane.filter(c => !strong.includes(c)).sort(oldest).slice(0, size - strong.length)];
+  };
+  const moves = due.filter(c => c.market?.unusual), news = due.filter(c => !c.market?.unusual);
+  const batch = take(moves, Math.ceil(limit / 2));
+  batch.push(...take(news, limit - batch.length));
+  batch.push(...take(moves.filter(c => !batch.includes(c)), limit - batch.length));
   return batch.slice(0, limit);
 }
 

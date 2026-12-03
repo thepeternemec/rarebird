@@ -102,7 +102,8 @@ test("primary prose is asset-specific, rounded and free of raw measurement times
   assert.match(a.what_changed, /Bitcoin moved up 1\.23% over the measured hour/);
   assert.match(a.what_changed, /Publisher reports/);
   assert.doesNotMatch(a.what_changed + a.why_now, /2026-12-03T|1\.234567891|single venue/);
-  assert.match(a.why_now, /combined assessment/);
+  assert.match(a.why_now, /Jev finds the combined/);
+  assert.match(a.why_now, /baseline|benchmark/);
 });
 
 test("unknown coverage, null observations, exact provenance and explicit heuristic score survive composition", () => {

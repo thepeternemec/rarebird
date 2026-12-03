@@ -29,6 +29,17 @@ test("broad crypto movement is independent of news and honestly lacks a historic
   assert.equal(cryptoAttentionObservations([{ symbol: "BTC", name: "Bitcoin", observed_at: at(1), change_1h: .1, change_24h: .3 }], "https://www.coingecko.com", now).size, 0);
 });
 
+test("a stablecoin does not become unusual merely because Bitcoin moved, but a large own move remains eligible", () => {
+  const rows = [
+    { symbol: "BTC", name: "Bitcoin", observed_at: at(-1000), change_1h: -.02, change_24h: -.03 },
+    { symbol: "PYUSD", name: "PayPal USD", observed_at: at(-1000), change_1h: .0003, change_24h: 0 },
+  ];
+  const quiet = [...cryptoAttentionObservations(rows, "https://www.coingecko.com", now).values()].find(r => r.id.includes("crypto:") && r.return_percent === .03)!;
+  assert.ok(quiet); assert.equal(quiet.unusual, false); assert.equal(quiet.relative_return_percent, null);
+  const depeg = [...cryptoAttentionObservations([rows[0]!, { ...rows[1]!, change_1h: -.015 }], "https://www.coingecko.com", now).values()].find(r => r.return_percent === -1.5)!;
+  assert.ok(depeg); assert.equal(depeg.unusual, true); assert.equal(depeg.relative_return_percent, null);
+});
+
 test("stock volume can independently flag attention while held or stale data cannot", () => {
   const row: StockScreenResult = { symbol: "AAPL", label: "Apple", beat_id: "b_test", state: "quiet", reason: "fixture", metrics: {
     measured_at: at(-1000), window_minutes: 5, price: 200, benchmark_price: 500, asset_return_bps: 1, benchmark_return_bps: 0, relative_return_bps: 1,
@@ -52,6 +63,15 @@ test("batch keeps independent moves and news-led assets, rotates fairly, and blo
   const failed = [{ ...attempts[0]!, attempt_status: "failed", attempted_at: at(-3600_000) }];
   assert.equal(selectAttentionBatch([first[0]!], failed, now).length, 0, "same failed fingerprint never automatically retries");
   assert.equal(selectAttentionBatch([candidate("only_move")], [], now).length, 1);
+});
+
+test("strong current moves are reassessed without starving rotating unassessed assets", () => {
+  const strong = { ...candidate("z_strong"), market: { ...candidate().market!, return_percent: 6 } };
+  const tail: AttentionCandidate[] = Array.from({ length: 20 }, (_, n) => ({ ...candidate(`a_tail_${n}`), market: { ...candidate().market!, return_percent: 1 } }));
+  const previous = [{ beat_id: strong.beat_id, input_hash: "previous-observation", attempted_at: at(-120000), attempt_status: "succeeded", expires_at: at(100000) }];
+  const batch = selectAttentionBatch([...tail, strong], previous, now, 8);
+  assert.ok(batch.includes(strong), "new strong observations must not wait for the whole unassessed long tail");
+  assert.equal(batch.filter(c => tail.includes(c)).length, 7, "rotation still advances other assets");
 });
 
 type Saved = { beat_id: string; input_hash: string; attempted_at: string; attempt_status: string; expires_at: string | null; record?: unknown };
