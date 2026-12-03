@@ -42,7 +42,10 @@ export function traderEvidence(beatId: string, headlines: AssetHeadline[], flow:
     if (!eligible(row) || stories.some(story => story.reports.some(member => member.id === row.id || sameOriginalReport(member, row)))) continue;
     stories.push({ id: row.id, lead: row, reports: [row], relationships: [] });
   }
-  stories.sort((a, b) => byDate(a.lead, b.lead));
+  // Scored evidence first: a reader should see what TypeSafe judged before the
+  // still-unscored arrivals, which would otherwise fill the first page with dashes.
+  const hasScores = (story: TraderStory) => traderRoute(story.lead.topic) === "unscored" ? 1 : 0;
+  stories.sort((a, b) => hasScores(a) - hasScores(b) || byDate(a.lead, b.lead));
   const originals = [...new Map([...headlines.map(headline => ({ ...mapHeadline(headline), id: `r_${headline.id}` })),
     ...scoredReports.map(row => report(row, beatId))].map(row => [row.id, row])).values()];
   return { stories, excluded: scoredReports.filter(row => inWindow(report(row, beatId)) && traderRoute(report(row, beatId).topic) === "excluded").length,
