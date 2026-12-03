@@ -20,25 +20,18 @@ const input = (rows: ResearchEvidence[], over: Partial<{ intent: string; assets:
   assets: over.assets ?? [{ beat_id: "b_apple", label: "Apple", ticker: "AAPL" }], evidence: rows, limitations: [],
 });
 
-test("the answer is composed from Jev judgments and passes the grounding validator", () => {
-  const answer = composeResearchAnswer(input([evidence()]), now);
-  assert.ok(answer);
+test("the answer explains reported developments without scoring terminology or unsupported recency", () => {
+  const answer = composeResearchAnswer(input([evidence()]), now)!;
   assert.ok(ResearchAnswerSchema.safeParse(answer).success);
-  assert.match(answer.answer, /freshest matched report on Apple/);
-  assert.match(answer.answer, /strong match for Apple/);
-  assert.match(answer.answer, /adding some detail to coverage already out/);
-  assert.match(answer.answer, /may matter near term/);
-  assert.match(answer.answer, /attributed reporting/);
-  assert.equal(answer.reasoning[0]!.kind, "observation");
-  assert.equal(answer.reasoning[0]!.claim, "Apple reports stronger iPhone demand");
-  assert.ok(answer.reasoning.some(r => r.kind === "interpretation"));
+  assert.match(answer.answer,/Apple reports stronger iPhone demand/);
+  assert.match(answer.answer,/sales or profit expectations/);
+  assert.doesNotMatch(answer.answer,/TypeSafe|strong match|probability|freshest|same theme/);
+  assert.equal(answer.reasoning[0]!.claim,evidence().text);
 });
-
-test("high novelty and materiality read as a fresh, weighty development", () => {
-  const strong = evidence({ judgments: { identity: .97, relevance: .95, novelty: .92, materiality: .9, favorable: null, adverse: null, model: "jev-1.14.0", scored_at: at(4) } });
-  const answer = composeResearchAnswer(input([strong]), now)!;
-  assert.match(answer.answer, /new information rather than a restatement/);
-  assert.match(answer.answer, /could matter near term/);
+test("a favorable or adverse judgment stays conditional and is not turned into a price forecast", () => {
+  const row=evidence({text:"Apple announces a product update",judgments:{...evidence().judgments!,favorable:.92,adverse:.1}});
+  assert.match(composeResearchAnswer(input([row]),now)!.answer,/could support the outlook if confirmed/);
+  assert.doesNotMatch(composeResearchAnswer(input([row]),now)!.answer,/will rise|buy now/);
 });
 
 test("the strongest judged report leads, not merely the newest", () => {
@@ -68,20 +61,36 @@ test("strength is the product of the four Jev factors under the same floors", ()
   assert.equal(judgmentStrength(evidence({ judgments: { identity: .7, relevance: .9, novelty: .9, materiality: .9, favorable: null, adverse: null, model: null, scored_at: null } })), 0);
 });
 
-test("supporting reports and risk framing change the prose without inventing figures", () => {
-  const second = evidence({ id: "report:second", text: "Apple supplier adds capacity", observed_at: at(20) });
-  const answer = composeResearchAnswer(input([evidence(), second], { intent: "risk" }), now)!;
-  assert.match(answer.answer, /One other report carries the same theme/);
-  assert.equal(answer.unknowns.length, 2);
-  // No digit is introduced anywhere outside the quoted headline.
-  const generated = [answer.answer.replace("Apple reports stronger iPhone demand", ""), ...answer.reasoning.map(r => r.claim === "Apple reports stronger iPhone demand" ? "" : r.claim), ...answer.unknowns, ...answer.next_checks].join(" ");
-  assert.doesNotMatch(generated, /\d/);
+test("unrelated reporting is not described as corroborating a common theme",()=>{
+ const rows=[evidence(),evidence({id:"other",text:"Apple opens a repair programme"})];
+ const result=composeResearchAnswer(input(rows,{intent:"risk"}),now)!;
+ assert.doesNotMatch(result.answer,/same theme|other reports/);assert.match(result.answer,/does not quantify the downside/);
 });
-
-test("several supporting reports use the plural verb", () => {
-  const rows = [evidence(), evidence({ id: "report:b", text: "Apple supplier adds capacity", observed_at: at(20) }), evidence({ id: "report:c", text: "Apple opens a repair programme", observed_at: at(40) })];
-  const answer = composeResearchAnswer(input(rows), now)!;
-  assert.match(answer.answer, /Other reports carry the same theme/);
+test("comparison questions cover each requested asset and make missing coverage explicit",()=>{
+ const bitcoin=evidence({id:"btc",beat_id:"b_bitcoin",text:"Bitcoin network adds an update"});
+ const assets=[{beat_id:"b_apple",label:"Apple"},{beat_id:"b_bitcoin",label:"Bitcoin"}];
+ const result=composeResearchAnswer(input([evidence(),bitcoin],{intent:"comparison",assets}),now)!;
+ assert.match(result.answer,/Apple:/);assert.match(result.answer,/Bitcoin:/);assert.match(result.answer,/comparable financial and market evidence/);
+ assert.match(composeResearchAnswer(input([evidence()],{intent:"comparison",assets}),now)!.answer,/comparison is incomplete/);
+});
+test("a driver question distinguishes price observations from financial statements",()=>{
+ const report=evidence();
+ const statement=evidence({id:"sec:financial",kind:"measurement",text:"Reported sales observation",judgments:undefined});
+ assert.match(composeResearchAnswer(input([report,statement],{intent:"drivers"}),now)!.answer,/fresh measured price move is missing/);
+ const quote={...statement,id:"quote:b_apple",text:"Apple reference price: USD 250"};
+ assert.match(composeResearchAnswer(input([report,quote],{intent:"drivers"}),now)!.answer,/do not establish that this report caused the move/);
+});
+test("missing judgment factors cannot boost rank and old evidence cannot become current",()=>{
+ assert.equal(judgmentStrength(evidence({judgments:{...evidence().judgments!,novelty:null}})),0);
+ assert.equal(composeResearchAnswer(input([evidence({observed_at:at(1500)})]),now),null);
+});
+test("long headlines stay valid without splitting figures or cutting off a conclusion",()=>{
+ const row=evidence({text:"Apple "+"provides an operational update ".repeat(25)+"with a reported 12.35% change"});
+ const result=composeResearchAnswer(input([row]),now)!;assert.ok(result);assert.ok(result.answer.length<=900);assert.doesNotMatch(result.answer,/12\.3[^5]/);
+});
+test("historical questions receive a clear coverage limit rather than today's report",()=>{
+ const result=composeResearchAnswer({...input([evidence()]),question:"What happened to Apple last year?"},now)!;
+ assert.match(result.answer,/historical series needed/);assert.doesNotMatch(result.answer,/Apple reports stronger iPhone demand/);
 });
 
 test("no model call is made and no token is needed", async () => {
@@ -100,4 +109,9 @@ test("legacy generation stays retired", async () => {
   assert.ok((await planAgent({ question: "Apple news", history: [] }, "fixture", request)).tools.includes("reporting"));
   await assert.rejects(generateIntelligence([], [], { label: "Apple", ticker: "AAPL" }, "fixture"), /legacy_model_retired/);
   assert.equal((await runIntelligence("fixture")).claimed, 0);
+});
+
+test("low materiality stays a limited-evidence conclusion even for a financial headline",()=>{
+ const row=evidence({judgments:{...evidence().judgments!,materiality:.2}});
+ assert.match(composeResearchAnswer(input([row]),now)!.answer,/limited evidence of a change/);
 });
