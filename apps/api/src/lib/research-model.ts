@@ -1,4 +1,5 @@
-import { createGateway, generateText, Output } from "ai";
+import { generateText, Output } from "ai";
+import { createOpenAI } from "@ai-sdk/openai";
 import { env } from "@rarebird/db";
 import { ResearchAnswerSchema, type ResearchAnswer, type ResearchEvidence } from "@rarebird/contracts";
 import { researchEvidenceRole, validateResearchAnswer } from "./research-core.js";
@@ -15,20 +16,42 @@ export async function groundedResearchAnswer(input: ResearchModelInput, generate
   const evidence = input.evidence.filter(e => e.freshness === "fresh" && Number.isFinite(Date.parse(e.observed_at)) && Date.parse(e.observed_at) <= Date.now());
   if (!evidence.length) { onFailure?.("insufficient_evidence"); return null; }
   try { return validateResearchAnswer(await generate({ ...input, evidence: evidence.slice(0, 32) }), evidence.slice(0, 32), onFailure); }
-  catch { onFailure?.("answer_unavailable"); return null; }
+  catch (error) { onFailure?.(researchFailureCode(error)); return null; }
 }
 
 /** One bounded, on-demand writing call. GETs, scoring workers and legacy investment briefs never call this. */
-export async function reasonAboutQuestion(input: ResearchModelInput, _oidcToken?: string | null, request: typeof fetch = fetch, onFailure?: (reason: string) => void): Promise<ResearchAnswer | null> {
-  if (!env("AI_GATEWAY_API_KEY") && !env("VERCEL_OIDC_TOKEN") && env("VERCEL") !== "1") { onFailure?.("not_configured"); return null; }
+export async function reasonAboutQuestion(input: ResearchModelInput, oidcToken?: string | null, request: typeof fetch = fetch, onFailure?: (reason: string) => void): Promise<ResearchAnswer | null> {
+  const credential = env("AI_GATEWAY_API_KEY") || oidcToken || env("VERCEL_OIDC_TOKEN");
+  if (!credential) { onFailure?.("not_configured"); return null; }
   if (activeAnswers >= 4) { onFailure?.("answer_busy"); return null; }
   activeAnswers++;
   try { return await groundedResearchAnswer(input, async payload => {
-    const gateway = createGateway({ fetch: request });
-    const { output } = await generateText({ model: gateway(env("RAREBIRD_ANSWER_MODEL")?.trim() || ANSWER_MODEL),
+    // Keep the gateway's documented Chat Completions surface and the request's OIDC token together.
+    // Credentials stay in this provider instance; they never enter process.env or a shared client.
+    const gateway = createOpenAI({ baseURL: "https://ai-gateway.vercel.sh/v1", apiKey: credential, fetch: request });
+    const model = env("RAREBIRD_ANSWER_MODEL")?.trim() || ANSWER_MODEL;
+    const { output } = await generateText({ model: gateway.chat(model),
+      ...(model === ANSWER_MODEL ? {providerOptions:{openai:{forceReasoning:true,reasoningEffort:"low"}}} : {}),
       system: ANSWER_INSTRUCTIONS, prompt: JSON.stringify({ ...payload, evidence: payload.evidence.map(e => ({ ...e, role: researchEvidenceRole(e) })) }),
       output: Output.object({ schema: ResearchAnswerSchema }), maxOutputTokens: 1800, maxRetries: 0, abortSignal: AbortSignal.timeout(20000),
     });
     return output;
   }, onFailure); } finally { activeAnswers--; }
+}
+
+/** Only machine-level failure information is public; provider bodies, prompts and credentials are omitted. */
+export function researchFailureCode(error: unknown): string {
+  const chain: unknown[] = []; let current = error;
+  for (let i=0;i<4 && current && typeof current === "object";i++) { chain.push(current); current = "cause" in current ? current.cause : null; }
+  for (const item of chain) {
+    if (item && typeof item === "object" && "statusCode" in item && typeof item.statusCode === "number" && Number.isInteger(item.statusCode) && item.statusCode>=400 && item.statusCode<=599) return "provider_"+item.statusCode;
+  }
+  for (const item of chain) {
+    const name = item && typeof item === "object" && "name" in item ? item.name : "";
+    if (typeof name !== "string") continue;
+    if (/NoObjectGenerated|NoOutputGenerated|TypeValidation/.test(name)) return "invalid_model_output";
+    if (/Authentication|LoadAPIKey/.test(name)) return "gateway_authentication";
+    if (/AbortError|TimeoutError/.test(name)) return "answer_timeout";
+  }
+  return "answer_unavailable";
 }

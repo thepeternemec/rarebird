@@ -9,6 +9,7 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@ai-sdk/openai": "^4.0.128",
     "@hono/node-server": "^1.13.7",
     "@modelcontextprotocol/sdk": "1.30.0",
     "@rarebird/contracts": "0.2.0",
