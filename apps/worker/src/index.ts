@@ -10,7 +10,8 @@ import { db, env, hasDatabaseEnv, claimCollection, finishCollection } from "@rar
 import { fetchNewsApiArticles, type ProviderArticle } from "./newsapi.js";
 import { searchGoogleNews, type GoogleNewsOptions } from "./googlenews.js";
 import { persistNews } from "./ingest-news.js";
-import { buildNameIndex, runCryptoFeeds } from "./cryptofeeds.js";
+import { buildNameIndex, runCryptoFeeds, type CryptoFeedResult } from "./cryptofeeds.js";
+import { PRIMARY_FEEDS, primaryOwnerBeat, runPrimaryFeeds } from "./primary-feeds.js";
 
 /**
  * Which provider to pull from.
@@ -102,15 +103,14 @@ const cryptoIndex = buildNameIndex(SEED_BEATS.filter(beat => beat.asset === "cry
 export async function runIngestion(): Promise<IngestionResult> {
   if (!hasDatabaseEnv()) throw new Error("DATABASE_URL is not set");
   if (PROVIDER === "google") {
-    const startedAt = Date.now();
-    // Cheap and bounded, so it runs before the catalog sweep and cannot starve it.
-    const feeds = CRYPTO_FEEDS_ENABLED
-      ? await runCryptoFeeds({ index: cryptoIndex, persist: persistNews, budgetMs: CRYPTO_FEED_BUDGET_MS }).catch(() => null)
-      : null;
-    const budgetMs = Math.max(10_000, INGEST_BUDGET_MS - (Date.now() - startedAt));
-    const catalog = await runGoogle(SEED_BEATS, { budgetMs });
-    if (!feeds) return catalog;
-    return mergeFeedResult(catalog, feeds);
+    return runSourceFirstIngestion({
+      budgetMs: INGEST_BUDGET_MS,
+      primary: budgetMs => runPrimaryFeeds({ persist: persistNews, budgetMs }),
+      secondary: CRYPTO_FEEDS_ENABLED
+        ? budgetMs => runCryptoFeeds({ index: cryptoIndex, persist: persistNews, budgetMs: Math.min(CRYPTO_FEED_BUDGET_MS, budgetMs) })
+        : undefined,
+      catalog: (budgetMs, deadline) => runGoogle(SEED_BEATS, { budgetMs, deadline, includePrimaryOwners: true }),
+    });
   }
   if (PROVIDER !== "newsapi") throw new Error("RAREBIRD_PROVIDER must be google or newsapi");
   const now = new Date();
@@ -172,24 +172,60 @@ export async function runIngestion(): Promise<IngestionResult> {
  */
 const INGEST_BUDGET_MS = Math.max(10_000, Number(env("RAREBIRD_INGEST_BUDGET_MS") ?? 240_000));
 
-async function runGoogle(beats: readonly Beat[], options: { budgetMs?: number; google?: GoogleNewsOptions } = {}): Promise<IngestionResult> {
+/** Shared existing-cron budget; exposed for fake-lane tests without provider or DB work. */
+export async function runSourceFirstIngestion(deps: {
+  budgetMs: number;
+  primary: (budgetMs: number) => Promise<CryptoFeedResult>;
+  secondary?: (budgetMs: number) => Promise<CryptoFeedResult>;
+  catalog: (budgetMs: number, deadline: number) => Promise<IngestionResult>;
+  clock?: () => number;
+}): Promise<IngestionResult> {
+  const clock = deps.clock ?? Date.now;
+  const deadline = clock() + deps.budgetMs;
+  const remaining = () => Math.max(0, deadline - clock());
+  const primary = remaining() > 0 ? await deps.primary(Math.min(20_000, remaining())).catch(() => null) : null;
+  const secondary = deps.secondary && remaining() > 0 ? await deps.secondary(remaining()).catch(() => null) : null;
+  let result = await deps.catalog(remaining(), deadline);
+  if (primary) result = mergeFeedResult(result, primary);
+  if (secondary) result = mergeFeedResult(result, secondary);
+  return result;
+}
+
+/**
+ * Feed appends share news_ingestion_status with Google, even for duplicate rows.
+ * Consequently their fresh clock cannot decide whether Google checked these four
+ * owners. Include exactly those owners once on the normal ten-minute catalog run,
+ * before the rotating remainder, rather than silently replacing secondary coverage
+ * with issuer releases. Requested/subset collection opts out and never widens scope.
+ * Other catalog topics retain their configured due/backoff and overdue ordering.
+ */
+export function selectGoogleCollectionQueue(
+  beats: readonly Beat[],
+  lastSeen: ReadonlyMap<string, { last: number; count: number }>,
+  now: number,
+  includePrimaryOwners = false,
+): Beat[] {
+  const ownerIds = includePrimaryOwners
+    ? new Set(PRIMARY_FEEDS.map(feed => primaryOwnerBeat(feed)).filter((id): id is string => id !== null))
+    : new Set<string>();
+  return beats.filter(beat => ownerIds.has(beat.beat_id) || isPollDue(beat, lastSeen.get(beat.beat_id), now))
+    .sort((a, b) => Number(ownerIds.has(b.beat_id)) - Number(ownerIds.has(a.beat_id))
+      || (lastSeen.get(a.beat_id)?.last ?? 0) - (lastSeen.get(b.beat_id)?.last ?? 0));
+}
+
+async function runGoogle(beats: readonly Beat[], options: { budgetMs?: number; deadline?: number; google?: GoogleNewsOptions; includePrimaryOwners?: boolean } = {}): Promise<IngestionResult> {
   const results: BeatResult[] = [];
   let inserted = 0;
   let calls = 0;
 
-  // Most overdue first, so a run that cannot finish everything still rotates the
-  // whole catalog instead of starving the tail forever. Topics never checked sort
-  // first — they have waited longest.
+  // Apart from the four normal-run primary owners, most overdue first so a run
+  // that cannot finish everything still rotates the catalog. Never-checked topics
+  // lead the remainder; requested collection does not opt into owner inclusion.
   const lastSeen = await lastChecks().catch(() => new Map<string, { last: number; count: number }>());
   const clock = Date.now();
-  const due = beats.filter(beat => isPollDue(beat, lastSeen.get(beat.beat_id), clock));
-  const ordered = [...due].sort((a, b) => {
-    const at = lastSeen.get(a.beat_id)?.last ?? 0;
-    const bt = lastSeen.get(b.beat_id)?.last ?? 0;
-    return at - bt;
-  });
+  const ordered = selectGoogleCollectionQueue(beats, lastSeen, clock, options.includePrimaryOwners);
 
-  const deadline = Date.now() + (options.budgetMs ?? INGEST_BUDGET_MS);
+  const deadline = Math.min(options.deadline ?? Infinity, Date.now() + (options.budgetMs ?? INGEST_BUDGET_MS));
   let cursor = 0;
   let deferred = 0;
 
@@ -197,7 +233,7 @@ async function runGoogle(beats: readonly Beat[], options: { budgetMs?: number; g
     while (cursor < ordered.length) {
       // Checked before claiming a topic, so a run stops between topics rather than
       // abandoning one halfway through its write.
-      if (Date.now() > deadline) {
+      if (Date.now() >= deadline) {
         deferred = ordered.length - cursor;
         return;
       }
@@ -227,7 +263,7 @@ async function runGoogle(beats: readonly Beat[], options: { budgetMs?: number; g
   await Promise.all(Array.from({ length: Math.min(GOOGLE_CONCURRENCY, ordered.length) }, worker));
   // Reported, not silent: a run that could not cover the catalog should say so,
   // because "ok: true" covering 60% of topics is how a stale product looks healthy.
-  return { beats: results.length, calls, inserted, results, deferred, not_due: beats.length - due.length };
+  return { beats: results.length, calls, inserted, results, deferred, not_due: beats.length - ordered.length };
 }
 
 /** Fold feed-lane inserts into the catalog results without inventing duplicate rows. */
@@ -248,7 +284,7 @@ function mergeFeedResult(catalog: IngestionResult, feeds: Awaited<ReturnType<typ
     calls: catalog.calls + feeds.calls,
     inserted: catalog.inserted + feeds.inserted,
     results,
-    feed_lane: feeds.feeds.map(({ id, publisher, items, matched, inserted, error }) => ({ id, publisher, items, matched, inserted, error })),
+    feed_lane: [...(catalog.feed_lane ?? []), ...feeds.feeds.map(({ id, publisher, items, matched, inserted, error }) => ({ id, publisher, items, matched, inserted, error }))],
   };
 }
 

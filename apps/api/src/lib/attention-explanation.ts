@@ -1,12 +1,19 @@
 import type { AttentionAssessment } from "@rarebird/contracts";
 
-type Evidence = Pick<AttentionAssessment, "label" | "finding" | "market" | "news" | "jev">;
+type Evidence = Pick<AttentionAssessment, "label" | "finding" | "market" | "news" | "jev" | "emerging">;
 const rounded = (n: number) => Number(n.toFixed(2));
 const signed = (n: number) => `${n >= 0 ? "+" : ""}${rounded(n)}`;
 
 /** Explain saved evidence only. No model call, new judgment, expiry or score change. */
 export function explainAttentionEvidence(row: Evidence): Pick<AttentionAssessment, "what_changed" | "why_now" | "lead_report_id"> {
   const { market, news, label, finding, jev: { scores } } = row;
+  const emergingReport = row.emerging?.qualifies ? news.find(n => n.report_id === row.emerging!.report_id) : undefined;
+  if (emergingReport && row.emerging) return {
+    what_changed: `“${emergingReport.title}” — ${emergingReport.source}.`,
+    why_now: [row.emerging.significance, row.emerging.response_scope,
+      "A quiet measured window does not establish that this information is unpriced or predict a later move."].join(" "),
+    lead_report_id: emergingReport.report_id,
+  };
   const significant = news.filter(n => n.identity >= .7 && n.relevance >= .5 && n.materiality >= .5);
   const significantNews = significant.length > 0 && (scores.news_significance ?? 0) >= .5;
   // Match strength chooses an attributed source, not a model-written explanation.

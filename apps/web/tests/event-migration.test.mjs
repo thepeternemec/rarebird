@@ -28,4 +28,7 @@ test("Vercel applies event-only storage after a successful build", () => {
   assert.match(source, /lock_timeout='5s'/);
   assert.match(source, /statement_timeout='60s'/);
   assert.ok(!source.includes('"./schema.sql"'));
+  assert.match(source, /"\.\/emerging-attention\.sql"/);
+  assert.match(source, /await tx\.unsafe\(emerging\)/);
+  assert.match(source, /attention_event_tracking where singleton/);
 });

@@ -17,6 +17,7 @@ if (process.env.VERCEL_ENV !== "production") {
     const schema = readFileSync(new URL("./event-flow.sql", import.meta.url), "utf8");
     const usage = readFileSync(new URL("./typesafe-usage.sql", import.meta.url), "utf8");
     const attention = readFileSync(new URL("./attention-assessments.sql", import.meta.url), "utf8");
+    const emerging = readFileSync(new URL("./emerging-attention.sql", import.meta.url), "utf8");
     // Idempotent replace of the single article writer: per-topic lock instead of
     // one global writer queue. No table or data change.
     const ingest = readFileSync(new URL("./news-ingest.sql", import.meta.url), "utf8");
@@ -27,9 +28,11 @@ if (process.env.VERCEL_ENV !== "production") {
       await tx.unsafe(schema);
       await tx.unsafe(usage);
       await tx.unsafe(attention);
+      await tx.unsafe(emerging);
       const [row] = await tx`select (select count(*)::int from public.event_flow_state where singleton) as event_rows,
-        (select count(*)::int from public.typesafe_usage_tracking where singleton) as usage_rows`;
-      if (row?.event_rows !== 1 || row?.usage_rows !== 1) throw new Error("event_storage_validation_failed");
+        (select count(*)::int from public.typesafe_usage_tracking where singleton) as usage_rows,
+        (select count(*)::int from public.attention_event_tracking where singleton) as emerging_rows`;
+      if (row?.event_rows !== 1 || row?.usage_rows !== 1 || row?.emerging_rows !== 1) throw new Error("event_storage_validation_failed");
     });
     console.log("Production event storage migration applied. Background scoring authorization is unchanged.");
   } catch (error) {

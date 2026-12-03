@@ -17,9 +17,38 @@ export const AttentionNewsObservationSchema = z.object({
   identity: probability, relevance: probability, novelty: probability, materiality: probability,
   cluster_reports: z.number().int().positive(),
 });
+export const EmergingEvidenceSchema = z.object({
+  report_id: z.string().max(200), event_id: z.string().max(200).nullable(), title: z.string().max(500),
+  source: z.string().max(120), url: z.string().url().max(1000), published_at: time, known_at: time.nullable(),
+  excerpt: z.string().max(2400).nullable(), source_kind: z.enum(["primary", "secondary", "unknown"]),
+});
+export const EmergingContextSchema = z.object({
+  report: EmergingEvidenceSchema,
+  earlier_reports: z.array(EmergingEvidenceSchema).max(6),
+  prior_coverage: z.enum(["supplied", "missing", "truncated"]),
+  expectations: z.array(z.object({ id: z.string().max(100), text: z.string().max(1200), source_url: z.string().url().max(1000), known_at: time })).max(4),
+  milestones: z.array(z.object({ id: z.string().max(100), text: z.string().max(500), source_url: z.string().url().max(1000), known_at: time, scheduled_at: time.nullable() })).max(6),
+});
+export const EmergingEventSchema = z.object({
+  event_key: z.string().max(240), report_id: z.string().max(200),
+  status: z.enum(["emerging", "developing", "insufficient_evidence"]),
+  new_information: probability.nullable(), changed_expectations: probability.nullable(), materiality: finite.min(0).max(4).nullable(),
+  evidence_support: probability.nullable(), mechanism: z.enum(["revenue", "costs", "financing", "regulation", "token_supply_demand", "security", "unknown"]),
+  checkpoint_id: z.string().nullable(), checkpoint: z.string().nullable(),
+  qualifies: z.boolean(), substantive_update: z.boolean(),
+  market_response: z.enum(["no_significant_response_observed", "reaction_underway", "unknown"]),
+  response_scope: z.string(), significance: z.string(),
+  source_kind: z.enum(["primary", "secondary", "unknown"]),
+  latency: z.object({ publication_to_collection_ms: finite.nonnegative().nullable(), collection_to_assessment_ms: finite.nonnegative().nullable(), publication_to_assessment_ms: finite.nonnegative() }),
+  context: EmergingContextSchema, limitations: z.array(z.string()),
+});
+export type EmergingContext = z.infer<typeof EmergingContextSchema>;
+export type EmergingEvent = z.infer<typeof EmergingEventSchema>;
+export type EmergingEvidence = z.infer<typeof EmergingEvidenceSchema>;
 export const AttentionCandidateSchema = z.object({
   beat_id: z.string(), ticker: z.string(), label: z.string(), asset: AttentionAssetSchema,
   market: AttentionMarketObservationSchema.nullable(), news: z.array(AttentionNewsObservationSchema), news_coverage: z.string(),
+  emerging_context: EmergingContextSchema.optional(),
 });
 export const AttentionJevScoresSchema = z.object({
   meaningful: probability.nullable(), current_attention: probability.nullable(), news_significance: probability.nullable(),
@@ -40,6 +69,7 @@ export const AttentionAssessmentSchema = z.object({
     report_keys: z.array(z.string()).max(64), anchor: AttentionMarketObservationSchema.nullable(),
   }).optional(),
   discovery_priority: finite.min(0).max(100).optional(),
+  emerging: EmergingEventSchema.optional(),
   limitations: z.array(z.string()),
 });
 export const AttentionAssessmentQuerySchema = z.object({
@@ -54,6 +84,16 @@ export const AttentionAssessmentFeedResponseSchema = z.object({
     excluded_assets: z.number().int().nonnegative(), truncated: z.boolean(),
     worker_status: z.string(), worker_last_success_at: time.nullable(), notes: z.array(z.string()).optional(),
   }), limitations: z.array(z.string()),
+  evaluation: z.object({
+    tracking_started_at: time.nullable(), retention_days: z.literal(30),
+    scope: z.literal("all_assets").optional(), as_of: time.optional(),
+    entries: z.number().int().nonnegative(), qualifying: z.number().int().nonnegative(), nonqualifying: z.number().int().nonnegative(),
+    outcomes: z.object({ observed: z.number().int().nonnegative(), pending: z.number().int().nonnegative(), missing: z.number().int().nonnegative() }),
+    qualified_outcomes: z.object({ observed: z.number().int().nonnegative(), pending: z.number().int().nonnegative(), missing: z.number().int().nonnegative() }).optional(),
+    ranking_comparison: z.object({ top_n: z.literal(3), scope: z.literal("same_evaluated_batch"), paired_entries: z.number().int().nonnegative(), censored_entries: z.number().int().nonnegative(), mean_lead_time_ms: finite.nullable() }).optional(),
+    false_alert_reviews: z.object({ reviewed: z.number().int().nonnegative(), false_alerts: z.number().int().nonnegative(), unreviewed: z.number().int().nonnegative() }).optional(),
+    baseline_comparison: z.literal("prospective_same_candidate_set"),
+  }).optional(),
 });
 export type AttentionMarketObservation = z.infer<typeof AttentionMarketObservationSchema>;
 export type AttentionNewsObservation = z.infer<typeof AttentionNewsObservationSchema>;

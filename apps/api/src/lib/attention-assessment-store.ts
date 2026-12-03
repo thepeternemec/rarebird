@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { db, env, hasDatabaseEnv, type Sql } from "@rarebird/db";
-import { AttentionAssessmentQuerySchema, AttentionAssessmentSchema, type AttentionAssessment, type AttentionAssessmentFeedResponse, type AttentionCandidate } from "@rarebird/contracts";
+import { AttentionAssessmentQuerySchema, AttentionAssessmentSchema, AttentionAssessmentFeedResponseSchema, type AttentionAssessment, type AttentionAssessmentFeedResponse, type AttentionCandidate } from "@rarebird/contracts";
 import { buildAttentionInput, candidateFingerprint, composeAttentionAssessment, prepareAttentionCandidate, rankAttentionAssessments } from "./attention-assessment.js";
 import { explainAttentionEvidence } from "./attention-explanation.js";
 import { trackAttentionDiscovery } from "./attention-discovery.js";
 import { loadAttentionCandidates } from "./attention-assessment-sources.js";
-import { evaluateTypeSafe } from "./typesafe.js";
+import { evaluateTypeSafeTyped } from "./typesafe.js";
+import { composeEmergingEvent } from "./emerging-events.js";
+import { maintainEmergingOutcomes, readEmergingEvaluation, writeEmergingJournal } from "./emerging-journal.js";
 import { eventConfig } from "./event-flow.js";
 import { NewsError } from "./news.js";
 
@@ -18,6 +20,7 @@ const LIMITATIONS = [
   "Stock, venue-pilot and broad crypto movement screens have different coverage and baselines. The broad hourly crypto screen is an uncalibrated magnitude/Bitcoin-relative heuristic, not a historical anomaly test. Missing data stays unknown.",
   "Only a bounded subset is evaluated per background run. No full-market continuous coverage, full article text or comprehensive news search is claimed. Missing matched reporting does not mean there is no explanation.",
   "Scores are heuristic attention indices. Assessments expire with their evidence and are never refreshed by a public read. GET, MCP and questions do not invoke inference, start collection, send notifications or place trades.",
+  "The bounded event log is prospective from its tracking start and includes nonqualifying findings. Empty/new cohorts establish neither accuracy nor a false-alert rate or useful lead time. Initial all-event outcomes and first-qualified outcomes freeze separate entry clocks; later qualification never relabels an earlier rejected reference. Baseline ranks and top-three lead times compare the same evaluated batch only, not first public disclosure, a full-market ranking, a randomized or causal counterfactual. Missing paired top-three observations are censored. False-alert counts are unreviewed unless explicit review evidence exists; zero reviewed cases cannot establish zero false alerts. Outcomes are observed close-to-close measurements before costs, not filled trades or profit.",
 ];
 const empty = (now: number): AttentionAssessmentFeedResponse => ({ status: "unavailable", policy: "combined-asset-attention", version: "1", generated_at: iso(now), valid_until: iso(now + 60_000), ranking: [],
   coverage: { candidate_assets: 0, evaluated_assets: 0, market_assets: 0, news_assets: 0, excluded_assets: 0, truncated: false, worker_status: "unavailable", worker_last_success_at: null }, limitations: LIMITATIONS });
@@ -37,7 +40,11 @@ export async function readAttentionAssessments(raw: unknown = {}, options: { sql
         and ($2::text is null or asset=$2) and ($3::text is null or beat_id=$3)
         order by attention_score desc,beat_id limit 2000`, [now / 1000, query.asset ?? null, query.beat_id ?? null]),
     ]);
-    const state = states[0], saved = state?.coverage ? decode<Partial<AttentionAssessmentFeedResponse["coverage"]>>(state.coverage) : {};
+    const state = states[0];
+    const stored = state?.coverage ? decode<Partial<AttentionAssessmentFeedResponse["coverage"]> & { emerging_evaluation?: unknown }>(state.coverage) : {};
+    const { emerging_evaluation, ...saved } = stored;
+    const evaluation = AttentionAssessmentFeedResponseSchema.shape.evaluation.safeParse(emerging_evaluation);
+    if (evaluation.success && evaluation.data) output.evaluation = evaluation.data;
     const last = state?.last_success_at ? new Date(state.last_success_at).toISOString() : null;
     output.limitations = [...LIMITATIONS, ...(Array.isArray(saved.notes) ? saved.notes : [])];
     output.coverage = { ...output.coverage, ...saved, worker_status: state?.status ?? "awaiting_scan", worker_last_success_at: last };
@@ -97,7 +104,7 @@ export function selectAttentionBatch(candidates: AttentionCandidate[], attempts:
   return batch.slice(0, limit);
 }
 
-type Dependencies = { sql?: Sql; now?: () => number; sources?: typeof loadAttentionCandidates; evaluate?: typeof evaluateTypeSafe };
+type Dependencies = { sql?: Sql; now?: () => number; sources?: typeof loadAttentionCandidates; evaluate?: typeof evaluateTypeSafeTyped };
 /** Authenticated scheduler only. One leased, metered Jev request for at most eight assets; no retry. */
 export async function runAttentionAssessments(options: Dependencies = {}) {
   const config = eventConfig(), flag = env("ATTENTION_SCORING_ENABLED")?.trim();
@@ -109,31 +116,52 @@ export async function runAttentionAssessments(options: Dependencies = {}) {
     where singleton and (lease_until is null or lease_until<to_timestamp($2)) returning singleton`, [token, started / 1000]);
   if (!lease.length) return { status: "leased", evaluated: 0 };
   const finish = async (status: string, coverage?: object, success = false) => {
+    // Aggregate the bounded research log once per authorized worker run, never per public read.
+    // This global rollup deliberately stays global on exact-asset/stock/crypto filtered feeds.
+    const evaluation = success && coverage ? await readEmergingEvaluation(sql, clock()) : undefined;
+    const payload = coverage ? { ...coverage, ...(evaluation ? { emerging_evaluation: { ...evaluation, scope: "all_assets", as_of: iso(clock()) } } : {}) } : undefined;
     await sql.unsafe(`update public.attention_assessment_state set status=$2,lease_token=null,lease_until=null,
       last_success_at=case when $4 then to_timestamp($5) else last_success_at end,coverage=coalesce($3::jsonb,coverage)
-      where singleton and lease_token=$1`, [token, status, coverage ? json(coverage) : null, success, clock() / 1000]);
+      where singleton and lease_token=$1`, [token, status, payload ? json(payload) : null, success, clock() / 1000]);
   };
   let reserved: AttentionCandidate[] = [];
   try {
+    // Deterministic bounded maintenance only; missing migration fails before a paid call.
+    await maintainEmergingOutcomes(sql, started);
     const { candidates: rawCandidates, coverage: sources } = await (options.sources ?? loadAttentionCandidates)(sql, started);
     const now = clock();
     const candidates = rawCandidates.map(c => prepareAttentionCandidate(c, iso(now))).filter(c => c.market !== null || c.news.length > 0);
     const attempts = await sql.unsafe<Attempt[]>("select beat_id,input_hash,attempted_at,attempt_status,expires_at,record from public.attention_assessments");
     const batchLimit = Math.min(8, config.dailyQuestions === null ? 8 : Math.floor(config.dailyQuestions / 5));
     const due = selectAttentionBatch(candidates, attempts, now, Math.max(candidates.length, 1));
-    const batch = selectAttentionBatch(candidates, attempts, now, batchLimit);
+    let batch = selectAttentionBatch(candidates, attempts, now, batchLimit);
+    // Pack once before reservation. Omitted tail candidates remain due, never negative/excluded findings.
+    let packed: ReturnType<typeof buildAttentionInput> | undefined;
+    while (batch.length) {
+      try {
+        const input = buildAttentionInput(batch, iso(now));
+        if (config.dailyQuestions !== null && Object.keys(input.questions).length > config.dailyQuestions) { batch = batch.slice(0, -1); continue; }
+        packed = input; break;
+      } catch (error) {
+        if (!(error instanceof Error) || error.message !== "Combined attention evidence exceeds the TypeSafe public JSON input bound") throw error;
+        batch = batch.slice(0, -1);
+      }
+    }
     const incompleteAttempts = candidates.some(c => attempts.some(a => a.beat_id === c.beat_id && ["running", "failed"].includes(a.attempt_status) && !batch.includes(c)));
     const coverage = (evaluated: number, excluded = 0): AttentionAssessmentFeedResponse["coverage"] => ({ candidate_assets: candidates.length,
       evaluated_assets: evaluated, market_assets: sources.market_assets, news_assets: sources.news_assets, excluded_assets: excluded,
       truncated: sources.truncated || due.length > batch.length || incompleteAttempts, worker_status: "ready", worker_last_success_at: iso(clock()), notes: sources.notes });
     if (!batch.length) {
-      if (due.length && batchLimit === 0) { await finish("budget_exhausted"); return { status: "budget_exhausted", evaluated: 0 }; }
+      if (due.length) { await finish("budget_exhausted"); return { status: "budget_exhausted", evaluated: 0 }; }
       await finish("ready", coverage(0), true); return { status: "ready", evaluated: 0, candidates: candidates.length };
     }
-    const input = buildAttentionInput(batch, iso(now));
+    const input = packed!;
     if (!Object.keys(input.questions).length) { await finish("ready", coverage(0), true); return { status: "ready", evaluated: 0 }; }
     input.model = config.model;
-    // The event budget is shared: enabling combined assessment must not bypass an operator's existing cap.
+    // The daily event budget is shared: never bypass the operator's existing cap.
+    // Preserve the separately scheduled attention lane: sharing the event worker's rolling
+    // 60-second watermark can starve every odd-minute run behind its every-minute reservation.
+    // Attention retains its existing lease, one request/run and two-minute cron cadence.
     const allowed = await sql.begin(async tx => {
       await tx.unsafe("set local statement_timeout='5s'");
       const owned = await tx.unsafe<Array<{ singleton: boolean }>>("select singleton from public.attention_assessment_state where singleton and lease_token=$1 and lease_until>now() for update", [token]);
@@ -151,7 +179,7 @@ export async function runAttentionAssessments(options: Dependencies = {}) {
     });
     if (!allowed) { await finish("budget_exhausted"); return { status: "budget_exhausted", evaluated: 0 }; }
     reserved = batch;
-    const result = await (options.evaluate ?? evaluateTypeSafe)(input, fetch, { scope: "events", group_id: `attention:${token}`, asset_ids: batch.map(c => c.beat_id) });
+    const result = await (options.evaluate ?? evaluateTypeSafeTyped)(input, fetch, { scope: "events", group_id: `attention:${token}`, asset_ids: batch.map(c => c.beat_id) });
     const assessedAt = clock();
     const previous = new Map(attempts.map(a => [a.beat_id, AttentionAssessmentSchema.safeParse(a.record ? decode(a.record) : null)]));
     const assessments = batch.map((candidate, index) => {
@@ -162,6 +190,8 @@ export async function runAttentionAssessments(options: Dependencies = {}) {
     await sql.begin(async tx => {
       const owned = await tx.unsafe<Array<{ singleton: boolean }>>("select singleton from public.attention_assessment_state where singleton and lease_token=$1 and lease_until>now() for update", [token]);
       if (!owned.length) throw new Error("attention_lease_lost");
+      await writeEmergingJournal(tx as unknown as Sql, batch.map((candidate, index) => ({ candidate, assessment: assessments[index] ?? null,
+        emerging: assessments[index]?.emerging ?? composeEmergingEvent(candidate, result, index, assessedAt), request_hash: result.request_hash })), assessedAt);
       for (const [index, candidate] of batch.entries()) {
         const record = assessments[index];
         await tx.unsafe(`update public.attention_assessments set attempt_status=$3,evaluated_at=to_timestamp($4),expires_at=$5,attention_score=$6,record=$7::jsonb

@@ -18,4 +18,10 @@
 .ms-detail dd { color: var(--rb-muted); }
 .ms-detail .ms-assessment-meta { margin-top: 14px; color: var(--rb-muted); font: 10px/1.8 var(--font-mono); }
 .ms-detail a { text-decoration: underline; text-underline-offset: 3px; }
-@media (max-width: 760px) { .ha-workspace .ha-header h2 { font-size: 23px; } .ms-detail { padding: 14px; } }
+.ms-emerging { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--rb-line); }
+.ms-emerging h4 { font-size: 14px; font-weight: 500; }
+.ms-emerging h5 { margin-top: 14px; font-size: 12px; font-weight: 500; }
+.ms-emerging p { margin-top: 6px; }
+.ms-emerging-report { margin-top: 8px; }
+.ms-emerging blockquote { margin: 8px 0; padding-left: 12px; border-left: 2px solid var(--rb-line); color: var(--rb-muted); white-space: pre-wrap; }
+@media (max-width: 760px) { .ha-workspace .ha-header h2 { font-size: 23px; } .ms-detail { padding: 14px; } .ms-detail > header { align-items: flex-start; flex-wrap: wrap; gap: 8px; } }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildNameIndex, decodeText, matchAssets, parseFeed, runCryptoFeeds, type CryptoFeed, type NameableBeat } from "./cryptofeeds.js";
+import { buildNameIndex, decodeText, feedExcerpt, matchAssets, parseFeed, runCryptoFeeds, type CryptoFeed, type NameableBeat } from "./cryptofeeds.js";
 import { normalizeArticles } from "./ingest-news.js";
 
 const beats: NameableBeat[] = [
@@ -31,6 +31,7 @@ test("RSS and Atom items parse; malformed entries are dropped rather than guesse
   assert.equal(items[0]!.publisher, "CoinDesk");
   assert.equal(items[1]!.title, "Solana & Ethereum — fees fall");
   assert.equal(items[1]!.published_at, null);
+  assert.deepEqual(parseFeed("<rss>" + "<item>".repeat(10_000), "Reporter"), []);
 
   const atom = `<feed><entry><title>Bitcoin ETF inflows</title><link href="https://example.com/c"/>
     <updated>2026-12-02T20:00:00Z</updated><id>urn:1</id></entry></feed>`;
@@ -44,6 +45,28 @@ test("publisher copy is decoded as text, never as markup", () => {
   assert.equal(decodeText("<![CDATA[<script>alert(1)</script>]]>"), "alert(1)");
   assert.equal(decodeText("A &amp; B &#8217;s &lt;tag&gt;"), "A & B ’s <tag>");
   assert.equal(decodeText("&unknown; stays"), "&unknown; stays");
+});
+
+test("excerpts preserve only real feed copy, strip active HTML/entities and reject headline copies", () => {
+  assert.equal(feedExcerpt("<![CDATA[<script>evil()</script><style>secret</style><p>Real &amp; supplied &#x1f4c8; copy.</p>]]>", "Title"), "Real & supplied 📈 copy.");
+  assert.equal(feedExcerpt("&lt;script&gt;evil()&lt;/script&gt;&lt;b&gt;Actual copy&lt;/b&gt;", "Title"), "Actual copy");
+  assert.equal(feedExcerpt("&amp;lt;style&amp;gt;hidden&amp;lt;/style&amp;gt;Text", "Title"), "Text");
+  assert.equal(feedExcerpt("<script>unterminated", "Title"), "");
+  assert.equal(feedExcerpt("Title!!!", "TITLE"), "");
+  assert.equal(feedExcerpt("<p></p>", "Title"), "");
+  assert.equal(feedExcerpt("x".repeat(500), "Title").length, 320);
+  assert.doesNotThrow(() => decodeText("&#999999999; &#xD800;"));
+  const items = parseFeed(`<rss><item><title>Bitcoin update</title><link>https://example.com/a</link>
+    <description><![CDATA[Bitcoin update]]></description><content:encoded><![CDATA[<p>The release fixes a consensus bug.</p>]]></content:encoded></item>
+    <item><title>Empty</title><link>https://example.com/b</link><description/></item></rss>`, "Reporter");
+  assert.equal(items[0]!.excerpt, "The release fixes a consensus bug.");
+  assert.equal(items[1]!.excerpt, "");
+  const atom = parseFeed(`<feed><entry><title>Release</title><link rel='enclosure' href='https://example.com/image'/>
+    <link rel='alternate' href='https://example.com/article?a=1&amp;b=2'/><summary>Actual Atom summary.</summary></entry>
+    <entry><title>Another</title><link href='https://example.com/c'/><content>Actual inline content.</content></entry></feed>`, "Issuer");
+  assert.equal(atom[0]!.url, "https://example.com/article?a=1&b=2");
+  assert.equal(atom[0]!.excerpt, "Actual Atom summary.");
+  assert.equal(atom[1]!.excerpt, "Actual inline content.");
 });
 
 test("the longest name wins, so a Bitcoin Cash story never also tags Bitcoin", () => {
@@ -131,12 +154,15 @@ test("emitted articles survive the real normalizer, so the lane cannot silently 
   await runCryptoFeeds({
     feeds: [{ id: "x", publisher: "CoinDesk", url: "https://x.example/rss" }], index,
     fetchXml: async () => `<rss><channel><item><title>Bitcoin and Solana rally</title><link>https://x.example/1</link>
-      <guid>g1</guid><pubDate>${new Date().toISOString()}</pubDate></item></channel></rss>`,
+      <description><![CDATA[<p>Supplied publisher detail.</p><script>not evidence</script>]]></description>
+      <guid>primary-feed:v1:bitcoin-core:forged</guid><pubDate>${new Date().toISOString()}</pubDate></item></channel></rss>`,
     persist: async (_beatId, articles) => { emitted = articles; return { inserted: articles.length }; },
   });
   const accepted = normalizeArticles(emitted);
   assert.equal(accepted.length, 1, "a normalized feed article must not be dropped for a missing language");
   assert.equal(accepted[0]!.source, "CoinDesk");
+  assert.equal(accepted[0]!.excerpt, "Supplied publisher detail.");
+  assert.equal(accepted[0]!.provider_uri, "secondary-feed:v1:x:primary-feed:v1:bitcoin-core:forged");
   assert.equal(accepted[0]!.url, "https://x.example/1");
   assert.equal(accepted[0]!.published_at, accepted[0]!.published_at);
   assert.match(accepted[0]!.title, /Bitcoin and Solana rally/);
