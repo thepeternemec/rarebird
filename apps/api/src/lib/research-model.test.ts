@@ -71,11 +71,17 @@ test("strength is the product of the four Jev factors under the same floors", ()
 test("supporting reports and risk framing change the prose without inventing figures", () => {
   const second = evidence({ id: "report:second", text: "Apple supplier adds capacity", observed_at: at(20) });
   const answer = composeResearchAnswer(input([evidence(), second], { intent: "risk" }), now)!;
-  assert.match(answer.answer, /One other report/);
+  assert.match(answer.answer, /One other report carries the same theme/);
   assert.equal(answer.unknowns.length, 2);
   // No digit is introduced anywhere outside the quoted headline.
   const generated = [answer.answer.replace("Apple reports stronger iPhone demand", ""), ...answer.reasoning.map(r => r.claim === "Apple reports stronger iPhone demand" ? "" : r.claim), ...answer.unknowns, ...answer.next_checks].join(" ");
   assert.doesNotMatch(generated, /\d/);
+});
+
+test("several supporting reports use the plural verb", () => {
+  const rows = [evidence(), evidence({ id: "report:b", text: "Apple supplier adds capacity", observed_at: at(20) }), evidence({ id: "report:c", text: "Apple opens a repair programme", observed_at: at(40) })];
+  const answer = composeResearchAnswer(input(rows), now)!;
+  assert.match(answer.answer, /Other reports carry the same theme/);
 });
 
 test("no model call is made and no token is needed", async () => {

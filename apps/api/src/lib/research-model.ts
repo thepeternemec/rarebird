@@ -72,7 +72,7 @@ export function composeResearchAnswer(input: ResearchModelInput, now = Date.now(
     "It may matter near term depending on what follows.", "On its own it is unlikely to change a near-term view.");
   const quality = `TypeSafe reads it as ${match} for ${label}, ${recency}. ${weight}`;
   const breadth = related.length
-    ? `${related.length === 1 ? "One other report" : "Other reports"} carries the same theme.`
+    ? related.length === 1 ? "One other report carries the same theme." : "Other reports carry the same theme."
     : "";
   const caveat = `Treat this as attributed reporting, not a settled fact, and not a prediction of how ${label} will trade.`;
 
