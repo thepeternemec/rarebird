@@ -13,12 +13,14 @@ test("a request-scoped OIDC token authenticates the writer instead of being igno
 });
 
 test("provider failures are reported as their class, never as raw detail", () => {
-  assert.equal(classifyAnswerFailure({ statusCode: 401 }), "not_configured");
-  assert.equal(classifyAnswerFailure({ statusCode: 403 }), "not_configured");
-  assert.equal(classifyAnswerFailure({ statusCode: 429 }), "answer_rate_limited");
-  assert.equal(classifyAnswerFailure({ statusCode: 404 }), "answer_model_unavailable");
-  assert.equal(classifyAnswerFailure({ name: "TimeoutError" }), "answer_timeout");
-  assert.equal(classifyAnswerFailure(new Error("private provider details")), "answer_unavailable");
+  assert.match(classifyAnswerFailure({ statusCode: 401 }), /^not_configured/);
+  assert.match(classifyAnswerFailure({ statusCode: 403 }), /^not_configured/);
+  assert.match(classifyAnswerFailure({ statusCode: 429 }), /^answer_rate_limited/);
+  assert.match(classifyAnswerFailure({ statusCode: 404 }), /^answer_model_unavailable/);
+  assert.match(classifyAnswerFailure({ name: "TimeoutError" }), /^answer_timeout/);
+  assert.match(classifyAnswerFailure(new Error("private provider details")), /^answer_unavailable/);
+  // The class never contains provider text.
+  assert.doesNotMatch(classifyAnswerFailure(new Error("secret sk-live-123")), /secret|sk-live/);
 });
 
 test("legacy generation stays retired and unconfigured question answers never spend credits", async () => {
@@ -53,5 +55,5 @@ test("stale or future-only evidence does not invoke the writer; provider failure
  for(const e of [{...evidence[0]!,freshness:"stale" as const},{...evidence[0]!,observed_at:new Date(Date.now()+60000).toISOString()}]){
   let calls=0;assert.equal(await groundedResearchAnswer({...input,evidence:[e]},async()=>{calls++;return answer;}),null);assert.equal(calls,0);
  }
- let failure="";assert.equal(await groundedResearchAnswer(input,async()=>{throw new Error("private provider details");},r=>failure=r),null);assert.equal(failure,"answer_unavailable");
+ let failure="";assert.equal(await groundedResearchAnswer(input,async()=>{throw new Error("private provider details");},r=>failure=r),null);assert.match(failure,/^answer_unavailable/);
 });

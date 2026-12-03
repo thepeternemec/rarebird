@@ -32,16 +32,23 @@ export function answerCredential(requestToken?: string | null): string | null {
   return null;
 }
 
-/** A safe, public failure code: callers see the class of failure, never provider detail. */
+/** A safe, public failure code: callers see the class of failure, never provider detail.
+ *  The error class and HTTP status are appended because they carry no source text and
+ *  are the difference between "wrong model id" and "output failed the grounding gate". */
 export function classifyAnswerFailure(error: unknown): string {
   const status = Number((error as { statusCode?: number; status?: number })?.statusCode ?? (error as { status?: number })?.status);
-  const name = String((error as { name?: string })?.name ?? "");
-  if (status === 401 || status === 403) return "not_configured";
-  if (status === 429) return "answer_rate_limited";
-  if (status === 404 || status === 400) return "answer_model_unavailable";
-  if (status === 408 || status === 504 || /timeout|abort/i.test(name)) return "answer_timeout";
-  if (/validation|schema|parse|invalid/i.test(name)) return "answer_invalid_output";
-  return "answer_unavailable";
+  const name = String((error as { name?: string })?.name ?? "").replace(/[^A-Za-z0-9]/g, "").slice(0, 40);
+  const suffix = `${name ? `:${name}` : ""}${Number.isFinite(status) && status > 0 ? `:${status}` : ""}`;
+  const code =
+    status === 401 || status === 403 ? "not_configured"
+    : status === 429 ? "answer_rate_limited"
+    : status === 404 || status === 400 ? "answer_model_unavailable"
+    : status === 408 || status === 504 ? "answer_timeout"
+    : /timeout|abort/i.test(name) ? "answer_timeout"
+    : /validation|schema|parse|invalid/i.test(name) ? "answer_invalid_output"
+    : /noobjectgenerated/i.test(name) ? "answer_invalid_output"
+    : "answer_unavailable";
+  return code + suffix;
 }
 
 /** One bounded, on-demand writing call. GETs, scoring workers and legacy investment briefs never call this. */
