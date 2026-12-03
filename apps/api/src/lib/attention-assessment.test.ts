@@ -101,9 +101,9 @@ test("missing, stale, future and unsafe data are excluded without suppressing va
 test("primary prose is asset-specific, rounded and free of raw measurement timestamps", () => {
   const a = compose(candidate({ label: "Bitcoin", market: market({ return_percent: 1.234567891, window_start: "2026-12-03T14:59:00.000Z" }) }));
   assert.match(a.what_changed, /Bitcoin moved up 1\.23% over the measured hour/);
-  assert.match(a.what_changed, /Publisher reports/);
+  assert.match(a.what_changed, /^“Issuer announces a material development” — Publisher/);
   assert.doesNotMatch(a.what_changed + a.why_now, /2026-12-03T|1\.234567891|single venue/);
-  assert.match(a.why_now, /Jev finds the combined/);
+  assert.match(a.why_now, /Jev rates the combined/);
   assert.match(a.why_now, /baseline|benchmark/);
 });
 
@@ -117,7 +117,7 @@ test("unknown coverage, null observations, exact provenance and explicit heurist
   assert.equal(result.policy, "combined-asset-attention"); assert.equal(result.version, "1");
   assert.match(result.limitations.join(" "), /unknown/);
   assert.match(result.limitations.join(" "), /not evidence that no news exists/);
-  assert.match(result.what_changed, /does not establish/);
+  assert.match(result.why_now, /has not established/);
   assert.equal(AttentionAssessmentSchema.safeParse(result).success, true);
 });
 
@@ -238,4 +238,50 @@ test("small price reversals during an ongoing volume watch do not restart discov
   const initial = trackAttentionDiscovery(compose(candidate({ market: market({ return_percent: .01, relative_return_percent: .01, direction: "up" }) })), null);
   const next = { ...initial, evaluated_at: "2026-12-03T16:02:00Z", market: { ...initial.market!, observed_at: "2026-12-03T16:01:00Z", known_at: "2026-12-03T16:01:00Z", return_percent: -.01, relative_return_percent: -.01, direction: "down" as const } };
   assert.equal(trackAttentionDiscovery(next, initial).discovery!.changed_at, initial.discovery!.changed_at);
+});
+
+
+test("attention leads with the strongest material development instead of a newer routine headline", () => {
+  const material = news({ report_id: "earnings", title: "Issuer cuts its annual profit outlook", source: "Results wire", novelty: .95, materiality: .95 });
+  const routine = news({ report_id: "latest", title: "Issuer shares edge lower in afternoon trade", source: "Market wrap", published_at: "2026-12-03T15:10:00.000Z", known_at: "2026-12-03T15:11:00.000Z", novelty: .1, materiality: .1 });
+  const a = compose(candidate({ news: [routine, material], market: market({ return_percent: -.15 }) }));
+  assert.match(a.what_changed, /^“Issuer cuts its annual profit outlook” — Results wire/);
+  assert.equal(a.lead_report_id, "earnings");
+  assert.ok(a.what_changed.slice(0, 155).includes("cuts its annual profit outlook"));
+  assert.match(a.what_changed, /moved down 0\.15%/);
+  assert.deepEqual(a.news.map(n => n.report_id), ["latest", "earnings"], "selecting a lead does not reorder retained evidence");
+  assert.equal(a.jev.scores.news_significance, .9);
+});
+
+test("small price changes cannot obscure independent volume and liquidity watches", () => {
+  const common = { return_percent: -.15, relative_return_percent: .01, residual_z: .1, window_start: "2026-12-03T15:54:00.000Z" };
+  const volume = compose(candidate({ news: [], market: market({ ...common, relative_volume: 3 }) }), { news_significance: 0 });
+  assert.match(volume.what_changed, /^Test Company trading volume was 3 times its stated baseline over the measured 5-minute window/);
+  assert.match(volume.what_changed, /moved down 0\.15%/);
+  assert.equal(volume.lead_report_id, null);
+  const liquidity = compose(candidate({ news: [news({ materiality: .1 })], market: market({ ...common, relative_volume: 1, spread_bps: 23 }) }), { news_significance: .1 });
+  assert.match(liquidity.what_changed, /^Test Company's observed quote spread was 23 basis points, flagging a liquidity watch/);
+  assert.equal(liquidity.lead_report_id, null);
+  assert.doesNotMatch(liquidity.what_changed, /move stands out|Issuer announces/);
+});
+
+test("report-only findings show the actual development without inventing a response", () => {
+  const a = compose(candidate({ market: null, news: [news({ title: "Issuer recalls a product after safety review" })] }));
+  assert.match(a.what_changed, /^“Issuer recalls a product after safety review” — Publisher\.$/);
+  assert.equal(a.lead_report_id, "r_1");
+  assert.match(a.why_now, /Current market data is unavailable/);
+  assert.doesNotMatch(a.what_changed, /moved|without a valid current market|reporting deserves/);
+  const conflicting = compose(candidate({ market: null }), { contradiction: .9 });
+  assert.match(conflicting.why_now, /Jev flags conflicting evidence/);
+  assert.doesNotMatch(conflicting.what_changed, /caused|confirms/);
+});
+
+test("missing metrics and broad movement screens cannot become invented statistical explanations", () => {
+  const unknown = compose(candidate({ news: [], market: market({ return_percent: null, relative_return_percent: null, residual_z: null, relative_volume: null }) }));
+  assert.match(unknown.what_changed, /without a quantified price change/);
+  assert.doesNotMatch(unknown.what_changed, /0%|volume was|deviations/);
+  const broad = compose(candidate({ news: [], market: market({ baseline_status: "insufficient", residual_z: 4, relative_volume: null, relative_return_percent: -.8, return_percent: -.15 }) }));
+  assert.match(broad.what_changed, /-0\.8 percentage points against its stated benchmark/);
+  assert.doesNotMatch(broad.what_changed, /fitted baseline|deviations/);
+  assert.match(broad.limitations.join(" "), /not a validated statistical anomaly/);
 });
