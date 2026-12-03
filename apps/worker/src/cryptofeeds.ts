@@ -258,7 +258,7 @@ export async function runCryptoFeeds(options: CryptoFeedOptions): Promise<Crypto
         for (const asset of matchAssets(item.title, options.index)) {
           const articles = grouped.get(asset.beat_id) ?? [];
           articles.push({
-            uri: item.provider_uri, url: item.url, title: item.title, body: "",
+            uri: item.provider_uri, url: item.url, title: item.title, body: "", lang: "eng",
             dateTime: item.published_at ?? undefined, source: { title: feed.publisher },
           });
           grouped.set(asset.beat_id, articles);

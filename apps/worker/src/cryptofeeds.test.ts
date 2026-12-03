@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildNameIndex, decodeText, matchAssets, parseFeed, runCryptoFeeds, type CryptoFeed, type NameableBeat } from "./cryptofeeds.js";
+import { normalizeArticles } from "./ingest-news.js";
 
 const beats: NameableBeat[] = [
   { beat_id: "btc", label: "Bitcoin", ticker: "BTC", keywords: ["Bitcoin"] },
@@ -123,6 +124,22 @@ test("a failing publisher never stops the others, and nothing is written without
   assert.equal(written.get("btc"), 2);
   assert.equal(result.inserted, 4);
   assert.equal(result.byBeat.get("btc")!.fetched, 2);
+});
+
+test("emitted articles survive the real normalizer, so the lane cannot silently insert nothing", async () => {
+  let emitted: Parameters<typeof normalizeArticles>[0] = [];
+  await runCryptoFeeds({
+    feeds: [{ id: "x", publisher: "CoinDesk", url: "https://x.example/rss" }], index,
+    fetchXml: async () => `<rss><channel><item><title>Bitcoin and Solana rally</title><link>https://x.example/1</link>
+      <guid>g1</guid><pubDate>${new Date().toISOString()}</pubDate></item></channel></rss>`,
+    persist: async (_beatId, articles) => { emitted = articles; return { inserted: articles.length }; },
+  });
+  const accepted = normalizeArticles(emitted);
+  assert.equal(accepted.length, 1, "a normalized feed article must not be dropped for a missing language");
+  assert.equal(accepted[0]!.source, "CoinDesk");
+  assert.equal(accepted[0]!.url, "https://x.example/1");
+  assert.equal(accepted[0]!.published_at, accepted[0]!.published_at);
+  assert.match(accepted[0]!.title, /Bitcoin and Solana rally/);
 });
 
 test("the lane stays inside its budget and reports unrun feeds instead of silently skipping", async () => {
