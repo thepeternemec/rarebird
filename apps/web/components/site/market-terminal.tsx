@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useMemo, useState, useTransition } from "react";
-import { ArrowDownRight, ArrowUpRight, RefreshCw, Star, ChevronDown } from "lucide-react";
+import { useEffect, useId, useMemo, useState, useTransition } from "react";
+import { ArrowDownRight, ArrowUpRight, RefreshCw, Star, ChevronDown, ListFilter, X } from "lucide-react";
 import { SEED_BEATS, type CryptoMarketRow } from "@rarebird/contracts";
 import type { workspaceSelection } from "@/lib/workspace-selection";
 import { terminalAlert } from "@/lib/market-terminal-data";
@@ -42,7 +42,15 @@ export default function MarketTerminal({ selection }: { selection: ReturnType<ty
   const router = useRouter(), searchId = useId();
   const [pending, transition] = useTransition(), [revision, setRevision] = useState(0);
   const [listMode, setListMode] = useState<"all" | "saved">("all"), [limit, setLimit] = useState(50);
+  // On a phone the asset list is a pop-up beside the search field, not a block of the page.
+  const [assetsOpen, setAssetsOpen] = useState(false);
   const isStock = selection.market === "equity";
+  useEffect(() => {
+    if (!assetsOpen) return;
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") setAssetsOpen(false); };
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [assetsOpen]);
   const screen = useStockScreen(isStock), crypto = useCryptoMarkets(!isStock);
   const watch = useWorkspaceWatchlist(selection.market);
   const coins = crypto.snapshot?.data.assets ?? [];
@@ -71,18 +79,24 @@ export default function MarketTerminal({ selection }: { selection: ReturnType<ty
   const currentPrice = isStock ? price?.price : coin?.price_usd;
   const priceChange = isStock ? price?.change_percent : coin?.change_24h == null ? null : coin.change_24h * 100;
   const observed = isStock ? price?.observed_at : coin?.observed_at;
-  function choose(href: string) { transition(() => router.push(href, { scroll: false })); }
+  function choose(href: string) { setAssetsOpen(false); transition(() => router.push(href, { scroll: false })); }
   function refresh() { setRevision(value => value + 1); if (isStock) { screen.refresh(); prices.refresh(); } else crypto.refresh(); }
   return <div className="tw-terminal" aria-busy={pending}>
     <div className="tw-command"><div className="tw-workspace-label"><span className="tw-live-dot" />{isStock ? "STOCK" : "CRYPTO"} WORKSPACE</div>
       <CatalogSearch key={`${selection.market}:${selection.query}`} id={searchId} market={selection.market} initialQuery={selection.query} onSelect={asset => choose(workspaceAssetHref(asset.beat_id))} marketCoins={isStock ? undefined : { coins, onSelect: id => choose(workspaceCoinHref(id)) }} />
+      <button className="tw-assets-trigger" type="button" aria-expanded={assetsOpen} aria-controls="tw-asset-sheet"
+        onClick={() => setAssetsOpen(value => !value)}>
+        <ListFilter size={14} aria-hidden="true" /><span>Assets</span><small>{watch.saved.length ? `${watch.saved.length} saved` : ""}</small>
+      </button>
       <button className="tw-refresh" type="button" aria-label="Refresh" onClick={refresh}><RefreshCw size={14} aria-hidden="true" /><span>Refresh</span></button>
     </div>
     {selection.unavailable && <p className="tw-selection-notice" role="status">That asset is unavailable. Search by its exact name or ticker.</p>}
     <StockAttention revision={revision} asset={isStock ? "equity" : "crypto"} />
     <div className="tw-layout">
-      <aside className="tw-watchlist" aria-label={isStock ? "Stock watchlist" : "Crypto watchlist"}>
-        <div className="tw-watchlist-tabs"><button type="button" aria-pressed={listMode === "all"} onClick={() => setListMode("all")}>All assets</button><button type="button" aria-pressed={listMode === "saved"} onClick={() => setListMode("saved")}><Star size={12} />Saved</button></div>
+      {assetsOpen && <button className="tw-sheet-backdrop" type="button" tabIndex={-1} aria-label="Close asset list" onClick={() => setAssetsOpen(false)} />}
+      <aside id="tw-asset-sheet" className="tw-watchlist" data-open={assetsOpen || undefined}
+        aria-label={isStock ? "Stock watchlist" : "Crypto watchlist"}>
+        <div className="tw-watchlist-tabs"><button type="button" className="tw-sheet-close" aria-label="Close asset list" onClick={() => setAssetsOpen(false)}><X size={14} aria-hidden="true" /></button><button type="button" aria-pressed={listMode === "all"} onClick={() => setListMode("all")}>All assets</button><button type="button" aria-pressed={listMode === "saved"} onClick={() => setListMode("saved")}><Star size={12} />Saved</button></div>
         <div className="tw-list-label"><span>ASSET</span><span>USD / CHANGE</span></div>
         <div className="tw-list" data-lenis-prevent>
           {isStock ? visibleStocks.map(item => {

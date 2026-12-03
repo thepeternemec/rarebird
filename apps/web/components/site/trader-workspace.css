@@ -21,6 +21,7 @@
 .tw-command .catalog-search-field { min-height: 36px; border-radius: 5px; background: var(--bg-raised); border-color: var(--border-default); }
 .tw-command .catalog-search-field input { font-size: 12px; min-height: 34px; padding-block: 4px; }
 .tw-command .catalog-search-menu { z-index: 60; }
+.tw-assets-trigger, .tw-sheet-close, .tw-sheet-backdrop { display: none; }
 .tw-refresh { justify-self: end; display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 6px 12px; border: 1px solid var(--border-default); border-radius: 5px; background: transparent; }
 .tw-refresh:hover { background: var(--bg-raised); }
 .tw-selection-notice { padding: 8px 0; color: var(--text-secondary); }
@@ -140,12 +141,20 @@
   .rb-app.rb-app-terminal { height: auto; min-height: 100dvh; padding: 111px 12px 20px; }
   .rb-app-terminal .rb-workspace-header { inset-inline: 12px; }
   .rb-app-terminal .rb-workspace-header-inner { padding: 5px 8px; }
-  .tw-command { grid-template-columns: minmax(0,1fr) auto; min-height: 48px; gap: 8px; }
+  .tw-command { grid-template-columns: minmax(0,1fr) auto auto; min-height: 48px; gap: 8px; }
   .tw-workspace-label { display: none; }
   .tw-refresh { padding-inline: 9px; }
   .tw-refresh > span { display: none; }
-  .tw-layout { display: flex; flex-direction: column-reverse; gap: 14px; }
-  .tw-watchlist { position: static; max-height: none; }
+  .tw-layout { display: flex; flex-direction: column; gap: 14px; }
+  /* The asset list becomes a pop-up beside the search field instead of a page block. */
+  .tw-watchlist { display: none; }
+  .tw-watchlist[data-open] { display: flex; position: fixed; z-index: 60; inset: auto 12px auto; top: 158px;
+    max-height: min(64dvh, 520px); border-radius: 10px; background: var(--bg-base); box-shadow: 0 24px 60px rgb(0 0 0 / .45); }
+  .tw-sheet-backdrop { display: block; position: fixed; inset: 0; z-index: 55; border: 0; padding: 0; background: rgb(0 0 0 / .55); }
+  .tw-sheet-close { display: grid; place-items: center; flex: none; width: 30px; min-height: 30px; margin-right: 2px; border: 0; border-radius: 4px; background: transparent; color: var(--text-secondary); }
+  .tw-assets-trigger { display: inline-flex; align-items: center; gap: 6px; justify-self: end; min-height: 34px; padding: 6px 10px; border: 1px solid var(--border-default); border-radius: 5px; background: transparent; font-size: 11px; }
+  .tw-assets-trigger small { color: var(--text-tertiary); font: 9px var(--font-mono); }
+  .tw-assets-trigger[aria-expanded="true"] { background: var(--bg-raised); }
   .tw-asset-window { overflow: visible; }
   .tw-asset-heading { flex-wrap: wrap; padding: 17px 14px; }
   .tw-asset-name h1 { font-size: 23px; }
