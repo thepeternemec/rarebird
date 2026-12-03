@@ -1,6 +1,6 @@
 import { type MarketSpotlightResponse, type StockAttentionResponse, type SpotlightMover } from "@rarebird/contracts";
 export type MoveObservation = {
-  beat_id: string; ticker: string; label: string; price_usd: number; observed_at: string; source: string; source_url: string;
+  beat_id: string; ticker: string; label: string; price_usd: number; price_observed_at?: string; price_kind?: SpotlightMover["price_kind"]; observed_at: string; source: string; source_url: string;
   short_change_percent: number | null; context_change_percent: number | null; context_observed_at: string | null;
 };
 const valid = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
@@ -10,7 +10,8 @@ export function marketSpotlight(observations: MoveObservation[], news: StockAtte
   const unique = [...new Map([...observations].sort((a,b)=>Date.parse(a.observed_at)-Date.parse(b.observed_at)).map(o=>[o.beat_id,o])).values()];
   const contextFresh = (o:MoveObservation) => valid(o.context_change_percent) && Number.isFinite(Date.parse(o.context_observed_at??"")) && Date.parse(o.context_observed_at!)<=now && now-Date.parse(o.context_observed_at!)<=180000;
   const fresh = unique.filter(o => valid(o.price_usd) && o.price_usd > 0 && Number.isFinite(Date.parse(o.observed_at))
-    && Date.parse(o.observed_at) <= now && now - Date.parse(o.observed_at) <= (asset === "crypto" ? 180000 : 90000));
+    && Date.parse(o.observed_at) <= now && now - Date.parse(o.observed_at) < (asset === "crypto" ? 180000 : 90000)
+    && Number.isFinite(Date.parse(o.price_observed_at??o.observed_at)) && Date.parse(o.price_observed_at??o.observed_at)<=now && now-Date.parse(o.price_observed_at??o.observed_at)<(asset==="crypto"?180000:90000));
   // One horizon per list. Never mix a daily return with a five-minute or hourly return in a rank.
   const short = fresh.filter(o => valid(o.short_change_percent));
   const basis = short.length ? shortHorizon : contextHorizon;
@@ -34,15 +35,18 @@ export function marketSpotlight(observations: MoveObservation[], news: StockAtte
     const priceStrength = Math.abs(change)/(Math.abs(change)+scale);
     const score = 100*(priceStrength+(1-priceStrength)*((newsStrength ?? 0)*.25+(newsStrength ?? 0)*(alignment ?? 0)*.10));
     ranked.push({rank:1,beat_id:o.beat_id,ticker:o.ticker,label:o.label,direction:change>0?"gainer":"loser",score,
-      price_usd:o.price_usd,observed_at:o.observed_at,source:o.source,source_url:o.source_url,horizon:basis,change_percent:change,
+      price_usd:o.price_usd,price_observed_at:o.price_observed_at??o.observed_at,price_kind:o.price_kind??"provider_reference",observed_at:o.observed_at,source:o.source,source_url:o.source_url,horizon:basis,change_percent:change,
       context_horizon:contextHorizon,context_change_percent:contextFresh(o)?o.context_change_percent:null,context_observed_at:contextFresh(o)?o.context_observed_at:null,
       market_strength:priceStrength,news_score:newsStrength===null?null:100*newsStrength,directional_support:alignment,
       interpretation:evidence.length?"move_with_reporting":"unexplained_move",evidence});
   }
   const lane=(direction: "gainer"|"loser")=>ranked.filter(r=>r.direction===direction).sort((a,b)=>b.score-a.score||Math.abs(b.change_percent)-Math.abs(a.change_percent)||a.beat_id.localeCompare(b.beat_id)).slice(0,limit).map((r,i)=>({...r,rank:i+1}));
+  const gainers=lane("gainer"),losers=lane("loser");
+  const deadlines=[now+60000,...[...gainers,...losers].flatMap(r=>[Date.parse(r.observed_at),Date.parse(r.price_observed_at)].map(at=>at+(asset==="crypto"?180000:90000)))];
+  const expires=Math.min(...deadlines);
   const partial = news.status !== "ready" || !covered.length || unmatched>0 || fresh.length<observations.length;
   return {method:"market-spotlight-v1",asset,status:!covered.length&&news.status==="unavailable"?"unavailable":partial?"partial":ranked.length||news.ranking.length?"ready":"empty",
-    generated_at:new Date(now).toISOString(),valid_until:new Date(now+60000).toISOString(),primary_horizon:basis,gainers:lane("gainer"),losers:lane("loser"),news_watch:news.ranking.slice(0,limit),
+    generated_at:new Date(now).toISOString(),valid_until:new Date(expires).toISOString(),primary_horizon:basis,gainers,losers,news_watch:news.ranking.slice(0,limit),
     coverage:{market_scope:scope,market_candidates:observations.length,eligible_movers:ranked.length,stale_or_invalid:observations.length-fresh.length,unmatched_assets:unmatched,short_term_candidates:short.length,price_scale_percent:scale,normalization:magnitude.length>=10?"covered_median":"fixed_floor",news_status:news.status,news_coverage:news.coverage},
     limitations:[
       "Research spotlight, not a buy/sell signal, forecast, calibrated probability or evidence of trading performance. Gainers and losers are ranked separately by disclosed attention score within the covered universe.",

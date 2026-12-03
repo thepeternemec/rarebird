@@ -1,6 +1,6 @@
 import { StockAttentionQuerySchema, type StockAttentionResponse } from "@rarebird/contracts";
 import { db, NewsError } from "./news.js";
-import { ATTENTION_MAPPING_LIMIT, attentionAssetIds, aggregateStockAttention, ATTENTION_WINDOW_MS,
+import { ATTENTION_MAPPING_LIMIT, attentionAssetIds, aggregateStockAttention,
   type AttentionMapping, type AttentionPair } from "./stock-attention.js";
 
 const iso = (value: unknown): string | null => value == null ? null : (value instanceof Date ? value : new Date(String(value))).toISOString();

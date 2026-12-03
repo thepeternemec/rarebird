@@ -7,10 +7,10 @@ import { API_BASE } from "./content";
 import "./market-spotlight.css";
 const percent=(n:number)=>`${n>0?"+":""}${n.toFixed(2)}%`;
 const horizon={"5m":"5 min","1h":"1 hour","24h":"24 hours",prior_close:"vs prior close"};
-export function MarketSpotlightPanel({data,now,failed=false,loading=false}:{data:MarketSpotlightResponse|null;now:number;failed?:boolean;loading?:boolean}){
+export function MarketSpotlightPanel({data,now,failed=false,loading=false,asset="equity"}:{data:MarketSpotlightResponse|null;now:number;failed?:boolean;loading?:boolean;asset?:"equity"|"crypto"}){
   const usable=!failed&&data&&Date.parse(data.valid_until)>now&&data.status!=="unavailable"?data:null;
   return <section className="ms-panel" aria-label="Market spotlight" aria-busy={loading}>
-    <header><div><h2>Market spotlight <span>{data?.asset==="crypto"?"Crypto":"Stocks"}</span></h2><p>Measured moves · TypeSafe reporting context</p></div><span role="status">{loading?"Reading…":failed?"Refresh unavailable":usable?`${horizon[usable.primary_horizon]} · ${usable.status}`:"No current snapshot"}</span></header>
+    <header><div><h2>Market spotlight <span>{(data?.asset??asset)==="crypto"?"Crypto":"Stocks"}</span></h2><p>Measured moves · TypeSafe reporting context</p></div><span role="status">{loading?"Reading…":failed?"Refresh unavailable":usable?`${horizon[usable.primary_horizon]} · ${usable.status}`:"No current snapshot"}</span></header>
     {usable ? <><div className="ms-lanes">{(["gainers","losers"] as const).map(lane=><section key={lane} aria-label={lane==="gainers"?"Gainers spotlight":"Losers spotlight"}><h3>{lane==="gainers"?"Gainers":"Losers"}</h3>{usable[lane].slice(0,3).map(row=><Link className="ms-row" key={row.beat_id} href={workspaceAssetHref(row.beat_id)} scroll={false}>
       <span><strong>{row.ticker}</strong><small>{row.interpretation==="unexplained_move"?"Move without scored reporting":"Scored reporting available"}</small></span><span><b>{percent(row.change_percent)}</b><small>{horizon[row.horizon]}</small></span>
       <span className="ms-context">{row.context_change_percent===null?"Context unavailable":`${horizon[row.context_horizon]}: ${percent(row.context_change_percent)}`} · spotlight {row.score.toFixed(1)}/100</span>
@@ -21,7 +21,11 @@ export function MarketSpotlightPanel({data,now,failed=false,loading=false}:{data
   </section>;
 }
 export default function MarketSpotlight({asset,revision}:{asset:"equity"|"crypto";revision:number}){
-  const [data,setData]=useState<MarketSpotlightResponse|null>(null),[failed,setFailed]=useState(false),[loading,setLoading]=useState(true),[now,setNow]=useState(0);
+  const [data,setData]=useState<MarketSpotlightResponse|null>(null),[failed,setFailed]=useState(false),[loading,setLoading]=useState(true),[now,setNow]=useState(0),[epoch,setEpoch]=useState(0);
+  useEffect(()=>{
+    if(!data)return;const remaining=Date.parse(data.valid_until)-Date.now();if(remaining<=0)return;
+    const timer=window.setTimeout(()=>setEpoch(n=>n+1),Math.min(remaining+50,2147483647));return()=>clearTimeout(timer);
+  },[data]);
   useEffect(()=>{
     let alive=true,active:AbortController|null=null;
     setData(null);setFailed(false);setLoading(true);
@@ -32,6 +36,6 @@ export default function MarketSpotlight({asset,revision}:{asset:"equity"|"crypto
     }
     void read();const timer=window.setInterval(read,60000),clock=window.setInterval(()=>setNow(Date.now()),1000);document.addEventListener("visibilitychange",read);
     return()=>{alive=false;active?.abort();clearInterval(timer);clearInterval(clock);document.removeEventListener("visibilitychange",read);};
-  },[asset,revision]);
-  return <MarketSpotlightPanel data={data?.asset===asset?data:null} now={now||Date.now()} failed={failed} loading={loading}/>;
+  },[asset,revision,epoch]);
+  return <MarketSpotlightPanel data={data?.asset===asset?data:null} now={now||Date.now()} asset={asset} failed={failed} loading={loading}/>;
 }

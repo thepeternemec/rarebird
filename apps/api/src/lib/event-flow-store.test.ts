@@ -169,7 +169,10 @@ test("persistent events: immutable originals, append across batches, reuse, cons
     }
     const fresh = await insert('Apple reveals a new chip architecture '+nonce);
     await advanceMinute();
-    assert.equal((await runEventScoring({ sql,config: { ...config,dailyQuestions: null,dailyUsd: null },evaluate,market })).scored,24);
+    const priorityRun=await runEventScoring({ sql,config: { ...config,dailyQuestions: null,dailyUsd: null },evaluate,market });
+    assert.ok(priorityRun.scored>0 && priorityRun.scored<=24);
+    const [boundedRequest]=await sql`select questions from event_flow_requests order by reserved_at desc limit 1`;
+    assert.ok(boundedRequest!.questions<=100,"six-question mappings must trim the candidate batch before any provider call");
     const [freshScore] = await sql`select status from event_flow_jobs where kind='mapping' and left_report_id=${fresh}`;
     assert.equal(freshScore!.status,'scored');
     const [oldProgress] = await sql`select count(*) filter(where status='scored')::int as scored,

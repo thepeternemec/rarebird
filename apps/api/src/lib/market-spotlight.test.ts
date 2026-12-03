@@ -60,3 +60,16 @@ test('one asset appears once and stale daily context cannot be presented beside 
  const missing=marketSpotlight([{...move(),short_change_percent:null,context_observed_at:new Date(now-180001).toISOString()}],news(),'scope',0,now);
  assert.deepEqual(missing.gainers,[]);assert.deepEqual(missing.losers,[]);
 });
+
+test('snapshot validity cannot outlive a returned quote freshness deadline',()=>{
+ const result=marketSpotlight([{...move(),observed_at:new Date(now-89000).toISOString()}],news(),'scope',0,now);
+ assert.equal(result.valid_until,new Date(now+1000).toISOString());
+ assert.equal(marketSpotlight([{...move(),observed_at:new Date(now-90000).toISOString()}],news(),'scope',0,now).gainers.length,0);
+});
+
+test('price observation and return endpoint remain distinct; either stale clock invalidates a current mover',()=>{
+ const o={...move(),price_kind:'midpoint' as const,price_observed_at:new Date(now-30000).toISOString()};
+ const result=marketSpotlight([o],news(),'scope',0,now);
+ assert.equal(result.gainers[0]!.price_observed_at,o.price_observed_at);assert.equal(result.gainers[0]!.observed_at,at);
+ assert.equal(marketSpotlight([{...o,price_observed_at:new Date(now-90001).toISOString()}],news(),'scope',0,now).gainers.length,0);
+});

@@ -41,15 +41,15 @@ export async function readMarketSpotlight(raw: unknown, override?: Partial<Depen
       for(const row of measured){const m=row.metrics!,a=catalog.get(row.beat_id);if(!a)continue;
         const candidate=prices.prices?.[row.beat_id];
         const context=candidate?.symbol===a.ticker?candidate:undefined;
-        map.set(row.beat_id,{beat_id:row.beat_id,ticker:a.ticker,label:a.label,price_usd:m.price,observed_at:m.measured_at,source:`Alpaca ${frame.source.feed}`,source_url:"https://alpaca.markets/data",short_change_percent:m.asset_return_bps/100,
+        map.set(row.beat_id,{beat_id:row.beat_id,ticker:a.ticker,label:a.label,price_usd:m.price,price_kind:"midpoint",price_observed_at:m.quote_at,observed_at:m.measured_at,source:`Alpaca ${frame.source.feed}`,source_url:"https://alpaca.markets/data",short_change_percent:m.asset_return_bps/100,
           context_change_percent:context?.change_percent??null,context_observed_at:context?.observed_at??null});
       }
       for(const id of ids){const p=prices.prices?.[id],a=catalog.get(id);if(!p||!a||p.symbol!==a.ticker)continue;
         const old=map.get(id);if(old&&now-Date.parse(old.observed_at)<=90000)continue;
-        map.set(id,{beat_id:id,ticker:a.ticker,label:a.label,price_usd:p.price,observed_at:p.observed_at,source:`Alpaca ${prices.feed}`,source_url:"https://alpaca.markets/data",short_change_percent:null,context_change_percent:p.change_percent,context_observed_at:p.observed_at});
+        map.set(id,{beat_id:id,ticker:a.ticker,label:a.label,price_usd:p.price,price_kind:p.kind,price_observed_at:p.observed_at,observed_at:p.observed_at,source:`Alpaca ${prices.feed}`,source_url:"https://alpaca.markets/data",short_change_percent:null,context_change_percent:p.change_percent,context_observed_at:p.observed_at});
       }
       observations=[...map.values()];scope=`Stored US-equity 5m measurements (${frame.coverage.length} coverage rows); prior-close context for ${ids.length} bounded measured/news/pilot candidates; ${prices.coverage}`;
     }
   } catch { /* Missing market coverage stays partial; stored news remains independently available. */ }
-  return marketSpotlight(observations,news,scope,unmatched,now,limit);
+  return marketSpotlight(observations,news,scope,unmatched,override?now:Date.now(),limit);
 }

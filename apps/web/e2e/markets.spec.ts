@@ -11,7 +11,7 @@ test("one stock window combines the selected quote, measurements, reporting and 
   await expect(page.locator(".tw-news")).toContainText("Cupertino's iPhone maker launches a new product");
   await expect(page.locator(".tw-inspector")).toContainText("97.3%");
   await expect(page.locator(".tw-inspector")).toContainText("TEST-ONLY-mapping-request");
-  await expect(page.locator(".tw-terminal details")).toHaveCount(0);
+  await expect(page.locator(".tw-asset-window details")).toHaveCount(0);
   await expectReadable(page.locator(".tw-main-price > strong"));
   if (page.viewportSize()!.width > 1000) {
     const geometry = await page.evaluate(() => ({ height: document.documentElement.scrollHeight, viewport: innerHeight, quote: document.querySelector(".tw-main-price")!.getBoundingClientRect().bottom, metadata: document.querySelector(".tw-metadata")!.getBoundingClientRect().bottom }));

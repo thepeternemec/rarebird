@@ -6,7 +6,7 @@ export const MarketSpotlightQuerySchema = z.object({ asset: AttentionAssetSchema
 export const SpotlightMoverSchema = z.object({
   rank: z.number().int().positive(), beat_id: z.string(), ticker: z.string(), label: z.string(),
   direction: z.enum(["gainer", "loser"]), score: finite.min(0).max(100),
-  price_usd: finite.positive(), observed_at: time, source: z.string(), source_url: z.string(),
+  price_usd: finite.positive(), price_observed_at: time, price_kind: z.enum(["midpoint","trade","minute_close","daily_close","provider_reference"]), observed_at: time, source: z.string(), source_url: z.string(),
   horizon: z.enum(["5m", "1h", "24h", "prior_close"]), change_percent: finite,
   context_horizon: z.enum(["24h", "prior_close"]), context_change_percent: finite.nullable(), context_observed_at: time.nullable(),
   market_strength: finite.min(0).max(1), news_score: finite.min(0).max(100).nullable(), directional_support: finite.min(0).max(1).nullable(),

@@ -8,11 +8,11 @@ const ENGINE = "TypeSafe AI";
 
 const WORKFLOWS = [
   {
-    name: "Market screening", tab: "Screen", question: "Which developing stock setups deserve a closer look?", href: "/docs/connect#stock-screener", action: "Explore stock screening",
+    name: "Market screening", tab: "Screen", question: "Which stock and crypto moves deserve a closer look?", href: "/docs/connect#market-spotlight", action: "Explore market spotlight",
     steps: [
       { title: "Read market data", icon: ChartNoAxesCombined, detail: "Start with identified stock prices, observation times and feed coverage. The current screener compares supported US equities with SPY." },
       { title: "Check the inputs", icon: Fingerprint, detail: "Require sufficient market history and usable data. Warming, stale or missing inputs remain explicit holds—not fabricated signals." },
-      { title: "Screen for setups", icon: Cpu, detail: "Apply deterministic relative-strength checks to observed market conditions. The current stock screener is a foundation for broader predictive screening, not a forecast of future returns." },
+      { title: "Score attention", icon: Cpu, detail: "Combine measured five-minute stock or one-hour crypto moves with stored TypeSafe relevance, novelty, materiality and favorable/adverse context. Price-only moves remain visible; Jev does not invent price changes." },
       { title: "Inspect the evidence", icon: ShieldCheck, detail: "Read the setup's measurements and supporting context. Nearby news is evidence to investigate, not proof that a headline caused the move." },
       { title: "Check validity", icon: Clock3, detail: "Inspect status, version and expiration before downstream use. Retain setup IDs to track lifecycle changes. An expired setup is not a current opportunity." },
     ],
@@ -23,7 +23,7 @@ const WORKFLOWS = [
     steps: [
       { title: "Choose an asset", icon: Search, detail: "Explore a stock or coin. Start with its exact identity and the coverage available from each provider." },
       { title: "Read the reporting", icon: Newspaper, detail: "Follow original headlines, source links, publisher names and publication times. Keep reporting separate from model interpretation." },
-      { title: "Add market context", icon: ChartNoAxesCombined, detail: "Put news beside available price observations and screening evidence. A headline near a price move does not establish its cause. The semantic engine does not infer a future price from these observations." },
+      { title: "Read scored context", icon: ChartNoAxesCombined, detail: "Put news beside available price observations and screening evidence. A headline near a price move does not establish its cause. The semantic engine does not infer a future price from these observations." },
       { title: "Check the sources", icon: Fingerprint, detail: "Inspect the provider, observation time and any data holds. A missing reading is different from a quiet market." },
       { title: "Look closer", icon: Globe, detail: "Continue in the stock or crypto workspace. Market measurements remain separate from TypeSafe semantic judgments." },
     ],
@@ -34,7 +34,7 @@ const WORKFLOWS = [
     steps: [
       { title: "Ask your agent", icon: Bot, detail: "Connect the remote MCP server in a compatible assistant. Public news and market reads require no account key." },
       { title: "Resolve the asset", icon: Fingerprint, detail: "Find a supported beat_id before reading evidence. Clarify symbols shared by a company and a coin." },
-      { title: "Read the evidence", icon: Database, detail: "Retrieve source-linked reporting and available market observations over MCP or REST. The asset engine provides headline identity and relevance through an explicit REST request. GET evidence reads do not invoke a model." },
+      { title: "Read scored feeds", icon: Database, detail: "Call rarebird_scored_feed over MCP to retrieve original reports and TypeSafe judgments, or rarebird_spotlight for measured gainers and losers with scored context. The same results are available over REST; reads never invoke Jev." },
       { title: "Validate the response", icon: Braces, detail: "Use the endpoint's schema to inspect evidence, freshness and uncertainty. For stock setups, check status and expiry. Structured output is a contract—not a guarantee that an inference is correct." },
       { title: "Follow the changes", icon: Radio, detail: "Keep the returned cursor for a later authorized read. Connecting MCP does not create a notification subscription." },
     ],
