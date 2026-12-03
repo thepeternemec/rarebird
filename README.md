@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="docs/assets/rarebird-readme.svg" alt="Rarebird — real-world information, relevance for your agents" width="100%" />
-</p>
+<h1 align="center">RAREBIRD</h1>
 
 <p align="center">
   <a href="https://github.com/thepeternemec/rarebird/actions/workflows/ci.yml"><img src="https://github.com/thepeternemec/rarebird/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
@@ -17,8 +15,6 @@
   <a href="#architecture">Architecture</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
-
-# Rarebird
 
 **Open-source relevance infrastructure for AI agents, built around TypeSafe AI.**
 
