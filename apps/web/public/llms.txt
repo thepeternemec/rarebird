@@ -1,3 +1,5 @@
+Question answers: use rarebird_research for clear plain-language explanations. Show evidence, citations and scores only when the user requests them. Structured evidence stays accessible to agents. One on-demand writing call; no forecasts or scheduled generation.
+
 Use `rarebird_spotlight` / `GET /v2/spotlight?asset=equity|crypto` for measured gainers and losers with TypeSafe evidence. Preserve primary_horizon, context_horizon, timestamps, scope and partial coverage. `rarebird_scored_feed` exposes the same original scored evidence as `GET /v2/events`, with exact beat_id and returned before cursor. Missing scores stay null; reads never invoke Jev. See [market spotlight](https://github.com/thepeternemec/rarebird/blob/main/docs/MARKET_SPOTLIGHT.md).
 
 ## Current event flow, TypeSafe engine and retired models

@@ -3,6 +3,7 @@ import { legacyMarketDestination } from "@/lib/legacy-market-link";
 import { ArrowRight, ArrowUpRight, Braces, ChartNoAxesCombined, Check, Cpu, Fingerprint, GitFork, Newspaper, ShieldCheck } from "lucide-react";
 import { PublicPage, PageHero, PageButton, PageSection, SectionHeading, CardTray, FeatureCard, TerminalPanel, PageFAQ } from "@/components/site/public-page";
 import MarketIntelligencePreview from "@/components/site/event-flow-preview";
+import ResearchQuestion from "@/components/site/research-question";
 import HomeWorkflow from "@/components/site/home-workflow";
 import LandingNarrative from "@/components/site/enterprise-landing/landing-narrative";
 import SiteFooter from "@/components/site/site-footer";
@@ -47,6 +48,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
         description="Rarebird gives autonomous agents eyes on the financial markets. We’re developing a real-time screening engine to identify emerging opportunities across stocks and crypto—backed by market data, news and predictive models."
         actions={<><PageButton href="/docs/quickstart">Connect your agent</PageButton><PageButton href="/app/stocks" variant="secondary">Explore the markets</PageButton></>}
         note={<span>Built around TypeSafe AI: structured schemas, validated inputs and outputs, and traceable evidence.</span>} />
+
+      <div className="rb-home-width"><ResearchQuestion /></div>
 
       <MarketIntelligencePreview />
 

@@ -1,3 +1,5 @@
+Use `rarebird_research` for an explicitly requested stock/crypto question. Lead with its plain-language answer; show sources, scores and detailed evidence only when asked. Structured evidence remains available for agents. The on-demand writer uses current reporting and TypeSafe judgments; it does not re-enable forecasts or scheduled generative intelligence. See [answers](https://github.com/thepeternemec/rarebird/blob/main/docs/ANSWERS.md).
+
 Use `rarebird_spotlight` / `GET /v2/spotlight?asset=equity|crypto` for measured gainers and losers with TypeSafe evidence. Preserve primary_horizon, context_horizon, timestamps, scope and partial coverage. `rarebird_scored_feed` exposes the same original scored evidence as `GET /v2/events`, with exact beat_id and returned before cursor. Missing scores stay null; reads never invoke Jev. See [market spotlight](https://github.com/thepeternemec/rarebird/blob/main/docs/MARKET_SPOTLIGHT.md).
 
 Use `GET /v2/typesafe-data` for pageable complete retained TypeSafe call data, including rejected mappings, older publications, failed/pending attempts and every saved comparison. Optional exact `beat_id` is candidate scope, not accepted identity. New calls retain public JSON input and validated output; legacy payloads are explicitly missing, never reconstructed. Preserve provenance and null values. Reads never invoke inference. See [trader workspace](docs/TRADER_WORKSPACE.md).
@@ -41,7 +43,7 @@ Start with `rarebird_research` or `POST /api/v2/research` and pass the user's ac
 
 Read `status`, `method`, `assets` and `limitations`. A `partial` response can contain useful reasoning with missing market data. `needs_clarification` returns candidates instead of guessing an ambiguous identity. `evidence_only` means no validated model answer was produced. Missing prices cannot establish a market reaction, anomaly or entry time. Evidence is a bounded latest-day headline window, not full reporting or complete history.
 
-Legacy POST/MCP research now returns evidence-only output; its model generation is retired. GET intelligence reads suppress old generated interpretations and can retain deterministic market observations. Generated headline summarization is also retired: `rarebird_summary` remains a deprecated verbatim compatibility read. Current TypeSafe judgments come from explicit asset-engine POSTs or operator-enabled bounded event scoring; public reads never invoke inference.
+Legacy investment generation remains retired. Explicit question research now uses a bounded on-demand writer. GET intelligence reads suppress old generated interpretations and can retain deterministic market observations. Generated headline summarization is also retired: `rarebird_summary` remains a deprecated verbatim compatibility read. Current TypeSafe judgments come from explicit asset-engine POSTs or operator-enabled bounded event scoring; public reads never invoke inference.
 
 ## First contextual-signal pilot
 

@@ -84,7 +84,7 @@ export async function readInvestmentBrief(raw: unknown, oidcToken?: string | nul
     } };
   }
   const intelligence = readIntelligence(asset.beat_id, "fundamentals");
-  const research = await researchQuestion({ question, beat_ids: [asset.beat_id] }, oidcToken, () => intelligence);
+  const research = await researchQuestion({ question, beat_ids: [asset.beat_id] }, oidcToken, () => intelligence, { explain: false });
   if (research.method === "evidence_only" && !research.answer) {
     const answer = investmentEvidenceAnswer(research);
     if (answer) {

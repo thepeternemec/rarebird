@@ -2,10 +2,11 @@ import { SEED_BEATS, ResearchRequestSchema, type Beat, type ResearchAsset, type 
 import { NewsError, stories } from "./news.js";
 import { readIntelligence } from "./intelligence.js";
 import { prices } from "./market.js";
-import { assetView, qualifiesReport, researchIntent, resolveResearchAssets } from "./research-core.js";
+import { assetView, qualifiesReport, researchIntent, resolveQuestionAssets } from "./research-core.js";
 import { reasonAboutQuestion } from "./research-model.js";
 import { isReferenceQuoteQuestion, referenceQuoteAnswer } from "./research-quote.js";
 import { quantitativeResearchEvidence, researchFreshness as fresh } from "./research-market.js";
+import { readQuestionContext } from "./research-context.js";
 import { officialResearchEvidence, readCatalysts } from "./catalysts.js";
 
 const PRICE_IDS: Record<string, string> = { BTC: "bitcoin", ETH: "ethereum", SOL: "solana" };
@@ -15,11 +16,12 @@ export const priceIdsForAsset = (asset: Pick<Beat, "ticker" | "asset"> | null) =
 export async function gatherResearchEvidence(asset: Beat, question: string, context: "fundamentals" | "liquidity" | "risk", intelligenceRead = readIntelligence) {
   const meta: ResearchAsset = { ...assetView(asset), news_status: "unavailable", market_status: "unavailable", reports_scanned: 0, coverage_truncated: false, limitations: [] };
   const evidence: ResearchEvidence[] = [];
-  const [news, intelligence, quote, official] = await Promise.allSettled([
+  const [news, intelligence, quote, official, contextData] = await Promise.allSettled([
     stories(asset.beat_id, 40, 200),
     intelligenceRead(asset.beat_id, context),
     priceIdsForAsset(asset).length ? prices(priceIdsForAsset(asset)) : Promise.resolve(null),
     readCatalysts({ beat_id: asset.beat_id }),
+    readQuestionContext(asset),
   ]);
   const issuer = official.status === "fulfilled" ? official.value.coverage[0] : undefined;
   if (issuer?.status === "fresh") {
@@ -68,17 +70,33 @@ export async function gatherResearchEvidence(asset: Beat, question: string, cont
       meta.limitations.push("A reference quote does not supply an anomaly baseline, executable price or timing confirmation.");
     }
   }
+  if (contextData.status === "fulfilled") {
+    const extra = contextData.value.evidence;
+    const scored = extra.filter(e => e.kind === "report");
+    const scoredTitles = new Set(scored.map(e => e.text.trim().toLowerCase()));
+    const rejected = new Set(contextData.value.rejected);
+    const merged = [...scored, ...evidence.filter(e => !scoredTitles.has(e.text.trim().toLowerCase()) && !rejected.has(e.text.trim().toLowerCase()))];
+    const quote = extra.find(e => e.kind === "measurement");
+    if (quote) {
+      const previous = merged.findIndex(e => e.id === quote.id);
+      if (previous >= 0) merged.splice(previous,1);
+      merged.push(quote);
+      if (quote.freshness === "fresh") meta.market_status = "fresh";
+    }
+    evidence.splice(0,evidence.length,...merged);
+    if (contextData.value.scoring !== "ready") meta.limitations.push("TypeSafe scoring is partial; unscored reporting is attributed source evidence, not a validated judgment.");
+  }
   if (meta.news_status !== "fresh") meta.limitations.push("News freshness is " + meta.news_status + "; old coverage cannot establish what is happening now.");
   if (meta.market_status !== "fresh") meta.limitations.push("Current asset-specific market measurements are unavailable or stale; price reaction, anomalies and timing cannot be established.");
   return { asset: meta, evidence };
 }
 
 /** Question -> identity -> relevant reporting + measured context -> reasoning -> next check. */
-export async function researchQuestion(raw: unknown, oidcToken?: string | null, intelligenceRead = readIntelligence): Promise<ResearchResponse> {
+export async function researchQuestion(raw: unknown, oidcToken?: string | null, intelligenceRead = readIntelligence, options: { explain?: boolean } = {}): Promise<ResearchResponse> {
   const parsed = ResearchRequestSchema.safeParse(raw);
   if (!parsed.success) throw new NewsError("invalid_request", "Provide a question of 3–600 characters and optionally one to three supported beat_ids.", 400);
   const input = parsed.data;
-  const resolved = resolveResearchAssets(input.question, input.beat_ids);
+  const resolved = resolveQuestionAssets(input.question, input.beat_ids);
   const base: ResearchResponse = { version: "question-research-v1", question: input.question, generated_at: new Date().toISOString(),
     status: "needs_clarification", method: "evidence_only", context: input.context, answer: null,
     message: resolved.issue, generation_error: null, assets: [], candidates: resolved.candidates, evidence: [], limitations: [],
@@ -103,16 +121,16 @@ export async function researchQuestion(raw: unknown, oidcToken?: string | null, 
   }
   if (!usable.length) {
     base.status = "unavailable";
-    base.message = "There is not enough fresh evidence to answer this question reliably. The attached coverage states explain what is missing.";
+    base.message = "There is not enough fresh evidence to answer this question reliably. Try asking about a recent development or another asset.";
     base.flow.push({ step: "Reason and identify the next check", status: "skipped" });
     return base;
   }
-  const answer = await reasonAboutQuestion({ question: input.question, intent: researchIntent(input.question), context: input.context,
+  const answer = options.explain === false ? (base.generation_error = "legacy_model_retired", null) : await reasonAboutQuestion({ question: input.question, intent: researchIntent(input.question), context: input.context,
     assets: base.assets, evidence: usable, limitations: base.limitations }, oidcToken, undefined, reason => { base.generation_error = reason; });
   base.answer = answer;
   base.method = answer ? "reasoned" : "evidence_only";
   base.status = answer && base.assets.every(a => a.news_status === "fresh" && a.market_status === "fresh") ? "ready" : "partial";
-  base.message = answer ? null : "Generated research is retired. These are source observations; use the TypeSafe asset engine for headline identity and relevance.";
+  base.message = answer ? null : "I found relevant reporting, but could not prepare a reliable explanation right now. You can inspect the available evidence or try again.";
   base.flow.push({ step: "Reason and identify the next check", status: answer ? "complete" : "limited" });
   return base;
 }

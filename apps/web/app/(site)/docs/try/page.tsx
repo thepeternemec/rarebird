@@ -27,7 +27,7 @@ export default function TryRarebird() {
     <DocsSection id="from-a-question-to-a-next-check" title="From a question to a next check">
       <WorkflowRibbon orientation="vertical" className="docs-long-workflow" label="From a question to a next check" steps={[
         { title: "Ask naturally.", detail: "Name a company or crypto asset. Compare up to three. Ambiguous tickers need an exact match." },
-        { title: "Inspect the reasoning.", detail: "The answer separates reporting from possible mechanisms and checks available market measurements. Expand the evidence to see sources and dates." },
+        { title: "Evidence when you want it.", detail: "Read the explanation first. Choose Show evidence for supporting reasoning, original sources and dates." },
         { title: "Know what would change the view.", detail: "Read the unknowns and observable next checks. Missing measurements cannot establish a price reaction or timing signal." },
       ]} />
       <p>News research covers the 2,116-asset catalog. Deeper measured market checks remain a six-asset pilot.

@@ -25,7 +25,7 @@ export function referenceQuoteAnswer(assets: ResearchAsset[], evidence: Research
   if (!quotes.length) return null;
   const missing = assets.filter(asset => !quotes.some(item => item.beat_id === asset.beat_id));
   return {
-    answer: quotes.slice(0, 3).map(item => item.text + " Source: " + item.source + "; observed " + item.observed_at + ".").join(" ")
+    answer: quotes.slice(0, 3).map(item => item.text + " Recorded " + new Date(item.observed_at).toLocaleString("en-GB", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" }) + " UTC.").join(" ")
       + (missing.length ? " No current identified reference quote is available for " + missing.map(asset => asset.label).join(", ") + "." : ""),
     reasoning: [
       ...quotes.slice(0, 3).map(item => ({ kind: "observation" as const, claim: item.text, evidence_ids: [item.id] })),

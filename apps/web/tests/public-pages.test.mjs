@@ -48,6 +48,7 @@ test("landing positions market intelligence for agents while separating live too
     "next/navigation": { redirect: () => { throw new Error("Unexpected redirect"); } },
     "@/lib/legacy-market-link": {},
     "@/components/site/public-page": ui,
+    "@/components/site/research-question": { default: () => h("section", { "aria-label": "Ask Rarebird" }) },
     "@/components/site/home-workflow": workflow,
     "@/components/site/event-flow-preview": preview,
     "@/components/site/enterprise-landing/landing-narrative": narrative,

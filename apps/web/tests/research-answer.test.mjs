@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import ts from 'typescript';
+import {createElement} from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+const require=createRequire(import.meta.url),contracts=await import('@rarebird/contracts');
+const {outputText}=ts.transpileModule(readFileSync(new URL('../components/site/research-question.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}});const m={exports:{}};
+new Function('require','module','exports',outputText)(n=>n==='@rarebird/contracts'?contracts:n==='./research-request'?{}:n.endsWith('.css')?{}:require(n),m,m.exports);
+const {ResearchDetails}=m.exports;
+const result={question:'Explain Apple',answer:{answer:'Demand reporting could improve the outlook. The price response remains uncertain.',reasoning:[{claim:'Supporting reasoning',evidence_ids:['a']}],unknowns:['Unknown detail'],next_checks:['A next check']},candidates:[],assets:[],evidence:[{id:'a',text:'Original source report',source:'Publisher',url:'https://example.test',observed_at:'2026-11-30T14:00:00Z',freshness:'fresh'}],limitations:['Coverage detail'],flow:[]};
+test('the default answer contains prose and an evidence control without source or pipeline clutter',()=>{const html=renderToStaticMarkup(createElement(ResearchDetails,{result}));assert.match(html,/Demand reporting/);assert.match(html,/Show evidence/);assert.doesNotMatch(html,/Original source report|Supporting reasoning|Publisher|Unknown detail|Coverage detail|https:/);});
+test('an explicit evidence request makes the saved sources and supporting reasoning inspectable',()=>{const html=renderToStaticMarkup(createElement(ResearchDetails,{result,showReasoning:true}));for(const s of ['Hide evidence','Original source report','Publisher','Supporting reasoning','Coverage detail'])assert.ok(html.includes(s),s);});

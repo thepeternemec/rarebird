@@ -47,3 +47,14 @@
   .research-question-examples { display: grid; grid-template-columns: minmax(0, 1fr); }
   .research-question-sources a { min-height: 44px; }
 }
+
+.research-evidence-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 0; border: 0; background: transparent; color: var(--rb-muted); font: inherit; font-size: 13px; }
+.research-support { padding-top: 12px; border-top: 1px solid var(--rb-line); }
+.tw-terminal > .research-question { margin: 0 0 12px; border-radius: 7px; padding: 16px 18px; }
+.tw-terminal .research-question-heading { margin-bottom: 8px; color: var(--text-secondary); font-size: 10px; }
+.tw-terminal .research-question label { font-size: 13px; margin-bottom: 8px; }
+.tw-terminal .research-question-input { padding: 9px 12px; border-radius: 6px; }
+.tw-terminal .research-question textarea { min-height: 36px; font-size: 15px; line-height: 1.6; }
+.tw-terminal .research-question-input button { width: 36px; height: 36px; }
+.tw-terminal .research-question-result { margin-top: 18px; max-width: 76ch; }
+.tw-terminal .research-question-answer { font-size: 16px; line-height: 1.75; margin-bottom: 8px; }
