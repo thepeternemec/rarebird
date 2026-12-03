@@ -12,7 +12,7 @@ import { API_BASE } from "./content";
 export const traderTime = (value: string | null | undefined) => value && Number.isFinite(Date.parse(value))
   ? new Date(value).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" }) : "Not recorded";
 const statusLabel = { accepted: "Matched", review: "Review match", excluded: "Excluded", unscored: "Not scored" };
-const pageSize = 2;
+const pageSize = 12;
 
 export function TraderReportDetail({ story, ticker }: { story?: TraderStory; ticker: string }) {
   const row = story?.lead, topic = row?.topic;
@@ -25,6 +25,8 @@ export function TraderReportDetail({ story, ticker }: { story?: TraderStory; tic
     <div className="tw-score-grid">
       <div><span>Asset match · {ticker}</span><strong>{scored ? probability(topic.identity_probability) : "Not scored"}</strong></div>
       <div><span>Market relevance</span><strong>{scored ? probability(topic.relevance_probability) : "Not scored"}</strong></div>
+      <div><span>Novelty</span><strong>{scored ? probability(topic.novelty_probability) : "Not scored"}</strong></div>
+      <div><span>Materiality</span><strong>{scored ? probability(topic.materiality_probability) : "Not scored"}</strong></div>
       <div><span>Same development</span><strong>{pair ? probability(pair.same_event_probability) : "Not compared"}</strong></div>
       <div><span>Duplicate reporting</span><strong>{pair ? probability(pair.duplicate_probability) : "Not compared"}</strong></div>
     </div>
@@ -133,10 +135,10 @@ export default function TraderEvidencePanel({ asset, revision }: { asset: Lookup
         try { await navigator.clipboard.writeText(JSON.stringify({ asset, feed: raw?.feed, processing: flow?.processing, evidence: evidence.stories, filings: coverage }, null, 2)); setCopied(true); window.setTimeout(() => setCopied(false), 2000); } catch { setCopied(false); }
       }}><Copy size={12} aria-hidden="true" />{copied ? "Copied" : "Copy data"}</button></header>
       <div className="tw-coverage-line" role="status"><span>{rawState === "error" ? "News refresh unavailable" : raw ? `${raw.feed.status} collection` : "Loading reporting…"}</span><span>{evidence.scored} scored · {evidence.excluded} excluded · {evidence.duplicates} copies consolidated</span></div>
-      <div className="tw-news-columns" aria-hidden="true"><span>Reporting · latest 24h</span><span>Match</span><span>Relevance</span></div>
+      <div className="tw-news-columns" aria-hidden="true"><span>Reporting · latest 24h</span><span title="Asset identity">Ident</span><span title="Market relevance">Relev</span><span title="Novelty">Novel</span><span title="Materiality">Mater</span></div>
       <div className="tw-headlines">{shown.map(story => <button key={story.id} type="button" className="tw-headline" aria-pressed={!trace && chosen?.id === story.id} onClick={() => { setSelected(story.id); setTrace(null); }}>
         <span><span className="tw-headline-meta">{story.lead.source} · {traderTime(story.lead.published_at)}{story.reports.length > 1 && ` · ${story.reports.length} reports`}</span><strong>{story.lead.title}</strong><small>{statusLabel[traderRoute(story.lead.topic)]}</small></span>
-        <span>{story.lead.topic?.status === "scored" ? probability(story.lead.topic.identity_probability) : "—"}</span><span>{story.lead.topic?.status === "scored" ? probability(story.lead.topic.relevance_probability) : "—"}</span>
+        <span>{story.lead.topic?.status === "scored" ? probability(story.lead.topic.identity_probability) : "—"}</span><span>{story.lead.topic?.status === "scored" ? probability(story.lead.topic.relevance_probability) : "—"}</span><span>{story.lead.topic?.status === "scored" ? probability(story.lead.topic.novelty_probability) : "—"}</span><span>{story.lead.topic?.status === "scored" ? probability(story.lead.topic.materiality_probability) : "—"}</span>
       </button>)}{!shown.length && <div className="tw-empty"><strong>{rawState === "loading" ? "Loading the latest reporting" : rawState === "error" ? "Reporting is temporarily unavailable" : "No matching recent reporting"}</strong><p>Quotes and source coverage are shown independently. Missing scores remain unscored.</p></div>}</div>
       <footer className="tw-news-footer"><span>{evidence.stories.length ? `${currentPage * pageSize + 1}–${Math.min((currentPage + 1) * pageSize, evidence.stories.length)} of ${evidence.stories.length}` : "Latest 24 hours"}</span><div><button type="button" aria-label="Previous headlines" disabled={currentPage === 0} onClick={() => { setPage(currentPage - 1); setSelected(null); }}><ChevronLeft size={14} /></button><button type="button" aria-label="Next headlines" disabled={(currentPage + 1) * pageSize >= evidence.stories.length} onClick={() => { setPage(currentPage + 1); setSelected(null); }}><ChevronRight size={14} /></button>{(before || scoreBefore) && <button type="button" onClick={older} disabled={olderLoading}>{olderLoading ? "Loading…" : "Load older"}</button>}</div></footer>
       {olderError && <p role="status" className="tw-small-note">Older headlines could not be loaded. Try again.</p>}
