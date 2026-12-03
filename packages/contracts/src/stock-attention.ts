@@ -7,19 +7,21 @@ const time = z.string().datetime();
 export const AttentionAssetSchema = z.enum(["equity", "crypto"]);
 export const StockAttentionQuerySchema = z.object({
   asset: AttentionAssetSchema.default("equity"),
+  window_hours: z.coerce.number().int().min(4).max(24).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(10),
 }).strict();
 export const StockAttentionEvidenceSchema = z.object({
   report_id: z.string(), title: z.string(), url: z.string(), source: z.string(), published_at: time,
   identity: unit, relevance: unit, novelty: unit, materiality: unit,
   product: unit, recency_weight: unit, contribution: unit, cluster_reports: count,
+  positive_development_probability: unit.nullable().optional(), negative_development_probability: unit.nullable().optional(),
   model: z.string(), request_hash: z.string(), scored_at: time,
 });
 export const StockAttentionResponseSchema = z.object({
   status: z.enum(["ready", "partial", "empty", "unavailable"]),
   asset: AttentionAssetSchema, gates: z.object({ identity: unit, relevance: unit }),
-  generated_at: time, valid_until: time, method: z.literal("asset-attention-v1"),
-  window: z.object({ start: time, end: time, hours: z.literal(4), clock: z.literal("published_at") }),
+  generated_at: time, valid_until: time, method: z.enum(["asset-attention-v1", "asset-attention-v2"]),
+  window: z.object({ start: time, end: time, hours: z.number().int().min(4).max(24), clock: z.literal("published_at") }),
   ranking: z.array(z.object({
     rank: z.number().int().positive(), beat_id: z.string(), ticker: z.string(), label: z.string(),
     score: z.number().finite().min(0).max(100), eligible_reports: count, evidence_clusters: count,

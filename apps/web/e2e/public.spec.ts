@@ -147,7 +147,7 @@ test("workflow roving tabs, wrapping arrows, Home/End and step buttons work with
   const connect = tabs.getByRole("tab", { name: "Agent workflow", exact: true });
   const panel = page.getByRole("tabpanel");
   await expect(predict).toHaveAttribute("aria-selected", "true");
-  await expect(panel.getByRole("button", { name: "Step 3 of 5: Screen for setups", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("button", { name: "Step 3 of 5: Score attention — the TypeSafe AI engine hub", exact: true })).toHaveAttribute("aria-pressed", "true");
   await predict.focus();
   await page.keyboard.press("ArrowRight");
   await expect(research).toBeFocused();
@@ -155,10 +155,12 @@ test("workflow roving tabs, wrapping arrows, Home/End and step buttons work with
   await expect(research).toHaveAttribute("tabindex", "0");
   await expect(predict).toHaveAttribute("tabindex", "-1");
   await expect(panel).toHaveAttribute("aria-labelledby", await research.getAttribute("id") as string);
-  await expect(panel.getByRole("button", { name: "Step 3 of 5: Add market context", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("button", { name: "Step 3 of 5: Read scored context — the TypeSafe AI engine hub", exact: true })).toHaveAttribute("aria-pressed", "true");
   await research.press("End");
   await expect(connect).toBeFocused();
   await expect(connect).toHaveAttribute("aria-selected", "true");
+  await expect(panel).toContainText("rarebird_scored_feed");
+  await expect(panel).toContainText("rarebird_spotlight");
   const step = panel.getByRole("button", { name: "Step 1 of 5: Ask your agent", exact: true });
   await step.focus();
   await page.keyboard.press("Space");
@@ -168,7 +170,7 @@ test("workflow roving tabs, wrapping arrows, Home/End and step buttons work with
   await page.keyboard.press("Home");
   await expect(predict).toBeFocused();
   await expect(predict).toHaveAttribute("aria-selected", "true");
-  await expect(panel.getByRole("button", { name: "Step 3 of 5: Screen for setups", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("button", { name: "Step 3 of 5: Score attention — the TypeSafe AI engine hub", exact: true })).toHaveAttribute("aria-pressed", "true");
   await predict.press("ArrowLeft");
   await expect(connect).toBeFocused();
   await connect.press("ArrowRight");

@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { NewsError } from "./news.js";
 import { readTypeSafeData } from "./typesafe-data.js";
 import { readEventFlow } from "./event-flow-store.js";
+import { readMarketSpotlight } from "./market-spotlight-store.js";
 import { readStockAttention } from "./stock-attention-store.js";
 
 export const eventFlowRoutes = new Hono();
@@ -33,4 +34,10 @@ eventFlowRoutes.get("/typesafe-data", async c => {
   c.header("Cache-Control", "no-store");
   const response = await readTypeSafeData(c.req.query());
   return c.json(response, response.status === "unavailable" ? 503 : 200);
+});
+
+eventFlowRoutes.get("/spotlight", async c => {
+  c.header("Cache-Control", "no-store");
+  const data = await readMarketSpotlight(c.req.query());
+  return c.json(data, data.status === "unavailable" ? 503 : 200);
 });

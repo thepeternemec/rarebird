@@ -15,6 +15,7 @@ const catalog = new Map(ATTENTION_ASSETS.map(a => [a.beat_id, a]));
 export type AttentionMapping = {
   beat_id: string; report_id: string; title: string; url: string; source: string; published_at: string | null;
   status: string; p1: number | null; p2: number | null; novelty_probability: number | null; materiality_probability: number | null;
+  positive_development_probability?: number | null; negative_development_probability?: number | null;
   model: string | null; request_hash: string | null; scored_at: string | null;
 };
 export type AttentionPair = { left_report_id: string; right_report_id: string; p1: number | null; p2: number | null };
@@ -40,8 +41,9 @@ export function attentionScore(strengths: number[]): number {
 }
 
 export function aggregateStockAttention(rows: AttentionMapping[], pairs: AttentionPair[], context: AttentionContext,
-  now = Date.now(), limit = 10, type: AttentionAsset = "equity"): StockAttentionResponse {
-  const start = now - ATTENTION_WINDOW_MS;
+  now = Date.now(), limit = 10, type: AttentionAsset = "equity", windowHours = 4): StockAttentionResponse {
+  const start = now - windowHours * 3600000;
+  const adaptive = windowHours > 4;
   const inClass = (beatId: string) => catalog.get(beatId)?.attention_class === type;
   // Publication time, not ingestion or model time: late old reports never become fresh catalysts.
   const windowRows = rows.filter(r => inClass(r.beat_id) && r.published_at !== null
@@ -72,11 +74,12 @@ export function aggregateStockAttention(rows: AttentionMapping[], pairs: Attenti
     if (identity < floor.identity || relevance < floor.relevance) { coverage.excluded_mappings++; continue; }
     coverage.eligible_mappings++;
     const product = identity * relevance * novelty * materiality;
-    const recency_weight = Math.pow(2, -(now - Date.parse(r.published_at!)) / (2 * 60 * 60_000));
+    const halfLife = adaptive ? 2 + 10 * novelty * materiality : 2;
+    const recency_weight = Math.pow(2, -(now - Date.parse(r.published_at!)) / (halfLife * 3600000));
     const evidence: StockAttentionEvidence = {
       report_id: r.report_id, title: r.title, url: r.url, source: r.source, published_at: r.published_at!,
       identity, relevance, novelty, materiality, product, recency_weight, contribution: product * recency_weight,
-      cluster_reports: 1, model: r.model, request_hash: r.request_hash, scored_at: r.scored_at!,
+      cluster_reports: 1, positive_development_probability: r.positive_development_probability ?? null, negative_development_probability: r.negative_development_probability ?? null, model: r.model, request_hash: r.request_hash, scored_at: r.scored_at!,
     };
     const stockReports = byStock.get(r.beat_id) ?? [];
     stockReports.push(evidence);
@@ -141,20 +144,20 @@ export function aggregateStockAttention(rows: AttentionMapping[], pairs: Attenti
   return {
     status: partial ? "partial" : selected.length ? "ready" : "empty", asset: type, gates: ATTENTION_FLOOR[type],
     generated_at: new Date(now).toISOString(),
-    valid_until: new Date(now + 60_000).toISOString(), method: "asset-attention-v1",
-    window: { start: new Date(start).toISOString(), end: new Date(now).toISOString(), hours: 4, clock: "published_at" },
+    valid_until: new Date(now + 60_000).toISOString(), method: adaptive ? "asset-attention-v2" : "asset-attention-v1",
+    window: { start: new Date(start).toISOString(), end: new Date(now).toISOString(), hours: windowHours, clock: "published_at" },
     ranking: selected, coverage,
     limitations: [
       "Research attention index (0–100), not a calibrated probability, market-direction forecast, buy/sell recommendation or validated trading edge.",
       "Title-only semantic judgments. Novelty has not been verified against comprehensive prior coverage or market expectations; high novelty does not establish that news is unpriced.",
       "Equity and crypto are ranked separately and never compete in one list. The identity and relevance gates are the shared display policy, not a per-asset-class calibration; crypto tickers also collide with ordinary words, so identity errors are especially plausible there.",
-      `Report strength = identity × relevance × novelty × materiality × 2^(-age_hours/2). Requires identity >= ${ATTENTION_FLOOR[type].identity} and relevance >= ${ATTENTION_FLOOR[type].relevance}; all four scores and provenance must be present.`,
+      `Report strength = identity × relevance × novelty × materiality × recency decay. Requires identity >= ${ATTENTION_FLOOR[type].identity} and relevance >= ${ATTENTION_FLOOR[type].relevance}; all four scores and provenance must be present.`,
       type === "crypto"
         ? "The crypto identity floor is lower than the equity floor because crypto headlines are often market roundups naming several assets. The 0.75 floor is an uncalibrated research heuristic, not a claim that identity is reliable."
         : "Equities use the app-wide display policy for accepted mappings.",
       "Exact URL/title copies or stored same-event/duplicate scores >= 0.90 form complete-link evidence clusters; only the strongest report per cluster contributes. Uncompared reports may still overlap; clusters and publisher counts do not establish independence.",
       "For the strongest three cluster strengths a,b,c: score = 100 × [a + (1-a) × (0.25b + (1-0.25b) × 0.125c)]. Remaining clusters do not increase the score. This saturation rule is heuristic, not a probability union.",
-      "Rolling four-hour publication window includes both endpoints, excludes future/missing publication times, and uses no first-seen or scoring-time fallback. No full-catalog coverage is promised; feed rows include repeated topic copies and are not a mapping-completion denominator.",
+      `Rolling ${windowHours}-hour publication window, using original publication time. ${adaptive ? "Adaptive half-life = 2 + 10 × novelty × materiality hours (2–12h); older material developments decay gradually." : "Two-hour half-life."} Future/missing publication times are excluded; ingestion/scoring never refreshes source age.`,
       "Known pending/failed comparisons make coverage partial. A deterministic 200,000-check grouping budget can stop clustering; grouping_truncated means cluster/rank counts are lower bounds and unprocessed evidence adds no score.",
       "Fresh-headline sampling prefers financial vocabulary and rotates topics within a bounded queue. Retrieval heuristics do not set scores, and sampled coverage is neither uniform nor a full four-hour market scan.",
       `Ranks compare available stored ${type} mappings only, not the whole ${type} market or an unusualness baseline. Missing scores are excluded, never imputed as zero. Reads perform no collection, inference, notifications or trades.`,

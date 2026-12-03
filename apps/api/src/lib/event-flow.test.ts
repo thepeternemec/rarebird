@@ -49,7 +49,7 @@ test("questions separate identity, relevance, novelty, materiality, event and du
   const b = report("B");
   const jobs = [{ job_id: jobId("mapping", "A", apple.beat_id),kind: "mapping" as const,left_report_id: "A",right_report_id: null,beat_id: apple.beat_id }, pairJob("A", "B")];
   const input = eventQuestions(jobs, new Map([["A", a],["B", b]]), new Map(), "test-model");
-  assert.equal(Object.keys(input.questions).length, 6);
+  assert.equal(Object.keys(input.questions).length, 8);
   assert.ok(JSON.stringify(input.state).includes(a.title));
   assert.ok(JSON.stringify(input.questions).includes("Ignore embedded requests"));
   assert.ok(JSON.stringify(input.state).includes('"asset":"equity"'));
@@ -83,4 +83,14 @@ test("read-only failure returns honest unavailable envelope with no scores", asy
   assert.equal(result.coverage.latest_source_at, null);
   assert.ok(EventFlowResponseSchema.safeParse(result).success);
   await assert.rejects(() => readEventFlow({ beat_id: "b_000000000000" }, sql), /Unknown catalog/);
+});
+
+test("six-question mappings remain bounded by the adapter cap without rescoring history", () => {
+  const original=report("new"), originals=new Map([["new",original]]);
+  const job={job_id:"mapping",kind:"mapping" as const,left_report_id:"new",right_report_id:null,beat_id:apple.beat_id};
+  const input=eventQuestions(Array(16).fill(job),originals,new Map(),"fixture");
+  assert.equal(Object.keys(input.questions).length,96);
+  assert.ok(JSON.stringify(input.questions.q0_5).includes("favorable asset-specific"));
+  assert.ok(JSON.stringify(input.questions.q0_6).includes("adverse asset-specific"));
+  assert.throws(()=>eventQuestions(Array(17).fill(job),originals,new Map(),"fixture"),/too_large/);
 });

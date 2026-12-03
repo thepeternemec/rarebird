@@ -80,6 +80,8 @@ Returns research, stock-screening and reference tools plus explicit collection c
 
 | Tool | Purpose | REST route |
 | --- | --- | --- |
+| `rarebird_spotlight` | Measured gainers/losers with TypeSafe context; asset and limit; no model invocation |
+| `rarebird_scored_feed` | Original TypeSafe-scored reports and pagination; exact beat_id, limit and before |
 | `rarebird_stock_screener` | Developing setups in four US shares versus SPY, with source coverage, expiry, lifecycle events and forward outcomes. Read-only; notifications require separate operator configuration. | `GET /v2/stock-screener` |
 | `rarebird_research` | Question → asset-specific evidence → cited answer, uncertainty and next checks. Explicit on-demand model call; quantitative coverage is limited. | `POST /v2/research` |
 | `rarebird_investment` | The ticker brief shown on Ask Rarebird, with its stance, supporting evidence and limits. | `POST /v2/investment` |

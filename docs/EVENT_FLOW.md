@@ -7,7 +7,7 @@ Read [the trader workspace guide](TRADER_WORKSPACE.md) for the UI and filtering 
 
 The event API supplies persisted candidates and per-report semantic judgments to asset windows and agents. Visiting a stock or crypto window does not request a paid evaluation. Manual evaluation remains an explicit REST operation.
 
-## Six different questions
+## Eight different questions
 
 | Probability | What TypeSafe judges | What it does not establish |
 | --- | --- | --- |
@@ -15,10 +15,12 @@ The event API supplies persisted candidates and per-report semantic judgments to
 | Market relevance | Does it contain information relevant to the entity's business, network or market context? | Materiality, causation, direction or a profitable trade |
 | Novelty | Is this new information, not already reflected in recent coverage or an established trend? | That a development is not already priced in, or a measure of surprise |
 | Materiality | Is this the kind of development that would meaningfully change a trader's near-term assessment? | Direction, magnitude or a future price move |
+| Favorable development | Does the report describe a concrete favorable development for this exact asset? | A forecast of rising prices or proof of causality |
+| Adverse development | Does the report describe a concrete adverse development for this exact asset? | A forecast of falling prices or proof of causality |
 | Same event | Do these two reports describe the same specific occurrence? | That every report about the same company belongs together |
 | Duplicate report | Do these titles substantially repeat the same reported information? | Full-text identity, plagiarism or independent verification |
 
-Novelty and materiality are asset-level mapping judgments, so they appear only on title-to-topic mappings; report pairs keep the same-event and duplicate questions. The read-only [four-hour market attention indicator](STOCK_ATTENTION.md) composes all four mapping factors into an evidence-backed investigation ranking for equities and crypto separately, at `GET /api/v2/attention?asset=equity|crypto`.
+Novelty, materiality and favorable/adverse development are asset-level mapping judgments, so they appear only on title-to-topic mappings; report pairs keep the same-event and duplicate questions. The read-only [four-hour market attention indicator](STOCK_ATTENTION.md) composes all four mapping factors into an evidence-backed investigation ranking for equities and crypto separately, at `GET /api/v2/attention?asset=equity|crypto`.
 
 Probabilities are model judgments, not calibrated accuracy guarantees. Missing scores are `null`, never zero or a synthetic percentage. Multiple topic mappings can be attached to the same report; a shared ticker does not resolve identity. The app derives accepted/review/excluded labels from the existing asset policy: accept at identity ≥0.85 and relevance ≥0.70; review when both are ≥0.50; otherwise exclude. Unscored or failed mappings remain unscored. These display decisions do not rewrite source-feed membership. Topic filters include retrieval candidates so rejected and uncertain mappings remain inspectable; a topic tag is not proof that all reports were accepted.
 
@@ -73,7 +75,7 @@ This feature needs its own database tables. Vercel production builds apply the a
 
 **No daily spending or question limit is imposed unless explicitly configured.** Request-size, minute-rate, lease and idempotency safeguards remain in force. Dollar reservations are operator-supplied accounting bounds, not actual provider billing; they are not required and do not cap real expenditure. See [daily usage](#daily-usage) for the measured view.
 
-The worker makes at most one bounded TypeSafe request per run, up to 96 questions and 80 KB of input. The shared adapter has a 20-second HTTP deadline and validates the exact answer-key set and every finite [0,1] probability. A PostgreSQL lease serializes workers, persistent reservations fail closed, and saved judgments prevent repeated charging for already processed candidates. Failed or ambiguous paid attempts keep their reservation and are not blindly retried. Public visitors cannot trigger the background worker.
+The worker makes at most one bounded TypeSafe request per run, up to 100 questions after trimming and 80 KB of input. The shared adapter has a 20-second HTTP deadline and validates the exact answer-key set and every finite [0,1] probability. A PostgreSQL lease serializes workers, persistent reservations fail closed, and saved judgments prevent repeated charging for already processed candidates. Failed or ambiguous paid attempts keep their reservation and are not blindly retried. Public visitors cannot trigger the background worker.
 
 ## Daily usage
 
@@ -88,3 +90,5 @@ Disabling background processing does not disable the manual workbench; its expli
 The 2,116-topic catalog describes available retrieval identities, not full TypeSafe evaluation coverage. Only stored, bounded candidates can be scored; missing upstream reporting cannot be discovered by this layer. Headline metadata is not full article text. Market context is also provider-limited: equities and listed funds use identified share observations; supported crypto assets have provider IDs; unsupported index/commodity/yield readings are not relabeled as dollar share prices.
 
 Offline tests and browser fixtures check routing, probability display, budget failure, idempotency and source preservation without paid inference. They do not validate semantic accuracy. Before relying on scores operationally, label held-out entity collisions, revised reports, syndicated duplicates, multi-topic headlines and separate events about one entity. Evaluate false merges and missed duplicates separately.
+
+The [market spotlight](MARKET_SPOTLIGHT.md) uses 24-hour news history with adaptive decay and measured short-term returns. MCP now exposes `rarebird_scored_feed` and `rarebird_spotlight`. New event mappings ask six questions; pairs ask two. Completed historical work is not rescored. The existing per-request question cap trims batches and all new inputs/validated outputs remain captured.

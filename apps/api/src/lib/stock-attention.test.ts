@@ -165,7 +165,7 @@ test("read failure is unavailable, rejects invalid query before storage; no paid
   assert.equal(result.status, "unavailable");
   assert.equal(result.ranking.length, 0);
   assert.ok(StockAttentionResponseSchema.safeParse(result).success);
-  await assert.rejects(() => readStockAttention({ hours: 24 }, sql, now), /four hours/);
+  await assert.rejects(() => readStockAttention({ hours: 24 }, sql, now), /window_hours/);
   await assert.rejects(() => readStockAttention({ limit: 51 }, sql, now), /1–50/);
   await assert.rejects(() => readStockAttention({ asset: "commodity" }, sql, now), /asset/);
 });
@@ -213,11 +213,11 @@ test("fresh-headline lane preserves old-queue progress, removes overlaps and kee
   assert.deepEqual(batch.slice(12), old.slice(0, 12));
   assert.equal(new Set(eventScoringBatch(fresh, [...fresh.slice(0, 12), ...old]).map(j => j.job_id)).size, 24);
   assert.deepEqual(eventScoringBatch([], old), old);
-  assert.equal(eventQuestionCount(batch), 96);
+  assert.equal(eventQuestionCount(batch), 144);
 });
 
-test("paid question accounting counts four per mapping and two per pair", () => {
+test("paid question accounting counts six per mapping and two per pair", () => {
   const mapping: EventJob = { job_id: "x", kind: "mapping", left_report_id: "a", right_report_id: null, beat_id: apple.beat_id };
-  assert.equal(eventQuestionCount([mapping, { ...mapping, kind: "pair", right_report_id: "b", beat_id: null }]), 6);
-  assert.equal(eventQuestionCount(Array(24).fill(mapping)), 96);
+  assert.equal(eventQuestionCount([mapping, { ...mapping, kind: "pair", right_report_id: "b", beat_id: null }]), 8);
+  assert.equal(eventQuestionCount(Array(24).fill(mapping)), 144);
 });

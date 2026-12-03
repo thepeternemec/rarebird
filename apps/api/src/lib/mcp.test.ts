@@ -64,3 +64,12 @@ test("MCP ticker lookup asks users to disambiguate a shared symbol", async () =>
   assert.equal(result?.structuredContent?.stance, null);
   assert.deepEqual(result?.structuredContent?.research.candidates.map(asset => asset.asset).sort(), ["crypto", "equity"]);
 });
+
+test("MCP exposes scored feed and spotlight tools and validates scope before doing work", async () => {
+  const list=await call("tools/list",{});
+  for(const name of ["rarebird_spotlight","rarebird_scored_feed"]) assert.ok(list?.tools?.some(t=>t.name===name));
+  const spotlight=await call("tools/call",{name:"rarebird_spotlight",arguments:{asset:"all"}});
+  assert.equal(spotlight?.isError,true);
+  const scored=await call("tools/call",{name:"rarebird_scored_feed",arguments:{beat_id:"AAPL"}});
+  assert.equal(scored?.isError,true);
+});

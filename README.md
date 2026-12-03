@@ -56,7 +56,7 @@ A score travels with its meaning and provenance. Source reports keep their origi
 - **Traceable relevance.** Inspect the source evidence, model judgments, routing decisions, and saved comparisons behind a selected item.
 - **Explicit data states.** Fresh, stale, pending, failed, held, and unavailable results remain distinguishable so an agent can handle them deliberately.
 - **Inspectable AI history.** Read every retained TypeSafe judgment, including rejected mappings and older source reports. New calls retain full JSON input and validated output; historical payload gaps are explicitly labeled.
-- **Programmatic interfaces.** MCP exposes catalog, news, market, and screening tools. REST additionally exposes persisted TypeSafe judgments and complete processing history.
+- **Programmatic interfaces.** MCP and REST expose the scored source feed and gainers/losers spotlight, alongside catalog, news, market, and screening tools. REST additionally exposes complete TypeSafe request history.
 - **A human inspection surface.** The app brings sources, market observations, TypeSafe data, and metadata into stock and crypto windows.
 
 **Reading stored TypeSafe results never starts model inference.** Background scoring is operator-controlled; manual evaluation is an explicit REST operation.
@@ -77,6 +77,8 @@ Public reads require no account or API key. Try:
 
 | Task | MCP tool |
 | --- | --- |
+| Read measured gainers/losers with TypeSafe context | `rarebird_spotlight` |
+| Read original TypeSafe-scored reports and comparisons | `rarebird_scored_feed` |
 | Resolve a supported company or coin | `rarebird_topics` |
 | Read source-linked reporting | `rarebird_news` |
 | Retrieve arrivals since a saved cursor | `rarebird_changes` |
@@ -133,7 +135,7 @@ The current adapters collect financial reporting and market observations. The sa
 
 Catalog size describes supported identities. Actual coverage comes from each response's status, timestamps, and source information. Catalog news collection is scheduled every **10 minutes**; market-data workers and utilities have their own refresh policies. Broader source domains and lower-latency collection are development directions. News records currently contain headline metadata and source links.
 
-[Collection and cadence](docs/COLLECTION.md) · [Current feeds](docs/FEEDS.md) · [Attention scoring](docs/STOCK_ATTENTION.md)
+[Collection and cadence](docs/COLLECTION.md) · [Current feeds](docs/FEEDS.md) · [Spotlight algorithm](docs/MARKET_SPOTLIGHT.md)
 
 ## Architecture
 
@@ -144,7 +146,7 @@ flowchart LR
     store --> score["TypeSafe AI relevance scoring"]
     score --> validate["Validate answers and apply policies"]
     validate --> store
-    store --> api["MCP and REST interfaces"]
+    store --> api["MCP + REST: scored feed and spotlight"]
     api --> agents["Your agents"]
     api --> app["Inspection workspace"]
 ```

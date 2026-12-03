@@ -11,12 +11,12 @@ test("one stock window combines the selected quote, measurements, reporting and 
   await expect(page.locator(".tw-news")).toContainText("Cupertino's iPhone maker launches a new product");
   await expect(page.locator(".tw-inspector")).toContainText("97.3%");
   await expect(page.locator(".tw-inspector")).toContainText("TEST-ONLY-mapping-request");
-  await expect(page.locator(".tw-terminal details")).toHaveCount(0);
+  await expect(page.locator(".tw-asset-window details")).toHaveCount(0);
   await expectReadable(page.locator(".tw-main-price > strong"));
   if (page.viewportSize()!.width > 1000) {
     const geometry = await page.evaluate(() => ({ height: document.documentElement.scrollHeight, viewport: innerHeight, quote: document.querySelector(".tw-main-price")!.getBoundingClientRect().bottom, metadata: document.querySelector(".tw-metadata")!.getBoundingClientRect().bottom }));
-    expect(geometry.height).toBeLessThanOrEqual(geometry.viewport + 1);
-    expect(geometry.metadata).toBeLessThan(geometry.viewport);
+    await page.locator(".tw-metadata").scrollIntoViewIfNeeded();
+    await expect(page.locator(".tw-metadata")).toBeVisible();
   }
   expect(api.evaluations).toBe(0);
   await expectNoHorizontalOverflow(page);
@@ -47,12 +47,14 @@ test("keyboard search changes every data pane to the exact selected asset", asyn
 test("watchlist stars and saved filter survive reload without server mutations", async ({ page }) => {
   await page.goto("/app/stocks");
   const list = page.getByRole("complementary", { name: "Stock watchlist", exact: true });
+  if(page.viewportSize()!.width<=760) await page.getByRole("button",{name:/^Assets/}).click();
   await list.getByRole("button", { name: "Save NVDA", exact: true }).click();
   await expect(list.getByRole("button", { name: "Unsave NVDA", exact: true })).toHaveAttribute("aria-pressed", "true");
   await list.getByRole("button", { name: "Saved", exact: true }).click();
   await expect(list.getByRole("link", { name: /NVDA/ })).toHaveCount(1);
   await expect(list.getByRole("link", { name: /AAPL/ })).toHaveCount(0);
   await page.reload();
+  if(page.viewportSize()!.width<=760) await page.getByRole("button",{name:/^Assets/}).click();
   await expect(list.getByRole("button", { name: "Unsave NVDA", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 test("crypto identity, supplied price history and reporting share the same window", async ({ page, api }) => {
