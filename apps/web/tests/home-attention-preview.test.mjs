@@ -16,7 +16,7 @@ function load(source, stubs = {}) {
 }
 const source = read("../components/site/home-attention-preview.tsx");
 const { HomeAttentionPreviewPanel: Panel } = load(source, { "@rarebird/contracts": contracts, "./use-attention-feed": {}, "./home-attention-preview.css": {} });
-const { attentionFixture } = load(read("../e2e/attention-fixtures.ts"));
+const { attentionFixture, emergingAttentionFixture } = load(read("../e2e/attention-fixtures.ts"));
 const now = Date.parse("2026-11-30T15:00:10Z");
 const render = props => renderToStaticMarkup(h(Panel, { now, ...props }));
 
@@ -93,4 +93,35 @@ test("card excerpt exposes the development and attributes its exact lead report"
   row.what_changed = "TEST ONLY trading volume was 3 times its baseline; price moved down 0.15%.";
   const market = render({ data });
   assert.match(market, /class="ha-source"><a href="https:\/\/example.test\/market"/);
+});
+
+test("Emerging requires qualifying status AND an explicitly quiet structured response", () => {
+  for (const [status, market_response, qualifies, label, response] of [
+    ["emerging", "no_significant_response_observed", true, "Emerging", "No significant response observed"],
+    ["developing", "no_significant_response_observed", true, "New development", "No significant response observed"],
+    ["developing", "reaction_underway", true, "New development", "Reaction underway"],
+    ["developing", "unknown", true, "New development", "Unknown"],
+    ["emerging", "unknown", true, "New development", "Unknown"],
+    ["emerging", undefined, true, "New development", "Unknown"],
+    ["emerging", "reaction_underway", true, "New development", "Reaction underway"],
+    ["emerging", "no_significant_response_observed", false, "Not qualifying", "No significant response observed"],
+    ["insufficient_evidence", "unknown", false, "Insufficient evidence", "Unknown"],
+  ]) {
+    const data = emergingAttentionFixture(); Object.assign(data.ranking[0].emerging, { status, market_response, qualifies });
+    const html = render({ data });
+    assert.ok(html.includes(`${label} · Stock`), `${status}/${market_response}/${qualifies}`);
+    assert.ok(html.includes(`Response: ${response}`));
+    if (label !== "Emerging") assert.doesNotMatch(html, />Emerging ·/);
+  }
+});
+
+test("qualifying development cards lead with prose and significance, leaving original scores for Inspect", () => {
+  const data = emergingAttentionFixture("crypto"), original = structuredClone(data.ranking[0]);
+  const html = render({ data });
+  assert.match(html, /TEST ONLY issuer reports a new supply agreement/);
+  assert.match(html, /TEST ONLY supply terms could change revenue/);
+  assert.match(html, /Emerging · Crypto/);
+  assert.doesNotMatch(html, /class="ha-score"|72\.5|unpriced|before the market|early opportunity/i);
+  assert.match(html, /href="\/app\/crypto\?beat=b_7883c6d63df4"/);
+  assert.deepEqual(data.ranking[0], original);
 });

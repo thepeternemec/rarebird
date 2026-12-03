@@ -20,6 +20,10 @@
 .ha-score small { display: block; color: var(--rb-muted); font: 9px/15px var(--font-mono); }
 .ha-finding { overflow: hidden; margin-top: 8px !important; color: var(--rb-muted); font: 9px/15px var(--font-mono); text-transform: uppercase; white-space: nowrap; text-overflow: ellipsis; }
 .ha-change { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; height: 57px; margin-top: 7px !important; font-size: 13px; line-height: 19px; }
+.ha-development { height: 240px; }
+.ha-development .ha-change { height: 38px; -webkit-line-clamp: 2; flex-shrink: 0; }
+.ha-significance { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; margin-top: 3px !important; color: var(--rb-muted); font-size: 10px; line-height: 15px; }
+.ha-response { margin-top: 3px !important; color: var(--rb-muted); font-size: 10px; line-height: 15px; }
 .ha-source { overflow: hidden; margin-top: auto !important; color: var(--rb-muted); font-size: 10px; line-height: 17px; white-space: nowrap; text-overflow: ellipsis; }
 .ha-source a { text-decoration: underline; text-underline-offset: 3px; }
 .ha-card > footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--rb-line); }

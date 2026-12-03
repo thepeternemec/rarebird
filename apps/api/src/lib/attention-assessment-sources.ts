@@ -3,6 +3,7 @@ import type { Sql } from "@rarebird/db";
 import { cryptoMarkets } from "./market.js";
 import { aggregateStockAttention, type AttentionMapping, type AttentionPair } from "./stock-attention.js";
 import { stockFeedConfig } from "./stock-screener-provider.js";
+import { buildEmergingContext, retainedEmergingEvidence, type EmergingSourceRow } from "./emerging-context.js";
 
 const iso = (n: number) => new Date(n).toISOString();
 const stamp = (v: unknown): string | null => v == null ? null : v instanceof Date ? v.toISOString() : String(v);
@@ -111,10 +112,15 @@ export async function loadAttentionCandidates(sql: Sql, now = Date.now(), fetchC
     notes.push(`Crypto price coverage: ${cryptoCoverage.quoted} quoted of ${cryptoCoverage.total} catalog assets; ${cryptoCoverage.unmapped.length} unresolved identities, ${cryptoCoverage.missing.length} missing rows and ${cryptoCoverage.unavailable.length} unavailable catalog-batch identities. Returned observations still require current timestamps and hourly movement data.`);
   }
   const maximum = 12_000;
-  const mappings = await sql.unsafe<Array<AttentionMapping & { first_seen_at: unknown; event_id: string | null }>>(`select j.beat_id,r.report_id,m.event_id,r.title,r.url,r.source,r.published_at,r.first_seen_at,j.status,j.p1,j.p2,
+  // PostgreSQL originals retain microseconds; the event writer passes through JS Date milliseconds.
+  // Match that precision (<1ms tolerance) plus exact immutable source identity, never fabricate prose.
+  const mappings = await sql.unsafe<Array<AttentionMapping & { first_seen_at: unknown; event_id: string | null; excerpt: string | null; provider_uri: string }>>(`select j.beat_id,r.report_id,m.event_id,r.title,r.url,r.source,r.provider_uri,r.published_at,r.first_seen_at,a.excerpt,j.status,j.p1,j.p2,
     j.novelty_probability,j.materiality_probability,j.model,j.request_hash,j.scored_at
     from public.event_flow_reports r join public.event_flow_jobs j on j.left_report_id=r.report_id and j.kind='mapping'
     left join public.event_flow_members m on m.report_id=r.report_id
+    left join public.news_articles a on a.id=r.source_news_id
+      and date_trunc('milliseconds',a.first_indexed_at)=date_trunc('milliseconds',r.first_seen_at)
+      and a.title=r.title and a.url=r.url and a.source=r.source and a.provider_uri=r.provider_uri
     where r.published_at>=to_timestamp($1)-interval '24 hours' and r.published_at<=to_timestamp($1)
     order by r.published_at desc,r.report_id,j.beat_id limit $2`, [now / 1000, maximum + 1]).catch(() => { notes.push("Stored news mappings could not be read. Missing matches do not mean no news exists."); return []; });
   const selected = mappings.slice(0, maximum), ids = [...new Set(selected.map(r => r.report_id))];
@@ -141,5 +147,18 @@ export async function loadAttentionCandidates(sql: Sql, now = Date.now(), fetchC
         known_at: firstSeen.get(e.report_id) ?? null, identity: e.identity, relevance: e.relevance, novelty: e.novelty, materiality: e.materiality, cluster_reports: e.cluster_reports })),
       news_coverage: `Bounded latest-day stored accepted Jev mappings; up to ${maximum} candidates, strongest three complete-link deduplicated clusters per asset. Sampling and incomplete scoring can miss relevant reports; an absent match is not an explanation or proof of no news.` });
   }
-  return { candidates, coverage: { market_assets: market.size, news_assets: byNews.size, truncated: mappings.length > maximum || pairs.length > 20000 || incomplete || notes.length > 0, notes } };
+  // Preserve prior event reports before the strongest-three presentation truncation.
+  const contextRows: EmergingSourceRow[] = selected.filter(r => r.status === "scored" && (r.p1 ?? 0) >= (catalog.get(r.beat_id)?.asset === "crypto" ? .75 : .85) && (r.p2 ?? 0) >= .7)
+    .map(r => ({ ...r, published_at: stamp(r.published_at), known_at: stamp(r.first_seen_at) }));
+  let memoryUnavailable = false;
+  const retained = await sql.unsafe<Array<{ beat_id: string; context: unknown; context_omitted: string | null }>>(`select j.beat_id,j.record->'emerging'->'context' as context,j.record->>'context_omitted' as context_omitted
+    from public.attention_event_journal j where j.updated_at>=to_timestamp($1)-interval '30 days'
+    and j.beat_id=any($2::text[]) order by j.updated_at desc,j.id limit 10000`, [now / 1000, candidates.map(c => c.beat_id)])
+    .catch(() => { memoryUnavailable = true; notes.push("Emerging event memory is unavailable; missing prior context is unknown, not a new fact."); return []; });
+  const contextual = candidates.map(c => ({ ...c, emerging_context: buildEmergingContext(c, contextRows,
+    retainedEmergingEvidence(retained.filter(r => r.beat_id === c.beat_id && !r.context_omitted).map(r => decode(r.context))), mappings.length > maximum || memoryUnavailable || retained.some(r => r.beat_id === c.beat_id && r.context_omitted === "size_limit")) }));
+  if (retained.some(r => r.context_omitted)) notes.push("Some retained journal contexts exceeded its size cap and were omitted explicitly; only context hashes and paid request references remain, never reconstructed excerpts.");
+  const sourcePartial = mappings.length > maximum || pairs.length > 20000 || incomplete || notes.length > 0;
+  notes.push("Emerging compares at most six earlier exact-asset reports, prioritizing four same-event priors; novelty is relative to supplied evidence, not exhaustive historical coverage. Only literal retained excerpts are used. Missing excerpts, guidance, consensus vintages and milestone sources remain unknown.");
+  return { candidates: contextual, coverage: { market_assets: market.size, news_assets: byNews.size, truncated: sourcePartial, notes } };
 }

@@ -11,3 +11,27 @@ export function attentionFixture(asset: "equity" | "crypto" = "equity"): Attenti
     coverage: { candidate_assets: 3, evaluated_assets: 1, market_assets: 2, news_assets: 2, excluded_assets: 1, truncated: false, worker_status: "partial", worker_last_success_at: at },
     limitations: ["TEST ONLY offline fixture. No providers or models contacted."] };
 }
+
+/** TEST ONLY: structured evidence includes explicit unknowns, never reconstructed full text. */
+export function emergingAttentionFixture(asset: "equity" | "crypto" = "equity"): AttentionAssessmentFeedResponse {
+  const data = attentionFixture(asset), row = data.ranking[0]!;
+  row.what_changed = "TEST ONLY issuer reports a new supply agreement.";
+  row.emerging = {
+    event_key: "TEST_ONLY_emerging_event", report_id: "TEST_ONLY_report", status: "emerging",
+    new_information: .91, changed_expectations: null, materiality: 2, evidence_support: .82,
+    mechanism: asset === "crypto" ? "token_supply_demand" : "revenue", checkpoint_id: null, checkpoint: null,
+    qualifies: true, substantive_update: true, market_response: "no_significant_response_observed",
+    response_scope: "TEST ONLY five-minute venue window; wider market unknown", significance: "TEST ONLY supply terms could change revenue; expectations baseline is missing.", source_kind: "secondary",
+    latency: { publication_to_collection_ms: null, collection_to_assessment_ms: null, publication_to_assessment_ms: 120000 },
+    context: {
+      report: { report_id: "TEST_ONLY_report", event_id: "TEST_ONLY_event", title: "TEST ONLY supply agreement report", source: "TEST ONLY publisher", url: "https://example.test/report", published_at: "2026-11-30T14:58:00.000Z", known_at: null, excerpt: null, source_kind: "secondary" },
+      earlier_reports: [{ report_id: "TEST_ONLY_earlier", event_id: null, title: "TEST ONLY earlier supplier talks", source: "TEST ONLY earlier wire", url: "https://example.test/earlier", published_at: "2026-11-30T13:00:00.000Z", known_at: "2026-11-30T13:02:00.000Z", excerpt: null, source_kind: "secondary" }],
+      prior_coverage: "supplied", expectations: [], milestones: [],
+    }, limitations: ["TEST ONLY headline evidence; no full text supplied."],
+  };
+  data.evaluation = { tracking_started_at: null, retention_days: 30, entries: 5, qualifying: 2, nonqualifying: 3,
+    outcomes: { observed: 0, pending: 4, missing: 1 }, qualified_outcomes: { observed: 0, pending: 2, missing: 0 },
+    ranking_comparison: { top_n: 3, scope: "same_evaluated_batch", paired_entries: 0, censored_entries: 2, mean_lead_time_ms: null },
+    false_alert_reviews: { reviewed: 0, false_alerts: 0, unreviewed: 2 }, baseline_comparison: "prospective_same_candidate_set" };
+  return data;
+}

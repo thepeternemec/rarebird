@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { attentionFixture } from './attention-fixtures';
+import { attentionFixture, emergingAttentionFixture } from './attention-fixtures';
 import { expectNoHorizontalOverflow } from './assertions';
 
 test('workspace uses compact homepage scrolling blocks and inspects stored evidence on demand without chat', async ({ page, api }) => {
@@ -95,3 +95,77 @@ test('attention cards show the reported development before the small return and 
   expect(api.evaluations).toBe(0); expect(api.blockedWrites).toEqual([]);
   await expectNoHorizontalOverflow(page);
 });
+
+test('Emerging evidence stays prose-first, bounded and read-only at 320px with unknowns and original provenance', async ({ page, api }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const data = emergingAttentionFixture();
+  await page.route('**/api/{v2,public/snapshots}/attention?**', route => route.fulfill({ json: data }));
+  await page.goto('/app/stocks');
+  const panel = page.getByRole('region', { name: 'Market attention', exact: true });
+  const card = panel.locator('[data-assessment-id]').first();
+  await expect(card).toContainText('Emerging · Stock');
+  await expect(card).toContainText('TEST ONLY issuer reports a new supply agreement');
+  await expect(card).toContainText('TEST ONLY supply terms could change revenue');
+  await expect(card).toContainText('Response: No significant response observed');
+  await expect(card.locator('.ha-score')).toHaveCount(0);
+  expect((await card.boundingBox())!.height).toBeLessThanOrEqual(240);
+  await panel.getByRole('button', { name: 'Pause attention feed', exact: true }).click();
+  await card.getByRole('button', { name: 'Inspect', exact: true }).click();
+  const detail = panel.getByRole('region', { name: 'Attention assessment details', exact: true });
+  const evidence = detail.getByRole('region', { name: 'Emerging evidence', exact: true });
+  await expect(evidence.locator('dl > div').filter({ hasText: 'Changed expectations' })).toContainText('Unknown');
+  await expect(evidence).toContainText('0 routine · 1 minor · 2 meaningful · 3 major · 4 transformational');
+  await expect(evidence).toContainText('Publication → collection: Unknown');
+  await expect(evidence).toContainText('Collection → assessment: Unknown');
+  await expect(evidence).toContainText('Source excerpt: Explicitly missing');
+  await expect(evidence).toContainText('no full-text claim is implied');
+  await expect(evidence).toContainText('does not establish that information is unpriced');
+  await expect(evidence.getByRole('link', { name: 'TEST ONLY earlier supplier talks' })).toHaveAttribute('href', 'https://example.test/earlier');
+  await detail.getByText('Evidence and model provenance', { exact: true }).click();
+  await expect(detail).toContainText('72.5 attention /100');
+  await expect(detail).toContainText('Original Jev scores: meaningful 0.9');
+  await expect(detail).toContainText('Original scores: identity 0.98');
+  await expect(detail).toContainText('TEST_ONLY_request_hash');
+  await panel.getByText('Prospective tracking summary', { exact: true }).click();
+  await expect(panel.locator('.ms-evaluation')).toContainText('Tracking started: Unknown');
+  await expect(panel.locator('.ms-evaluation')).toContainText('Initial all-event cohort — Outcomes observed: 0 · Pending: 4 · Missing: 1');
+  await expect(panel.locator('.ms-evaluation')).toContainText('First-qualification cohort — Outcomes observed: 0 · Pending: 2 · Missing: 0');
+  await expect(panel.locator('.ms-evaluation')).toContainText('Same evaluated batch only');
+  await expect(panel.locator('.ms-evaluation')).toContainText('Raw incumbent score versus contextual qualifier priority, before age discount');
+  await expect(panel.locator('.ms-evaluation')).toContainText('Paired entries: 0 · Censored entries: 2');
+  await expect(panel.locator('.ms-evaluation')).toContainText('Mean paired ranking lead: Unknown');
+  await expect(panel.locator('.ms-evaluation')).toContainText('not a public-information lead measurement');
+  await expect(panel.locator('.ms-evaluation')).toContainText('Reviewed: 0 · Labeled false alerts: 0 · Unreviewed: 2');
+  await expect(panel.locator('.ms-evaluation')).toContainText('No reviewed labels; no rate available');
+  await expect(panel.locator('.ms-evaluation')).not.toContainText(/accuracy|profit|false.alert rate/i);
+  await expectNoHorizontalOverflow(page);
+  expect(api.evaluations).toBe(0); expect(api.blockedWrites).toEqual([]);
+});
+
+for (const response of ['unknown', 'reaction_underway', 'no_significant_response_observed'] as const) {
+  test(`developing with ${response} is New development, never Emerging or early`, async ({ page, api }) => {
+    const data = emergingAttentionFixture('crypto'), event = data.ranking[0]!.emerging!;
+    event.status = 'developing'; event.market_response = response;
+    await page.route('**/api/{v2,public/snapshots}/attention?**', route => route.fulfill({ json: data }));
+    await page.goto('/app/crypto');
+    const panel = page.getByRole('region', { name: 'Market attention', exact: true });
+    const card = panel.locator('[data-assessment-id]').first();
+    await expect(card).toContainText('New development · Crypto');
+    await expect(card).not.toContainText(/Emerging|early/i);
+    await expect(card).toContainText(`Response: ${response === 'unknown' ? 'Unknown' : response === 'reaction_underway' ? 'Reaction underway' : 'No significant response observed'}`);
+    await expect(card.getByRole('link', { name: /BTC/ })).toHaveAttribute('href', '/app/crypto?beat=b_7883c6d63df4');
+    expect(api.evaluations).toBe(0); expect(api.blockedWrites).toEqual([]);
+  });
+}
+
+for (const response of ['unknown', 'reaction_underway'] as const) {
+  test(`emerging status alone cannot claim Emerging with ${response} response`, async ({ page, api }) => {
+    const data = emergingAttentionFixture(); data.ranking[0]!.emerging!.market_response = response;
+    await page.route('**/api/{v2,public/snapshots}/attention?**', route => route.fulfill({ json: data }));
+    await page.goto('/app/stocks');
+    const card = page.locator('[data-assessment-id]').first();
+    await expect(card).toContainText('New development'); await expect(card).not.toContainText('Emerging');
+    expect(api.evaluations).toBe(0); expect(api.blockedWrites).toEqual([]);
+  });
+}
