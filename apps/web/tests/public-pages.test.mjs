@@ -6,6 +6,7 @@ import ts from "typescript";
 import postcss from "postcss";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import * as contracts from "@rarebird/contracts";
 
 const base = new URL("../", import.meta.url);
 const read = path => readFileSync(new URL(path, base), "utf8");
@@ -40,17 +41,16 @@ test("the landing and every public page family compose the same real page primit
   assert.match(read("components/site/ui-motion.tsx"), /\[pathname\]/);
 });
 
-test("landing positions market intelligence for agents while separating live tools from predictive screening goals", async () => {
+test("landing leads with shared live attention, not predictions or public chat", async () => {
   const workflow = load(read("components/site/home-workflow.tsx"));
   const narrative = load(read("components/site/enterprise-landing/landing-narrative.tsx"));
-  const preview = load(read("components/site/event-flow-preview.tsx"), { "./event-flow-preview.css": {} });
+  const preview = load(read("components/site/home-attention-preview.tsx"), { "@rarebird/contracts": contracts, "./home-attention-preview.css": {}, "./content": { API_BASE: "/api" } });
   const home = load(read("app/(site)/page.tsx"), {
     "next/navigation": { redirect: () => { throw new Error("Unexpected redirect"); } },
     "@/lib/legacy-market-link": {},
     "@/components/site/public-page": ui,
-    "@/components/site/research-question": { default: () => h("section", { "aria-label": "Ask Rarebird" }) },
     "@/components/site/home-workflow": workflow,
-    "@/components/site/event-flow-preview": preview,
+    "@/components/site/home-attention-preview": preview,
     "@/components/site/enterprise-landing/landing-narrative": narrative,
     "@/components/site/site-footer": { default: ({ description }) => h("footer", null, description) },
     "@/components/site/copy-button": { default: ({ label }) => h("button", null, label) },
@@ -59,18 +59,20 @@ test("landing positions market intelligence for agents while separating live too
   });
   const markup = renderToStaticMarkup(await home.default({ searchParams: Promise.resolve({}) }));
   const text = markup.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-  assert.match(home.metadata.title, /Eyes on the markets.*Built for agents/);
-  assert.match(home.metadata.description, /autonomous agents/);
-  assert.match(text, /Eyes on the markets\. Built for agents\./);
-  assert.match(text, /structured schemas, validated inputs and outputs, and traceable evidence/);
-  assert.match(text, /Broader predictive screening is in development/);
-  assert.match(text, /semantic probabilities are not forecasts of returns/);
-  assert.match(text, /Target signal design\. Current endpoints differ/);
-  assert.doesNotMatch(text, /Follow the event|Explore Events|event-first|Every signal has/);
-  assert.match(markup, /href="\/app\/stocks"[^>]*>Explore the markets/);
+  assert.match(home.metadata.title, /Which stocks and crypto deserve attention/);
+  assert.match(home.metadata.description, /market activity and relevant news together/);
+  assert.match(text, /Which stocks and crypto deserve attention—and why\?/);
+  assert.match(text, /Live market attention/);
+  assert.match(text, /Source-linked evidence\. Clear expiry\. No price forecasts/);
+  assert.match(text, /Jev judges the combined evidence/);
+  assert.match(text, /Missing news never hides unusual measured activity/);
+  assert.doesNotMatch(text, /Broader predictive|predictive models|Target architecture|Target signal design/);
+  assert.doesNotMatch(markup, /aria-label="Ask Rarebird"|<textarea|research-question-form/);
+  assert.match(markup, /href="\/app\/stocks"[^>]*>Explore market attention/);
   assert.match(markup, /href="\/docs\/quickstart"[^>]*>Connect your agent/);
-  assert.match(text, /Target architecture · Not live data/);
-  assert.match(text, /does not make a model&#x27;s judgment automatically correct/);
+  assert.match(text, /does not make a model’s judgment automatically correct/);
+  assert.ok(markup.indexOf('id="home-attention-title"') < markup.indexOf('id="how-attention-works"'));
+  assert.ok(markup.indexOf('id="how-attention-works"') < markup.indexOf('id="connect-agent"'));
   assert.match(markup, /id="home-mcp-url"[^>]*value="https:\/\/www\.rarebird\.network\/api\/mcp"/);
 });
 

@@ -1,4 +1,3 @@
-import ResearchQuestion from "@/components/site/research-question";
 import CopyButton from "@/components/site/copy-button";
 import DocsArticle, { DocsSection } from "@/components/site/docs-article";
 import { InsetPanel, PageButton, TerminalPanel, WorkflowRibbon } from "@/components/site/public-page";
@@ -18,10 +17,13 @@ export default function TryRarebird() {
     eyebrow="Your question · an evidence-led answer"
     title="Understand the picture."
     description="Ask what could matter, what the market confirms and what would change the view. Rarebird checks the available evidence and explains its answer. No account or key needed."
-    actions={<><PageButton href="#try-question">Ask a question</PageButton><PageButton href="/docs/quickstart" variant="secondary">Connect your assistant</PageButton></>}
+    actions={<><PageButton href="/app/stocks#ask-rarebird">Open Ask Rarebird</PageButton><PageButton href="/docs/quickstart" variant="secondary">Connect your assistant</PageButton></>}
   >
     <InsetPanel className="docs-research-workbench" id="try-question">
-      <ResearchQuestion />
+      <h2>Ask inside the market workspace.</h2>
+      <p>Explore attention findings alongside the selected asset’s reporting, market measurements and supporting evidence.</p>
+      <PageButton href="/app/stocks#ask-rarebird">Ask about stocks</PageButton>{" "}
+      <PageButton href="/app/crypto#ask-rarebird" variant="secondary">Ask about crypto</PageButton>
     </InsetPanel>
 
     <DocsSection id="from-a-question-to-a-next-check" title="From a question to a next check">
@@ -36,7 +38,7 @@ export default function TryRarebird() {
 
     <DocsSection id="bring-this-flow-into-your-agent" title="Bring this flow into your agent">
       <p>Connect the remote MCP server and ask your assistant to use <code>rarebird_research</code> with your actual question.
-        The browser above uses the same research flow.</p>
+        Ask Rarebird in the market workspace uses the same research flow.</p>
       <PageButton href="/docs/quickstart">Connect your assistant</PageButton>
     </DocsSection>
 

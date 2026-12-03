@@ -33,8 +33,8 @@
   opacity: .13; filter: blur(2px); animation: rb-orb-drift 26s ease-in-out infinite alternate; }
 .rb-home-foundation { margin-top: 128px; }
 .rb-home-foundation > p { color: var(--rb-muted); font-size: 14px; line-height: 20px; text-align: center; }
-.rb-home-foundation-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: 32px; max-width: 1090px; margin: 36px auto 0; }
-.rb-home-foundation-grid > div { display: flex; align-items: center; justify-content: center; gap: 13px; }
+.rb-home-foundation-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: 32px; max-width: 1090px; margin: 36px auto 0; padding: 0; list-style: none; }
+.rb-home-foundation-grid > li { display: flex; align-items: center; justify-content: center; gap: 13px; }
 .rb-home-foundation-grid svg { flex: none; }
 .rb-home-foundation-grid span { font-size: 17px; font-weight: 500; line-height: 22px; letter-spacing: -.015em; }
 .rb-home-foundation-grid small { display: block; margin-top: 5px; color: var(--rb-muted); font-size: 13px; font-weight: 400; line-height: 18px; letter-spacing: 0; }
@@ -192,7 +192,7 @@
 @media (max-width: 1100px) {
   .rb-home-width { width: calc(100% - 64px); }
   .rb-home-foundation-grid { gap: 20px; }
-  .rb-home-foundation-grid > div { gap: 10px; }
+  .rb-home-foundation-grid > li { gap: 10px; }
   .rb-home-foundation-grid span { font-size: 15px; }
   .rb-home-story-grid { gap: 40px; }
   .rb-home-story-art { padding: 24px; }
@@ -234,7 +234,7 @@
   .rb-home-foundation { margin-top: 84px; }
   .rb-home-foundation > p { max-width: 290px; margin-inline: auto; text-wrap: balance; }
   .rb-home-foundation-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
-  .rb-home-foundation-grid > div { flex-direction: column; gap: 12px; text-align: center; }
+  .rb-home-foundation-grid > li { flex-direction: column; gap: 12px; text-align: center; }
   .rb-home-foundation-grid span { font-size: 13px; line-height: 18px; }
   .rb-home-foundation-grid small { display: none; }
   .rb-home-problem { padding-top: 64px; }

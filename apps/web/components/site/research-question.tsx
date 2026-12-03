@@ -46,7 +46,7 @@ export default function ResearchQuestion({ beatIds, label, compact = false }: {
     }
   }
   return (
-    <section className={"research-question" + (compact ? " research-question-compact" : "")} aria-label="Ask Rarebird">
+    <section id="ask-rarebird" className={"research-question" + (compact ? " research-question-compact" : "")} aria-label="Ask Rarebird">
       <div className="research-question-heading"><Sparkles size={15} aria-hidden="true" /><span>ASK RAREBIRD{label ? " · " + label : ""}</span></div>
       <form onSubmit={event => { event.preventDefault(); void research(question); }}>
         <label htmlFor={id}>{compact ? "Explore the attention findings" : "Ask what deserves attention, why it was flagged or what would change the assessment."}</label>

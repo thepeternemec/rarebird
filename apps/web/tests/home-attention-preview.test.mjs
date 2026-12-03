@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import test from "node:test";
+import ts from "typescript";
+import { createElement as h } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import * as contracts from "@rarebird/contracts";
+const require = createRequire(import.meta.url);
+const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
+function load(source, stubs = {}) {
+  const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } });
+  const module = { exports: {} };
+  new Function("module", "exports", "require", outputText)(module, module.exports, name => Object.hasOwn(stubs, name) ? stubs[name] : require(name));
+  return module.exports;
+}
+const source = read("../components/site/home-attention-preview.tsx");
+const { HomeAttentionPreviewPanel: Panel } = load(source, { "@rarebird/contracts": contracts, "./content": { API_BASE: "/api" }, "./home-attention-preview.css": {} });
+const { attentionFixture } = load(read("../e2e/attention-fixtures.ts"));
+const now = Date.parse("2026-11-30T15:00:10Z");
+const render = props => renderToStaticMarkup(h(Panel, { now, ...props }));
+
+test("homepage excerpts use exact saved assessment identity, score, evidence and app-only investigation links", () => {
+  const data = attentionFixture(); data.ranking.push({ ...attentionFixture("crypto").ranking[0], id: "TEST_ONLY_crypto" });
+  const html = render({ data });
+  for (const text of ["TEST_ONLY_assessment", "TEST_ONLY_crypto", "72.5", "TEST ONLY measured move", "TEST ONLY fresh market", "TEST ONLY a corrected report", "Partial coverage", "Assessed", "Expires", "TEST ONLY publisher"]) assert.ok(html.includes(text), text);
+  assert.match(html, /href="\/app\/stocks\?beat=b_bb964843350e"/);
+  assert.match(html, /href="\/app\/crypto\?beat=b_7883c6d63df4"/);
+  assert.match(html, /href="https:\/\/example.test\/report"/);
+  assert.match(html, /not probabilities or price forecasts/);
+  assert.doesNotMatch(html, /<textarea|<form|aria-label="Ask Rarebird"/);
+});
+
+test("expired, future and failed snapshots never masquerade as current homepage findings", () => {
+  for (const mode of ["feed_expired", "row_expired", "future", "failed", "unavailable"]) {
+    const data = attentionFixture();
+    if (mode === "feed_expired") data.valid_until = "2026-11-30T14:59:00Z";
+    if (mode === "row_expired") data.ranking[0].expires_at = "2026-11-30T14:59:00Z";
+    if (mode === "future") data.ranking[0].evaluated_at = "2026-11-30T15:00:20Z";
+    if (mode === "unavailable") data.status = "unavailable";
+    const html = render({ data, failed: mode === "failed" });
+    assert.doesNotMatch(html, /data-assessment-id=/, mode);
+    assert.match(html, /Preview unavailable|not a quiet-market claim/, mode);
+  }
+});
+
+test("a no-news move keeps its market source and is not presented as a news-free market claim", () => {
+  const data = attentionFixture("crypto"); data.ranking[0].news = []; data.ranking[0].finding = "unexplained_move";
+  const html = render({ data });
+  assert.match(html, /TEST ONLY market/); assert.match(html, /No supported matching report in checked coverage/);
+  assert.match(html, /unexplained move/);
+});
+
+test("preview stays bounded to three saved reads and never adds inference or collection", () => {
+  const data = attentionFixture(); data.ranking = Array.from({ length: 8 }, (_, n) => ({ ...data.ranking[0], id: `TEST_${n}` }));
+  assert.equal([...render({ data }).matchAll(/data-assessment-id=/g)].length, 3);
+  assert.match(source, /\/v2\/attention\?limit=3/); assert.match(source, /60000/); assert.match(source, /visibilitychange/);
+  assert.doesNotMatch(source, /method:\s*["']POST|evaluateTypeSafe|\/cron\/|\/collection/);
+});

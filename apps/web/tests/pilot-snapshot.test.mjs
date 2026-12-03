@@ -103,9 +103,9 @@ test("the landing workflow is labeled as illustrative with an accessible static 
   assert.equal((html.match(/aria-pressed="true"/g) ?? []).length, 1);
   assert.match(html, /role="tabpanel" aria-labelledby=/);
   assert.match(html, /aria-live="polite" aria-atomic="true"/);
-  assert.match(html, /measured five-minute stock or one-hour crypto moves/);
-  assert.match(html, /Jev does not invent price changes/);
-  assert.match(html, /href="\/docs\/connect#market-spotlight"/);
+  assert.match(html, /Jev assesses measured market evidence and linked news together/);
+  assert.match(html, /Moves without matching news remain visible/);
+  assert.match(html, /href="\/app\/stocks"/);
   assert.doesNotMatch(html, /href="\/app\/screener"/);
 });
 

@@ -1,44 +1,44 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { ArrowRight, ArrowUpRight, Bot, Braces, ChartNoAxesCombined, Check, Clock3, Cpu, Database, Fingerprint, Globe, MessageSquare, Newspaper, Radio, Search, ShieldCheck } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Bot, Braces, ChartNoAxesCombined, Clock3, Cpu, Database, Fingerprint, Globe, MessageSquare, Newspaper, Radio, Search, ShieldCheck } from "lucide-react";
 
 /** The center node is the engine hub in every workflow, so it always names TypeSafe AI. */
 const ENGINE = "TypeSafe AI";
 
 const WORKFLOWS = [
   {
-    name: "Market screening", tab: "Screen", question: "Which stock and crypto moves deserve a closer look?", href: "/docs/connect#market-spotlight", action: "Explore market spotlight",
+    name: "Market screening", tab: "Screen", question: "Which stock and crypto moves deserve a closer look?", href: "/app/stocks", action: "Explore market attention",
     steps: [
-      { title: "Read market data", icon: ChartNoAxesCombined, detail: "Start with identified stock prices, observation times and feed coverage. The current screener compares supported US equities with SPY." },
-      { title: "Check the inputs", icon: Fingerprint, detail: "Require sufficient market history and usable data. Warming, stale or missing inputs remain explicit holds—not fabricated signals." },
-      { title: "Score attention", icon: Cpu, detail: "Combine measured five-minute stock or one-hour crypto moves with stored TypeSafe relevance, novelty, materiality and favorable/adverse context. Price-only moves remain visible; Jev does not invent price changes." },
-      { title: "Inspect the evidence", icon: ShieldCheck, detail: "Read the setup's measurements and supporting context. Nearby news is evidence to investigate, not proof that a headline caused the move." },
-      { title: "Check validity", icon: Clock3, detail: "Inspect status, version and expiration before downstream use. Retain setup IDs to track lifecycle changes. An expired setup is not a current opportunity." },
+      { title: "Read market data", icon: ChartNoAxesCombined, detail: "Observe numeric price movement, volume, volatility and liquidity where available. Keep the asset identity, observation times and coverage gaps attached." },
+      { title: "Link the news", icon: Newspaper, detail: "Attach source-linked reporting for the same asset and group duplicate reports. Nearby news adds context; it does not prove what caused a move." },
+      { title: "Score attention", icon: Cpu, detail: "Jev assesses measured market evidence and linked news together for each asset. Moves without matching news remain visible, with uncertainty and coverage limits." },
+      { title: "Rank findings", icon: ShieldCheck, detail: "Publish ranked, expiring findings with what changed, why it deserves attention and what would invalidate the assessment. Attention scores are not price forecasts." },
+      { title: "Check validity", icon: Clock3, detail: "Check status, coverage and expiry before using a finding. Missing or stale evidence is not a quiet-market claim, and an expired finding is not current." },
     ],
-    inputs: [{ title: "Market data", icon: ChartNoAxesCombined }, { title: "Input checks", icon: Check }, { title: "Setup expiry", icon: Clock3 }],
+    inputs: [{ title: "Market data", icon: ChartNoAxesCombined }, { title: "Linked news", icon: Newspaper }, { title: "Coverage + expiry", icon: Clock3 }],
   },
   {
     name: "Market research", tab: "Research", question: "What changed in the market, and what should I investigate?", href: "/app/stocks", action: "Explore the markets",
     steps: [
-      { title: "Choose an asset", icon: Search, detail: "Explore a stock or coin. Start with its exact identity and the coverage available from each provider." },
-      { title: "Read the reporting", icon: Newspaper, detail: "Follow original headlines, source links, publisher names and publication times. Keep reporting separate from model interpretation." },
-      { title: "Read scored context", icon: ChartNoAxesCombined, detail: "Put news beside available price observations and screening evidence. A headline near a price move does not establish its cause. The semantic engine does not infer a future price from these observations." },
-      { title: "Check the sources", icon: Fingerprint, detail: "Inspect the provider, observation time and any data holds. A missing reading is different from a quiet market." },
-      { title: "Look closer", icon: Globe, detail: "Continue in the stock or crypto workspace. Market measurements remain separate from TypeSafe semantic judgments." },
+      { title: "Choose an asset", icon: Search, detail: "Open a stock or coin in the app. Start with its exact identity and the available market and news coverage." },
+      { title: "Explore findings", icon: Newspaper, detail: "Explore stored attention findings, measured moves and original reporting. Follow source links and keep observation and publication times in view." },
+      { title: "Read assessments", icon: Database, detail: "ASK RAREBIRD lives only inside the app. It explains the same stored asset-level Jev assessments shown in the workspace; reading or asking does not call a writing model." },
+      { title: "Check the sources", icon: Fingerprint, detail: "Inspect what changed, why now and what would invalidate the finding. Distinguish measured evidence from Jev's assessment; a nearby headline does not establish cause." },
+      { title: "Look closer", icon: Globe, detail: "Check expiry, uncertainty and missing coverage before deciding what to investigate next. A stored finding is a starting point, not a trade recommendation." },
     ],
-    inputs: [{ title: "Market data", icon: ChartNoAxesCombined }, { title: "Source links", icon: Globe }, { title: "Coverage", icon: Clock3 }],
+    inputs: [{ title: "Stored findings", icon: Database }, { title: "Source links", icon: Globe }, { title: "Coverage", icon: Clock3 }],
   },
   {
     name: "Agent workflow", tab: "Connect", question: "How can my agent consume market intelligence programmatically?", href: "/docs/quickstart", action: "Connect your agent",
     steps: [
-      { title: "Ask your agent", icon: Bot, detail: "Connect the remote MCP server in a compatible assistant. Public news and market reads require no account key." },
-      { title: "Resolve the asset", icon: Fingerprint, detail: "Find a supported beat_id before reading evidence. Clarify symbols shared by a company and a coin." },
-      { title: "Read scored feeds", icon: Database, detail: "Call rarebird_scored_feed over MCP to retrieve original reports and TypeSafe judgments, or rarebird_spotlight for measured gainers and losers with scored context. The same results are available over REST; reads never invoke Jev." },
-      { title: "Validate the response", icon: Braces, detail: "Use the endpoint's schema to inspect evidence, freshness and uncertainty. For stock setups, check status and expiry. Structured output is a contract—not a guarantee that an inference is correct." },
-      { title: "Follow the changes", icon: Radio, detail: "Keep the returned cursor for a later authorized read. Connecting MCP does not create a notification subscription." },
+      { title: "Connect your agent", icon: Bot, detail: "Connect the remote MCP server in a compatible assistant, or use REST. Public attention reads require no account key." },
+      { title: "Resolve the asset", icon: Fingerprint, detail: "Find a supported beat_id to narrow the read, or choose stocks or crypto. Clarify symbols shared by a company and a coin." },
+      { title: "Read shared attention", icon: Database, detail: "Call rarebird_attention over MCP or GET /api/v2/attention over REST. Both return the exact same persisted asset-level Jev assessments as the workspace. Reads never invoke a model." },
+      { title: "Validate the response", icon: Braces, detail: "Keep assessment IDs, evidence and Jev provenance. Check status, coverage, feed valid_until and assessment expires_at; structured output does not make an assessment certain." },
+      { title: "Recheck when needed", icon: Radio, detail: "Read again during an authorized task and compare assessment IDs and expiry. Connecting MCP does not start collection, notifications or trading." },
     ],
-    inputs: [{ title: "MCP + REST", icon: Braces }, { title: "Source evidence", icon: Database }, { title: "Change cursors", icon: Radio }],
+    inputs: [{ title: "MCP + REST", icon: Braces }, { title: "Same assessments", icon: Database }, { title: "Expiry", icon: Clock3 }],
   },
 ];
 
@@ -91,7 +91,7 @@ export default function HomeWorkflow() {
         <div aria-live="polite" aria-atomic="true"><span className="rb-home-step">0{step + 1} <ArrowRight size={14} aria-hidden="true" /></span><p><strong>{workflow.steps[step]!.title}.</strong> {workflow.steps[step]!.detail}</p></div>
         <a className="rb-home-text-link" href={workflow.href}>{workflow.action}<ArrowUpRight size={15} aria-hidden="true" /></a>
       </div>
-      <p className="rb-home-demo-note">Illustrative workflow, not live market data or an evaluated forecast. Select a step to look inside.</p>
+      <p className="rb-home-demo-note">Illustrative workflow, not live market data. Reads reuse stored assessments. Select a step to look inside.</p>
     </div>
   </div>;
 }

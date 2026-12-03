@@ -1,0 +1,52 @@
+.ha-preview { margin-top: 88px; }
+.ha-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
+.ha-header h2 { margin-top: 20px; font-size: 36px; line-height: 1.12; }
+.ha-header p { max-width: 620px; margin-top: 14px; color: var(--rb-muted); font-size: 15px; line-height: 23px; }
+.ha-status { flex-shrink: 0; padding: 7px 11px; border: 1px solid var(--rb-line); border-radius: 999px; color: var(--rb-muted); font: 12px/18px var(--font-mono); }
+.ha-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin: 28px 0 0; padding: 0; list-style: none; }
+.ha-grid > li { min-width: 0; }
+.ha-card { display: flex; flex-direction: column; height: 100%; min-width: 0; padding: 25px; border: 1px solid var(--rb-line); border-radius: 22px; background: var(--rb-surface); overflow-wrap: anywhere; }
+.ha-card > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ha-asset-kind { color: var(--rb-muted); font: 11px/18px var(--font-mono); text-transform: uppercase; }
+.ha-card h3 { margin-top: 7px; font-size: 24px; line-height: 28px; }
+.ha-card h3 a { color: var(--rb-ink); text-decoration: none; }
+.ha-card h3 a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.ha-card h3 span { display: block; margin-top: 4px; color: var(--rb-muted); font-size: 13px; line-height: 19px; font-weight: 400; }
+.ha-score { flex-shrink: 0; color: var(--rb-ink); font: 24px/28px var(--font-mono); text-align: right; }
+.ha-score small { display: block; margin-top: 5px; color: var(--rb-muted); font: 10px/16px var(--font-mono); }
+.ha-finding { display: block; margin-top: 20px; color: var(--rb-muted); font: 10px/17px var(--font-mono); text-transform: uppercase; letter-spacing: .02em; }
+.ha-change { margin-top: 10px !important; font-size: 14px; line-height: 22px; }
+.ha-card dl { margin: 20px 0 24px; font-size: 13px; line-height: 21px; }
+.ha-card dl > div + div { margin-top: 16px; }
+.ha-card dt { color: var(--rb-ink); font-weight: 500; }
+.ha-card dd { margin: 4px 0 0; color: var(--rb-muted); }
+.ha-card-foot { margin-top: auto; padding-top: 18px; border-top: 1px solid var(--rb-line); }
+.ha-times { display: flex; align-items: flex-start; gap: 7px; color: var(--rb-muted); font: 10px/18px var(--font-mono); }
+.ha-times > svg { flex-shrink: 0; margin-top: 2px; }
+.ha-source { margin-top: 9px !important; color: var(--rb-muted); font-size: 11px; line-height: 18px; }
+.ha-source a { text-decoration: underline; text-underline-offset: 3px; }
+.ha-card-foot > a { margin-top: 10px; font-size: 13px; }
+.ha-footer { display: flex; align-items: flex-start; justify-content: space-between; gap: 30px; margin-top: 20px; color: var(--rb-muted); font-size: 12px; line-height: 20px; }
+.ha-footer > p { max-width: 670px; }
+.ha-footer > div { display: flex; flex-wrap: wrap; flex-shrink: 0; gap: 18px; }
+.ha-footer a { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; color: var(--rb-ink); }
+.ha-footer a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.ha-empty { margin-top: 28px; padding: 30px; border: 1px solid var(--rb-line); border-radius: 22px; background: var(--rb-surface); }
+.ha-empty p { color: var(--rb-muted); font-size: 15px; line-height: 24px; }
+.ha-empty > a { margin-top: 12px; }
+@media (max-width: 1000px) {
+  .ha-card { padding: 20px; }
+  .ha-grid { gap: 14px; }
+  .ha-footer { flex-direction: column; gap: 10px; }
+}
+@media (max-width: 760px) {
+  .ha-preview { margin-top: 64px; }
+  .ha-header { align-items: flex-start; flex-direction: column; gap: 16px; }
+  .ha-header h2 { font-size: 30px; }
+  .ha-grid { grid-template-columns: 1fr; gap: 18px; margin-top: 22px; }
+  .ha-card { padding: 24px; }
+  .ha-change { font-size: 15px; line-height: 24px; }
+  .ha-card dl { font-size: 14px; line-height: 22px; }
+  .ha-times { font-size: 11px; }
+  .ha-footer > div { flex-shrink: 1; }
+}
