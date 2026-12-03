@@ -23,7 +23,11 @@ const render = props => renderToStaticMarkup(h(Panel, { now, ...props }));
 test("homepage excerpts use exact saved assessment identity, score, evidence and app-only investigation links", () => {
   const data = attentionFixture(); data.ranking.push({ ...attentionFixture("crypto").ranking[0], id: "TEST_ONLY_crypto" });
   const html = render({ data });
-  for (const text of ["TEST_ONLY_assessment", "TEST_ONLY_crypto", "72.5", "TEST ONLY measured move", "TEST ONLY fresh market", "TEST ONLY a corrected report", "Partial coverage", "Assessed", "Expires", "TEST ONLY publisher"]) assert.ok(html.includes(text), text);
+  for (const text of ["TEST_ONLY_assessment", "TEST_ONLY_crypto", "72.5", "TEST ONLY measured move", "Partial coverage", "Assessed", "Expires", "TEST ONLY publisher", "TypeSafe AI", "Pause attention feed", "Looping 2 current findings"]) assert.ok(html.includes(text), text);
+  assert.doesNotMatch(html, /TEST ONLY fresh market|TEST ONLY a corrected report/);
+  assert.equal([...html.matchAll(/data-assessment-id=/g)].length, 2, "copies cannot masquerade as more assessed assets");
+  assert.match(html, /class="ha-group ha-group-copy" aria-hidden="true"/);
+  assert.match(html, /tabindex="-1"/);
   assert.match(html, /href="\/app\/stocks\?beat=b_bb964843350e"/);
   assert.match(html, /href="\/app\/crypto\?beat=b_7883c6d63df4"/);
   assert.match(html, /href="https:\/\/example.test\/report"/);
@@ -47,11 +51,11 @@ test("expired, future and failed snapshots never masquerade as current homepage 
 test("a no-news move keeps its market source and is not presented as a news-free market claim", () => {
   const data = attentionFixture("crypto"); data.ranking[0].news = []; data.ranking[0].finding = "unexplained_move";
   const html = render({ data });
-  assert.match(html, /TEST ONLY market/); assert.match(html, /No supported matching report in checked coverage/);
+  assert.match(html, /TEST ONLY market/); assert.match(html, /No supported news match/);
   assert.match(html, /unexplained move/);
 });
 
-test("preview stays bounded to three saved reads and never adds inference or collection", () => {
+test("ticker stays bounded to three saved findings and never adds inference or collection", () => {
   const data = attentionFixture(); data.ranking = Array.from({ length: 8 }, (_, n) => ({ ...data.ranking[0], id: `TEST_${n}` }));
   assert.equal([...render({ data }).matchAll(/data-assessment-id=/g)].length, 3);
   assert.match(source, /\/v2\/attention\?limit=3/); assert.match(source, /60000/); assert.match(source, /visibilitychange/);

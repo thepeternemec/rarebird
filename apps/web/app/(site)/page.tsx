@@ -10,8 +10,8 @@ import CopyButton from "@/components/site/copy-button";
 import { RAREBIRD_MCP_URL } from "@/components/site/connection-details";
 import "./rarebird-home.css";
 
-const TITLE = "Rarebird — Which stocks and crypto deserve attention?";
-const DESCRIPTION = "Find stock and crypto developments worth investigating. Rarebird assesses market activity and relevant news together, with source-linked evidence, uncertainty and clear expiry.";
+const TITLE = "Rarebird — TypeSafe AI for markets";
+const DESCRIPTION = "TypeSafe AI for markets. Jev assesses market activity and relevant news together to surface stock and crypto developments worth investigating—with evidence, uncertainty and clear expiry.";
 const REPO = "https://github.com/thepeternemec/rarebird";
 
 export const metadata = {
@@ -43,9 +43,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
 
   return <PublicPage active="/" className="rb-home rb-landing" skipTo="home-title"
     footer={<SiteFooter landing compact description="Market attention, backed by evidence. For people and agents." />}>
-      <PageHero id="home-title" className="rb-home-hero" eyebrow="Market attention for people and agents"
-        title={<>Which stocks and crypto<br />deserve attention—and why?</>}
-        description="Rarebird brings market activity and relevant news together to highlight developments worth investigating—with supporting evidence, uncertainty, and what would change the assessment."
+      <PageHero id="home-title" className="rb-home-hero" eyebrow="Stocks + crypto for people and agents"
+        title={<>TypeSafe AI for markets.<br />Know what deserves attention.</>}
+        description="Jev brings market activity and relevant news together to highlight developments worth investigating—with source-linked evidence, uncertainty, and what would change the assessment."
         actions={<><PageButton href="/app/stocks">Explore market attention</PageButton><PageButton href="/docs/quickstart" variant="secondary">Connect your agent</PageButton></>}
         note={<span>Source-linked evidence. Clear expiry. No price forecasts.</span>} />
 
@@ -65,7 +65,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
         <div className="rb-home-platform-grid">
           <div className="rb-home-platform-copy" data-reveal>
             <span className="rb-home-label rb-home-capsule">How it works</span>
-            <div className="rb-home-platform-heading"><h2 id="attention-process-title">Not just a move.<br />Not just a headline.</h2></div>
+            <div className="rb-home-platform-heading"><h2 id="attention-process-title">TypeSafe AI.<br />Market and news, together.</h2></div>
             <div className="rb-home-platform-description">
               <p>Jev assesses market observations and relevant reporting together. The result explains what changed, why it deserves attention now, and what would change that view. Missing news never hides unusual measured activity.</p>
               <a className="rb-home-text-link" href="/app/stocks">See the findings <ArrowUpRight size={16} aria-hidden="true" /></a>

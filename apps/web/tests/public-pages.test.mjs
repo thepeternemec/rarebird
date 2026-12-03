@@ -59,10 +59,13 @@ test("landing leads with shared live attention, not predictions or public chat",
   });
   const markup = renderToStaticMarkup(await home.default({ searchParams: Promise.resolve({}) }));
   const text = markup.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-  assert.match(home.metadata.title, /Which stocks and crypto deserve attention/);
+  assert.equal(home.metadata.title, "Rarebird — TypeSafe AI for markets");
+  assert.match(home.metadata.description, /TypeSafe AI for markets/);
   assert.match(home.metadata.description, /market activity and relevant news together/);
-  assert.match(text, /Which stocks and crypto deserve attention—and why\?/);
-  assert.match(text, /Live market attention/);
+  assert.match(text, /TypeSafe AI for markets\. Know what deserves attention\./);
+  assert.match(text, /Stocks \+ crypto for people and agents/);
+  assert.match(text, /TypeSafe AI\. Market and news, together\./);
+  assert.match(text, /Market attention\. In motion\./);
   assert.match(text, /Source-linked evidence\. Clear expiry\. No price forecasts/);
   assert.match(text, /Jev judges the combined evidence/);
   assert.match(text, /Missing news never hides unusual measured activity/);
