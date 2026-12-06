@@ -2,11 +2,14 @@
 
 ## Scope
 
-This optimization reduces repeated database work. It does **not** resize Neon, change paid model budgets, disable the event/attention workers, delete provenance or promise scale-to-zero. No schema migration is required.
+Rarebird uses Supabase Postgres with a seven-day rolling history policy. The
+hourly authenticated retention job bounds news, TypeSafe payloads, market history
+and operational logs; see [Supabase operations](SUPABASE.md). Collection and paid
+model budgets are independent of retention. Database storage still depends on
+feed volume, payload size and indexes.
 
-The current cron configuration still includes minute-level durable coordination. In particular, checking for explicitly requested fast-news sessions still queries PostgreSQL even when no session is active. With a five-minute Neon suspend threshold, those queries can prevent suspension regardless of visitor traffic. Reducing query count is not the same as reducing compute-active hours.
-
-A genuine idle mode would require a separately approved freshness/on-demand policy across the workers, not merely a slower browser timer. The proposed 0.25 CU resize remains a separate, unverified operator action; check CPU, memory, latency and compute-active usage before setting capacity.
+Minute-level durable coordination remains. Reducing SQL calls and stored bytes
+reduces database work; it does not prove a particular compute bill.
 
 ## Anonymous browser reads
 
@@ -49,16 +52,16 @@ The stock worker stores per-feed/per-symbol progress in its existing snapshot. N
 
 Bar persistence filters already-saved observations before INSERT. Closed clock-only scans avoid bar I/O when no pending outcome requires final saved bars. Alert holds, expiry, outcome observations, leases and webhook outbox behavior remain. Unchanged alert records and coverage JSON are not rewritten merely for heartbeat time; a separate persisted scan heartbeat remains subject to the original 90-second freshness limit.
 
-Schema readiness is cached per pooled SQL handle, shares concurrent initialization and retries failures. This is schema caching only, never a process-local cache of collection sessions, leases or account balances. Existing retention periods are unchanged.
+Schema readiness is cached per pooled SQL handle, shares concurrent initialization and retries failures. This is schema caching only, never a process-local cache of collection sessions, leases or account balances. History retention is bounded by the current seven-day policy.
 
 ## Measurement after rollout
 
 Compare the same traffic/session period before and after deployment:
 
 1. Vercel public snapshot requests, edge HIT/MISS ratio, errors and origin invocations.
-2. Neon allocated CU, active/suspended hours and CU-hours; suspend/autoscaling settings.
+2. Supabase CPU, memory, connection utilization and disk usage.
 3. SQL calls/time/rows for limiter counters, usage inserts, stock bars and snapshot reads.
 4. Worker duration, backfill volume, source holds and outcome completeness.
-5. Table/index sizes and growth before proposing any retention/archive changes.
+5. Table/index sizes, seven-day cleanup counts and backlog.
 
 Do not equate fewer SQL statements, lower stored bytes or a 20-second client connection timeout with a proven decrease in compute-active hours. Keep durable original/model/account evidence unless a separate retention policy explicitly authorizes a change.

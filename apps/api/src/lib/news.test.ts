@@ -14,7 +14,7 @@ test("signed cursor is topic-bound, operation-bound, tamper resistant, and expir
     const [payload, signature] = cursor.split(".");
     const changed = Buffer.from(JSON.stringify({ v: 2, b: beat, s: "999", m: "changes", e: 999999999 })).toString("base64url");
     await assert.rejects(() => readCursor(`${changed}.${signature}`, beat, "changes", 2000), /invalid/);
-    await assert.rejects(() => readCursor(cursor, beat, "changes", 31 * 86400000), /expired/);
+    await assert.rejects(() => readCursor(cursor, beat, "changes", 1000 + 7 * 86400000), /expired/);
 });
 test("budget trimming preserves an ordered prefix and advertises unread rows", () => {
     const rows = Array.from({ length: 9 }, (_, i) => ({ id: i, text: "x".repeat(500) }));

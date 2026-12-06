@@ -32,7 +32,7 @@ begin
     from jsonb_array_elements(p_articles) item
     order by lower(trim(item->>'title')), lower(trim(coalesce(item->>'source', ''))), item->>'published_at'
   ) batch
-  where (batch.item->>'published_at')::timestamptz >= now() - interval '30 days'
+  where (batch.item->>'published_at')::timestamptz >= now() - interval '7 days'
     and (batch.item->>'published_at')::timestamptz <= now() + interval '5 minutes'
     -- ...then against what is already stored for this topic. The same headline from
     -- the same publisher is the same story, whatever URL Google gave it this time.
@@ -41,7 +41,7 @@ begin
       where existing.beat_id = p_beat_id
         and lower(trim(existing.title)) = lower(trim(batch.item->>'title'))
         and lower(trim(existing.source)) = lower(trim(coalesce(batch.item->>'source', '')))
-        and existing.published_at >= now() - interval '30 days'
+        and existing.published_at >= now() - interval '7 days'
     )
   on conflict (beat_id, url) do nothing;
   get diagnostics inserted_count = row_count;

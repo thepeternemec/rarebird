@@ -103,7 +103,7 @@ export function createTypeSafeUsageLedger(sql?: Sql): TypeSafeUsageLedger {
  * Read-only UTC accounting for this application's provider attempts, not account-wide billing.
  * Coverage begins at the additive migration's tracking_started_at; the first UTC day may be partial.
  * Never backfills pre-tracking history or manufactures zero days before tracking began.
- * Latest 14 UTC calendar days only, including today's incomplete day. A cache hit is not an attempt.
+ * Latest seven UTC calendar days only, including today's incomplete day. A cache hit is not an attempt.
  * estimated_cost_usd is the known priced subtotal, never a total invoice or a claim that unknown calls were free.
  */
 export async function readTypeSafeUsage(sql?: Sql): Promise<TypeSafeUsage> {
@@ -114,7 +114,7 @@ export async function readTypeSafeUsage(sql?: Sql): Promise<TypeSafeUsage> {
     const rows = await transaction(sql ?? usageSql(), async tx => tx`
       with coverage as (
         select started_at, greatest((started_at at time zone 'UTC')::date,
-          (now() at time zone 'UTC')::date - 13) as first_day,
+          (now() at time zone 'UTC')::date - 6) as first_day,
           (now() at time zone 'UTC')::date as last_day
         from public.typesafe_usage_tracking where singleton
       ), totals as (

@@ -99,7 +99,7 @@ Rarebird exposes research and explicit collection control over MCP and REST. Use
 7. If a cursor expires (HTTP 410), explain the gap and start a new baseline. Latest history uses history_cursor and the before parameter; never pass a history cursor to changes.
 8. Checks run only when invoked. Schedule them in the host application only at the user's request. Do not create payments or recurring workflows from these instructions.
 
-Public reads are free in early access. Coverage is limited to the supported English topic catalog and a 30-day window. Items carry a headline, a link and the publisher's name; the article itself stays with the publisher.
+Public reads are free in early access. Coverage is limited to the supported English topic catalog and a 7-day window. Items carry a headline, a link and the publisher's name; the article itself stays with the publisher.
 
 Temporary fast collection: only when the user explicitly asks for one-minute news, call rarebird_collection with action=start, the priority beat_id and interval_seconds=60. It expires in 15 minutes and never auto-renews. Status reads do not activate it. Store the returned session_token privately for stop. This does not accelerate market candles, run model analysis immediately or deliver notifications. See https://www.rarebird.network/docs/connect.
 

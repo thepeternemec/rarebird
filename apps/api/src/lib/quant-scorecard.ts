@@ -68,7 +68,7 @@ export async function readReviewCosts(sql: Sql, beatId: string, contextId: strin
       from public.newsbeat_quant_evaluations
       where beat_id = ${beatId} and context_id = ${contextId} and policy_version = ${policy}
         and cohort = 'review_alert'
-        and decision_at > to_timestamp(${now / 1000}) - interval '30 days'
+        and decision_at > to_timestamp(${now / 1000}) - interval '7 days'
         and decision_at <= to_timestamp(${now / 1000})
       order by event_id, decision_at, id
     )

@@ -33,7 +33,7 @@ export function normalizeArticles(articles: ProviderArticle[], now = new Date())
             return [];
         seen.add(canonical);
         const date = new Date(article.dateTime ?? article.date ?? "");
-        if (!Number.isFinite(date.getTime()) || date.getTime() < now.getTime() - 30 * 86400000 || date.getTime() > now.getTime() + 300000)
+        if (!Number.isFinite(date.getTime()) || date.getTime() < now.getTime() - 7 * 86400000 || date.getTime() > now.getTime() + 300000)
             return [];
         const title = plainText(article.title, 240);
         if (!title)

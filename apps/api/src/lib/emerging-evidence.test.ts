@@ -124,7 +124,7 @@ test("journal includes rejected decisions, freezes first clocks/baseline, and do
   const update = { ...qualified, context: { ...e.context, report: { ...e.context.report, title: "NVIDIA adds another material contract detail" } } };
   await writeEmergingJournal(storage.sql, [{ candidate: c, assessment: null, emerging: update }], now + 120000);
   assert.equal([...storage.saved.values()][0]!.revision, 2);
-  assert.ok(storage.statements.some(q => q.includes("interval '30 days'"))); assert.ok(storage.statements.some(q => q.includes("offset 10000")));
+  assert.ok(storage.statements.some(q => q.includes("interval '7 days'"))); assert.ok(storage.statements.some(q => q.includes("offset 10000")));
 });
 test("reject then qualify freezes distinct cohort clocks and later rejection cannot erase first qualification", async () => {
   const storage = fakeSql(), c = candidate(), e = event();

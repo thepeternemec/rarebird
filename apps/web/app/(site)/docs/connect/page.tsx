@@ -192,7 +192,7 @@ export default function DocsConnect() {
             <tr><td>Empty items</td><td>A valid result. Check coverage and freshness before reporting no new items.</td></tr>
             <tr><td><code>400</code> or <code>404</code></td><td>Check the input and resolve an asset with <code>rarebird_topics</code>. Use the returned ID.</td></tr>
             <tr><td><code>402</code></td><td>The keyed trial expired or ran out of credit. Public access without a key remains available.</td></tr>
-            <tr><td><code>410</code></td><td>The saved cursor expired after 30 days. Start a fresh news baseline and explain the gap.</td></tr>
+            <tr><td><code>410</code></td><td>The saved cursor expired after 7 days. Start a fresh news baseline and explain the gap.</td></tr>
             <tr><td><code>429</code></td><td>Wait for the <code>Retry-After</code> interval.</td></tr>
             <tr><td><code>503</code></td><td>The service is temporarily unavailable. Back off and <a href="/status">check status</a>.</td></tr>
           </tbody>

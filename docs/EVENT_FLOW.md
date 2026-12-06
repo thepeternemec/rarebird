@@ -79,7 +79,7 @@ The worker makes at most one bounded TypeSafe request per run, up to 100 questio
 
 ## Daily usage
 
-Every real TypeSafe provider attempt — background events and the manual engine alike — records a durable pending ledger row before the HTTP call. Cache hits are not attempts. The app's "Day-by-day engine usage" panel aggregates the latest 14 UTC calendar days, with separate background/manual request counts, measured input/output tokens and outcomes.
+Every real TypeSafe provider attempt — background events and the manual engine alike — records a durable pending ledger row before the HTTP call. Cache hits are not attempts. The app's "Day-by-day engine usage" panel aggregates the latest seven UTC calendar days, with separate background/manual request counts, measured input/output tokens and outcomes.
 
 Estimated USD is a **known priced subtotal**, never an invoice total. It multiplies the returned model's measured input tokens by the rate snapshot stored per request (`$0.042` per million input tokens for `jev-1.14.0`/`jev-1.13.0`; output free, per [official pricing](https://docs.typesafe.ai/models)). Failed, interrupted, pending and unrecognized-model attempts are counted as unknown cost, never as zero. Tracking begins when the ledger migration first runs; earlier spend and other applications on the same provider account are not included. The provider's own dashboard is authoritative for the actual bill.
 

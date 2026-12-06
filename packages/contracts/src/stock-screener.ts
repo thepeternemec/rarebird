@@ -96,7 +96,7 @@ export interface StockScreenerFeed {
   event_delivery?: StockEventDelivery[];
   next_cursor: string; has_more: boolean;
   evaluation: { observed: number; pending: number; missing: number; mean_cost_scenario_bps: number | null;
-    cohort?: { feed: StockFeed; policy: string; horizon_minutes: 15; retention_days: 30; from: string; to: string };
+    cohort?: { feed: StockFeed; policy: string; horizon_minutes: 15; retention_days: 7; from: string; to: string };
   };
   limitations: string[];
 }

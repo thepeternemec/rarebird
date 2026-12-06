@@ -152,7 +152,7 @@ export async function loadAttentionCandidates(sql: Sql, now = Date.now(), fetchC
     .map(r => ({ ...r, published_at: stamp(r.published_at), known_at: stamp(r.first_seen_at) }));
   let memoryUnavailable = false;
   const retained = await sql.unsafe<Array<{ beat_id: string; context: unknown; context_omitted: string | null }>>(`select j.beat_id,j.record->'emerging'->'context' as context,j.record->>'context_omitted' as context_omitted
-    from public.attention_event_journal j where j.updated_at>=to_timestamp($1)-interval '30 days'
+    from public.attention_event_journal j where j.updated_at>=to_timestamp($1)-interval '7 days'
     and j.beat_id=any($2::text[]) order by j.updated_at desc,j.id limit 10000`, [now / 1000, candidates.map(c => c.beat_id)])
     .catch(() => { memoryUnavailable = true; notes.push("Emerging event memory is unavailable; missing prior context is unknown, not a new fact."); return []; });
   const contextual = candidates.map(c => ({ ...c, emerging_context: buildEmergingContext(c, contextRows,

@@ -66,7 +66,7 @@ Default catalog collection remains every ten minutes. This does not start tempor
 
 ## Bounded prospective evaluation
 
-The additive database migration creates a 30-day, at-most-10,000-event journal, separate from immutable originals and paid ledgers. The worker writes at most eight evaluated entries/run, **including nonqualifiers**, and maintains at most 32 due event rows/run. Routine reassessments are not new independent samples. Only a grounded source-content update increments an event revision. JSON records are at most 16 KiB; overflow explicitly omits context with its hash and exact paid request reference, never a silently truncated quote.
+The additive database migration creates a 7-day, at-most-10,000-event journal, separate from immutable originals and paid ledgers. The worker writes at most eight evaluated entries/run, **including nonqualifiers**, and maintains at most 32 due event rows/run. Routine reassessments are not new independent samples. Only a grounded source-content update increments an event revision. JSON records are at most 16 KiB; overflow explicitly omits context with its hash and exact paid request reference, never a silently truncated quote.
 
 Publication → collection, collection → assessment and publication → assessment latencies remain separate, with missing clocks null. Initial all-event decisions, references and outcomes are frozen. An event that later qualifies gets a separate first-qualification snapshot and fresh reference; its initial rejected outcome is not relabeled as a successful or failed alert. Current state and ever-qualified status remain distinct.
 

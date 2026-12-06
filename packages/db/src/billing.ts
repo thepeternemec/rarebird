@@ -120,16 +120,9 @@ export async function usageSummary(sql: Sql, sinceHours = 24): Promise<UsageSumm
   };
 }
 
-/**
- * Delete articles past the retention window.
- *
- * The API serves a 30-day window, so older rows are unreachable — but nothing
- * removed them and the table reached 1.27 GB at roughly 24,000 rows a day. The
- * default 35 days is deliberately past the API's own cut-off, so retention can
- * never remove a row a request in flight could still reach.
- */
-export async function pruneOldArticles(sql: Sql, days = 35, limit = 20_000): Promise<number> {
-  const safeDays = Math.max(31, days);
+/** Compatibility helper: article history can never exceed seven days. */
+export async function pruneOldArticles(sql: Sql, days = 7, limit = 20_000): Promise<number> {
+  const safeDays = Number.isFinite(days) ? Math.min(7, Math.max(1, days)) : 7;
   const safeLimit = Math.max(1, Math.min(100_000, Math.trunc(limit)));
   // Bounded chunks: the first run may have months of unreachable rows to remove,
   // and one unbounded DELETE would hold the function open and bloat the WAL.

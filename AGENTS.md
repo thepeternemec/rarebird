@@ -28,7 +28,7 @@ Call `rarebird_discovery` or `GET /api/v2/discovery` to read developments record
 
 Read `coverage_counts` for screened, warming and held constituents. Each `coverage[]` row explains its state with a `reason_code` and, when evaluated, `baseline.contiguous_minutes` out of `baseline.required_minutes`. A held stock can have a measured window; that is not a qualifying setup.
 
-Use `rarebird_stock_screener` or `GET /api/v2/stock-screener` for developing setups across the catalog US-equity universe versus SPY. This is separate from the tokenized-equity pilot. Read source coverage (single-exchange IEX or entitled SIP), status and per-stock holds before interpreting results. Setups expire; never present a held/expired measurement as current. Save `next_cursor` after processing events, pass it as `after`, and page while `has_more`. Event IDs are stable; versions describe creation, hold, resumption, invalidation and expiry. Initial calls return a recent snapshot; `after: "0"` replays the retained 30-day journal. Reference measurements are frozen. Linked reporting is context, not proof of causality. Forward outcomes are observations, not filled trades or demonstrated profits.
+Use `rarebird_stock_screener` or `GET /api/v2/stock-screener` for developing setups across the catalog US-equity universe versus SPY. This is separate from the tokenized-equity pilot. Read source coverage (single-exchange IEX or entitled SIP), status and per-stock holds before interpreting results. Setups expire; never present a held/expired measurement as current. Save `next_cursor` after processing events, pass it as `after`, and page while `has_more`. Event IDs are stable; versions describe creation, hold, resumption, invalidation and expiry. Initial calls return a recent snapshot; `after: "0"` replays the retained 7-day journal. Reference measurements are frozen. Linked reporting is context, not proof of causality. Forward outcomes are observations, not filled trades or demonstrated profits.
 
 Read `universe_snapshot` for the membership source and version. The universe is the bundled news catalog's US equities (~1,528); it is not an index-membership list.
 
@@ -166,7 +166,7 @@ Public access without a key stays free.
 | --- | --- | --- |
 | empty `items` | Not an error | Report nothing new |
 | `400` | Bad or mismatched cursor | Restart with `GET /v2/news` to re-baseline |
-| `410` | Cursor expired after 30 days | Explain the gap and start a new baseline |
+| `410` | Cursor expired after 7 days | Explain the gap and start a new baseline |
 | `404` | Unknown `beat_id` | Re-read `/v2/topics` |
 | `503` | Upstream unavailable | Back off. Never retry a 4xx in a tight loop |
 | `429` | Rate limited | Read `Retry-After`. A key raises the ceiling |

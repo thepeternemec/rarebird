@@ -130,7 +130,7 @@ export async function runTelegramFeed(request: Request): Promise<Response> {
   const day = new Date().toISOString().slice(0, 10);
   try {
     await db().unsafe(deliverySchema);
-    await db()`delete from public.newsbeat_telegram_deliveries where claimed_at < now() - interval '30 days'`;
+    await db()`delete from public.newsbeat_telegram_deliveries where claimed_at < now() - interval '7 days'`;
   } catch { return Response.json({ error: "delivery_store_unavailable" }, { status: 503 }); }
   const results = await Promise.allSettled([...new Set(parsed.data)].map(async ticker => {
     const brief = await readInvestmentBrief({ ticker }, request.headers.get("x-vercel-oidc-token"));

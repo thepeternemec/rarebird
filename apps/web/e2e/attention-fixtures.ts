@@ -29,7 +29,7 @@ export function emergingAttentionFixture(asset: "equity" | "crypto" = "equity"):
       prior_coverage: "supplied", expectations: [], milestones: [],
     }, limitations: ["TEST ONLY headline evidence; no full text supplied."],
   };
-  data.evaluation = { tracking_started_at: null, retention_days: 30, entries: 5, qualifying: 2, nonqualifying: 3,
+  data.evaluation = { tracking_started_at: null, retention_days: 7, entries: 5, qualifying: 2, nonqualifying: 3,
     outcomes: { observed: 0, pending: 4, missing: 1 }, qualified_outcomes: { observed: 0, pending: 2, missing: 0 },
     ranking_comparison: { top_n: 3, scope: "same_evaluated_batch", paired_entries: 0, censored_entries: 2, mean_lead_time_ms: null },
     false_alert_reviews: { reviewed: 0, false_alerts: 0, unreviewed: 2 }, baseline_comparison: "prospective_same_candidate_set" };

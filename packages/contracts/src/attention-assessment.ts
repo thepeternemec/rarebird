@@ -85,7 +85,7 @@ export const AttentionAssessmentFeedResponseSchema = z.object({
     worker_status: z.string(), worker_last_success_at: time.nullable(), notes: z.array(z.string()).optional(),
   }), limitations: z.array(z.string()),
   evaluation: z.object({
-    tracking_started_at: time.nullable(), retention_days: z.literal(30),
+    tracking_started_at: time.nullable(), retention_days: z.literal(7),
     scope: z.literal("all_assets").optional(), as_of: time.optional(),
     entries: z.number().int().nonnegative(), qualifying: z.number().int().nonnegative(), nonqualifying: z.number().int().nonnegative(),
     outcomes: z.object({ observed: z.number().int().nonnegative(), pending: z.number().int().nonnegative(), missing: z.number().int().nonnegative() }),

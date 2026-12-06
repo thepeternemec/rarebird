@@ -43,7 +43,7 @@
     },
     {
       "path": "/api/cron/retention",
-      "schedule": "20 4 * * *"
+      "schedule": "23 * * * *"
     }
   ],
   "buildCommand": "cd ../.. && npm run build && node db/migrate-events-production.mjs"

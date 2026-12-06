@@ -19,7 +19,7 @@ const limitations = [
   "IEX volume and quotes cover one exchange. SIP requires the appropriate market-data entitlement. Redistribution must follow your provider agreement.",
   "News is source-linked context known by detection time; it does not establish the cause of a price move.",
   "15/60-minute outcomes use observed bar closes and a frozen reference. The cost scenario subtracts 20 bp plus the entry spread; it is not a filled trade or a profit estimate.",
-  "The event journal is retained for 30 days. Persist cursors and deduplicate event IDs. Webhook delivery is at least once and skips events older than five minutes.",
+  "The event journal is retained for 7 days. Persist cursors and deduplicate event IDs. Webhook delivery is at least once and skips events older than five minutes.",
 ];
 function coverageHold(reason_code: StockReadinessCode, reason: string): StockScreenResult[] {
   return STOCK_SCREENER_UNIVERSE.map(s => ({ ...s, state: "data_hold", reason_code, reason, baseline: null, metrics: null }));
@@ -52,8 +52,8 @@ function emptyFeed(now: number): StockScreenerFeed {
     ...coverageFields(config.configured ? coverageHold("awaiting_scan", "Waiting for the stock worker.") : coverageHold("not_configured", "Stock feed not connected.")), active: [], recent: [], events: [], next_cursor: "0", has_more: false,
     event_delivery: [],
     evaluation: { observed: 0, pending: 0, missing: 0, mean_cost_scenario_bps: null,
-      cohort: { feed: config.feed, policy: STOCK_SCREENER_POLICY, horizon_minutes: 15, retention_days: 30,
-        from: iso(now - 30 * 86400000), to: iso(now) },
+      cohort: { feed: config.feed, policy: STOCK_SCREENER_POLICY, horizon_minutes: 15, retention_days: 7,
+        from: iso(now - 7 * 86400000), to: iso(now) },
     }, limitations };
 }
 /** Stored, side-effect-free read for the app and agents. Never fetches prices or starts a worker. */
@@ -67,14 +67,14 @@ export async function readStockScreener(input: unknown = {}, options: { sql?: Sq
     const sql = options.sql ?? db(), params = [STOCK_SCREENER_POLICY, output.source.feed];
     const [workers, records, events, delivery, evaluation] = await Promise.all([
       sql.unsafe<Array<{ snapshot: unknown; last_error: string | null; last_scan_at?: Date | string | null }>>("select snapshot,last_error,last_scan_at from public.rarebird_stock_worker where id=$1", [output.source.feed]),
-      sql.unsafe<Array<{ record: unknown }>>("with retained as (select * from public.rarebird_stock_alerts where policy=$1 and feed=$2 and ($3::text is null or id=$3) and created_at>=to_timestamp($4)-interval '30 days') select record from retained where closed_at is null or id in (select id from retained order by created_at desc,id limit 80) order by created_at desc,id", [...params, query.alert_id ?? null, now / 1000]),
+      sql.unsafe<Array<{ record: unknown }>>("with retained as (select * from public.rarebird_stock_alerts where policy=$1 and feed=$2 and ($3::text is null or id=$3) and created_at>=to_timestamp($4)-interval '7 days') select record from retained where closed_at is null or id in (select id from retained order by created_at desc,id limit 80) order by created_at desc,id", [...params, query.alert_id ?? null, now / 1000]),
       query.after !== undefined
-        ? sql.unsafe<Array<{ payload: unknown }>>("select payload from public.rarebird_stock_events where policy=$1 and feed=$2 and sequence>$3::bigint and ($5::text is null or alert_id=$5) and recorded_at>=to_timestamp($6)-interval '30 days' order by sequence limit $4", [...params, query.after, query.limit + 1, query.alert_id ?? null, now / 1000])
-        : sql.unsafe<Array<{ payload: unknown }>>("select payload from (select sequence,payload from public.rarebird_stock_events where policy=$1 and feed=$2 and ($4::text is null or alert_id=$4) and recorded_at>=to_timestamp($5)-interval '30 days' order by sequence desc limit $3) recent order by sequence", [...params, query.limit, query.alert_id ?? null, now / 1000]),
+        ? sql.unsafe<Array<{ payload: unknown }>>("select payload from public.rarebird_stock_events where policy=$1 and feed=$2 and sequence>$3::bigint and ($5::text is null or alert_id=$5) and recorded_at>=to_timestamp($6)-interval '7 days' order by sequence limit $4", [...params, query.after, query.limit + 1, query.alert_id ?? null, now / 1000])
+        : sql.unsafe<Array<{ payload: unknown }>>("select payload from (select sequence,payload from public.rarebird_stock_events where policy=$1 and feed=$2 and ($4::text is null or alert_id=$4) and recorded_at>=to_timestamp($5)-interval '7 days' order by sequence desc limit $3) recent order by sequence", [...params, query.limit, query.alert_id ?? null, now / 1000]),
       sql.unsafe<Array<{ status: string; count: string }>>("select o.status,count(*)::text from public.rarebird_stock_outbox o join public.rarebird_stock_events e on e.id=o.event_id where e.policy=$1 and e.feed=$2 group by o.status", params),
       sql.unsafe<Array<{ status: string; count: string; mean: number | null }>>(`select outcome->>'status' as status,count(*)::text,
         avg((outcome->>'cost_scenario_bps')::double precision) as mean from public.rarebird_stock_alerts,
-        jsonb_array_elements(record->'outcomes') outcome where policy=$1 and feed=$2 and created_at>=to_timestamp($3)-interval '30 days' and outcome->>'minutes'='15' group by outcome->>'status'`, [...params, now / 1000]),
+        jsonb_array_elements(record->'outcomes') outcome where policy=$1 and feed=$2 and created_at>=to_timestamp($3)-interval '7 days' and outcome->>'minutes'='15' group by outcome->>'status'`, [...params, now / 1000]),
     ]);
     const snapshot = workers[0]?.snapshot ? decode<Snapshot>(workers[0].snapshot) : null;
     if (snapshot) {
@@ -269,10 +269,10 @@ export async function runStockScreener(options: Dependencies = {}) {
       await tx.unsafe(`update public.rarebird_stock_worker set snapshot=case
         when snapshot-'at' is not distinct from $3::jsonb-'at' then snapshot else $3::jsonb end,
         last_scan_at=$4,last_error=$5,lease_until=null,lease_token=null where id=$1 and lease_token=$2`, [feed, token, json(snapshot), iso(now), error]);
-      // Bound storage, preserving the 30-day replay window and evaluation records.
+      // Bound storage, preserving the 7-day replay window and evaluation records.
       await tx.unsafe(`with bars as (delete from public.rarebird_stock_bars where started_at<to_timestamp($1)-interval '2 days'),
-        events as (delete from public.rarebird_stock_events where recorded_at<to_timestamp($1)-interval '30 days'),
-        alerts as (delete from public.rarebird_stock_alerts where created_at<to_timestamp($1)-interval '30 days' and closed_at is not null)
+        events as (delete from public.rarebird_stock_events where recorded_at<to_timestamp($1)-interval '7 days'),
+        alerts as (delete from public.rarebird_stock_alerts where created_at<to_timestamp($1)-interval '7 days' and closed_at is not null)
         select 1`, [now / 1000]);
     });
     released = true;

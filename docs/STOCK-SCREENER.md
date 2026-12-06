@@ -14,7 +14,7 @@ https://www.rarebird.network/api/mcp
 
 Call `rarebird_stock_screener` with `{}`. This returns the current status, constituent-level coverage, active/held setups, recent setup records, forward outcomes and recent lifecycle events. It is a stored read: it does not fetch prices, start monitoring or create a notification subscription.
 
-After processing the events, save `next_cursor`. Call again with `{"after":"SAVED_CURSOR","limit":20}` and keep paging while `has_more`. Only advance the cursor after processing each page. `{"after":"0"}` starts at the beginning of the retained journal. Event IDs are stable; alert versions increase for lifecycle changes. The journal retains 30 days; a cursor is not a guarantee of history beyond that window. `recent` contains all open setups plus the latest 80 setup records; older retained events remain cursor-readable.
+After processing the events, save `next_cursor`. Call again with `{"after":"SAVED_CURSOR","limit":20}` and keep paging while `has_more`. Only advance the cursor after processing each page. `{"after":"0"}` starts at the beginning of the retained journal. Event IDs are stable; alert versions increase for lifecycle changes. The journal retains 7 days; a cursor is not a guarantee of history beyond that window. `recent` contains all open setups plus the latest 80 setup records; older retained events remain cursor-readable.
 
 REST uses the same result:
 
@@ -132,7 +132,7 @@ After verification, persist/deduplicate the event before returning 2xx. For crea
 
 Each detected episode freezes its original stock/SPY quote reference, beta, spread, timestamps and policy. Both failed and surviving setups stay in the evaluation cohort. At 15 and 60 minutes, the worker records the first aligned closed traded minute at/after the horizon, with a two-minute observation grace. Future observations and bars first received after that deadline cannot fill a missed outcome. Missing outcomes stay missing, including session-close and feed-disconnection gaps.
 
-The cost scenario subtracts **20 bp plus the frozen entry spread** from the benchmark-adjusted log move. It does not model fills, a realizable benchmark hedge, borrow, market impact or dynamic slippage. The response’s evaluation summary counts **15-minute horizons only**, across the retained 30-day policy/feed cohort; both horizons are present on individual setup records. A mean is withheld before 20 observed 15-minute horizons. There is no claimed win probability, profitability or demonstrated edge.
+The cost scenario subtracts **20 bp plus the frozen entry spread** from the benchmark-adjusted log move. It does not model fills, a realizable benchmark hedge, borrow, market impact or dynamic slippage. The response’s evaluation summary counts **15-minute horizons only**, across the retained 7-day policy/feed cohort; both horizons are present on individual setup records. A mean is withheld before 20 observed 15-minute horizons. There is no claimed win probability, profitability or demonstrated edge.
 
 Use event/measurement timestamps to evaluate detection delay, delivery counts to evaluate notification reliability, and observed/missing horizons to evaluate coverage. Accumulate forward data before changing thresholds. Compare future policy versions on matched sessions and feed coverage; IEX and SIP cohorts must remain separate.
 

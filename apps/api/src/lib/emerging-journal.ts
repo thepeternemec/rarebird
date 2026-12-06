@@ -87,7 +87,7 @@ export async function writeEmergingJournal(sql: Sql, entries: EmergingJournalEnt
     [id, candidate.beat_id, candidate.asset, eventKey, content, iso(now), firstQualified !== null, record.baseline.attention_score,
       record.baseline.rank, currentEmergingRank, due, record, substantive]);
   }
-  await sql.unsafe(`delete from public.attention_event_journal where first_assessed_at<to_timestamp($1)-interval '30 days'`, [now / 1000]);
+  await sql.unsafe(`delete from public.attention_event_journal where first_assessed_at<to_timestamp($1)-interval '7 days'`, [now / 1000]);
   await sql.unsafe(`delete from public.attention_event_journal where id in (select id from public.attention_event_journal order by updated_at desc,id offset 10000)`);
 }
 export async function maintainEmergingOutcomes(sql: Sql, now: number): Promise<void> {
@@ -104,7 +104,7 @@ export async function maintainEmergingOutcomes(sql: Sql, now: number): Promise<v
     await sql.unsafe("update public.attention_event_journal set record=$2::jsonb,next_due_at=$3 where id=$1", [row.id, record, due]);
   }
   // Maintenance runs even when no asset is due for another paid assessment.
-  await sql.unsafe("delete from public.attention_event_journal where first_assessed_at<to_timestamp($1)-interval '30 days'", [now / 1000]);
+  await sql.unsafe("delete from public.attention_event_journal where first_assessed_at<to_timestamp($1)-interval '7 days'", [now / 1000]);
   await sql.unsafe("delete from public.attention_event_journal where id in (select id from public.attention_event_journal order by updated_at desc,id offset 10000)");
 }
 /** Bounded retained-cohort counts, not hit rate, a causal counterfactual or profit claims. */
@@ -119,19 +119,19 @@ export async function readEmergingEvaluation(sql: Sql, now: number, query: { ass
         count(*) filter(where record->>'false_alert_review' in ('confirmed_false_alert','reviewed_not_false'))::text as reviewed,
         count(*) filter(where record->>'false_alert_review'='confirmed_false_alert')::text as false_alerts,
         count(*) filter(where coalesce(record->>'false_alert_review','unreviewed')='unreviewed')::text as unreviewed
-        from public.attention_event_journal where first_assessed_at>=to_timestamp($1)-interval '30 days' and first_assessed_at<=to_timestamp($1)
+        from public.attention_event_journal where first_assessed_at>=to_timestamp($1)-interval '7 days' and first_assessed_at<=to_timestamp($1)
         and ($2::text is null or asset=$2) and ($3::text is null or beat_id=$3)`, [now / 1000, query.asset ?? null, query.beat_id ?? null]),
       sql.unsafe<Array<{ cohort: string; status: string; n: string }>>(`select c.cohort,o->>'status' as status,count(*)::text as n from public.attention_event_journal
         cross join lateral (select 'initial' as cohort,record->'outcomes' as outcomes
           union all select 'qualified' as cohort,record->'first_qualified'->'outcomes' as outcomes) c
         cross join lateral jsonb_array_elements(coalesce(c.outcomes,'[]'::jsonb)) o
-        where first_assessed_at>=to_timestamp($1)-interval '30 days' and first_assessed_at<=to_timestamp($1)
+        where first_assessed_at>=to_timestamp($1)-interval '7 days' and first_assessed_at<=to_timestamp($1)
         and ($2::text is null or asset=$2) and ($3::text is null or beat_id=$3) group by c.cohort,o->>'status'`, [now / 1000, query.asset ?? null, query.beat_id ?? null]),
     ]);
     const count = counts[0];
     const cohortCounts = (cohort: string) => ({ observed: Number(outcomes.find(o => o.cohort === cohort && o.status === "observed")?.n ?? 0),
       pending: Number(outcomes.find(o => o.cohort === cohort && o.status === "pending")?.n ?? 0), missing: Number(outcomes.find(o => o.cohort === cohort && o.status === "missing")?.n ?? 0) });
-    return { tracking_started_at: tracking[0] ? new Date(tracking[0].started_at).toISOString() : null, retention_days: 30,
+    return { tracking_started_at: tracking[0] ? new Date(tracking[0].started_at).toISOString() : null, retention_days: 7,
       entries: Number(count?.entries ?? 0), qualifying: Number(count?.qualifying ?? 0), nonqualifying: Number(count?.nonqualifying ?? 0),
       outcomes: cohortCounts("initial"), qualified_outcomes: cohortCounts("qualified"),
       ranking_comparison: { top_n: 3, scope: "same_evaluated_batch", paired_entries: Number(count?.paired_entries ?? 0),

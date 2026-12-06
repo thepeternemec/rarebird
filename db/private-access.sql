@@ -21,7 +21,7 @@ begin
     select p.oid::regprocedure as signature from pg_proc p
     join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.proname in
-      ('append_news_articles','event_flow_immutable','event_flow_score_immutable')
+      ('append_news_articles','event_flow_immutable','event_flow_score_immutable','rarebird_prune_history')
   loop
     execute format('alter function %s set search_path to %L', item.signature, '');
     execute format('revoke all on function %s from public', item.signature);

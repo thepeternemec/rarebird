@@ -11,3 +11,5 @@ export * from "./billing.js";
 export * from "./balance.js";
 export * from "./marketplace.js";
 export * from "./collection.js";
+
+export * from "./retention.js";

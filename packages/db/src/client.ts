@@ -9,7 +9,7 @@ import postgres, { type Sql } from "postgres";
  */
 
 export function env(name: string): string | undefined {
-  // The explicitly linked Supabase integration takes precedence over legacy Neon.
+  // The explicitly linked Supabase integration takes precedence over the generic local connection.
   if (name === "DATABASE_URL" && process.env.SUPABASE_POSTGRES_URL) return process.env.SUPABASE_POSTGRES_URL;
   const direct = process.env[name];
   if (direct !== undefined) return direct;

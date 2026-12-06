@@ -81,10 +81,7 @@ test("a failed watch still costs the empty price", () => {
   assert.equal(costFor("/api/v2/watch", { results: [{ moved: false, error: { code: "invalid_cursor" } }] }), PRICE.checkEmpty);
 });
 
-test("retention refuses to be configured below the API window", () => {
-  // The API serves 30 days. A retention window shorter than that would delete rows
-  // a request could still reach, so the floor is enforced in the function rather
-  // than trusted from the environment.
+test("article retention remains available alongside full history cleanup", () => {
   assert.equal(typeof pruneOldArticles, "function");
   assert.equal(typeof recordUsage, "function");
 });

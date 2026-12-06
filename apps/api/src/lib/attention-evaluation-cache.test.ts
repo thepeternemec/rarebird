@@ -8,7 +8,7 @@ const now = Date.parse("2026-12-03T21:00:00Z");
 const asOf = new Date(now - 240000).toISOString();
 const snapshot = () => ({
   scope: "all_assets" as const, as_of: asOf,
-  tracking_started_at: "2026-12-03T12:00:00.000Z", retention_days: 30 as const,
+  tracking_started_at: "2026-12-03T12:00:00.000Z", retention_days: 7 as const,
   entries: 17, qualifying: 4, nonqualifying: 13,
   outcomes: { observed: 9, pending: 12, missing: 30 },
   qualified_outcomes: { observed: 3, pending: 6, missing: 3 },

@@ -25,6 +25,6 @@ create table if not exists public.attention_event_journal (
 create index if not exists attention_event_journal_recent_idx on public.attention_event_journal(updated_at desc,id);
 create index if not exists attention_event_journal_beat_idx on public.attention_event_journal(beat_id,updated_at desc);
 create index if not exists attention_event_journal_due_idx on public.attention_event_journal(next_due_at) where next_due_at is not null;
--- The authenticated attention worker keeps <=10000 rows, removes entries after 30 days,
+-- The authenticated attention worker keeps <=10000 rows, removes entries after 7 days,
 -- inserts <=8 rows/run and processes <=32 due event rows/run (initial and first-qualified
 -- outcomes have separate frozen clocks/references). No archive is created.

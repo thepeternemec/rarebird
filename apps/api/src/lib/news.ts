@@ -8,11 +8,11 @@ export class NewsError extends Error {
 const encoder = new TextEncoder();
 const encode = (value: string) => btoa(value).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const decode = (value: string) => atob(value.replace(/-/g, "+").replace(/_/g, "/"));
-// Keep the v2 signing context stable so already-issued cursors remain valid.
+// A new signing version expires pre-policy cursors that promised a longer history.
 async function key() { const secret = env("RAREBIRD_CURSOR_SECRET"); if (!secret)
-    throw new NewsError("service_unavailable", "News storage is not configured.", 503); return crypto.subtle.importKey("raw", encoder.encode(`newsgraph:news-cursor:v2:${secret}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]); }
+    throw new NewsError("service_unavailable", "News storage is not configured.", 503); return crypto.subtle.importKey("raw", encoder.encode(`newsgraph:news-cursor:v3:${secret}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]); }
 export async function signCursor(beat: string, seq: string, mode: "changes" | "history" = "changes", now = Date.now()) {
-    const payload = encode(JSON.stringify({ v: 2, b: beat, s: seq, m: mode, e: now + 30 * 86400000 }));
+    const payload = encode(JSON.stringify({ v: 3, b: beat, s: seq, m: mode, e: now + 7 * 86400000 }));
     const bytes = new Uint8Array(await crypto.subtle.sign("HMAC", await key(), encoder.encode(payload)));
     return `${payload}.${encode(String.fromCharCode(...bytes))}`;
 }
@@ -25,10 +25,10 @@ export async function readCursor(cursor: string, beat: string, mode: "changes" |
         if (!valid)
             throw 0;
         const data = JSON.parse(decode(payload));
-        if (data.v !== 2 || data.b !== beat || data.m !== mode || !/^\d+$/.test(data.s) || !Number.isFinite(data.e))
+        if (data.v !== 3 || data.b !== beat || data.m !== mode || !/^\d+$/.test(data.s) || !Number.isFinite(data.e))
             throw 0;
         if (data.e <= now)
-            throw new NewsError("cursor_expired", "This cursor expired after 30 days. Read latest news to establish a new baseline.", 410);
+            throw new NewsError("cursor_expired", "This cursor expired after 7 days. Read latest news to establish a new baseline.", 410);
         return data.s as string;
     }
     catch (error) {
@@ -135,7 +135,7 @@ export async function newsPage(beatId: string, cursor?: string, history = false)
     topicById(beatId);
     const sql = db();
     const sequence = cursor ? await readCursor(cursor, beatId, history ? "history" : "changes") : null;
-    const since = new Date(Date.now() - 30 * 86400000).toISOString();
+    const since = new Date(Date.now() - 7 * 86400000).toISOString();
     // Reading backwards for history, forwards for changes and for the baseline.
     const ascending = !!cursor && !history;
     const direction = ascending ? sql`asc` : sql`desc`;
@@ -229,7 +229,7 @@ export async function brief(beatId: string, cursor?: string, history = false) {
     const topic = topicById(beatId);
     const sql = db();
     const sequence = cursor ? await readCursor(cursor, beatId, history ? "history" : "changes") : null;
-    const since = new Date(Date.now() - (cursor ? 30 * 86400000 : 24 * 3600_000)).toISOString();
+    const since = new Date(Date.now() - (cursor ? 7 * 86400000 : 24 * 3600_000)).toISOString();
     const ascending = !!cursor && !history;
     const direction = ascending ? sql`asc` : sql`desc`;
     const boundary = sequence
