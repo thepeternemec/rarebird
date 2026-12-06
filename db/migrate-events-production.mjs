@@ -35,6 +35,7 @@ if (process.env.VERCEL_ENV !== "production") {
       await tx.unsafe(attention);
       await tx.unsafe(emerging);
       await tx.unsafe(readFileSync(new URL("./retention.sql", import.meta.url), "utf8"));
+      await tx.unsafe(readFileSync(new URL("./user-auth.sql", import.meta.url), "utf8"));
       await tx.unsafe(privacy);
       const [row] = await tx`select (select count(*)::int from public.event_flow_state where singleton) as event_rows,
         (select count(*)::int from public.typesafe_usage_tracking where singleton) as usage_rows,

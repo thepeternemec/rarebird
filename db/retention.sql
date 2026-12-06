@@ -88,7 +88,7 @@ begin
     ('rarebird_stock_bars','started_at'),('rarebird_stock_events','recorded_at'),('rarebird_stock_alerts','created_at'),
     ('newsbeat_discovery_observations','recorded_at'),('newsbeat_operation_checks','checked_at'),
     ('newsbeat_telegram_deliveries','claimed_at'),('newsbeat_fast_collection','requested_at'),
-    ('newsbeat_official_evidence','last_attempt_at'),('api_usage','window_start'),('usage_ledger','created_at')
+    ('newsbeat_official_evidence','last_attempt_at'),('api_usage','window_start')
   ) tables(table_name,time_column)
   loop
     execute format('delete from public.%I where ctid in (select ctid from public.%I where %I < $1 limit $2)',
@@ -96,6 +96,13 @@ begin
     get diagnostics removed=row_count;
     counts:=counts||jsonb_build_object(item.table_name,removed); more:=more or removed=batch;
   end loop;
+  -- The trial-start marker is durable account state. Deleting it would
+  -- silently make an expired trial eligible again after the seven-day purge.
+  delete from public.usage_ledger where ctid in (
+    select ctid from public.usage_ledger
+    where created_at < cutoff and route <> '__trial_start__' limit batch);
+  get diagnostics removed=row_count;
+  counts:=counts||jsonb_build_object('usage_ledger',removed); more:=more or removed=batch;
   -- Payloads cascade from typesafe_usage_attempts; delivery outboxes cascade
   -- from stock events. Account identities, credentials, balances, payment
   -- records, bounded singleton state and ingestion cursors are not history.

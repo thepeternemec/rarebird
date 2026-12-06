@@ -33,6 +33,7 @@ jobs:
       - name: Verify rendered desktop and mobile interfaces
         env:
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:3012
+          RAREBIRD_AUTH_ORIGIN: http://127.0.0.1:3012
           PLAYWRIGHT_OUTPUT_DIR: ${{ runner.temp }}/rarebird-playwright-results
         run: |
           npm run start -w rarebird-web -- --hostname 127.0.0.1 --port 3012 > "$RUNNER_TEMP/rarebird-web.log" 2>&1 &
@@ -84,6 +85,8 @@ jobs:
         run: npm run build:packages && npm run build -w @rarebird/api && npm run build -w rarebird-worker
       - name: Verify event memory against disposable Postgres
         run: node --test --test-concurrency=1 apps/api/dist/lib/event-flow-store.test.js apps/api/dist/lib/typesafe-usage.test.js apps/api/dist/lib/typesafe-data-store.test.js apps/api/dist/lib/asset-engine-store.test.js apps/api/dist/lib/intelligence-store.test.js apps/api/dist/lib/discovery-store.test.js apps/api/dist/lib/market-intelligence-store.test.js apps/api/dist/lib/catalyst-store.test.js apps/api/dist/lib/stock-screener-store.test.js apps/api/dist/lib/investment.test.js apps/worker/dist/ingest-news-store.test.js apps/worker/dist/priority-collection-store.test.js
+      - name: Verify Supabase identity isolation and serialized API-key rotation
+        run: node --test packages/db/dist/users.test.js
       - name: Verify seven-day history cleanup against disposable Postgres
         run: node db/check-retention.mjs
 

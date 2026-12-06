@@ -20,6 +20,7 @@ export const SITE_LINKS = [
 ] as const;
 
 export const NAVIGATION_LINKS = [
+  { href: "/account", label: "Your account", description: "Sign in and manage agent access" },
   ...WORKSPACE_LINKS,
   { href: AGENT_SETUP_HREF, label: "Connect your agent", description: "Add the MCP URL and test your first call" },
   ...SITE_LINKS.filter(link => link.href !== EVENTS_HREF),

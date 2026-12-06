@@ -2,8 +2,9 @@
 
 Rarebird uses standard Postgres through postgres.js. Collection, event grouping,
 TypeSafe/Jev assessments, account storage and MCP/REST remain in the existing
-Vercel application. Supabase supplies the database; its Auth and browser Data API
-are not used by Rarebird.
+Vercel application. Supabase supplies the database and user authentication. The
+browser Data API remains disabled for application tables; account access is
+verified on the server. See [social sign-in setup](AUTH.md).
 
 Connect the Supabase Marketplace resource to the intended Vercel environments
 with custom prefix `SUPABASE`. The app and operator scripts prefer the
@@ -29,7 +30,8 @@ integration are removed. Comparisons warm up using newly collected measurements.
 request logs, market bars, stock journals, Emerging evaluations and operational
 history expire after seven days. Existing shorter bar cleanup remains in place.
 No external history archive is created. Account identities, keys, balances,
-payment records and bounded coordination state are retained.
+payment records, the first API-trial marker and bounded coordination state are retained.
+The trial marker must survive cleanup so an expired trial cannot restart.
 
 A live scoring lease defers event-graph cleanup to a later run. Expired originals
 and their dependent jobs/members are deleted in FK order. Recent reports detached

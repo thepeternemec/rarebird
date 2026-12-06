@@ -2,27 +2,22 @@ import { PageButton, PageHero, PageSection, PublicPage } from "@/components/site
 
 export const metadata = {
   title: "Cookie notice",
-  description: "Rarebird sets no cookies. This page explains that, and what analytics run.",
+  description: "Essential sign-in cookies, local preferences and cookieless analytics.",
 };
 
-/**
- * A cookie notice for a site that sets no cookies.
- *
- * Worth stating plainly rather than copying a template: a consent banner on a site
- * with no cookies trains people to dismiss banners, and asks consent for something
- * that is not happening. The true statement is shorter and more useful.
- */
 export default function Cookies() {
   return (
     <PublicPage active="/legal/cookies" className="rb-legal-page">
       <PageHero
         eyebrow="Legal"
         title="Cookie notice"
-        description="Rarebird sets no cookies. Not for sessions, not for preferences, not for advertising. There is nothing to consent to, so there is no banner."
-        note={<>Last updated <time dateTime="2026-12-01">1 December 2026</time></>}
+        description="Rarebird uses essential cookies when you sign in. Public market browsing stays available without an account."
+        note={<>Last updated <time dateTime="2026-12-06">6 December 2026</time></>}
       />
       <PageSection aria-label="Cookie notice text">
         <article className="rb-prose">
+            <h2>Sign-in cookies</h2>
+            <p>Supabase Auth uses essential session cookies to keep you signed in, refresh your session and verify authentication redirects. These cookies are HttpOnly, use Secure on the production HTTPS site, and are not used for advertising. Signing out ends the session in this browser. <a href="/legal/privacy">Read about account information</a>.</p>
             <h2>What we store in your browser</h2>
             <p>
               The interface uses <code>localStorage</code> to remember your dark or light
@@ -58,9 +53,7 @@ export default function Cookies() {
 
             <h2>Questions</h2>
             <p>
-              Write to <a href="mailto:contact@rarebird.network">contact@rarebird.network</a>. If this ever
-              changes — if a cookie is added — this page changes first, and a notice appears before
-              the cookie is set.
+              Write to <a href="mailto:contact@rarebird.network">contact@rarebird.network</a>. Contact us with questions about authentication cookies or browser storage.
             </p>
 
           <nav className="rb-page-actions" aria-label="Related legal pages">

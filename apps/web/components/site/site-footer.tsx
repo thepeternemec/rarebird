@@ -43,6 +43,7 @@ const links = [
     items: [
       { href: "/legal/terms", label: "Terms" },
       { href: "/legal/cookies", label: "Cookies" },
+      { href: "/legal/privacy", label: "Privacy" },
       { href: "mailto:contact@rarebird.network", label: "Contact" },
     ],
   },

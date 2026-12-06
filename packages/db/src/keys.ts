@@ -140,6 +140,8 @@ export async function issueKeyForAccount(sql: Sql, accountId: string, label = "s
   const secret = newSecret();
   const keyHash = await hashKey(secret);
   await sql.begin(async (tx) => {
+    // Serialize concurrent rotations for this account, including its first key.
+    await tx`select account_id from public.accounts where account_id = ${accountId} for update`;
     await tx`update public.api_keys set revoked_at = now()
              where account_id = ${accountId} and revoked_at is null`;
     await tx`insert into public.api_keys (key_hash, label, account_id)

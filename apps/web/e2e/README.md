@@ -63,3 +63,8 @@ TypeSafe landing-messaging verification later on 1 December 2026: the production
 Motion verification on 1 December 2026: the scroll-reveal engine (`[data-reveal]` direction/stagger/blur/scale variants and `[data-parallax]`), ambient hero orb/dot drift, floating foundation icons, workflow traveling pulses, active-node beat and feature-card hover transforms were checked with `reducedMotion: no-preference` (all active, no document overflow) and `reducedMotion: reduce` (all cancelled, content fully visible). The rendered suite above runs under `reduced-motion: reduce`, so it confirms the site stays usable with motion disabled. The motion is original Rarebird work in n8n's design language; n8n's own stylesheets/JSON are not imported or reproduced.
 
 Always rebuild/restart the intended existing preview and rerun against that bundle after changes; declaration discovery is not proof of a rendered pass.
+
+Auth route tests require the local server to start with `RAREBIRD_AUTH_ORIGIN`
+set to the same origin as `PLAYWRIGHT_BASE_URL` (including port). Do not point
+this suite at live provider apps. The default unconfigured build intentionally
+shows disabled social-provider buttons.

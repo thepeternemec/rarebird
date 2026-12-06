@@ -1,0 +1,32 @@
+.rb-auth-page { min-height: 75vh; padding: clamp(124px, 16vh, 180px) 20px 72px; }
+.rb-auth-layout { width: min(100%, 980px); margin-inline: auto; display: grid; grid-template-columns: 1fr 1fr; gap: clamp(32px, 7vw, 100px); align-items: start; }
+.rb-auth-intro { padding-top: 20px; }
+.rb-auth-intro h1 { margin: 20px 0; max-width: 12ch; font-size: clamp(42px, 5vw, 66px); font-weight: 400; line-height: 1.02; letter-spacing: -.055em; }
+.rb-auth-intro > p { max-width: 34ch; color: var(--rb-muted); font-size: 17px; line-height: 1.65; }
+.rb-auth-intro > a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 20px; font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
+.rb-auth-card { min-width: 0; padding: clamp(24px, 4vw, 40px); border: 1px solid var(--rb-line); border-radius: 24px; background: var(--rb-surface); }
+.rb-auth-card h2 { margin: 0 0 10px; font-size: 23px; font-weight: 500; letter-spacing: -.03em; }
+.rb-auth-card p { color: var(--rb-muted); font-size: 14px; line-height: 1.65; }
+.rb-auth-form { display: grid; gap: 18px; margin-top: 26px; min-width: 0; }
+.rb-auth-providers { display: grid; gap: 12px; }
+.rb-auth-provider, .rb-auth-secondary { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; min-height: 52px; padding: 12px 18px; border: 1px solid var(--rb-line); border-radius: 12px; background: var(--rb-wash); color: var(--rb-ink); font: inherit; font-size: 14px; cursor: pointer; }
+.rb-auth-provider svg { flex: none; }
+.rb-auth-provider small { margin-left: auto; color: var(--rb-muted); font: 400 10px/1.2 var(--font-mono); text-transform: uppercase; }
+.rb-auth-provider:enabled:hover, .rb-auth-secondary:enabled:hover { background: var(--rb-hover); }
+.rb-auth-provider:disabled, .rb-auth-secondary:disabled { cursor: default; opacity: .6; }
+.rb-auth-note { margin: 22px 0 0; padding-top: 20px; border-top: 1px solid var(--rb-line); }
+.rb-auth-note a { text-decoration: underline; text-underline-offset: 3px; }
+.rb-auth-message { padding: 12px 16px; border: 1px solid var(--rb-line); border-radius: 10px; }
+.rb-auth-page :is(a,button,input,textarea):focus-visible { outline: 2px solid var(--rb-ink); outline-offset: 4px; }
+.rb-account-layout { width: min(100%, 760px); margin-inline: auto; }
+.rb-account-layout .rb-auth-intro h1 { max-width: none; }
+.rb-account-layout .rb-auth-card { margin-top: 24px; }
+.rb-account-meta { display: grid; gap: 18px; margin: 24px 0; }
+.rb-account-meta div { min-width: 0; }
+.rb-account-meta dt { color: var(--rb-muted); font: 400 11px/1.5 var(--font-mono); text-transform: uppercase; }
+.rb-account-meta dd { margin: 4px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.rb-auth-check { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.6; cursor: pointer; }
+.rb-auth-check input { flex: none; width: 18px; height: 18px; margin-top: 2px; accent-color: var(--rb-ink); }
+.rb-auth-key { display: grid; gap: 12px; font-size: 13px; }
+.rb-auth-key textarea { box-sizing: border-box; width: 100%; min-width: 0; resize: vertical; padding: 12px; border: 1px solid var(--rb-line); border-radius: 10px; background: var(--rb-wash); color: var(--rb-ink); font: 400 13px/1.6 var(--font-mono); overflow-wrap: anywhere; }
+@media (max-width: 760px) { .rb-auth-layout { grid-template-columns: 1fr; gap: 24px; max-width: 460px; } .rb-auth-intro { padding-top: 0; } .rb-auth-intro h1 { max-width: none; font-size: 44px; } .rb-auth-intro > p { font-size: 16px; } .rb-auth-intro > a { margin-top: 0; } }

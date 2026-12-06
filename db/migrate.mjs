@@ -30,6 +30,7 @@ try {
     await tx.unsafe(readFileSync(join(here, "attention-assessments.sql"), "utf8"));
     await tx.unsafe(readFileSync(join(here, "emerging-attention.sql"), "utf8"));
     await tx.unsafe(readFileSync(join(here, "retention.sql"), "utf8"));
+    await tx.unsafe(readFileSync(join(here, "user-auth.sql"), "utf8"));
     await tx.unsafe(readFileSync(join(here, "private-access.sql"), "utf8"));
   });
   const [t] = await sql`select count(*)::int as n from public.news_articles`;

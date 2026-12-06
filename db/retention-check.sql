@@ -22,6 +22,10 @@ begin
   insert into public.accounts(account_id,created_at) values(account,now()-interval '8 days');
   insert into public.account_balance(account_id,credits_micro) values(account,12345);
 
+  insert into public.usage_ledger(account_id,route,cost_micro,credits_after,created_at)
+    values(account,'__trial_start__',0,12345,now()-interval '8 days'),
+          (account,'/v2/news',0,12345,now()-interval '8 days');
+
   -- A live scoring lease protects its graph, without preventing other cleanup.
   update public.event_flow_state set lease_until=now()+interval '1 minute' where singleton;
   result:=public.rarebird_prune_history(1000);
@@ -33,11 +37,13 @@ begin
     or exists(select 1 from public.event_flow_jobs where job_id in ('__retention_old_job__','__retention_pair__'))
     or exists(select 1 from public.event_flow_events where event_id='__retention_event__')
     or exists(select 1 from public.typesafe_request_data where attempt_id=old_attempt)
-    or exists(select 1 from public.news_articles where url='https://example.invalid/retention-old') then
+    or exists(select 1 from public.news_articles where url='https://example.invalid/retention-old')
+    or exists(select 1 from public.usage_ledger where account_id=account and route='/v2/news') then
     raise exception 'expired history or dependent payload survived'; end if;
   if not exists(select 1 from public.news_articles where url='https://example.invalid/retention-new')
     or not exists(select 1 from public.event_flow_jobs where job_id='__retention_young_job__')
     or not exists(select 1 from public.event_flow_reports where report_id='__retention_young__')
+    or not exists(select 1 from public.usage_ledger where account_id=account and route='__trial_start__')
     or not exists(select 1 from public.account_balance where account_id=account and credits_micro=12345) then
     raise exception 'current evidence or account state was removed'; end if;
   begin
