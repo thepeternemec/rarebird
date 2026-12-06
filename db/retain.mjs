@@ -15,8 +15,9 @@
  * to disable.
  */
 import postgres from "postgres";
+import { databaseUrl } from "./connection.mjs";
 
-const url = process.env.DATABASE_URL;
+const url = databaseUrl();
 if (!url) {
   console.error("missing DATABASE_URL");
   process.exit(2);

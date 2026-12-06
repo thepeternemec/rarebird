@@ -12,9 +12,10 @@
  * fixing past precision are different jobs from fetching news.
  */
 import postgres from "postgres";
+import { databaseUrl } from "./connection.mjs";
 import { SEED_BEATS } from "../packages/contracts/dist/index.js";
 
-const url = process.env.DATABASE_URL;
+const url = databaseUrl();
 if (!url) {
   console.error("missing DATABASE_URL");
   process.exit(2);

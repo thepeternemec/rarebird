@@ -9,8 +9,9 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import postgres from "postgres";
+import { databaseUrl } from "./connection.mjs";
 
-const url = process.env.DATABASE_URL;
+const url = databaseUrl();
 if (!url) {
   console.error("missing DATABASE_URL");
   process.exit(2);
@@ -21,16 +22,19 @@ const schema = readFileSync(join(here, "schema.sql"), "utf8");
 
 const sql = postgres(url, { max: 1, prepare: false });
 try {
-  await sql.unsafe(schema);
-  await sql.unsafe(readFileSync(join(here, "news-ingest.sql"), "utf8"));
-  await sql.unsafe(readFileSync(join(here, "event-flow.sql"), "utf8"));
-  await sql.unsafe(readFileSync(join(here, "typesafe-usage.sql"), "utf8"));
-  await sql.unsafe(readFileSync(join(here, "attention-assessments.sql"), "utf8"));
-  await sql.unsafe(readFileSync(join(here, "emerging-attention.sql"), "utf8"));
+  await sql.begin(async tx => {
+    await tx.unsafe(schema);
+    await tx.unsafe(readFileSync(join(here, "news-ingest.sql"), "utf8"));
+    await tx.unsafe(readFileSync(join(here, "event-flow.sql"), "utf8"));
+    await tx.unsafe(readFileSync(join(here, "typesafe-usage.sql"), "utf8"));
+    await tx.unsafe(readFileSync(join(here, "attention-assessments.sql"), "utf8"));
+    await tx.unsafe(readFileSync(join(here, "emerging-attention.sql"), "utf8"));
+    await tx.unsafe(readFileSync(join(here, "private-access.sql"), "utf8"));
+  });
   const [t] = await sql`select count(*)::int as n from public.news_articles`;
   console.log(`schema applied. news_articles currently holds ${t.n} row(s).`);
 } catch (error) {
-  console.error("schema failed:", error.message);
+  console.error("schema failed; check the database configuration and migration SQL.");
   process.exit(1);
 } finally {
   await sql.end({ timeout: 2 });

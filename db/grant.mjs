@@ -12,9 +12,10 @@
  *   npm run balance:grant -- thepeternemec 6 topup
  */
 import postgres from "postgres";
+import { databaseUrl } from "./connection.mjs";
 
 const [login, dollars, kind = "credits"] = process.argv.slice(2);
-const url = process.env.DATABASE_URL;
+const url = databaseUrl();
 
 if (!url || !login || !dollars) {
   console.error("usage: npm run balance:grant -- <github-login> <dollars> [credits|topup]");

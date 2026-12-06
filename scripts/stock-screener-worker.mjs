@@ -1,10 +1,10 @@
 /** Run after `npm run build:packages && npm run build -w @rarebird/api` on Node 22+. */
 import { stockFeedConfig, fetchStockFrame, readStockClock, parseStockBar, parseStockQuote, readStockQuotes, STOCK_SYMBOLS } from "../apps/api/dist/lib/stock-screener-provider.js";
 import { runStockScreener } from "../apps/api/dist/lib/stock-screener-store.js";
-import { closeDb } from "@rarebird/db";
+import { closeDb, hasDatabaseEnv } from "@rarebird/db";
 
 const config = stockFeedConfig();
-if (!config.configured || !process.env.DATABASE_URL || typeof WebSocket === "undefined") {
+if (!config.configured || !hasDatabaseEnv() || typeof WebSocket === "undefined") {
   console.error("Stock worker needs Node 22+, DATABASE_URL, ALPACA_API_KEY and ALPACA_SECRET_KEY. Feed must be iex or entitled sip.");
   process.exit(2);
 }

@@ -93,7 +93,8 @@ test("historical questions receive a clear coverage limit rather than today's re
  assert.match(result.answer,/historical series needed/);assert.doesNotMatch(result.answer,/Apple reports stronger iPhone demand/);
 });
 
-test("no model call is made and no token is needed", async () => {
+test("no model call is made and no token is needed", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now });
   let calls = 0;
   const request: typeof fetch = async () => { calls++; throw new Error("must not call a provider"); };
   const result = await reasonAboutQuestion(input([evidence()]), null, request);

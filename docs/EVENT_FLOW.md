@@ -59,7 +59,7 @@ New real calls persist exact public-news application input before HTTP and valid
 
 ## Operator activation
 
-This feature needs its own database tables. Vercel production builds apply the additive event-only migration after a successful application build and before promotion, using the existing server-side `DATABASE_URL`. The migration runs transactionally with lock/statement timeouts and fails the deployment if storage cannot be initialized. Local and preview builds skip this step; no build alone triggers paid processing.
+This feature needs its own database tables. Vercel production builds apply the idempotent application-schema migration after a successful application build and before promotion, using server-side `SUPABASE_POSTGRES_URL` (or `DATABASE_URL`). The migration runs transactionally with lock/statement timeouts and fails the deployment if storage cannot be initialized. Local and preview builds skip this step; no build alone triggers paid processing.
 
 1. Review the additive, idempotent event-flow migration. Vercel production builds run `db/migrate-events-production.mjs`; other environments can apply it with the full base schema through `npm run db:setup` against the intended `DATABASE_URL`.
 2. Configure server-only `TYPESAFE_API_KEY` and `CRON_SECRET`. `TYPESAFE_MODEL` defaults to `jev-1.14.0`.

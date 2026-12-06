@@ -16,8 +16,9 @@
  * see before you mean it.
  */
 import postgres from "postgres";
+import { databaseUrl } from "./connection.mjs";
 
-const url = process.env.DATABASE_URL;
+const url = databaseUrl();
 const apply = process.argv.includes("--apply");
 if (!url) {
   console.error("missing DATABASE_URL");

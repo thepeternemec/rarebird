@@ -9,9 +9,10 @@
  * is otherwise closed; it raises the rate limit.
  */
 import postgres from "postgres";
+import { databaseUrl } from "./connection.mjs";
 import { createKey } from "../packages/db/dist/keys.js";
 
-const url = process.env.DATABASE_URL;
+const url = databaseUrl();
 if (!url) {
   console.error("missing DATABASE_URL");
   process.exit(2);
