@@ -120,3 +120,8 @@ For one retained 100-minute stock window (77,817 bars, 1,498 symbols), JSON payl
 representations measured 13,204,799 bytes before packing and 5,828,413 bytes after
 packing, about 56% smaller. This measures payload representation, not total billed
 Postgres wire traffic or a promised bill reduction.
+
+Production migration lock acquisition is bounded at 20 seconds (statements remain
+bounded at 60 seconds). The previous five-second lock timeout could reject a
+release while an existing long evidence read completed. A timeout still rolls back
+the migration and prevents promotion; workers are not cancelled to deploy.

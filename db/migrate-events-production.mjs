@@ -25,7 +25,9 @@ if (process.env.VERCEL_ENV !== "production") {
     // one global writer queue. No table or data change.
     const ingest = readFileSync(new URL("./news-ingest.sql", import.meta.url), "utf8");
     await sql.begin(async tx => {
-      await tx`set local lock_timeout='5s'`;
+      // Existing live evidence reads can exceed five seconds on the small instance.
+      // Wait at most 20 seconds for their locks; a timeout still prevents promotion.
+      await tx`set local lock_timeout='20s'`;
       await tx`set local statement_timeout='60s'`;
       // A fresh database needs the base tables before functions and event indexes.
       await tx.unsafe(base);
