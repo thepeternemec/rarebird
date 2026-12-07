@@ -24,11 +24,17 @@ A mapping is still only a candidate. The existing TypeSafe identity question dec
 | Task | MCP tool | REST read |
 | --- | --- | --- |
 | Resolve an asset | `rarebird_topics` | `GET /api/v2/topics?q=…` |
-| Establish a feed baseline | `rarebird_news` | `GET /api/v2/news?beat_id=…` |
-| Read later arrivals | `rarebird_changes` | `GET /api/v2/changes?beat_id=…&cursor=…` |
+| Establish a feed baseline | `rarebird_news` (accepted TypeSafe evidence) | `GET /api/v2/news?beat_id=…` (raw candidates) |
+| Read later arrivals | `rarebird_changes` (scoring-completion cursor) | `GET /api/v2/changes?beat_id=…&cursor=…` (raw ingestion cursor) |
 | Check multiple asset cursors | `rarebird_watch` | `POST /api/v2/watch` |
 | Read grouped reporting | `rarebird_stories` | `GET /api/v2/stories?beat_id=…` |
 | Inspect recorded developments | `rarebird_discovery` | `GET /api/v2/discovery` |
+
+MCP ticker reads are deliberately selective: `rarebird_news`, changes, watch, brief, stories and legacy summary accept only saved latest-day mappings with identity >= 0.90 and relevance >= 0.65. News items include original `judgments` (identity, relevance, nullable novelty/materiality/favorable/adverse, model, scoring time and request hash). Scores are semantic judgments, not price forecasts. Null values remain unknown; unscored and rejected candidates are withheld. There is no materiality or novelty floor. Saved duplicate probability >= 0.90 and normalized repeated headlines are suppressed in favor of the earliest accepted source, including across scored-event pages. Uncompared reports can still repeat.
+
+Read `coverage`: candidate, scored, eligible, rejected and unscored counts cover the latest-day window, before deduplication and page limits. Empty/partial evidence is not a no-news claim. Changes use scoring completion (exact database microseconds plus source-ID tie-breaker), so a previously collected report can arrive when Jev finishes. Save `cursor` for `rarebird_changes` or watch; pass `history_cursor` as `before` to `rarebird_news` to read older accepted reports. Do not mix history, raw REST or MCP changes cursors; pre-change raw cursors need a new MCP baseline.
+
+`rarebird_scored_feed` applies the same acceptance and duplicate gates before event pagination and retains original event IDs/versions, remaining comparisons and provenance. REST `/v2/events` and `/v2/typesafe-data` remain complete candidate diagnostics within retention, including rejected mappings and failed/pending attempts. REST news/brief/stories retain their existing candidate contracts. Public reads never run Jev; this filtering change adds no model calls.
 
 Resolve `beat_id` before reading. A ticker can identify both a company and a coin. Keep cursors bound to that asset, process every page before advancing, and use the newest returned cursor. An expired cursor requires a new baseline rather than silent gap repair. Follow the [agent error-handling guide](../AGENTS.md).
 

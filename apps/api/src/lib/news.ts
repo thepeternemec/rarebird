@@ -11,12 +11,12 @@ const decode = (value: string) => atob(value.replace(/-/g, "+").replace(/_/g, "/
 // A new signing version expires pre-policy cursors that promised a longer history.
 async function key() { const secret = env("RAREBIRD_CURSOR_SECRET"); if (!secret)
     throw new NewsError("service_unavailable", "News storage is not configured.", 503); return crypto.subtle.importKey("raw", encoder.encode(`newsgraph:news-cursor:v3:${secret}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]); }
-export async function signCursor(beat: string, seq: string, mode: "changes" | "history" = "changes", now = Date.now()) {
+export async function signCursor(beat: string, seq: string, mode: "changes" | "history" | "evidence_changes" | "evidence_history" = "changes", now = Date.now()) {
     const payload = encode(JSON.stringify({ v: 3, b: beat, s: seq, m: mode, e: now + 7 * 86400000 }));
     const bytes = new Uint8Array(await crypto.subtle.sign("HMAC", await key(), encoder.encode(payload)));
     return `${payload}.${encode(String.fromCharCode(...bytes))}`;
 }
-export async function readCursor(cursor: string, beat: string, mode: "changes" | "history", now = Date.now()) {
+export async function readCursor(cursor: string, beat: string, mode: "changes" | "history" | "evidence_changes" | "evidence_history", now = Date.now()) {
     try {
         const [payload, signature, extra] = cursor.split(".");
         if (!payload || !signature || extra)

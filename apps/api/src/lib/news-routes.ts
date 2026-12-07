@@ -1,3 +1,4 @@
+import { usefulNewsPage, usefulWatchMany, usefulNewsPresentation } from "./useful-news.js";
 import { Hono } from "hono";
 import { z } from "zod";
 import { NEWS_TOOLS, SignalContextIdSchema, StockScreenerQuerySchema } from "@rarebird/contracts";
@@ -161,7 +162,7 @@ export async function callNewsTool(name: string, args: unknown, oidcToken?: stri
     name = canonicalToolName(name);
     if (name === "rarebird_attention") return readAttentionAssessments(args);
     if (name === "rarebird_spotlight") return readMarketSpotlight(args);
-    if (name === "rarebird_scored_feed") return readEventFlow(args);
+    if (name === "rarebird_scored_feed") return readEventFlow(args, undefined, true);
     if (name === "rarebird_stock_screener") return readStockScreener(args);
     if (name === "rarebird_discovery") return readDiscovery(args);
     if (name === "rarebird_research") return researchQuestion(args, oidcToken);
@@ -184,16 +185,16 @@ export async function callNewsTool(name: string, args: unknown, oidcToken?: stri
         return topics(input.query, TOPIC_PAGE_MAX, 0);
     }
     if (name === "rarebird_news") {
-        const input = z.object({ beat_id: z.string() }).strict().parse(args);
-        return newsPage(input.beat_id);
+        const input = z.object({ beat_id: z.string(), before: z.string().max(2048).optional() }).strict().parse(args);
+        return usefulNewsPage(input.beat_id, input.before, undefined, !!input.before);
     }
     if (name === "rarebird_brief") {
         const input = z.object({ beat_id: z.string() }).strict().parse(args);
-        return brief(input.beat_id);
+        return usefulNewsPresentation(input.beat_id, "brief");
     }
     if (name === "rarebird_stories") {
         const input = z.object({ beat_id: z.string() }).strict().parse(args);
-        return stories(input.beat_id, 40, 200);
+        return usefulNewsPresentation(input.beat_id, "stories");
     }
     if (name === "rarebird_intelligence") {
         const input = z.object({ beat_id: z.string(), context: SignalContextIdSchema.optional() }).strict().parse(args);
@@ -201,13 +202,13 @@ export async function callNewsTool(name: string, args: unknown, oidcToken?: stri
     }
     if (name === "rarebird_summary") {
         const input = z.object({ beat_id: z.string() }).strict().parse(args);
-        return headlineSummary(input.beat_id, oidcToken);
+        return usefulNewsPresentation(input.beat_id, "summary");
     }
     if (name === "rarebird_watch") {
         const input = z.object({
             watches: z.array(z.object({ beat_id: z.string(), cursor: z.string().max(2048).optional() })).min(1).max(WATCH_LIMIT),
         }).strict().parse(args);
-        return watchMany(input.watches.map((w) => ({ beat_id: w.beat_id, cursor: w.cursor ?? "" })));
+        return usefulWatchMany(input.watches.map((w) => ({ beat_id: w.beat_id, cursor: w.cursor ?? "" })));
     }
     if (name === "rarebird_signals") {
         z.object({}).strict().parse(args);
@@ -239,7 +240,7 @@ export async function callNewsTool(name: string, args: unknown, oidcToken?: stri
     }
     if (name === "rarebird_changes") {
         const input = z.object({ beat_id: z.string(), cursor: z.string().max(2048) }).strict().parse(args);
-        return newsPage(input.beat_id, input.cursor);
+        return usefulNewsPage(input.beat_id, input.cursor);
     }
     throw new NewsError("unknown_tool", "Unknown news tool.", 404);
 }

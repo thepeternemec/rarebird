@@ -92,3 +92,9 @@ The 2,116-topic catalog describes available retrieval identities, not full TypeS
 Offline tests and browser fixtures check routing, probability display, budget failure, idempotency and source preservation without paid inference. They do not validate semantic accuracy. Before relying on scores operationally, label held-out entity collisions, revised reports, syndicated duplicates, multi-topic headlines and separate events about one entity. Evaluate false merges and missed duplicates separately.
 
 The [market spotlight](MARKET_SPOTLIGHT.md) uses 24-hour news history with adaptive decay and measured short-term returns. MCP now exposes `rarebird_scored_feed` and `rarebird_spotlight`. New event mappings ask six questions; pairs ask two. Completed historical work is not rescored. The existing per-request question cap trims batches and all new inputs/validated outputs remain captured.
+
+## MCP useful evidence defaults
+
+`rarebird_scored_feed` is now the latest-day accepted view: identity >= 0.90, relevance >= 0.65, original nullable judgments/provenance, exact-asset report filtering and stable duplicate representatives before pagination. A mixed event's displayed title comes from a retained accepted report. Saved duplicate probability >= 0.90 suppresses repetition; same-event probability alone does not. Coverage remains bounded/partial. `rarebird_news` also carries saved scores; its follow-ups use scoring-completion cursors. See [feed contracts](FEEDS.md).
+
+REST `/v2/events` and `/v2/typesafe-data` keep the raw diagnostic contract, including rejected mappings, null scores and failures. No stored evidence is deleted or rescored by public reads.

@@ -1,3 +1,5 @@
+import { usefulReportSql } from "./useful-evidence-sql.js";
+import { usefulEventFlow } from "./useful-evidence.js";
 import { randomUUID, createHash } from "node:crypto";
 import { SEED_BEATS, coalesceEventGroups, type AssetEngineResponse, type EventFlowResponse, EventFlowQuerySchema } from "@rarebird/contracts";
 import { db, NewsError } from "./news.js";
@@ -283,7 +285,7 @@ export async function runEventScoring(overrides: { sql?: Sql; evaluate?: typeof 
   return { status, reason, scored };
 }
 
-export async function readEventFlow(raw: unknown, sqlOverride?: Sql): Promise<EventFlowResponse> {
+export async function readEventFlow(raw: unknown, sqlOverride?: Sql, usefulOnly = false): Promise<EventFlowResponse> {
   const parsed = EventFlowQuerySchema.safeParse(raw);
   if (!parsed.success) throw new NewsError("invalid_request", "Use an exact beat_id, limit 1–50 and a positive before cursor.", 400);
   const query = parsed.data;
@@ -303,10 +305,13 @@ export async function readEventFlow(raw: unknown, sqlOverride?: Sql): Promise<Ev
         where e.sequence<${query.before ?? "9223372036854775807"}::bigint
         and (${query.beat_id ?? null}::text is null or exists(select 1 from event_flow_members m join event_flow_jobs j on j.left_report_id=m.report_id
           where m.event_id=e.event_id and j.kind='mapping' and j.beat_id=${query.beat_id ?? null}))
+        and (${usefulOnly}=false or exists(select 1 from event_flow_members um
+          join event_flow_reports ur on ur.report_id=um.report_id
+          where um.event_id=e.event_id and ${usefulReportSql(sql, "ur", query.beat_id)}))
         order by e.sequence desc limit ${query.limit + 1}`,
       sql`select (select count(*)::int from event_flow_jobs where status in ('pending','running')) as jobs,
         (select count(*)::int from event_flow_reports r where not exists(select 1 from event_flow_members m where m.report_id=r.report_id)) as reports`,
-      readTypeSafeUsage(sql),
+      usefulOnly ? Promise.resolve(undefined) : readTypeSafeUsage(sql),
     ]);
     response.usage = usage;
     const state = states[0];
@@ -318,9 +323,10 @@ export async function readEventFlow(raw: unknown, sqlOverride?: Sql): Promise<Ev
     response.pagination.has_more = rows.length > query.limit;
     const page = rows.slice(0, query.limit);
     response.pagination.next_before = response.pagination.has_more ? page.at(-1)!.cursor : null;
-    if (!page.length) return response;
+    if (!page.length) return usefulOnly ? usefulEventFlow(response, query.beat_id) : response;
     const ids = page.map(e => e.event_id);
-    const reports = await sql`select r.*,m.event_id from event_flow_reports r join event_flow_members m on m.report_id=r.report_id where m.event_id in ${sql(ids)} order by r.source_news_id`;
+    const reports = await sql`select r.*,m.event_id from event_flow_reports r join event_flow_members m on m.report_id=r.report_id where m.event_id in ${sql(ids)}
+      and (${usefulOnly}=false or ${usefulReportSql(sql, "r", query.beat_id)}) order by r.source_news_id`;
     const reportIds = reports.map(r => r.report_id);
     const jobs = reportIds.length ? await sql`select * from event_flow_jobs where left_report_id in ${sql(reportIds)} or right_report_id in ${sql(reportIds)}` : [];
     const provenance = (j: Record<string, any>) => ({ model: j.model ?? null,request_hash: j.request_hash ?? null,scored_at: iso(j.scored_at) });
@@ -348,8 +354,9 @@ export async function readEventFlow(raw: unknown, sqlOverride?: Sql): Promise<Ev
       pending_mappings: mappings.filter(m => m.status === "pending").length,failed_mappings: mappings.filter(m => m.status === "failed").length,
       scope: "persisted_bounded_candidates",latest_source_at: times.at(-1) ?? null };
     response.status = !config.ready ? "not_configured" : response.events.some(e => e.status !== "scored") || (response.coverage.queued_jobs ?? 0) > 0 ? "partial" : "ready";
-    return response;
+    return usefulOnly ? usefulEventFlow(response, query.beat_id) : response;
   } catch {
-    return { ...response,status: "unavailable",processing: { ...response.processing,status: "failed",reason: "event_storage_unavailable" } };
+    const unavailable: EventFlowResponse = { ...response,status: "unavailable",processing: { ...response.processing,status: "failed",reason: "event_storage_unavailable" } };
+    return usefulOnly ? usefulEventFlow(unavailable, query.beat_id) : unavailable;
   }
 }

@@ -1,6 +1,6 @@
 # Market spotlight: measured gainers, losers and scored context
 
-`GET /api/v2/spotlight?asset=equity|crypto&limit=5` and MCP `rarebird_spotlight` return the same typed result. MCP `rarebird_scored_feed` reads the persisted source reports and TypeSafe judgments from `/api/v2/events`; use exact `beat_id`, `limit` and the returned `before` cursor. Connecting an agent now includes the scored evidence path, not only raw news.
+`GET /api/v2/spotlight?asset=equity|crypto&limit=5` and MCP `rarebird_spotlight` return the same typed result. MCP `rarebird_scored_feed` reads a useful latest-day subset of persisted source reports and TypeSafe judgments from `/api/v2/events` (identity >= 0.90, relevance >= 0.65, known duplicates suppressed); use exact `beat_id`, `limit` and the returned `before` cursor. Connecting an agent now includes the scored evidence path, not only raw news.
 
 ## Observations first
 

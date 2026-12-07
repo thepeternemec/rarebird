@@ -88,3 +88,7 @@ create index if not exists event_flow_reports_published_idx on public.event_flow
 -- Semantic valence for new calls only; retained completed judgments are never rescored.
 alter table public.event_flow_jobs add column if not exists positive_development_probability double precision check (positive_development_probability between 0 and 1);
 alter table public.event_flow_jobs add column if not exists negative_development_probability double precision check (negative_development_probability between 0 and 1);
+
+-- Exact-asset MCP evidence reads should not scan pair jobs or the full retained catalog.
+create index if not exists event_flow_jobs_mapping_beat_scored_idx
+  on public.event_flow_jobs(beat_id, scored_at, left_report_id) where kind='mapping';

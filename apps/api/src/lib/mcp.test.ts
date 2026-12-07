@@ -104,3 +104,15 @@ test("MCP price wording returns a real adapter quote or explicit unavailability,
     assert.equal(providerReads, 3, "price-only MCP calls make only their bounded market request");
   } finally { globalThis.fetch = previousFetch; process.env = saved; }
 });
+
+
+test("MCP useful evidence fails clearly when storage is absent, instead of falling back to noisy candidates", async () => {
+  const saved = { ...process.env };
+  for (const key of ["SUPABASE_POSTGRES_URL", "DATABASE_URL", "POSTGRES_URL", "POSTGRES_PRISMA_URL", "POSTGRES_URL_NON_POOLING"]) delete process.env[key];
+  try {
+    const result = await call("tools/call", { name: "rarebird_news", arguments: { beat_id: "b_bb964843350e" } });
+    assert.equal(result?.isError, true);
+    assert.equal(result?.structuredContent, undefined);
+    assert.equal(JSON.parse(result?.content?.[0]?.text ?? "{}").error, "service_unavailable");
+  } finally { process.env = saved; }
+});

@@ -1,3 +1,4 @@
+import { usefulMapping } from "./useful-evidence.js";
 import type { Beat, EventFlowResponse, ResearchEvidence } from "@rarebird/contracts";
 import { readEventFlow } from "./event-flow-store.js";
 import { cryptoMarkets } from "./market.js";
@@ -8,7 +9,7 @@ export function scoredResearchEvidence(asset: Beat, flow: EventFlowResponse, now
   const seen = new Set<string>(), kept = new Set<string>();
   const pairs = flow.events.flatMap(event => event.relationships ?? []);
   return flow.events.flatMap(event => event.reports).flatMap(report => {
-    const topic = report.topics.find(t => t.beat_id === asset.beat_id && t.status === "scored" && (t.identity_probability ?? 0) >= .9 && (t.relevance_probability ?? 0) >= .65);
+    const topic = report.topics.find(t => usefulMapping(t, asset.beat_id));
     const at = Date.parse(report.published_at ?? "");
     const key = report.title.trim().toLowerCase().replace(/\s+/g," ");
     if (!topic || !Number.isFinite(at) || at > now || now-at>86400000 || seen.has(key)) return [];

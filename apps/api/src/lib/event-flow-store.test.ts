@@ -3,10 +3,12 @@ import { randomUUID, createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { db, closeDb } from "@rarebird/db";
-import { EventFlowResponseSchema, StockAttentionResponseSchema, SEED_BEATS } from "@rarebird/contracts";
+import { EventFlowResponseSchema, StockAttentionResponseSchema, NewsPageSchema, SEED_BEATS } from "@rarebird/contracts";
 import { readStockAttention } from "./stock-attention-store.js";
 import { acquireEventLease, readEventFlow, reserveEventSpend, runEventScoring } from "./event-flow-store.js";
 import { eventConfig, jobId, type EventJob } from "./event-flow.js";
+import { usefulNewsPage } from "./useful-news.js";
+import { newsPage } from "./news.js";
 import { callNewsTool } from "./news-routes.js";
 import type { TypeSafeInput, TypeSafeResult } from "./typesafe.js";
 
@@ -186,5 +188,62 @@ test("persistent events: immutable originals, append across batches, reuse, cons
     const attention = await readStockAttention({},sql);
     assert.ok(StockAttentionResponseSchema.safeParse(attention).success,'actual read-only transaction and array parameters');
     assert.ok(attention.ranking.some(stock=>stock.evidence.some(e=>e.report_id===fresh)));
+
+    const beforeEvidenceReads = calls;
+    // Public ticker reads must gate before pagination, not return word collisions or raw fallbacks.
+    process.env.RAREBIRD_CURSOR_SECRET = "evidence-integration-fixture";
+    const fixture = async (title: string, identity: number | null, relevance: number | null, age = "1 minute", beat = apple.beat_id) => {
+      const id = await insert(title, beat);
+      const [row] = await sql`select * from news_articles where id=${id.slice(2)}::bigint`;
+      await sql`insert into event_flow_reports(report_id,source_news_id,title,url,source,provider_uri,published_at,first_seen_at)
+        values(${id},${row!.id},${row!.title},${row!.url},${row!.source},${row!.provider_uri},now()-${age}::interval,${row!.first_indexed_at})`;
+      await sql`insert into event_flow_jobs(job_id,kind,left_report_id,beat_id,status,p1,p2,model,request_hash,scored_at,
+          novelty_probability,materiality_probability,positive_development_probability,negative_development_probability)
+        values(${jobId('mapping',id,beat)},'mapping',${id},${beat},${identity===null?'pending':'scored'},${identity},${relevance},
+          ${identity===null?null:'jev-1.14.0'},${identity===null?null:'fixture-original'},${identity===null?null:new Date()},.39,.56,.12,.51)`;
+      await sql`insert into event_flow_events(event_id,anchor_report_id) values(${'ev_'+id},${id})`;
+      await sql`insert into event_flow_members(report_id,event_id) values(${id},${'ev_'+id})`;
+      return id;
+    };
+    const wallet = await fixture('Apple wallet lawsuit motion '+nonce,.92,.87);
+    const pending = await fixture('Apple signs a major supply agreement '+nonce,null,null);
+    const pending2 = await fixture('Apple raises production guidance '+nonce,null,null);
+    const duplicate = await fixture('  Apple   wallet lawsuit motion '+nonce,.99,.99);
+    const paraphrase = await fixture('Apple files new motion in wallet litigation '+nonce,.99,.99);
+    await sql`insert into event_flow_jobs(job_id,kind,left_report_id,right_report_id,status,p1,p2,model,request_hash,scored_at)
+      values(${jobId('pair',wallet,paraphrase)},'pair',${[wallet,paraphrase].sort()[0]!},${[wallet,paraphrase].sort()[1]!},'scored',.99,.96,'jev-1.14.0','fixture-duplicate',now())`;
+    for (let i=0;i<22;i++) await fixture('Golden Apple teaching award '+nonce+' '+i,.08,.08);
+    const stale = await fixture('Apple old accepted story '+nonce,.99,.99,'25 hours');
+    const futureReport = await fixture('Apple future dated story '+nonce,.99,.99,'-1 hour');
+    const otherAsset = await fixture('Bitcoin network update '+nonce,.99,.99,'1 minute',btc.beat_id);
+    const clean = await usefulNewsPage(apple.beat_id,undefined,sql);
+    assert.ok(clean.items.some(r=>r.report_id===wallet));
+    assert.equal(NewsPageSchema.parse(clean).items.find(r=>r.report_id===wallet)!.judgments!.model,'jev-1.14.0','shared wire schema retains attached original scores');
+    assert.ok(clean.items.every(r=>r.judgments.identity>=.9 && r.judgments.relevance>=.65));
+    for (const id of [pending,pending2,duplicate,paraphrase,stale,futureReport,otherAsset]) assert.ok(!clean.items.some(r=>r.report_id===id),id);
+    assert.ok(clean.coverage.rejected_reports>=22);
+    assert.ok(clean.coverage.unscored_reports>=2);
+    assert.equal(clean.coverage.status,'partial');
+    assert.equal(clean.items.find(r=>r.report_id===wallet)!.judgments.materiality,.56);
+    const gated = await readEventFlow({beat_id:apple.beat_id,limit:1},sql,true);
+    assert.equal(gated.events.length,1,'rejected/future/stale groups cannot consume the accepted page limit');
+    assert.equal(gated.events[0]!.reports[0]!.report_id,wallet,'duplicates are suppressed even across event pages');
+    const raw = await readEventFlow({beat_id:apple.beat_id,limit:50},sql);
+    assert.ok(raw.events.some(e=>e.reports.some(r=>r.title.startsWith('Golden Apple teaching'))),'diagnostic scores remain available');
+    const rawNews = await newsPage(apple.beat_id);
+    assert.ok(rawNews.items.some(r=>r.title.startsWith('Golden Apple teaching')),'raw REST ingestion candidates remain available');
+    const baseline = await usefulNewsPage(apple.beat_id,undefined,sql);
+    await sql`update event_flow_jobs set status='scored',p1=.98,p2=.9,model='jev-1.14.0',request_hash='fixture-late-score',scored_at=now()
+      where left_report_id in ${sql([pending,pending2])} and kind='mapping'`;
+    const changes = await usefulNewsPage(apple.beat_id,baseline.cursor,sql);
+    assert.deepEqual(changes.items.map(r=>r.report_id),[pending,pending2],'late scoring appears after a baseline and timestamp ties retain both reports');
+    const empty = await usefulNewsPage(apple.beat_id,changes.cursor,sql);
+    assert.deepEqual(empty.items,[],'changes do not replay already processed scores');
+    const history = await usefulNewsPage(apple.beat_id,changes.history_cursor,sql,true);
+    assert.ok(!history.items.some(r=>r.report_id===pending2),'history cursor is an exclusive boundary');
+    const mcpNews = await callNewsTool('rarebird_news',{beat_id:apple.beat_id}) as typeof clean;
+    assert.ok(mcpNews.items.every(r=>r.judgments.identity>=.9 && r.judgments.relevance>=.65));
+    await assert.rejects(()=>callNewsTool('rarebird_changes',{beat_id:apple.beat_id,cursor:rawNews.cursor}),/invalid/,'raw cursors must require an accepted-evidence baseline');
+    assert.equal(calls,beforeEvidenceReads,'public evidence reads do not call Jev');
   } finally { await closeDb(); delete process.env.DATABASE_URL; }
 });
