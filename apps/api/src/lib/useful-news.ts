@@ -1,6 +1,6 @@
 import { boundedPage, db, freshness, NewsError, readCursor, signCursor, topicById, WATCH_LIMIT, renderBrief, type Watch } from "./news.js";
 import { clusterStories, storyView } from "./cluster.js";
-import { USEFUL_IDENTITY, USEFUL_RELEVANCE, USEFUL_WINDOW_HOURS } from "./useful-evidence.js";
+import { USEFUL_IDENTITY, USEFUL_RELEVANCE, USEFUL_MATERIALITY, USEFUL_WINDOW_HOURS } from "./useful-evidence.js";
 
 type Sql = ReturnType<typeof db>;
 const iso = (value: unknown) => value instanceof Date ? value.toISOString() : value == null ? null : new Date(String(value)).toISOString();
@@ -13,7 +13,7 @@ export async function usefulNewsPage(beatId: string, cursor?: string, sqlOverrid
   const since = new Date(Date.now() - USEFUL_WINDOW_HOURS * 3600000).toISOString();
   // Numeric composite preserves Postgres microseconds and breaks timestamp ties by immutable source ID.
   const position = sql`(trunc(extract(epoch from j.scored_at)*1000000)*10000000000000000000::numeric+r.source_news_id)`;
-  const acceptance = sql`j.status='scored' and j.p1>=${USEFUL_IDENTITY} and j.p2>=${USEFUL_RELEVANCE}`;
+  const acceptance = sql`j.status='scored' and j.p1>=${USEFUL_IDENTITY} and j.p2>=${USEFUL_RELEVANCE} and j.materiality_probability>=${USEFUL_MATERIALITY}`;
   try {
     const [rows, counts, states] = await Promise.all([
       sql`select r.*,j.p1,j.p2,j.novelty_probability,j.materiality_probability,
@@ -26,7 +26,7 @@ export async function usefulNewsPage(beatId: string, cursor?: string, sqlOverrid
           and not exists (
             select 1 from event_flow_reports earlier join event_flow_jobs ej on ej.left_report_id=earlier.report_id
             where ej.kind='mapping' and ej.beat_id=${beatId} and ej.status='scored'
-              and ej.p1>=${USEFUL_IDENTITY} and ej.p2>=${USEFUL_RELEVANCE}
+              and ej.p1>=${USEFUL_IDENTITY} and ej.p2>=${USEFUL_RELEVANCE} and ej.materiality_probability>=${USEFUL_MATERIALITY}
               and earlier.published_at>=${since} and earlier.published_at<=now() and earlier.source_news_id<r.source_news_id
               and (lower(regexp_replace(trim(earlier.title),'[[:space:]]+',' ','g'))=lower(regexp_replace(trim(r.title),'[[:space:]]+',' ','g'))
                 or exists(select 1 from event_flow_jobs pair where pair.kind='pair' and pair.status='scored' and pair.p2>=0.9
@@ -64,7 +64,7 @@ export async function usefulNewsPage(beatId: string, cursor?: string, sqlOverrid
         window_hours: USEFUL_WINDOW_HOURS, candidate_reports: stats.assessed_candidates + stats.unmapped_candidates,
         scored_reports: stats.scored_candidates, eligible_reports: stats.eligible_candidates,
         rejected_reports: stats.scored_candidates - stats.eligible_candidates, unscored_reports: unscored },
-      selection: { method: "saved_typesafe_evidence", minimum_identity: USEFUL_IDENTITY, minimum_relevance: USEFUL_RELEVANCE,
+      selection: { method: "saved_typesafe_evidence", minimum_identity: USEFUL_IDENTITY, minimum_relevance: USEFUL_RELEVANCE, minimum_materiality: USEFUL_MATERIALITY,
         duplicates: "normalized_headline_or_saved_duplicate_probability_at_least_0.90" },
       limitations: ["Headline-level semantic judgments, not verified facts or price forecasts. Null scores remain unknown.",
         "Only accepted saved evidence is shown; empty or partial coverage does not mean no news. Reads never invoke inference.",

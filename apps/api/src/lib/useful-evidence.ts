@@ -1,14 +1,16 @@
 import type { EventFlowResponse, EventTopicSchema } from "@rarebird/contracts";
 import type { z } from "zod";
 
-// Same acceptance policy as question research. Scores remain original semantic judgments.
+// Useful ticker evidence requires identity, relevance and materiality. Original semantic judgments are never rewritten.
 export const USEFUL_IDENTITY = .9;
 export const USEFUL_RELEVANCE = .65;
+export const USEFUL_MATERIALITY = .4;
 export const USEFUL_WINDOW_HOURS = 24;
 export function usefulMapping(topic: z.infer<typeof EventTopicSchema>, beatId?: string) {
   return (!beatId || topic.beat_id === beatId) && topic.status === "scored"
     && topic.identity_probability !== null && topic.identity_probability >= USEFUL_IDENTITY
-    && topic.relevance_probability !== null && topic.relevance_probability >= USEFUL_RELEVANCE;
+    && topic.relevance_probability !== null && topic.relevance_probability >= USEFUL_RELEVANCE
+    && topic.materiality_probability !== null && topic.materiality_probability >= USEFUL_MATERIALITY;
 }
 export function usefulEventFlow(flow: EventFlowResponse, beatId?: string, now = Date.now()): EventFlowResponse {
   const seen = new Set<string>(), kept = new Set<string>();
@@ -34,5 +36,5 @@ export function usefulEventFlow(flow: EventFlowResponse, beatId?: string, now = 
   return { ...rest, events, coverage: { ...flow.coverage, events_returned: events.length,
     reports_returned: events.reduce((n,e) => n + e.reports.length, 0), scored_mappings: mappings.length,
     pending_mappings: 0, failed_mappings: 0, latest_source_at: times.at(-1) ?? null },
-    limitations: ["Only latest-day saved mappings with identity >= 0.90 and relevance >= 0.65 are shown. Rejected, unscored and known duplicate reports are omitted; an empty page is not proof of no news. Raw candidates remain at /api/v2/events and /api/v2/typesafe-data.", ...flow.limitations] };
+    limitations: ["Only latest-day saved mappings with identity >= 0.90, relevance >= 0.65 and materiality >= 0.40 are shown. Rejected, unscored and known duplicate reports are omitted; an empty page is not proof of no news. Raw candidates remain at /api/v2/events and /api/v2/typesafe-data.", ...flow.limitations] };
 }

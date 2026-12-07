@@ -192,7 +192,7 @@ test("persistent events: immutable originals, append across batches, reuse, cons
     const beforeEvidenceReads = calls;
     // Public ticker reads must gate before pagination, not return word collisions or raw fallbacks.
     process.env.RAREBIRD_CURSOR_SECRET = "evidence-integration-fixture";
-    const fixture = async (title: string, identity: number | null, relevance: number | null, age = "1 minute", beat = apple.beat_id) => {
+    const fixture = async (title: string, identity: number | null, relevance: number | null, age = "1 minute", beat = apple.beat_id, materiality: number | null = .56) => {
       const id = await insert(title, beat);
       const [row] = await sql`select * from news_articles where id=${id.slice(2)}::bigint`;
       await sql`insert into event_flow_reports(report_id,source_news_id,title,url,source,provider_uri,published_at,first_seen_at)
@@ -200,11 +200,13 @@ test("persistent events: immutable originals, append across batches, reuse, cons
       await sql`insert into event_flow_jobs(job_id,kind,left_report_id,beat_id,status,p1,p2,model,request_hash,scored_at,
           novelty_probability,materiality_probability,positive_development_probability,negative_development_probability)
         values(${jobId('mapping',id,beat)},'mapping',${id},${beat},${identity===null?'pending':'scored'},${identity},${relevance},
-          ${identity===null?null:'jev-1.14.0'},${identity===null?null:'fixture-original'},${identity===null?null:new Date()},.39,.56,.12,.51)`;
+          ${identity===null?null:'jev-1.14.0'},${identity===null?null:'fixture-original'},${identity===null?null:new Date()},.39,${materiality},.12,.51)`;
       await sql`insert into event_flow_events(event_id,anchor_report_id) values(${'ev_'+id},${id})`;
       await sql`insert into event_flow_members(report_id,event_id) values(${id},${'ev_'+id})`;
       return id;
     };
+    const comparison = await fixture('Apple vs ASML: better buy? '+nonce,.94,.79,'1 minute',apple.beat_id,.12);
+    const unknownMateriality = await fixture('Apple unknown materiality '+nonce,.94,.79,'1 minute',apple.beat_id,null);
     const wallet = await fixture('Apple wallet lawsuit motion '+nonce,.92,.87);
     const pending = await fixture('Apple signs a major supply agreement '+nonce,null,null);
     const pending2 = await fixture('Apple raises production guidance '+nonce,null,null);
@@ -219,8 +221,8 @@ test("persistent events: immutable originals, append across batches, reuse, cons
     const clean = await usefulNewsPage(apple.beat_id,undefined,sql);
     assert.ok(clean.items.some(r=>r.report_id===wallet));
     assert.equal(NewsPageSchema.parse(clean).items.find(r=>r.report_id===wallet)!.judgments!.model,'jev-1.14.0','shared wire schema retains attached original scores');
-    assert.ok(clean.items.every(r=>r.judgments.identity>=.9 && r.judgments.relevance>=.65));
-    for (const id of [pending,pending2,duplicate,paraphrase,stale,futureReport,otherAsset]) assert.ok(!clean.items.some(r=>r.report_id===id),id);
+    assert.ok(clean.items.every(r=>r.judgments.identity>=.9 && r.judgments.relevance>=.65 && r.judgments.materiality>=.4));
+    for (const id of [pending,pending2,duplicate,paraphrase,stale,futureReport,otherAsset,comparison,unknownMateriality]) assert.ok(!clean.items.some(r=>r.report_id===id),id);
     assert.ok(clean.coverage.rejected_reports>=22);
     assert.ok(clean.coverage.unscored_reports>=2);
     assert.equal(clean.coverage.status,'partial');
@@ -242,7 +244,7 @@ test("persistent events: immutable originals, append across batches, reuse, cons
     const history = await usefulNewsPage(apple.beat_id,changes.history_cursor,sql,true);
     assert.ok(!history.items.some(r=>r.report_id===pending2),'history cursor is an exclusive boundary');
     const mcpNews = await callNewsTool('rarebird_news',{beat_id:apple.beat_id}) as typeof clean;
-    assert.ok(mcpNews.items.every(r=>r.judgments.identity>=.9 && r.judgments.relevance>=.65));
+    assert.ok(mcpNews.items.every(r=>r.judgments.identity>=.9 && r.judgments.relevance>=.65 && r.judgments.materiality>=.4));
     await assert.rejects(()=>callNewsTool('rarebird_changes',{beat_id:apple.beat_id,cursor:rawNews.cursor}),/invalid/,'raw cursors must require an accepted-evidence baseline');
     assert.equal(calls,beforeEvidenceReads,'public evidence reads do not call Jev');
   } finally { await closeDb(); delete process.env.DATABASE_URL; }

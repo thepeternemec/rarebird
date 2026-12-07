@@ -95,6 +95,6 @@ The [market spotlight](MARKET_SPOTLIGHT.md) uses 24-hour news history with adapt
 
 ## MCP useful evidence defaults
 
-`rarebird_scored_feed` is now the latest-day accepted view: identity >= 0.90, relevance >= 0.65, original nullable judgments/provenance, exact-asset report filtering and stable duplicate representatives before pagination. A mixed event's displayed title comes from a retained accepted report. Saved duplicate probability >= 0.90 suppresses repetition; same-event probability alone does not. Coverage remains bounded/partial. `rarebird_news` also carries saved scores; its follow-ups use scoring-completion cursors. See [feed contracts](FEEDS.md).
+`rarebird_scored_feed` is now the latest-day accepted view: identity >= 0.90, relevance >= 0.65, materiality >= 0.40, original nullable judgments/provenance, exact-asset report filtering and stable duplicate representatives before pagination. A mixed event's displayed title comes from a retained accepted report. Saved duplicate probability >= 0.90 suppresses repetition; same-event probability alone does not. Coverage remains bounded/partial. `rarebird_news` also carries saved scores; its follow-ups use scoring-completion cursors. See [feed contracts](FEEDS.md).
 
 REST `/v2/events` and `/v2/typesafe-data` keep the raw diagnostic contract, including rejected mappings, null scores and failures. No stored evidence is deleted or rescored by public reads.

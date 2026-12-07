@@ -36,17 +36,19 @@ test("AAPL evidence excludes apple-snail, award and soda collisions while preser
   assert.deepEqual(result.pagination, input.pagination);
   assert.equal(input.events[0]!.reports.length, 4, "diagnostic originals are unchanged");
 });
-test("missing identity/relevance, other assets, expired/future reports cannot enter the useful feed; optional judgments stay null", () => {
+test("missing identity/relevance, other assets, expired/future reports cannot enter the useful feed; low/unknown materiality is withheld and optional judgments stay null", () => {
   const legacy = report("legacy", "Apple files its financial results");
-  Object.assign(legacy.topics[0]!, { novelty_probability: null, materiality_probability: null, positive_development_probability: null, negative_development_probability: null });
+  Object.assign(legacy.topics[0]!, { novelty_probability: null, positive_development_probability: null, negative_development_probability: null });
   const pending = report("pending", "Apple pending story"); Object.assign(pending.topics[0]!, { status: "pending", identity_probability: null, relevance_probability: null });
   const unknown = report("unknown", "Apple missing relevance"); unknown.topics[0]!.relevance_probability = null;
   const other = report("other", "Different asset"); other.topics[0]!.beat_id = "b_000000000001";
   const old = report("old", "Apple old story"); old.published_at = new Date(now-86400001).toISOString();
   const future = report("future", "Apple future story"); future.published_at = new Date(now+1).toISOString();
-  const result = usefulEventFlow(flow([pending,unknown,other,old,future,legacy]), apple.beat_id, now);
+  const low = report("low", "Apple vs ASML: which stock is a better buy?"); low.topics[0]!.materiality_probability = .12;
+  const noMateriality = report("no-materiality", "Apple story without materiality"); noMateriality.topics[0]!.materiality_probability = null;
+  const result = usefulEventFlow(flow([pending,unknown,other,old,future,low,noMateriality,legacy]), apple.beat_id, now);
   assert.deepEqual(result.events[0]!.reports, [legacy]);
-  assert.equal(result.events[0]!.reports[0]!.topics[0]!.materiality_probability, null);
+  assert.equal(result.events[0]!.reports[0]!.topics[0]!.novelty_probability, null);
 });
 test("duplicate judgments suppress repeats without suppressing a distinct update about the same development", () => {
   const a=report("a","Apple settles wallet litigation"), b=report("b","Apple reaches settlement in wallet case"), c=report("c","Apple publishes settlement terms");
