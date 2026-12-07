@@ -65,3 +65,15 @@ Compare the same traffic/session period before and after deployment:
 5. Table/index sizes, seven-day cleanup counts and backlog.
 
 Do not equate fewer SQL statements, lower stored bytes or a 20-second client connection timeout with a proven decrease in compute-active hours. Keep durable original/model/account evidence unless a separate retention policy explicitly authorizes a change.
+
+## Stock freshness and price-only reads
+
+The stock screener runs every minute because its existing snapshot freshness
+limit is 90 seconds. A two-minute schedule guaranteed stale gaps. This increases
+stock-worker invocations relative to the earlier cost patch; leases, incremental
+bar reads and unchanged-payload suppression still apply. No paid plan is enabled,
+and provider delays or sparse IEX observations can still put assets on hold.
+
+Current-price questions now read only the exact asset’s existing market adapter.
+They skip news, SEC, scored-event and attention reads; unavailable quotes remain
+explicit instead of falling through to a news summary. No inference is added.

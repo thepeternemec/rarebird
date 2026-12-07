@@ -4,9 +4,9 @@ import { readIntelligence } from "./intelligence.js";
 import { prices } from "./market.js";
 import { assetView, qualifiesReport, researchIntent, resolveQuestionAssets, resolveResearchAssets } from "./research-core.js";
 import { reasonAboutQuestion } from "./research-model.js";
-import { isReferenceQuoteQuestion, referenceQuoteAnswer } from "./research-quote.js";
+import { isReferenceQuoteQuestion, referenceQuoteAnswer, currentReferenceQuotes } from "./research-quote.js";
 import { quantitativeResearchEvidence, researchFreshness as fresh } from "./research-market.js";
-import { readQuestionContext } from "./research-context.js";
+import { readQuestionContext, readQuestionMarketEvidence } from "./research-context.js";
 import { officialResearchEvidence, readCatalysts } from "./catalysts.js";
 import { asksAboutAttention, asksForBroadAttention, asksForAssetAssessment, assessmentResearchResponse, questionAssessments } from "./research-attention.js";
 import type { readAttentionAssessments } from "./attention-assessment-store.js";
@@ -94,7 +94,7 @@ export async function gatherResearchEvidence(asset: Beat, question: string, cont
 }
 
 /** Question -> identity -> relevant reporting + measured context -> reasoning -> next check. */
-export async function researchQuestion(raw: unknown, oidcToken?: string | null, intelligenceRead = readIntelligence, options: { explain?: boolean; assessmentRead?: typeof readAttentionAssessments } = {}): Promise<ResearchResponse> {
+export async function researchQuestion(raw: unknown, oidcToken?: string | null, intelligenceRead = readIntelligence, options: { explain?: boolean; assessmentRead?: typeof readAttentionAssessments; quoteRead?: typeof readQuestionMarketEvidence } = {}): Promise<ResearchResponse> {
   const parsed = ResearchRequestSchema.safeParse(raw);
   if (!parsed.success) throw new NewsError("invalid_request", "Provide a question of 3–600 characters and optionally one to three supported beat_ids.", 400);
   const input = parsed.data;
@@ -109,6 +109,26 @@ export async function researchQuestion(raw: unknown, oidcToken?: string | null, 
   // Broad attention questions are a ranked-feed task, not a failed asset resolution.
   // Ambiguous identities still require clarification before any stored assessment is selected.
   if (resolved.issue && (!asksAboutAttention(input.question) || resolved.candidates.length || input.beat_ids?.length)) return base;
+  // Price intent precedes all news/assessment reads. A missing quote cannot
+  // fall through into an unrelated headline explanation or a tokenized proxy.
+  if (!resolved.issue && isReferenceQuoteQuestion(input.question, resolved.assets)) {
+    const readings = await Promise.allSettled(resolved.assets.map(asset => (options.quoteRead ?? readQuestionMarketEvidence)(asset)));
+    const now = Date.now();
+    base.generated_at = new Date(now).toISOString();
+    base.evidence = readings.flatMap(reading => reading.status === "fulfilled" ? reading.value : []);
+    const assets: ResearchAsset[] = resolved.assets.map(asset => ({ ...assetView(asset), news_status: "unavailable", market_status: "unavailable", reports_scanned: 0, coverage_truncated: false, limitations: [] }));
+    const quotes = currentReferenceQuotes(assets, base.evidence, now);
+    const quoted = new Set(quotes.map(item => item.beat_id));
+    base.assets = assets.map(asset => ({ ...asset, market_status: quoted.has(asset.beat_id) ? "fresh"
+      : base.evidence.some(item => item.beat_id === asset.beat_id) ? "stale" : "unavailable" }));
+    base.answer = referenceQuoteAnswer(base.assets, base.evidence, now);
+    base.method = base.answer ? "measured" : "evidence_only";
+    base.status = base.answer ? (quoted.size === base.assets.length ? "ready" : "partial") : "unavailable";
+    base.message = base.answer ? null : `Current price unavailable for ${base.assets.map(asset => `${asset.label} (${asset.ticker})`).join(", ")}. I don’t have a fresh, identified market quote; news headlines cannot substitute for a price.`;
+    base.limitations = ["Reference prices retain their original observation times and source coverage. They do not establish an executable fill or forecast."];
+    base.flow.push({ step: "Read identified reference quotes", status: quoted.size === base.assets.length ? "complete" : "limited" });
+    return base;
+  }
   const stored = await questionAssessments(input.question, resolved.assets, options.assessmentRead);
   base.attention_assessments = stored.assessments;
   if (asksAboutAttention(input.question) || (resolved.assets.length > 0 && asksForAssetAssessment(input.question, resolved.assets) && stored.assessments.length === resolved.assets.length)) {
@@ -123,15 +143,6 @@ export async function researchQuestion(raw: unknown, oidcToken?: string | null, 
   base.flow.push({ step: "Retrieve question-relevant evidence", status: base.assets.every(a => a.news_status === "fresh") ? "complete" : "limited" },
     { step: "Check asset-specific market context", status: base.assets.every(a => a.market_status === "fresh") ? "complete" : "limited" });
   const usable = base.evidence.filter(e => e.freshness === "fresh");
-  if (isReferenceQuoteQuestion(input.question, base.assets)) {
-    base.answer = referenceQuoteAnswer(base.assets, usable);
-    base.method = base.answer ? "measured" : "evidence_only";
-    const quoted = new Set(usable.filter(item => /^(?:quote:|venue-quote:)/.test(item.id)).map(item => item.beat_id));
-    base.status = base.answer ? (base.assets.every(asset => quoted.has(asset.beat_id)) ? "ready" : "partial") : "unavailable";
-    base.message = base.answer ? null : "No fresh, identified reference quote is available for the requested asset. News headlines cannot substitute for a current price.";
-    base.flow.push({ step: "Read identified reference quotes", status: base.answer ? "complete" : "limited" });
-    return base;
-  }
   if (!usable.length) {
     base.status = "unavailable";
     base.message = "There is not enough fresh evidence to answer this question reliably. Try asking about a recent development or another asset.";

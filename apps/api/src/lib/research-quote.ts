@@ -1,11 +1,11 @@
 import type { ResearchAnswer, ResearchAsset, ResearchEvidence } from "@rarebird/contracts";
 import { resolveResearchAssets } from "./research-core.js";
 
-const QUOTE_WORDS = new Set("what whats is are the current latest reference spot price prices quote quotes bid bids ask asks mid midpoint for of and or me show give tell please how much does do a an s in usd dollar dollars now today live source sources with at as observed observation timestamp timestamps time update updated when can you i".split(" "));
+const QUOTE_WORDS = new Set("what whats is are the current latest reference spot price prices quote quotes bid bids ask asks mid midpoint stock stocks share shares trading traded currently right one per last for of and or me show give tell please how much does do a an s in usd dollar dollars now today live source sources with at as observed observation timestamp timestamps time update updated when can you i".split(" "));
 const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 export function isReferenceQuoteQuestion(question: string, scopedAssets?: Array<Pick<ResearchAsset, "label" | "ticker">>) {
-  if (!/\b(?:prices?|quotes?|bids?|asks?|mid)\b/i.test(question)) return false;
+  if (!/\b(?:prices?|quotes?|bids?|asks?|mid(?:point)?|(?:trading|traded) at)\b/i.test(question)) return false;
   const assets = scopedAssets ?? resolveResearchAssets(question).assets;
   if (!assets.length) return false;
   let remainder = " " + plain(question) + " ";
@@ -17,11 +17,23 @@ export function isReferenceQuoteQuestion(question: string, scopedAssets?: Array<
   return remainder.trim().split(/\s+/).every(word => QUOTE_WORDS.has(word));
 }
 
-/** A measured read should not depend on a language model reformatting trusted numeric values. */
-export function referenceQuoteAnswer(assets: ResearchAsset[], evidence: ResearchEvidence[]): ResearchAnswer | null {
+/** Current underlying-share reads must never silently substitute a tokenized-stock venue. */
+export function currentReferenceQuotes(assets: ResearchAsset[], evidence: ResearchEvidence[], now = Date.now()): ResearchEvidence[] {
   const candidates = evidence.filter(item => item.kind === "measurement" && item.freshness === "fresh"
-    && /^(?:quote:|venue-quote:)/.test(item.id)).sort((a, b) => b.observed_at.localeCompare(a.observed_at));
-  const quotes = assets.map(asset => candidates.find(item => item.beat_id === asset.beat_id)).filter((item): item is ResearchEvidence => Boolean(item));
+    && /^(?:quote:|venue-quote:)/.test(item.id) && Number.isFinite(Date.parse(item.observed_at))
+    && now - Date.parse(item.observed_at) >= 0 && now - Date.parse(item.observed_at) <= 600_000)
+    .sort((a, b) => Date.parse(b.observed_at) - Date.parse(a.observed_at));
+  return assets.flatMap(asset => {
+    const primary = candidates.find(item => item.beat_id === asset.beat_id && item.id === "quote:" + asset.beat_id);
+    const venue = asset.asset === "equity" || asset.asset === "etf" ? undefined
+      : candidates.find(item => item.beat_id === asset.beat_id && item.id === "venue-quote:" + asset.beat_id);
+    const selected = primary ?? venue;
+    return selected ? [selected] : [];
+  });
+}
+/** A measured read should not depend on a language model reformatting trusted numeric values. */
+export function referenceQuoteAnswer(assets: ResearchAsset[], evidence: ResearchEvidence[], now = Date.now()): ResearchAnswer | null {
+  const quotes = currentReferenceQuotes(assets, evidence, now);
   if (!quotes.length) return null;
   const missing = assets.filter(asset => !quotes.some(item => item.beat_id === asset.beat_id));
   return {

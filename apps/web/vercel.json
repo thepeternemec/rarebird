@@ -35,7 +35,7 @@
     },
     {
       "path": "/api/cron/stock-screener",
-      "schedule": "*/2 * * * *"
+      "schedule": "* * * * *"
     },
     {
       "path": "/api/cron/attention",

@@ -84,7 +84,9 @@ export async function readStockScreener(input: unknown = {}, options: { sql?: Sq
       const failure = workers[0]?.last_error;
       if (!stockFeedConfig().configured) { /* A removed feed must not leave yesterday's scan looking live. */ }
       else if (!fresh || workers[0]?.last_error) {
-        output.status = "data_hold"; output.message = "Stock screening is on hold because current market data is unavailable.";
+        output.status = "data_hold"; output.message = !fresh
+          ? "The latest stock screening scan is stale. Screening is on hold until fresh measurements arrive."
+          : "Stock screening is on hold because current market data is unavailable.";
       } else if (!snapshot.session_open) { output.status = "market_closed"; output.message = "The US regular trading session is closed. Screening resumes during the next session."; }
       else if (snapshot.coverage.every(c => c.state === "warming_up")) { output.status = "warming_up"; output.message = "Collecting today’s baseline. Screening starts after 66 aligned trading minutes."; }
       else if (snapshot.coverage.every(c => c.state === "data_hold" || c.state === "warming_up")) { output.status = "data_hold"; output.message = "Waiting for complete, current stock and benchmark measurements."; }
@@ -95,6 +97,10 @@ export async function readStockScreener(input: unknown = {}, options: { sql?: Sq
           : failure && failure !== "stock_measurements_unavailable" ? coverageHold("source_error", output.message)
           : snapshot.coverage.map(row => ({ ...row, reason_code: row.reason_code ?? "legacy_snapshot" as const, baseline: row.baseline ?? null }));
         Object.assign(output, coverageFields(rows));
+        if (output.status === "monitoring") {
+          const counts = output.coverage_counts!;
+          output.message = `Screening ${counts.screened} of ${STOCK_SCREENER_UNIVERSE.length} catalog equities; ${counts.warming_up} warming up and ${counts.held} on hold. Coverage is limited to the configured market-data feed.`;
+        }
       }
     }
     output.recent = records.map(r => visibleStockAlert(decode<StockAlert>(r.record), now))

@@ -37,6 +37,8 @@ test("Postgres stock lifecycle is atomic, cursor-replayable and idempotent, with
     assert.equal((await runStockScreener(deps)).alerts, 4);
     const initial = await readStockScreener({ limit: 2, after: "0" }, { sql, now });
     assert.equal(initial.status, "monitoring"); assert.equal(initial.active.length, 4);
+    assert.match(initial.message, /Screening 4 of 1528/);
+    assert.match(initial.message, /1524 on hold/);
     assert.deepEqual(initial.coverage_counts, { screened: 4, held: 1524, warming_up: 0, with_measurement: 4 });
     assert.equal(initial.events.length, 2); assert.equal(initial.has_more, true);
     assert.equal(initial.next_cursor, "2"); assert.equal(initial.delivery.pending, 4);
@@ -74,6 +76,8 @@ test("Postgres stock lifecycle is atomic, cursor-replayable and idempotent, with
     assert.equal(resumed.active[0]!.version, 3);
     const stale = await readStockScreener({}, { sql, now: now + 130000 });
     assert.equal(stale.status, "data_hold"); assert.ok(stale.active.every(a => a.state === "data_hold"));
+    assert.match(stale.message, /scan is stale/);
+    assert.equal(stale.coverage_counts?.screened, 0);
     now = Date.parse(original.expires_at); frame = refresh(frame, now);
     assert.equal((await runStockScreener(deps)).events, 4);
     const expired = await readStockScreener({}, { sql, now });

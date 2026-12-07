@@ -30,3 +30,11 @@ Jev supplies semantic judgments; Rarebird explains the collected information. Th
 The writer must answer in everyday language and preserve the difference between attributed reporting, observed prices and conditional interpretation. A matching headline and move cannot establish causality. Runtime checks enforce output structure, known fresh citation IDs, unchanged observation claims and numeric grounding. These checks do not prove every interpretation true. Missing evidence, provider failure or rejected output produces an honest unavailable explanation with the retained evidence still inspectable; it must never be presented as a completed analysis.
 
 The [answer contract](../packages/contracts/src/research.ts) and grounding validator define the response structure. Jev judgments remain semantic evidence, not verified market facts or forecasts.
+
+## Current-price questions
+
+Stock/share-price and “trading at” requests use exact-asset market adapters before
+news or attention reads. Missing or older-than-ten-minute quotes return an explicit
+price-unavailable answer; they never fall through to a news summary. US-share
+requests cannot substitute a tokenized-equity venue price. Price responses retain
+source, original observation time and partial coverage for multi-asset requests.

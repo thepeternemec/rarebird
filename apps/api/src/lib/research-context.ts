@@ -23,15 +23,12 @@ export function scoredResearchEvidence(asset: Beat, flow: EventFlowResponse, now
   }).slice(0,8);
 }
 
-/** Existing adapters only; no model call. Market reads and stored judgments may fail independently. */
-export async function readQuestionContext(asset: Beat) {
-  const [scores, market] = await Promise.allSettled([
-    readEventFlow({beat_id:asset.beat_id,limit:20}),
-    asset.asset === "crypto" ? cryptoMarkets({noStale:true}) : !asset.asset || asset.asset === "equity" || asset.asset === "etf" ? researchStockQuotes([asset.beat_id]) : Promise.resolve(null),
-  ]);
-  const evidence: ResearchEvidence[] = scores.status === "fulfilled" ? scoredResearchEvidence(asset,scores.value) : [];
-  if (market.status === "fulfilled" && market.value) {
-    const data=market.value;
+/** Exact-asset price adapters only: a quote request never reads news or invokes inference. */
+export async function readQuestionMarketEvidence(asset: Beat): Promise<ResearchEvidence[]> {
+  const data = await (asset.asset === "crypto" ? cryptoMarkets({noStale:true})
+    : !asset.asset || asset.asset === "equity" || asset.asset === "etf" ? researchStockQuotes([asset.beat_id]) : Promise.resolve(null));
+  const evidence: ResearchEvidence[] = [];
+  if (data) {
     if ("prices" in data) {
       const p=data.prices?.[asset.beat_id];
       if(p?.symbol===asset.ticker) evidence.push({id:"quote:"+asset.beat_id,beat_id:asset.beat_id,kind:"measurement",
@@ -47,6 +44,17 @@ export async function readQuestionContext(asset: Beat) {
         freshness:data.freshness.status==="fresh"&&Date.now()-Date.parse(p.observed_at)>=0&&Date.now()-Date.parse(p.observed_at)<600000?"fresh":"stale"});
     }
   }
+  return evidence;
+}
+
+/** Existing adapters only; no model call. Market reads and stored judgments may fail independently. */
+export async function readQuestionContext(asset: Beat) {
+  const [scores, market] = await Promise.allSettled([
+    readEventFlow({beat_id:asset.beat_id,limit:20}),
+    readQuestionMarketEvidence(asset),
+  ]);
+  const evidence: ResearchEvidence[] = scores.status === "fulfilled" ? scoredResearchEvidence(asset,scores.value) : [];
+  if (market.status === "fulfilled") evidence.push(...market.value);
   const rejected = scores.status === "fulfilled" ? scores.value.events.flatMap(e => e.reports).filter(r => r.topics.some(t => t.beat_id === asset.beat_id && t.status === "scored" && ((t.identity_probability ?? 0) < .9 || (t.relevance_probability ?? 0) < .65))).map(r => r.title.trim().toLowerCase()) : [];
   return {evidence,rejected,scoring: scores.status === "fulfilled" ? scores.value.status : "unavailable"};
 }

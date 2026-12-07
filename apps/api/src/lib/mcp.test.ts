@@ -9,6 +9,7 @@ type RpcBody<T> = {
     serverInfo?: { name: string; title?: string };
     instructions?: string;
     tools?: Array<{ name: string }>;
+    content?: Array<{ type: string; text?: string }>;
     structuredContent?: T;
     isError?: boolean;
   };
@@ -74,4 +75,32 @@ test("MCP exposes scored feed and spotlight tools and validates scope before doi
   assert.equal(spotlight?.isError,true);
   const scored=await call("tools/call",{name:"rarebird_scored_feed",arguments:{beat_id:"AAPL"}});
   assert.equal(scored?.isError,true);
+});
+
+
+test("MCP price wording returns a real adapter quote or explicit unavailability, never a news digest", async () => {
+  const saved = { ...process.env }, previousFetch = globalThis.fetch;
+  Object.assign(process.env, { ALPACA_API_KEY: "test-key", ALPACA_SECRET_KEY: "test-secret", RAREBIRD_STOCK_FEED: "iex" });
+  let available = true, providerReads = 0;
+  globalThis.fetch = (async (input: unknown) => {
+    const url = new URL(String(input));
+    assert.equal(url.origin, "https://data.alpaca.markets");
+    assert.equal(url.pathname, "/v2/stocks/snapshots");
+    assert.equal(url.searchParams.get("symbols"), "NVDA");
+    providerReads++;
+    return Response.json(available ? { NVDA: { latestTrade: { p: 127.25, t: new Date(Date.now() - 1000).toISOString() } } } : {});
+  }) as typeof fetch;
+  try {
+    for (const question of ["Give me NVDA's current stock price.", "How much is NVDA trading at right now?"]) {
+      const result = await call("tools/call", { name: "rarebird_research", arguments: { question } });
+      assert.equal(result?.structuredContent?.method, "measured");
+      assert.match(result?.content?.[0]?.text ?? "", /USD 127.25/);
+      assert.equal(result?.structuredContent?.assets[0]?.reports_scanned, 0);
+    }
+    available = false;
+    const missing = await call("tools/call", { name: "rarebird_research", arguments: { question: "Give me NVDA's current stock price." } });
+    assert.equal(missing?.structuredContent?.status, "unavailable");
+    assert.match(missing?.content?.[0]?.text ?? "", /Current price unavailable for NVIDIA/);
+    assert.equal(providerReads, 3, "price-only MCP calls make only their bounded market request");
+  } finally { globalThis.fetch = previousFetch; process.env = saved; }
 });
