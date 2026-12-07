@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { closeDb, db } from "@rarebird/db";
+import { SEED_BEATS } from "@rarebird/contracts";
 import { readDiscovery, runDiscovery } from "./discovery.js";
 
 const connection = process.env.RAREBIRD_INTELLIGENCE_TEST_DATABASE_URL;
@@ -56,5 +57,31 @@ test("discovery backlog resumes at the numeric article ID for tied timestamps", 
     assert.equal(second.status, "processed");
     assert.equal(second.scanned, 1);
     assert.equal(second.inserted, 0);
+  } finally { await closeDb(); }
+});
+
+
+test("legacy discovery asset constraint upgrades and mixed catalog batches advance once", { skip: !connection, timeout: 20000 }, async () => {
+  process.env.DATABASE_URL = connection!;
+  const sql = db();
+  try {
+    await sql.unsafe(readFileSync(new URL("../../../../db/schema.sql", import.meta.url), "utf8"));
+    await sql.unsafe("truncate public.newsbeat_discovery_observations, public.newsbeat_discovery_scans, public.news_articles");
+    await sql.unsafe(`alter table public.newsbeat_discovery_observations drop constraint newsbeat_discovery_observations_asset_check;
+      alter table public.newsbeat_discovery_observations add constraint newsbeat_discovery_observations_asset_check check(asset in ('equity','crypto'))`);
+    await sql.unsafe(readFileSync(new URL("../../../../db/schema.sql", import.meta.url), "utf8"));
+    for (const asset of ["equity", "crypto", "index", "commodity", "bond", "etf"] as const) {
+      const beat = SEED_BEATS.find(b => (b.asset ?? "equity") === asset)!;
+      assert.ok(beat, asset);
+      await sql.unsafe(`insert into public.news_articles(beat_id,provider_uri,title,excerpt,url,source,published_at,first_indexed_at)
+        values($1,$2,$3,'',$4,'Publisher',now()-interval '1 minute',now()-interval '1 minute')`,
+        [beat.beat_id, asset, `${beat.label} reports record revenue`, `https://example.com/${asset}`]);
+    }
+    const first = await runDiscovery();
+    assert.equal(first.status, "processed"); assert.equal(first.scanned, 6);
+    assert.equal(first.inserted, 6, "valid catalog asset classes cannot poison the entire batch");
+    assert.equal((await runDiscovery()).inserted, 0);
+    const stored = await sql.unsafe<Array<{ asset: string }>>("select asset from public.newsbeat_discovery_observations");
+    assert.equal(new Set(stored.map(r => r.asset)).size, 6);
   } finally { await closeDb(); }
 });

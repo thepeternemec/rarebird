@@ -297,12 +297,24 @@ create table if not exists public.newsbeat_telegram_deliveries (
 create table if not exists public.newsbeat_discovery_observations (
   id text primary key,
   beat_id text not null,
-  asset text not null check (asset in ('equity','crypto')),
+  asset text not null check (asset in ('equity','crypto','index','commodity','bond','etf')),
   published_at timestamptz not null,
   recorded_at timestamptz not null default now(),
   evidence_type text not null check (evidence_type in ('press','official_filing')),
   observation jsonb not null
 );
+-- Older installs allowed only equities/crypto although discovery accepts the catalog.
+do $discovery_asset_upgrade$
+begin
+  if exists (select 1 from pg_constraint where conrelid='public.newsbeat_discovery_observations'::regclass
+    and conname='newsbeat_discovery_observations_asset_check' and pg_get_constraintdef(oid) not like '%commodity%') then
+    alter table public.newsbeat_discovery_observations drop constraint newsbeat_discovery_observations_asset_check;
+    alter table public.newsbeat_discovery_observations add constraint newsbeat_discovery_observations_asset_check
+      check (asset in ('equity','crypto','index','commodity','bond','etf'));
+  end if;
+end $discovery_asset_upgrade$;
+-- Receipt-time cursor scans otherwise sort/scan the whole publication window.
+create index if not exists news_articles_receipt_cursor_idx on public.news_articles(first_indexed_at,id);
 create index if not exists newsbeat_discovery_published_idx on public.newsbeat_discovery_observations(published_at desc);
 create table if not exists public.newsbeat_discovery_scans (
   id text primary key,
@@ -316,8 +328,10 @@ create table if not exists public.newsbeat_discovery_scans (
 
 create table if not exists public.rarebird_stock_worker (
   id text primary key, lease_token text, lease_until timestamptz,
-  last_scan_at timestamptz, last_error text, snapshot jsonb
+  last_scan_at timestamptz, last_error text, snapshot jsonb,
+  bar_version bigint not null default 0
 );
+alter table public.rarebird_stock_worker add column if not exists bar_version bigint not null default 0;
 create table if not exists public.rarebird_stock_bars (
   feed text not null, symbol text not null, started_at timestamptz not null,
   observed_at timestamptz not null, bar jsonb not null,

@@ -177,12 +177,11 @@ export async function rateLimit(c: Context, next: Next, dependencies: RateLimitD
     } catch (error) {
       console.error("spend failed:", error);
     }
-  } else if (identified || accountId !== null || costMicro > 0) {
-    // Preserve every keyed call (including zero-cost and account-key reads) and
-    // every nonzero-cost anonymous call. Only anonymous free reads omit the
-    // redundant ledger append; their per-client counter upsert above remains.
+  } else if (accountId !== null) {
+    // The financial ledger requires a real account. Anonymous and operator-key
+    // calls retain their rate counter and platform telemetry, without invalid inserts.
     await recordUsage(sql, {
-      accountId: null,
+      accountId,
       keyHash,
       route: c.req.path,
       beatId: c.req.query("beat_id") ?? null,

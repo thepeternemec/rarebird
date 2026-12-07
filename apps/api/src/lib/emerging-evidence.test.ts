@@ -175,9 +175,9 @@ test("integrated qualifier rejected by incumbent floor keeps its raw score but n
 });
 test("source excerpt join tolerates JS Date millisecond precision only with matching literal identity", () => {
   const source = readFileSync(new URL("../../src/lib/attention-assessment-sources.ts", import.meta.url), "utf8");
-  assert.match(source, /date_trunc\('milliseconds',a\.first_indexed_at\)=date_trunc\('milliseconds',r\.first_seen_at\)/);
-  assert.match(source, /a\.title=r\.title and a\.url=r\.url and a\.source=r\.source and a\.provider_uri=r\.provider_uri/);
-  assert.doesNotMatch(source, /a\.first_indexed_at=r\.first_seen_at/);
+  assert.match(source, /date_trunc\('milliseconds',original\.first_indexed_at\)=date_trunc\('milliseconds',r\.first_seen_at\)/);
+  assert.match(source, /original\.title=r\.title and original\.url=r\.url and original\.source=r\.source and original\.provider_uri=r\.provider_uri/);
+  assert.doesNotMatch(source, /original\.first_indexed_at=r\.first_seen_at/);
 });
 test("journal compacts oversized context explicitly without losing rejected rows or inventing excerpts", async () => {
   const storage = fakeSql(), e = event();

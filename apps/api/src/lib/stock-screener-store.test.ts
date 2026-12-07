@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import postgres from "postgres";
-import type { StockAlert, StockFrame } from "@rarebird/contracts";
+import type { StockAlert, StockBar, StockFrame } from "@rarebird/contracts";
 import type { Sql } from "@rarebird/db";
 import { evolveStockAlert, screenStock } from "./stock-screener-engine.js";
 import { stockFixture } from "./stock-screener-fixtures.js";
@@ -229,7 +229,7 @@ test("one setup is detected, delivered, updated, expired and measured through pu
 
 
 function workerSql(initial: StockAlert | null = null, dueOutcomes = false) {
-  let alert = initial, token = "", sequence = 0;
+  let alert = initial, token = "", sequence = 0, barVersion = 0;
   const calls: Array<{ query: string; params: unknown[] }> = [];
   const bars: Array<{ symbol: string; bar: unknown; observed_at: Date }> = [];
   const handle = {
@@ -237,20 +237,25 @@ function workerSql(initial: StockAlert | null = null, dueOutcomes = false) {
     savepoint: async (callback: (tx: Sql) => Promise<unknown>) => callback(handle as unknown as Sql),
     unsafe: async (query: string, params: unknown[] = []) => {
       calls.push({ query, params });
-      if (query.startsWith("insert into public.rarebird_stock_worker")) { token = String(params[1]); return [{ id: params[0] }]; }
+      if (query.startsWith("insert into public.rarebird_stock_worker")) { token = String(params[1]); return [{ id: params[0], bar_version: barVersion }]; }
+      if (query.startsWith("update public.rarebird_stock_worker set snapshot")) return [{ bar_version: ++barVersion }];
       if (query.startsWith("select lease_token")) return [{ lease_token: token }];
       if (query.startsWith("select record from public.rarebird_stock_alerts")) return dueOutcomes && alert ? [{ record: structuredClone(alert) }] : [];
       if (query.startsWith("select distinct on (symbol)")) return alert ? [{ record: structuredClone(alert) }] : [];
       if (query.startsWith("insert into public.rarebird_stock_alerts")) { alert = structuredClone(params[7]) as StockAlert; return []; }
       if (query.startsWith("insert into public.rarebird_stock_events")) return [{ sequence: String(++sequence) }];
-      if (query.startsWith("select symbol,bar,observed_at")) return structuredClone(bars);
+      if (query.startsWith("select symbol,json_agg")) return [...new Set(bars.map(b => b.symbol))].map(symbol => ({ symbol,
+        bars: bars.filter(b => b.symbol === symbol).map(b => {
+          const bar = b.bar as StockBar;
+          return [bar.time,bar.open,bar.high,bar.low,bar.close,bar.volume,b.observed_at.getTime()];
+        }) }));
       if (query.startsWith("insert into public.rarebird_stock_bars")) {
         for (const row of params[1] as Array<{ symbol: string; bar: unknown; observed_at: number }>) bars.push({ symbol: row.symbol, bar: row.bar, observed_at: new Date(row.observed_at) });
       }
       return [];
     },
   };
-  return { sql: handle as unknown as Sql, calls, bars, alert: () => alert };
+  return { sql: handle as unknown as Sql, calls, bars, alert: () => alert, externalCommit: () => { barVersion++; } };
 }
 
 test("closed-session scans retain holds and expiry without repeating bar IO, unchanged alert writes or schema bootstrap", async () => {
@@ -280,7 +285,7 @@ test("closed-session scans retain holds and expiry without repeating bar IO, unc
     assert.equal((await run()).events, 1);
     assert.equal(mock.alert()!.state, "expired");
     assert.equal(mock.calls.filter(call => call.query === STOCK_SCREENER_SCHEMA).length, 1);
-    assert.equal(mock.calls.filter(call => call.query.includes("select symbol,bar,observed_at") || call.query.startsWith("insert into public.rarebird_stock_bars")).length, 0);
+    assert.equal(mock.calls.filter(call => call.query.includes("select symbol,json_agg") || call.query.startsWith("insert into public.rarebird_stock_bars")).length, 0);
     assert.equal(mock.calls.filter(call => call.query.startsWith("insert into public.rarebird_stock_events")).length, 2, "hold and expiration remain journalled");
   } finally { process.env = saved; }
 });
@@ -345,7 +350,7 @@ test("a closed-session clock-only scan still hydrates due outcomes from timely p
     assert.equal(result.events, 2, "measurement and expiration both remain durable lifecycle events");
     assert.equal(mock.alert()!.outcomes[0]!.status, "observed");
     assert.equal(mock.alert()!.state, "expired");
-    assert.equal(mock.calls.filter(call => call.query.startsWith("select symbol,bar,observed_at")).length, 1);
+    assert.equal(mock.calls.filter(call => call.query.startsWith("select symbol,json_agg")).length, 1);
   } finally { process.env = saved; }
 });
 
@@ -363,5 +368,36 @@ test("unchanged closed snapshots use the durable heartbeat for freshness without
     assert.equal(fresh.coverage[0]!.reason_code, "market_closed");
     const stale = await readStockScreener({}, { sql, now: now + 90001 });
     assert.equal(stale.status, "data_hold"); assert.ok(stale.coverage.every(row => row.reason_code === "stale_market"));
+  } finally { process.env = saved; }
+});
+
+
+test("warm stock scans reuse committed bars, but another worker commit reloads its late evidence", async () => {
+  const saved = { ...process.env };
+  process.env.STOCK_SCREENER_FEED = "iex";
+  try {
+    const mock = workerSql();
+    const frame = stockFixture();
+    const now = Date.parse(frame.received_at);
+    const late = frame.instruments.NVDA!.bars.splice(30,1)[0]!;
+    await runStockScreener({ sql: mock.sql, frame, now: () => now, deliver: false });
+    const reads = () => mock.calls.filter(c => c.query.startsWith("select symbol,json_agg")).length;
+    assert.equal(reads(), 1);
+    const snapshot = () => mock.calls.filter(c => c.query.startsWith("update public.rarebird_stock_worker set snapshot")).at(-1)!.params[2] as { coverage: unknown };
+    const first = structuredClone(snapshot().coverage);
+    await runStockScreener({ sql: mock.sql, frame, now: () => now, deliver: false });
+    assert.equal(reads(), 1, "no second full-window database transfer on a committed warm scan");
+    assert.deepEqual(snapshot().coverage, first);
+    // Simulate a different leased worker committing a previously missing bar.
+    mock.bars.push({ symbol: "NVDA", bar: { ...late }, observed_at: new Date(now) });
+    mock.externalCommit();
+    await runStockScreener({ sql: mock.sql, frame, now: () => now, deliver: false });
+    assert.equal(reads(), 2, "a durable version change always reloads the database");
+    const complete = snapshot().coverage as Array<{ symbol: string; baseline: { aligned_minutes: number } | null }>;
+    assert.equal(complete.find(r => r.symbol === "NVDA")!.baseline!.aligned_minutes,66, "another worker's late first observation joins the baseline");
+    // A cold handle has no cache even when it points at the same feed/version.
+    const cold = workerSql();
+    await runStockScreener({ sql: cold.sql, frame, now: () => now, deliver: false });
+    assert.equal(cold.calls.filter(c => c.query.startsWith("select symbol,json_agg")).length, 1);
   } finally { process.env = saved; }
 });

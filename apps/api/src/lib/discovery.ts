@@ -10,7 +10,7 @@ import {
 export const DISCOVERY_SCHEMA = `create table if not exists public.newsbeat_discovery_observations (
   id text primary key,
   beat_id text not null,
-  asset text not null check (asset in ('equity','crypto')),
+  asset text not null check (asset in ('equity','crypto','index','commodity','bond','etf')),
   published_at timestamptz not null,
   recorded_at timestamptz not null default now(),
   evidence_type text not null check (evidence_type in ('press','official_filing')),
@@ -24,6 +24,21 @@ create table if not exists public.newsbeat_discovery_scans (
   scanned_at timestamptz not null,
   backlog boolean not null
 );`;
+const discoverySchemaReady = new WeakMap<ReturnType<typeof db>, Promise<void>>();
+async function ensureDiscoverySchema(sql: ReturnType<typeof db>) {
+  let ready = discoverySchemaReady.get(sql);
+  if (!ready) {
+    ready = sql.begin(async tx => {
+      await tx.unsafe("select pg_advisory_xact_lock(hashtext('newsbeat_discovery_schema'))");
+      await tx.unsafe(DISCOVERY_SCHEMA);
+    }).then(() => {});
+    discoverySchemaReady.set(sql, ready);
+  }
+  try { await ready; } catch (error) {
+    if (discoverySchemaReady.get(sql) === ready) discoverySchemaReady.delete(sql);
+    throw error;
+  }
+}
 const HOUR = 3600_000;
 const MINUTE = 60_000;
 const BATCH_SIZE = 4000;
@@ -37,10 +52,11 @@ const officialIds: string[] = OFFICIAL_ISSUERS.map(issuer => issuer.beat_id);
 
 /** A transaction finishes the batch and advances the cursor together. Public reads never write. */
 export async function runDiscovery() {
-  return db().begin(async tx => {
+  const sql = db();
+  await ensureDiscoverySchema(sql);
+  return sql.begin(async tx => {
     const [lease] = await tx<{ claimed: boolean }[]>`select pg_try_advisory_xact_lock(hashtext('newsbeat_catalog_discovery')) as claimed`;
     if (!lease?.claimed) return { status: "leased" };
-    await tx.unsafe(DISCOVERY_SCHEMA);
     const [clock] = await tx<{ at: Date | string; exact: string }[]>`select now() as at,now()::text as exact`;
     const scanAt = iso(clock!.at);
     const now = Date.parse(scanAt);

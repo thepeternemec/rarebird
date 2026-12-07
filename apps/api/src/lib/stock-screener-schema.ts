@@ -2,8 +2,10 @@
 export const STOCK_SCREENER_SCHEMA = `
 create table if not exists public.rarebird_stock_worker (
   id text primary key, lease_token text, lease_until timestamptz,
-  last_scan_at timestamptz, last_error text, snapshot jsonb
+  last_scan_at timestamptz, last_error text, snapshot jsonb,
+  bar_version bigint not null default 0
 );
+alter table public.rarebird_stock_worker add column if not exists bar_version bigint not null default 0;
 create table if not exists public.rarebird_stock_bars (
   feed text not null, symbol text not null, started_at timestamptz not null,
   observed_at timestamptz not null, bar jsonb not null,

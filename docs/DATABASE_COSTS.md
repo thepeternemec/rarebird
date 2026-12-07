@@ -46,7 +46,7 @@ For a continuously visible default stock tab, timer-driven browser requests fall
 
 ## Accounting and workers
 
-Anonymous zero-cost origin requests no longer append a redundant zero-value usage-ledger row. The indexed rate counter remains. All identified/keyed records, account/trial checks, charges, refusals and anonymous nonzero-cost usage remain. Billing only clones response JSON for the prices that depend on the body (news, changes and watch); constant-priced brief and free snapshots do not clone large bodies.
+The financial usage ledger only accepts calls belonging to a real account, including free account-key reads. Anonymous and accountless operator-key calls keep rate counters and platform telemetry but do not attempt invalid NULL-account ledger inserts. Account/trial checks, prices, charges and refusals remain unchanged. Billing only clones response JSON for the prices that depend on the body (news, changes and watch); constant-priced brief and free snapshots do not clone large bodies.
 
 The stock worker stores per-feed/per-symbol progress in its existing snapshot. Normal reads fetch a five-minute overlap behind the last saved bar; missing/stale symbols and known gaps receive bounded 100-minute bootstrap/backfill requests. It does not apply price revisions over saved first observations. Persisted prices and observation timestamps remain immutable. Sparse instruments with unresolved gaps can still require substantial backfill.
 
@@ -77,3 +77,46 @@ and provider delays or sparse IEX observations can still put assets on hold.
 Current-price questions now read only the exact asset’s existing market adapter.
 They skip news, SEC, scored-event and attention reads; unavailable quotes remain
 explicit instead of falling through to a news summary. No inference is added.
+
+## December 7 query reductions
+
+Production cumulative query statistics identified large attention reporting sorts,
+stock-bar transfers and repeated discovery failures. These are counts since the
+statistics reset, not a measured hourly usage rate.
+
+- Attention selects bounded mapping IDs and assigns exact database ordering before
+  fetching original headlines and excerpts. Exact source identity and timestamp
+  checks remain. The worker sorts by that ordinal, avoiding a wide text disk sort.
+  Rejected, failed and pending mappings still contribute to coverage.
+- Attention scheduling reads small attempt metadata for current candidates. Prior
+  full assessment JSON is fetched only for the selected batch (at most eight),
+  preserving discovery continuity and the existing model-call budget.
+- Warm stock scans reuse one bounded baseline window only when the database's
+  committed `bar_version`, feed, symbol set and time bounds match. Another worker
+  commit, a cold start or a clock rewind forces a reload. Cache publication occurs
+  only after a successful transaction. It caches immutable measurements, never
+  leases, balances, current quotes or computed freshness. Large windows bypass it.
+- Stock bars on a cache miss travel as one compact numeric array per symbol, rather than one
+  repeated symbol and field-name object per minute. All six bar values and the
+  original observation time survive; the full baseline window, first-observation
+  immutability, late gap filling and outcome rules remain.
+- Discovery's asset constraint now matches all six catalog asset classes. An index
+  on `(first_indexed_at,id)` supports its exact receipt cursor. The old index-asset
+  failure rolled back the entire batch and retried it without advancing progress.
+  Schema bootstrap is shared per database handle rather than repeated per scan.
+
+These changes do not clear existing evidence or shorten retention. Compare query
+latency, temporary blocks and egress over equivalent intervals after rollout;
+cumulative egress already used this billing cycle will not decrease retroactively.
+
+A read-only production comparison on December 7 returned roughly 10,400 mapping
+rows: the old plan took 6.57 seconds and wrote 1,040 temporary blocks; the revised
+plan took 0.234 seconds with no temporary blocks. These were successive samples
+under live load, not a controlled throughput benchmark. Exact output/order parity
+is separately checked against PostgreSQL fixtures, including bounded pages,
+failed/pending scores and mismatched source timestamps.
+
+For one retained 100-minute stock window (77,817 bars, 1,498 symbols), JSON payload
+representations measured 13,204,799 bytes before packing and 5,828,413 bytes after
+packing, about 56% smaller. This measures payload representation, not total billed
+Postgres wire traffic or a promised bill reduction.

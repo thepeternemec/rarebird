@@ -185,13 +185,25 @@ function frameFetchWatermarks(frame: StockFrame, now: number): StockFetchWaterma
   }
   return { feed: frame.feed, symbols };
 }
-async function persistFrame(sql: Sql, frame: StockFrame, now: number, dueOutcomes: boolean) {
+type StoredBar = { symbol: string; bar: StockBar; observed_at: Date };
+type BarWindow = { feed: StockFrame["feed"]; version: string; symbols: string; floor: number; bars: StoredBar[] };
+// One bounded immutable window per pooled handle. A durable version, not a TTL,
+// decides reuse: other workers, cold starts and clock rewinds force a DB reload.
+const barWindows = new WeakMap<Sql, BarWindow>();
+async function persistFrame(sql: Sql, frame: StockFrame, now: number, dueOutcomes: boolean, cached?: BarWindow, version?: string) {
   // Preserve final-close outcome measurements, but clock-only idle scans need no minute-bar IO.
   if (!frame.session_open && !dueOutcomes && Object.values(frame.instruments).every(asset => !asset.bars.length)) return;
-  const stored = await sql.unsafe<Array<{ symbol: string; bar: unknown; observed_at: Date }>>(
-    "select symbol,bar,observed_at from public.rarebird_stock_bars where feed=$1 and symbol=any($2::text[]) and started_at>=to_timestamp($3)-interval '100 minutes' order by symbol,started_at",
-    [frame.feed, Object.keys(frame.instruments), now / 1000],
+  const symbols = Object.keys(frame.instruments).sort().join(","), floor = now - 100 * 60000;
+  const reusable = version !== undefined && cached?.version === version && cached.feed === frame.feed && cached.symbols === symbols && cached.floor <= floor;
+  const packed = reusable ? [] : await sql.unsafe<Array<{ symbol: string; bars: unknown }>>(
+    `select symbol,json_agg(json_build_array(bar->'time',bar->'open',bar->'high',bar->'low',bar->'close',bar->'volume',
+      extract(epoch from observed_at)*1000) order by started_at) as bars
+    from public.rarebird_stock_bars where feed=$1 and symbol=any($2::text[]) and started_at>=to_timestamp($3)-interval '100 minutes'
+    group by symbol`, [frame.feed, Object.keys(frame.instruments), now / 1000],
   );
+  const stored = reusable ? cached.bars.filter(row => row.bar.time >= floor) : packed.flatMap(row => decode<Array<[number, number, number, number, number, number, number]>>(row.bars)
+    .map(([time, open, high, low, close, volume, observed]) => ({ symbol: row.symbol,
+      bar: { time, open, high, low, close, volume } satisfies StockBar, observed_at: new Date(observed) })));
   const known = new Set(stored.map(row => `${row.symbol}:${decode<StockBar>(row.bar).time}`));
   const rows = Object.values(frame.instruments).flatMap(asset => asset.bars
     .filter(bar => {
@@ -206,6 +218,9 @@ async function persistFrame(sql: Sql, frame: StockFrame, now: number, dueOutcome
   for (const asset of Object.values(frame.instruments)) asset.bars = [];
   for (const row of stored) frame.instruments[row.symbol]!.bars.push({ ...decode<StockBar>(row.bar), observed_at: new Date(row.observed_at).getTime() });
   for (const row of rows) frame.instruments[row.symbol]!.bars.push({ ...row.bar, observed_at: row.observed_at });
+  const bars = [...stored, ...rows.map(row => ({ symbol: row.symbol, bar: { ...row.bar }, observed_at: new Date(row.observed_at) }))];
+  // Oversized windows still work via the compact SQL read; memory is bounded.
+  return bars.length <= 180_000 ? { feed: frame.feed, symbols, floor, bars } : undefined;
 }
 /** Explicit scheduled/stream worker, leased across processes. No LLM calls or trade endpoints. */
 export async function runStockScreener(options: Dependencies = {}) {
@@ -214,10 +229,10 @@ export async function runStockScreener(options: Dependencies = {}) {
   if (!options.sql && !hasDatabaseEnv()) return { status: "storage_not_configured", alerts: 0, events: 0 };
   const sql = options.sql ?? db(), clock = options.now ?? Date.now, token = randomUUID(), started = clock(), feed = options.frame?.feed ?? config.feed;
   await ensureStockSchema(sql);
-  const lease = await sql.unsafe<Array<{ id: string; bar_watermarks: unknown }>>(`insert into public.rarebird_stock_worker(id,lease_token,lease_until) values($1,$2,to_timestamp($3)+interval '90 seconds')
+  const lease = await sql.unsafe<Array<{ id: string; bar_watermarks: unknown; bar_version?: string | number }>>(`insert into public.rarebird_stock_worker(id,lease_token,lease_until) values($1,$2,to_timestamp($3)+interval '90 seconds')
     on conflict(id) do update set lease_token=excluded.lease_token,lease_until=excluded.lease_until
     where (rarebird_stock_worker.lease_until is null or rarebird_stock_worker.lease_until<to_timestamp($3))
-      and ($4::boolean or rarebird_stock_worker.snapshot->>'mode' is distinct from 'streaming' or rarebird_stock_worker.last_error is not null or rarebird_stock_worker.last_scan_at<to_timestamp($3)-interval '90 seconds') returning id,snapshot->'bar_watermarks' as bar_watermarks`, [feed, token, started / 1000, options.frame?.mode === "streaming"]);
+      and ($4::boolean or rarebird_stock_worker.snapshot->>'mode' is distinct from 'streaming' or rarebird_stock_worker.last_error is not null or rarebird_stock_worker.last_scan_at<to_timestamp($3)-interval '90 seconds') returning id,snapshot->'bar_watermarks' as bar_watermarks,bar_version`, [feed, token, started / 1000, options.frame?.mode === "streaming"]);
   if (!lease.length) return { status: "leased", alerts: 0, events: 0 };
   const persistedWatermarks = lease[0]!.bar_watermarks ? decode<StockFetchWatermarks>(lease[0]!.bar_watermarks) : undefined;
   let frame: StockFrame | null = null, error: string | null = null;
@@ -227,13 +242,15 @@ export async function runStockScreener(options: Dependencies = {}) {
   catch (e) { error = e instanceof Error && /^stock_[a-z_]+$/.test(e.message) ? e.message : "stock_feed_unavailable"; }
   const now = clock();
   let events = 0, alerts = 0, released = false;
+  let nextWindow: Omit<BarWindow, "version"> | undefined, committedVersion: string | undefined;
   try {
     await sql.begin(async tx => {
       const owner = await tx.unsafe<Array<{ lease_token: string }>>("select lease_token from public.rarebird_stock_worker where id=$1 for update", [feed]);
       if (owner[0]?.lease_token !== token) throw new Error("stock_lease_lost");
       if (frame && frame.feed !== feed) throw new Error("stock_feed_changed");
       const pending = await tx.unsafe<Array<{ record: unknown }>>("select record from public.rarebird_stock_alerts where policy=$1 and feed=$2 and next_due_at<=to_timestamp($3) order by next_due_at limit 5000", [STOCK_SCREENER_POLICY, feed, now / 1000]);
-      if (frame) await persistFrame(tx as unknown as Sql, frame, now, pending.length > 0);
+      if (frame) nextWindow = await persistFrame(tx as unknown as Sql, frame, now, pending.length > 0, barWindows.get(sql),
+        lease[0]?.bar_version === undefined ? undefined : String(lease[0].bar_version));
       const coverage = frame ? STOCK_SCREENER_UNIVERSE.map(s => screenStock(frame!, s.symbol, now)) : coverageHold("source_error", "The US-share feed is unavailable; the setup is on hold.");
       for (const row of pending) {
         let record = decode<StockAlert>(row.record);
@@ -272,15 +289,19 @@ export async function runStockScreener(options: Dependencies = {}) {
       if (!error && coverage.every(c => c.state === "data_hold") && frame?.session_open) error = "stock_measurements_unavailable";
       // Heartbeat freshness is separate from the large coverage payload: unchanged closed/held scans
       // keep their existing JSONB value rather than repeatedly replacing it just to advance `at`.
-      await tx.unsafe(`update public.rarebird_stock_worker set snapshot=case
+      const committed = await tx.unsafe<Array<{ bar_version: string | number }>>(`update public.rarebird_stock_worker set snapshot=case
         when snapshot-'at' is not distinct from $3::jsonb-'at' then snapshot else $3::jsonb end,
-        last_scan_at=$4,last_error=$5,lease_until=null,lease_token=null where id=$1 and lease_token=$2`, [feed, token, json(snapshot), iso(now), error]);
+        last_scan_at=$4,last_error=$5,lease_until=null,lease_token=null,bar_version=bar_version+1 where id=$1 and lease_token=$2 returning bar_version`, [feed, token, json(snapshot), iso(now), error]);
+      committedVersion = committed[0] ? String(committed[0].bar_version) : undefined;
       // Bound storage, preserving the 7-day replay window and evaluation records.
       await tx.unsafe(`with bars as (delete from public.rarebird_stock_bars where started_at<to_timestamp($1)-interval '2 days'),
         events as (delete from public.rarebird_stock_events where recorded_at<to_timestamp($1)-interval '7 days'),
         alerts as (delete from public.rarebird_stock_alerts where created_at<to_timestamp($1)-interval '7 days' and closed_at is not null)
         select 1`, [now / 1000]);
     });
+    // Publish only after the transaction (including bar inserts/cleanup) commits.
+    if (nextWindow && committedVersion !== undefined) barWindows.set(sql, { ...nextWindow, version: committedVersion });
+    else barWindows.delete(sql);
     released = true;
     if (options.deliver !== false) await deliverStockEvents(sql).catch(() => console.warn("stock notification delivery deferred"));
     return { status: error ? "data_hold" : "scanned", alerts, events };

@@ -82,6 +82,8 @@ export interface UsageRecord {
 
 /** Append one row. Never throws: a ledger failure must not fail the request. */
 export async function recordUsage(sql: Sql, row: UsageRecord): Promise<void> {
+  // Anonymous telemetry belongs in platform metrics, never in the account ledger.
+  if (!row.accountId) return;
   try {
     await sql`
       insert into public.usage_ledger (account_id, key_hash, route, beat_id, cost_micro, credits_after)

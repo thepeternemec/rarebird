@@ -61,7 +61,7 @@ test("anonymous free reads retain one address counter but no usage ledger or res
   assert.equal(clone.mock.callCount(), 0);
 });
 
-test("anonymous response-priced reads keep ledger and exact empty/moved/watch prices", async t => {
+test("anonymous response-priced reads keep exact prices without invalid account-ledger writes", async t => {
   const clone = t.mock.method(Response.prototype, "clone");
   for (const [path, body, cost] of [
     ["news", { items: [] }, PRICE.checkEmpty],
@@ -74,29 +74,27 @@ test("anonymous response-priced reads keep ledger and exact empty/moved/watch pr
     const response = await f.app.request(`/api/v2/${path}?beat_id=b_06c91290de1c`);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("x-rarebird-cost-micro"), String(cost));
-    assert.equal(f.calls.counters.length, 1); assert.equal(f.calls.records.length, 1);
-    assert.deepEqual(f.calls.records[0], { accountId: null, keyHash: null, route: `/api/v2/${path}`, beatId: "b_06c91290de1c", costMicro: cost, creditsAfter: null });
+    assert.equal(f.calls.counters.length, 1); assert.equal(f.calls.records.length, 0);
     assert.deepEqual(await response.json(), body);
   }
   assert.equal(clone.mock.callCount(), 5);
 });
 
-test("constant-priced brief writes usage without cloning JSON", async t => {
+test("anonymous constant-priced brief keeps price without account-ledger writes or cloning JSON", async t => {
   const clone = t.mock.method(Response.prototype, "clone");
   const f = fixture(); f.read({ items: [{ title: "Attributed report" }] });
   const response = await f.app.request("/api/v2/brief");
   assert.equal(response.headers.get("x-rarebird-cost-micro"), String(PRICE.brief));
-  assert.equal(f.calls.records[0]!.costMicro, PRICE.brief);
+  assert.equal(f.calls.records.length, 0);
   assert.equal(f.calls.counters.length, 1); assert.equal(clone.mock.callCount(), 0);
 });
 
-test("hand-issued keyed zero-cost reads retain ledger and keyed limiter", async () => {
+test("hand-issued keys retain keyed limits without account-ledger writes", async () => {
   const f = fixture(keyed(null)); f.read();
   const response = await f.app.request("/api/v2/attention", { headers: auth });
   assert.equal(response.headers.get("x-ratelimit-tier"), "keyed");
   assert.equal(f.calls.counters.length, 1); assert.equal(f.calls.counters[0]!.bucket, "key:key_hash");
-  assert.equal(f.calls.records.length, 1); assert.equal(f.calls.records[0]!.keyHash, "key_hash");
-  assert.equal(f.calls.records[0]!.costMicro, 0); assert.equal(f.calls.charges.length, 0);
+  assert.equal(f.calls.records.length, 0); assert.equal(f.calls.charges.length, 0);
   assert.equal(f.calls.balances.length, 0); assert.equal(f.calls.trials.length, 0);
 });
 
@@ -115,7 +113,7 @@ test("account keys preserve balance/trial checks, free ledger and paid charging"
     } else {
       assert.equal(f.calls.records.length, 1); assert.equal(f.calls.records[0]!.keyHash, "key_hash");
       assert.equal(f.calls.records[0]!.costMicro, 0); assert.equal(f.calls.charges.length, 0);
-      assert.equal(f.calls.records[0]!.accountId, null, "preserve existing zero-cost keyed ledger shape");
+      assert.equal(f.calls.records[0]!.accountId, "account", "free keyed reads retain their actual account for the NOT NULL ledger");
     }
   }
 });

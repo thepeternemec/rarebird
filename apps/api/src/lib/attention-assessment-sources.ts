@@ -82,6 +82,24 @@ export function cryptoAttentionObservations(rows: CryptoRow[], sourceUrl: string
   return output;
 }
 
+/** Bounded identifiers first; exact original source hydration only after selection. */
+export const ATTENTION_MAPPINGS_SQL = `with selected as materialized (
+    select j.job_id,r.report_id,row_number() over(order by r.published_at desc,r.report_id,j.beat_id) as selection_order
+    from public.event_flow_reports r join public.event_flow_jobs j on j.left_report_id=r.report_id and j.kind='mapping'
+    where r.published_at>=to_timestamp($1)-interval '24 hours' and r.published_at<=to_timestamp($1)
+    order by r.published_at desc,r.report_id,j.beat_id limit $2
+  ) select s.selection_order,j.beat_id,r.report_id,m.event_id,r.title,r.url,r.source,r.provider_uri,r.published_at,r.first_seen_at,a.excerpt,j.status,j.p1,j.p2,
+    j.novelty_probability,j.materiality_probability,j.model,j.request_hash,j.scored_at
+    from selected s join public.event_flow_reports r on r.report_id=s.report_id
+    join public.event_flow_jobs j on j.job_id=s.job_id
+    left join public.event_flow_members m on m.report_id=r.report_id
+    left join lateral (
+      select original.excerpt from public.news_articles original where original.id=r.source_news_id
+        and date_trunc('milliseconds',original.first_indexed_at)=date_trunc('milliseconds',r.first_seen_at)
+        and original.title=r.title and original.url=r.url and original.source=r.source and original.provider_uri=r.provider_uri
+      limit 1
+    ) a on true`;
+
 export async function loadAttentionCandidates(sql: Sql, now = Date.now(), fetchCrypto: typeof cryptoMarkets = cryptoMarkets): Promise<{ candidates: AttentionCandidate[]; coverage: AttentionSourceCoverage }> {
   const notes: string[] = [], market = new Map<string, AttentionMarketObservation>();
   const config = stockFeedConfig();
@@ -114,15 +132,10 @@ export async function loadAttentionCandidates(sql: Sql, now = Date.now(), fetchC
   const maximum = 12_000;
   // PostgreSQL originals retain microseconds; the event writer passes through JS Date milliseconds.
   // Match that precision (<1ms tolerance) plus exact immutable source identity, never fabricate prose.
-  const mappings = await sql.unsafe<Array<AttentionMapping & { first_seen_at: unknown; event_id: string | null; excerpt: string | null; provider_uri: string }>>(`select j.beat_id,r.report_id,m.event_id,r.title,r.url,r.source,r.provider_uri,r.published_at,r.first_seen_at,a.excerpt,j.status,j.p1,j.p2,
-    j.novelty_probability,j.materiality_probability,j.model,j.request_hash,j.scored_at
-    from public.event_flow_reports r join public.event_flow_jobs j on j.left_report_id=r.report_id and j.kind='mapping'
-    left join public.event_flow_members m on m.report_id=r.report_id
-    left join public.news_articles a on a.id=r.source_news_id
-      and date_trunc('milliseconds',a.first_indexed_at)=date_trunc('milliseconds',r.first_seen_at)
-      and a.title=r.title and a.url=r.url and a.source=r.source and a.provider_uri=r.provider_uri
-    where r.published_at>=to_timestamp($1)-interval '24 hours' and r.published_at<=to_timestamp($1)
-    order by r.published_at desc,r.report_id,j.beat_id limit $2`, [now / 1000, maximum + 1]).catch(() => { notes.push("Stored news mappings could not be read. Missing matches do not mean no news exists."); return []; });
+  const mappings = await sql.unsafe<Array<AttentionMapping & { selection_order: string | number; first_seen_at: unknown; event_id: string | null; excerpt: string | null; provider_uri: string }>>(ATTENTION_MAPPINGS_SQL, [now / 1000, maximum + 1]).catch(() => { notes.push("Stored news mappings could not be read. Missing matches do not mean no news exists."); return []; });
+  // Sort the bounded response by its database-assigned ordinal, avoiding a disk
+  // sort of wide original headlines/excerpts while preserving exact SQL ordering.
+  mappings.sort((a, b) => Number(a.selection_order) - Number(b.selection_order));
   const selected = mappings.slice(0, maximum), ids = [...new Set(selected.map(r => r.report_id))];
   const pairs = ids.length ? await sql.unsafe<Array<AttentionPair & { status: string }>>(`select left_report_id,right_report_id,p1,p2,status from public.event_flow_jobs
     where kind='pair' and left_report_id=any($1::text[]) and right_report_id=any($1::text[]) order by job_id limit 20001`, [ids]) : [];

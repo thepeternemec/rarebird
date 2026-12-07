@@ -90,7 +90,8 @@ function fakeStorage() {
     statements.push(query);
     if (query.startsWith("update public.attention_assessment_state\n")) { if (lease) return []; lease = true; status = "running"; return [{ singleton: true }]; }
     if (query.startsWith("select singleton")) return lease ? [{ singleton: true }] : [];
-    if (query.startsWith("select beat_id,input_hash")) return [...rows.values()];
+    if (query.startsWith("select beat_id,input_hash")) return [...rows.values()].filter(r => params[0].includes(r.beat_id)).map(({ record: _record, ...metadata }) => metadata);
+    if (query.startsWith("select beat_id,record")) return [...rows.values()].filter(r => params[0].includes(r.beat_id)).map(r => ({ beat_id: r.beat_id, record: r.record }));
     if (query.startsWith("update public.event_flow_budget")) return budget ? [{ day: "2026-12-03" }] : [];
     if (query.startsWith("insert into public.attention_assessments")) {
       const [beat_id, , input_hash, time] = params; rows.set(beat_id, { ...rows.get(beat_id), beat_id, input_hash, attempted_at: new Date(time * 1000).toISOString(), attempt_status: "running", expires_at: null }); return [];

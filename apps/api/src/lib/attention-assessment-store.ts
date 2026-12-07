@@ -131,7 +131,8 @@ export async function runAttentionAssessments(options: Dependencies = {}) {
     const { candidates: rawCandidates, coverage: sources } = await (options.sources ?? loadAttentionCandidates)(sql, started);
     const now = clock();
     const candidates = rawCandidates.map(c => prepareAttentionCandidate(c, iso(now))).filter(c => c.market !== null || c.news.length > 0);
-    const attempts = await sql.unsafe<Attempt[]>("select beat_id,input_hash,attempted_at,attempt_status,expires_at,record from public.attention_assessments");
+    const attempts = candidates.length ? await sql.unsafe<Attempt[]>(
+      "select beat_id,input_hash,attempted_at,attempt_status,expires_at from public.attention_assessments where beat_id=any($1::text[])", [candidates.map(c => c.beat_id)]) : [];
     const batchLimit = Math.min(8, config.dailyQuestions === null ? 8 : Math.floor(config.dailyQuestions / 5));
     const due = selectAttentionBatch(candidates, attempts, now, Math.max(candidates.length, 1));
     let batch = selectAttentionBatch(candidates, attempts, now, batchLimit);
@@ -155,6 +156,9 @@ export async function runAttentionAssessments(options: Dependencies = {}) {
       if (due.length) { await finish("budget_exhausted"); return { status: "budget_exhausted", evaluated: 0 }; }
       await finish("ready", coverage(0), true); return { status: "ready", evaluated: 0, candidates: candidates.length };
     }
+    // Only selected assets need prior full records for discovery continuity.
+    const priorRecords = await sql.unsafe<Array<{ beat_id: string; record: unknown }>>(
+      "select beat_id,record from public.attention_assessments where beat_id=any($1::text[])", [batch.map(c => c.beat_id)]);
     const input = packed!;
     if (!Object.keys(input.questions).length) { await finish("ready", coverage(0), true); return { status: "ready", evaluated: 0 }; }
     input.model = config.model;
@@ -181,7 +185,7 @@ export async function runAttentionAssessments(options: Dependencies = {}) {
     reserved = batch;
     const result = await (options.evaluate ?? evaluateTypeSafeTyped)(input, fetch, { scope: "events", group_id: `attention:${token}`, asset_ids: batch.map(c => c.beat_id) });
     const assessedAt = clock();
-    const previous = new Map(attempts.map(a => [a.beat_id, AttentionAssessmentSchema.safeParse(a.record ? decode(a.record) : null)]));
+    const previous = new Map(priorRecords.map(a => [a.beat_id, AttentionAssessmentSchema.safeParse(a.record ? decode(a.record) : null)]));
     const assessments = batch.map((candidate, index) => {
       const record = composeAttentionAssessment(candidate, result, index, iso(assessedAt));
       const prior = previous.get(candidate.beat_id);
