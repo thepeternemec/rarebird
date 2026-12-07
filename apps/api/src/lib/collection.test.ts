@@ -19,9 +19,10 @@ test("malformed and cross-origin starts are rejected before scheduling", async (
   const b = await app.request("http://localhost:3000/v2/collection", { method: "POST", headers: { origin: "https://example.com", "Content-Type": "application/json" }, body: "{}" });
   assert.equal(b.status, 403);
 });
-test("MCP labels collection control as a write while research tools remain read-only", async () => {
+test("MCP advertises only five read-only capabilities and keeps collection out of discovery", async () => {
   const response = await mcpResponse(new Request("http://localhost:3000/api/mcp", { method: "POST", headers: { "Content-Type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }) }));
   const body = await response.json() as { result: { tools: Array<{ name: string; annotations: { readOnlyHint: boolean } }> } };
-  assert.equal(body.result.tools.find(t => t.name === "rarebird_collection")?.annotations.readOnlyHint, false);
+  assert.equal(body.result.tools.length, 5);
+  assert.ok(!body.result.tools.some(t => t.name === "rarebird_collection"));
   assert.ok(body.result.tools.filter(t => t.name !== "rarebird_collection").every(t => t.annotations.readOnlyHint));
 });

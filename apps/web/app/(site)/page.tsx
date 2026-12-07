@@ -24,7 +24,7 @@ const FEATURES = [
   { icon: ChartNoAxesCombined, title: "Notice what stands out", description: "Find unusual measured activity and developments worth a closer look. A move can deserve attention even when no matching news is found.", href: "/app/stocks", action: "Explore market attention" },
   { icon: Newspaper, title: "See what supports it", description: "Read the original reporting alongside market observations. Exact asset identities, source links and timestamps stay attached.", href: "/docs/data", action: "See the evidence" },
   { icon: Fingerprint, title: "Know when to recheck", description: "Every finding explains why it matters now, what would change the assessment and when it expires. Missing evidence stays explicit.", href: "/app/crypto", action: "Explore crypto attention" },
-  { icon: Braces, title: "Share it with your agent", description: "Read the same saved assessments through MCP and REST—with structured evidence and Jev provenance, not a second version of the story.", href: "/docs/quickstart", action: "Connect your agent" },
+  { icon: Braces, title: "Share it with your agent", description: "Five capabilities through MCP and REST: search, attention, asset overview, feed and research. Structured evidence and Jev provenance stay attached.", href: "/docs/quickstart", action: "Connect your agent" },
 ];
 
 const QUESTIONS = [
@@ -93,7 +93,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
         <div className="rb-home-connect-copy" data-reveal>
           <span className="rb-home-label rb-home-capsule">The same findings for your agent</span>
           <h2 id="connect-title">Your agent.<br />The same evidence.</h2>
-          <p>Connect through MCP or build on the REST API. Your agent gets the same saved attention assessments as the app—including the explanation, original evidence, uncertainty and expiry. Reads do not run a new model.</p>
+          <p>Five capabilities through MCP and REST: search, attention, asset overview, feed and research. Open one asset to read price, useful news and saved attention together. Original evidence, uncertainty and expiry stay attached. Reads do not run a new model.</p>
           <div className="rb-home-actions"><PageButton href="/docs/quickstart">Connect your agent</PageButton><PageButton href="/docs/connect" variant="secondary">Explore the API</PageButton></div>
           <a className="rb-home-text-link" href="/app/stocks">Prefer to look around first? Open the app <ArrowRight size={16} aria-hidden="true" /></a>
         </div>

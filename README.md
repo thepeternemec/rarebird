@@ -52,11 +52,11 @@ A score travels with its meaning and provenance. Source reports keep their origi
 
 ## Built for agents
 
-- **Incremental consumption.** Resolve a supported identity, establish a news baseline, and read subsequent arrivals with a saved cursor. Check up to 50 asset cursors in one request.
+- **Incremental consumption.** Resolve a supported identity, establish a news baseline, and read subsequent arrivals with a saved cursor. Use the same feed with a saved cursor for later evidence; legacy batch reads remain compatible.
 - **Traceable relevance.** Inspect the source evidence, model judgments, routing decisions, and saved comparisons behind a selected item.
 - **Explicit data states.** Fresh, stale, pending, failed, held, and unavailable results remain distinguishable so an agent can handle them deliberately.
 - **Inspectable AI history.** Read every retained TypeSafe judgment, including rejected mappings and older source reports. New calls retain full JSON input and validated output; historical payload gaps are explicitly labeled.
-- **Programmatic interfaces.** MCP and REST expose the scored source feed and gainers/losers spotlight, alongside catalog, news, market, and screening tools. REST additionally exposes complete TypeSafe request history.
+- **Programmatic interfaces.** MCP and REST share five capabilities: search, attention, asset overview, feed and research. REST additionally exposes complete TypeSafe request history.
 - **A human inspection surface.** The app brings sources, market observations, TypeSafe data, and metadata into stock and crypto windows.
 
 **Reading stored TypeSafe results never starts model inference.** Background scoring is operator-controlled; manual evaluation is an explicit REST operation.
@@ -75,39 +75,31 @@ Public reads require no account or API key. Try:
 
 > Use Rarebird to find recent NVIDIA reporting. Include original sources, publication times, collection freshness, and the cursor for checking later arrivals.
 
-| Task | MCP tool |
-| --- | --- |
-| Read measured gainers/losers with TypeSafe context | `rarebird_spotlight` |
-| Read original TypeSafe-scored reports and comparisons | `rarebird_scored_feed` |
-| Resolve a supported company or coin | `rarebird_topics` |
-| Read source-linked reporting | `rarebird_news` |
-| Retrieve arrivals since a saved cursor | `rarebird_changes` |
-| Check several asset cursors at once | `rarebird_watch` |
-| Read recorded market developments | `rarebird_discovery` |
-| Inspect developing US-equity setups | `rarebird_stock_screener` |
+| Task | MCP tool | REST operation |
+| --- | --- | --- |
+| Find an exact company or crypto identity | `rarebird_search` | `GET /v3/search` |
+| Discover what deserves attention | `rarebird_attention` | `GET /v3/attention` |
+| Open price, useful news and attention together | `rarebird_asset` | `GET /v3/asset` |
+| Read accepted scored evidence, now and later | `rarebird_feed` | `GET /v3/feed` |
+| Ask a question; receive a clear text answer | `rarebird_research` | `POST /v3/research` |
+
+Five advertised tools, five primary REST operations. Asset selectors accept a name, ticker or exact beat_id; ambiguous symbols return candidates. Feed includes saved Jev scores and uses the same endpoint with a cursor for later arrivals. [Core API and compatibility](docs/CORE_API.md).
 
 [MCP setup](https://www.rarebird.network/docs/quickstart) · [Agent contract](AGENTS.md) · [Examples](examples/README.md)
 
 ### Read evidence and relevance over REST
 
 ```bash
-# Resolve an exact supported identity.
-curl 'https://www.rarebird.network/api/v2/topics?q=nvidia&limit=5'
-
-# Read collected reporting and save its cursor.
-curl 'https://www.rarebird.network/api/v2/news?beat_id=b_bb964843350e'
-
-# Read persisted reports and their TypeSafe relevance/relationship judgments.
-curl 'https://www.rarebird.network/api/v2/events?beat_id=b_bb964843350e&limit=10'
-
-# Read the financial-domain attention ranking and its supporting score factors.
-curl 'https://www.rarebird.network/api/v2/attention?asset=crypto&limit=10'
-
-# Inspect retained TypeSafe request data, validated output and provenance.
-curl 'https://www.rarebird.network/api/v2/typesafe-data?limit=5'
+curl 'https://www.rarebird.network/api/v3/search?query=nvidia&limit=5'
+curl 'https://www.rarebird.network/api/v3/asset?asset=NVDA'
+curl 'https://www.rarebird.network/api/v3/feed?asset=NVDA'
+curl 'https://www.rarebird.network/api/v3/attention?asset=crypto&limit=5'
+curl 'https://www.rarebird.network/api/v3/research' \
+  -H 'Content-Type: application/json' \
+  -d '{"question":"What changed with NVIDIA, and why does it deserve attention?"}'
 ```
 
-For later news arrivals, pass the saved cursor to `GET /api/v2/changes?beat_id=…&cursor=…`. Follow each endpoint's pagination and keep the cursor with its exact asset identity. A candidate topic assignment is distinct from an accepted TypeSafe identity judgment.
+For later arrivals, pass the saved cursor to the same `/v3/feed` endpoint. Useful evidence requires original saved identity ≥0.90, relevance ≥0.65 and materiality ≥0.40; rejected/unscored matches and known duplicates are omitted. Coverage remains explicit and may be partial. Scores are semantic judgments, not price forecasts. Raw retained diagnostic records remain available through `/v2/events` and `/v2/typesafe-data`. Older endpoints and MCP names remain callable for existing integrations, outside the five-capability interface.
 
 ### Evaluate a batch on your own instance
 

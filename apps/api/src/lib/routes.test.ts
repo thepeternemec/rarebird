@@ -148,7 +148,7 @@ test("no sample imports a package that does not exist", () => {
   );
 });
 
-test("every public route is mentioned in the docs", () => {
+test("every compatibility route is documented separately from the five core operations", () => {
   // The reverse direction, and the one that was missing. The guards above check
   // that a route someone wrote down exists; nothing checked that a route that
   // exists was written down. `/v2/stories` — the story clustering, the thing
@@ -158,7 +158,7 @@ test("every public route is mentioned in the docs", () => {
   // browsing the docs would never find the story clustering at all. The agent
   // guide is not the human documentation.
   const onSite = new Set<string>();
-  for (const file of SITE) {
+  for (const file of [...SITE, "docs/API_COMPATIBILITY.md"]) {
     try {
       for (const mention of read(file).match(routePattern) ?? []) onSite.add(mention);
     } catch {

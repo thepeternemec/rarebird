@@ -245,6 +245,12 @@ test("persistent events: immutable originals, append across batches, reuse, cons
     assert.ok(!history.items.some(r=>r.report_id===pending2),'history cursor is an exclusive boundary');
     const mcpNews = await callNewsTool('rarebird_news',{beat_id:apple.beat_id}) as typeof clean;
     assert.ok(mcpNews.items.every(r=>r.judgments.identity>=.9 && r.judgments.relevance>=.65 && r.judgments.materiality>=.4));
+    const coreFeed = await callNewsTool('rarebird_feed',{asset:apple.beat_id}) as typeof clean & {asset:{beat_id:string}};
+    assert.equal(coreFeed.asset.beat_id,apple.beat_id);
+    assert.ok(coreFeed.items.some(r=>r.report_id===wallet));
+    assert.ok(coreFeed.items.every(r=>r.judgments.identity>=.9 && r.judgments.relevance>=.65 && r.judgments.materiality>=.4));
+    const coreChanges = await callNewsTool('rarebird_feed',{asset:apple.beat_id,cursor:changes.cursor}) as typeof clean;
+    assert.deepEqual(coreChanges.items,[],'the consolidated feed reuses the saved completion cursor without replay');
     await assert.rejects(()=>callNewsTool('rarebird_changes',{beat_id:apple.beat_id,cursor:rawNews.cursor}),/invalid/,'raw cursors must require an accepted-evidence baseline');
     assert.equal(calls,beforeEvidenceReads,'public evidence reads do not call Jev');
   } finally { await closeDb(); delete process.env.DATABASE_URL; }

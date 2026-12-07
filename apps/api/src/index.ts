@@ -9,6 +9,8 @@
  * No credential is required. There is no billing here.
  */
 
+import { CORE_ROUTES } from "@rarebird/contracts";
+import { coreRoutes } from "./lib/core-routes.js";
 import { Hono } from "hono";
 import { marketRoutes } from "./lib/market-routes.js";
 import { newsRoutes } from "./lib/news-routes.js";
@@ -36,7 +38,7 @@ const app = new Hono();
 const restOperations = new Set(
   [...newsRoutes.routes, ...marketRoutes.routes, ...agentRoutes.routes, ...assetEngineRoutes.routes, ...eventFlowRoutes.routes]
     .filter(route => route.method === "GET" || route.method === "POST")
-    .map(route => `${route.method} /v2${route.path}`),
+    .map(route => `${route.method} /v2${route.path}`).concat(CORE_ROUTES.map(route => `${route.method} ${route.path}`)),
 );
 
 app.use("*", async (c, next) => {
@@ -79,21 +81,24 @@ app.on(["GET", "POST"], "/v2/predictions", c => {
 
 app.use("*", rateLimit);
 
-app.get("/health", (c) => c.json({ ok: true, service: "rarebird", version: "0.3.0" }));
+app.get("/health", (c) => c.json({ ok: true, service: "rarebird", version: "0.4.0" }));
 
 app.get("/", (c) =>
   c.json({
     service: "Rarebird",
     docs: "https://www.rarebird.network/docs",
     repo: "https://github.com/thepeternemec/rarebird",
-    routes: ["/v2/attention", "/v2/stock-attention", "/v2/typesafe-data", "/v2/events", "/v2/asset-engine", "/v2/asset-engine/feed", "/v2/stock-quotes", "/v2/stock-screener", "/v2/agent", "/v2/discovery", "/v2/research", "/v2/investment", "/v2/briefing", "/v2/tokens", "/v2/catalysts", "/v2/collection", "/v2/topics", "/v2/news", "/v2/changes", "/v2/watch", "/v2/brief", "/v2/stories", "/v2/summary", "/v2/intelligence", "/v2/opportunities", "/v2/tools", "/mcp", "/health", "/status", "/status/feed", "/keys/authorize"],
-    asset_engine: { discovery: "/v2/asset-engine", method: "POST", purpose: "headline_asset_identity_and_relevance" },
+    routes: CORE_ROUTES.map(route => route.path),
+    operations: CORE_ROUTES,
+    mcp: "/mcp", tools: "/v2/tools", health: "/health", status: "/status",
+    compatibility: { version: "v2", status: "supported", documentation: "https://www.rarebird.network/docs/connect#compatibility", note: "Older routes support the app and existing integrations; new clients use the five v3 operations." },
     rate_limits: rateLimits,
   }),
 );
 
 
 
+app.route("/v3", coreRoutes);
 app.route("/v2", newsRoutes);
 app.route("/v2", agentRoutes);
 app.route("/v2", assetEngineRoutes);

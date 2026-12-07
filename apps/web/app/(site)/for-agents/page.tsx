@@ -1,3 +1,4 @@
+import { CORE_ROUTES } from "@rarebird/contracts";
 import { Braces, Cable, ListChecks, MessageSquareText, Radio } from "lucide-react";
 import CopyButton from "@/components/site/copy-button";
 import {
@@ -17,29 +18,20 @@ import "./for-agents.css";
 
 export const metadata = {
   title: "Rarebird for agents | MCP and REST",
-  description: "Give your agent source-linked stock and crypto news, quotes, SEC filings, token data and market evidence through Rarebird’s MCP server or REST API.",
+  description: "Five capabilities for agents: search, attention, asset overview, feed and research, with original evidence, Jev provenance and explicit coverage.",
   alternates: { canonical: "/for-agents" },
 };
 
 const origin = "https://www.rarebird.network";
-const tools = [
-  { view: "Stock screener", detail: "Developing setups, screening measurements and updates as conditions change.", mcp: ["rarebird_stock_screener"], rest: ["GET /v2/stock-screener"] },
-  { view: "News and signals", detail: "Grouped reporting, original links and publication times.", mcp: ["rarebird_stories", "rarebird_discovery"], rest: ["GET /v2/stories", "GET /v2/discovery"] },
-  { view: "Prices and market data", detail: "Reference quotes, crypto prices, and ranked market snapshots.", mcp: ["rarebird_research", "rarebird_prices"], rest: ["POST /v2/research", "GET /v2/prices", "GET /v2/markets"] },
-  { view: "Filings and reported figures", detail: "SEC disclosures and comparable reported periods for four issuers.", mcp: ["rarebird_catalysts"], rest: ["GET /v2/catalysts"] },
-  { view: "Reviews and market evidence", detail: "Candidates, measured comparisons and checks for six pilot assets.", mcp: ["rarebird_opportunities", "rarebird_intelligence"], rest: ["GET /v2/opportunities", "GET /v2/intelligence"] },
-  { view: "Crypto market indicators", detail: "Market breadth, funding, DEX volume and sentiment.", mcp: ["rarebird_market_briefing", "rarebird_signals", "rarebird_fear_greed"], rest: ["GET /v2/signals", "GET /v2/sentiment"] },
-  { view: "Token contracts", detail: "Exact-address DEX pools and issuer records where available.", mcp: ["rarebird_token_intelligence"], rest: ["GET /v2/tokens"] },
-  { view: "Ticker briefs", detail: "A sourced brief with risks, coverage and what to check next.", mcp: ["rarebird_investment"], rest: ["POST /v2/investment"] },
-];
+const tools = CORE_ROUTES.map(route => ({ view: route.title, detail: route.purpose, mcp: [route.tool], rest: [`${route.method} ${route.path}`] }));
 
 export default function ForAgents() {
   return <PublicPage active="/for-agents" className="rb-agent-page">
     <PageHero
       eyebrow="Rarebird for agents"
       id="agent-title"
-      title={<>One connection.<br /><span>All of Rarebird’s tools.</span></>}
-      description="Give your assistant access to stock setups, news, filings and market data through a single MCP connection. Public access needs no API key."
+      title={<>One connection.<br /><span>Five clear capabilities.</span></>}
+      description="Search, discover attention, open an asset overview, follow the evidence or ask a question. One MCP connection, the same five capabilities over REST, no API key required."
       actions={<>
         <CopyButton text={origin + "/api/mcp"} label="Copy MCP connection URL" copiedLabel="MCP URL copied" className="rb-page-button rb-page-button--primary" />
         <PageButton variant="secondary" href="/docs/quickstart">Setup instructions</PageButton>
@@ -80,7 +72,7 @@ export default function ForAgents() {
           </dl>
         </FeatureCard>)}
       </CardTray>
-      <p className="rb-agent-coverage-note">Research stock quotes come from Alpaca. Read bid, ask, quote time and feed coverage through REST <code>/v2/stock-quotes</code>; the displayed midpoint is not a last-trade price. Use REST <code>/v2/markets</code> for rankings and seven-day crypto price series when supplied.</p>
+      <p className="rb-agent-coverage-note">Asset overview combines an identified price observation, accepted Jev-scored reporting and current attention. Every section keeps its source, observation time and coverage. Missing data stays explicit; reference prices are not execution quotes.</p>
       <PageButton variant="text" href="/docs/connect">Developer reference</PageButton>
     </PageSection>
 

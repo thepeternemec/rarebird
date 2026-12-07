@@ -101,3 +101,14 @@ test("a spend can never exceed what is held", () => {
   // against a $5 balance, the balance read $0.00 rather than -$94.
   assert.equal(typeof spend, "function");
 });
+
+
+test("core feed preserves empty/moved pricing and does not bill identity clarification", () => {
+  assert.equal(costRequiresBody("/api/v3/feed"), true);
+  assert.equal(costFor("/api/v3/feed", {items:[]}), PRICE.checkEmpty);
+  assert.equal(costFor("/api/v3/feed", {items:[{id:"1"}]}), PRICE.checkMoved);
+  assert.equal(costFor("/api/v3/feed", {status:"needs_clarification",candidates:[]}), 0);
+  for(const path of ["/api/v3/search","/api/v3/attention","/api/v3/asset","/api/v3/research"]){
+    assert.equal(costRequiresBody(path),false); assert.equal(costFor(path,{items:[{}]}),0);
+  }
+});

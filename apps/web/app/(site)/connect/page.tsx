@@ -37,25 +37,23 @@ const SNIPPETS: Record<OptionId, string> = {
     }
   }
 }`,
-  http: `# 1. find the topic
-curl -s "${API_BASE}/v2/topics?q=nvidia"
+  http: `# 1. find the exact asset
+curl -s "${API_BASE}/v3/search?query=nvidia"
 
-# 2. read it, and keep the cursor
-curl -s "${API_BASE}/v2/news?beat_id=b_bb964843350e"
+# 2. read price, useful news and attention together
+curl -s "${API_BASE}/v3/asset?asset=b_bb964843350e"
 
-# 3. later: ask what is new since that cursor
-curl -s "${API_BASE}/v2/changes?beat_id=b_bb964843350e&cursor=<cursor>"
+# 3. read accepted evidence, and keep the returned cursor
+curl -s "${API_BASE}/v3/feed?asset=b_bb964843350e"
 
-# or go straight to headlines
-curl -s "${API_BASE}/v2/brief?beat_id=b_bb964843350e"
-# market context, each figure carrying its source, fetch time and freshness
-curl -s "${API_BASE}/v2/market"`,
+# later: use the same feed with its saved cursor
+curl -s --get "${API_BASE}/v3/feed" --data-urlencode "asset=b_bb964843350e" --data-urlencode "cursor=YOUR_SAVED_CURSOR"`,
   tools: `// The schemas are served, not vendored — they cannot drift from the API.
 const { tools } = await fetch("${API_BASE}/v2/tools").then((r) => r.json());
 
 // Pass them to your model, execute what it calls, send the results back.
 // Start with rarebird_research for a market question.
-// The catalog also includes news, prices, filings and market checks.`,
+// Five capabilities: search, attention, asset overview, feed and research.`,
 };
 
 export default function Connect() {

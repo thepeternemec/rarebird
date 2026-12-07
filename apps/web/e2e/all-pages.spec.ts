@@ -111,7 +111,7 @@ test("connection methods use keyboard tabs and scrollable, copyable real code", 
   await page.getByRole("button", { name: "Copy code example", exact: true }).click();
   const writes = await page.evaluate(() => (window as unknown as { __testClipboardWrites: string[] }).__testClipboardWrites);
   expect(writes).toHaveLength(1);
-  expect(writes[0]).toContain('curl -s "https://www.rarebird.network/api/v2/topics?q=nvidia"');
+  expect(writes[0]).toContain('curl -s "https://www.rarebird.network/api/v3/search?query=nvidia"');
   await rest.focus();
   await page.keyboard.press("End");
   await expect(tabs.getByRole("tab", { name: "Tool calling", exact: true })).toBeFocused();
@@ -121,7 +121,7 @@ test("connection methods use keyboard tabs and scrollable, copyable real code", 
 
 test("agent explorer waits for an explicit GET and preserves unavailable HTTP bodies", async ({ page, api }) => {
   let requests = 0;
-  await page.route("**/api/v2/stock-screener*", async route => {
+  await page.route("**/api/v3/attention*", async route => {
     expect(route.request().method()).toBe("GET");
     requests++;
     await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "fixture_provider_unavailable", detail: "TEST ONLY: no fresh source, no estimate." }) });

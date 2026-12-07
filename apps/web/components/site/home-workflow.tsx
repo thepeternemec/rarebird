@@ -34,7 +34,7 @@ const WORKFLOWS = [
     steps: [
       { title: "Connect your agent", icon: Bot, detail: "Connect the remote MCP server in a compatible assistant, or use REST. Public attention reads require no account key." },
       { title: "Resolve the asset", icon: Fingerprint, detail: "Find a supported beat_id to narrow the read, or choose stocks or crypto. Clarify symbols shared by a company and a coin." },
-      { title: "Read shared attention", icon: Database, detail: "Call rarebird_attention over MCP or GET /api/v2/attention over REST. Both return the exact same persisted asset-level Jev assessments as the workspace. Reads never invoke a model." },
+      { title: "Read shared attention", icon: Database, detail: "Call rarebird_attention over MCP or GET /api/v3/attention over REST. Both return the exact same persisted asset-level Jev assessments as the workspace. Reads never invoke a model." },
       { title: "Validate the response", icon: Braces, detail: "Keep assessment IDs, evidence and Jev provenance. Check status, coverage, feed valid_until and assessment expires_at; structured output does not make an assessment certain." },
       { title: "Recheck when needed", icon: Radio, detail: "Read again during an authorized task and compare assessment IDs and expiry. Connecting MCP does not start collection, notifications or trading." },
     ],

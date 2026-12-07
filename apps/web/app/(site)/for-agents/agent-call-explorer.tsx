@@ -6,46 +6,18 @@ import CopyButton from "@/components/site/copy-button";
 import { InsetPanel, PageSection, SectionHeading, TerminalPanel } from "@/components/site/public-page";
 
 const examples = [
-  {
-    id: "setups",
-    title: "Stock setups",
-    scope: "Current screener results",
-    icon: ScanLine,
-    tool: "rarebird_stock_screener",
-    args: { limit: 3 },
-    path: "/api/v2/stock-screener?limit=3",
-    fields: [["status", "Whether the screener can check for setups"], ["source", "Feed coverage and last scan time"], ["active", "Current setups, with a reason and expiry"]],
-  },
-  {
-    id: "news",
-    title: "News signals",
-    scope: "Latest stock developments",
-    icon: Terminal,
-    tool: "rarebird_discovery",
-    args: { asset: "equity", limit: 3 },
-    path: "/api/v2/discovery?asset=equity&limit=3",
-    fields: [["events", "Developments and affected tickers"], ["evidence", "Original source links and publication times"], ["coverage", "What was checked and when"]],
-  },
-  {
-    id: "filings",
-    title: "SEC filings",
-    scope: "NVIDIA disclosures",
-    icon: FileText,
-    tool: "rarebird_catalysts",
-    args: { beat_id: "b_bb964843350e", limit: 3 },
-    path: "/api/v2/catalysts?beat_id=b_bb964843350e&limit=3",
-    fields: [["items", "Recent qualifying SEC disclosures"], ["coverage", "Issuer and last source check"], ["snapshot", "Filed documents and reported comparisons"]],
-  },
-  {
-    id: "prices",
-    title: "Crypto prices",
-    scope: "Bitcoin and Ethereum",
-    icon: CircleDot,
-    tool: "rarebird_prices",
-    args: { ids: ["bitcoin", "ethereum"] },
-    path: "/api/v2/prices?ids=bitcoin,ethereum",
-    fields: [["data.assets", "USD prices, 24-hour changes and volume"], ["observed_at", "Time of each price observation"], ["freshness", "Age and source status"]],
-  },
+  { id: "attention", title: "Attention", scope: "What deserves investigation", icon: ScanLine,
+    tool: "rarebird_attention", args: { asset: "equity", limit: 3 }, path: "/api/v3/attention?asset=equity&limit=3",
+    fields: [["ranking", "Current assessments, why now and expiry"], ["coverage", "What was evaluated and what is missing"], ["status", "Whether current evidence is available"]] },
+  { id: "asset", title: "Asset overview", scope: "NVIDIA in one response", icon: CircleDot,
+    tool: "rarebird_asset", args: { asset: "NVDA" }, path: "/api/v3/asset?asset=NVDA",
+    fields: [["quote", "Identified price, source and observation time"], ["news", "Useful reporting and original saved Jev scores"], ["attention", "Current assessment and explicit per-section coverage"]] },
+  { id: "feed", title: "Evidence feed", scope: "Accepted NVIDIA reporting", icon: FileText,
+    tool: "rarebird_feed", args: { asset: "NVDA" }, path: "/api/v3/feed?asset=NVDA",
+    fields: [["items", "Accepted source-linked reports with saved Jev judgments"], ["cursor", "Bookmark for later scoring-completion arrivals"], ["coverage", "Qualified, rejected and unscored candidate counts"]] },
+  { id: "search", title: "Search", scope: "Exact stock and crypto identities", icon: Terminal,
+    tool: "rarebird_search", args: { query: "NVDA", limit: 5 }, path: "/api/v3/search?query=NVDA&limit=5",
+    fields: [["items", "Exact beat_id, ticker, company/coin name and asset type"], ["total", "Number of catalog matches"], ["pagination", "Bounded catalog page and next offset"]] },
 ] as const;
 
 type Example = (typeof examples)[number];

@@ -2,6 +2,12 @@
 
 Rarebird's core job is to collect identifiable source observations and make them usable by agents. Start with the original reporting or measurements, retain their timestamps, and distinguish missing coverage from an empty result.
 
+## Five public capabilities
+
+Use `rarebird_search` / `GET /v3/search` for identities; `rarebird_attention` / `GET /v3/attention` for discovery; `rarebird_asset` / `GET /v3/asset` for price + useful news + attention; `rarebird_feed` / `GET /v3/feed` for accepted scored evidence and later cursor arrivals; and `rarebird_research` / `POST /v3/research` for clear answers. [Core contract and compatibility](CORE_API.md).
+
+These are the only five capabilities advertised over MCP and primary REST discovery. The older interfaces described below remain compatibility and source-adapter references. New integrations use the core feed, including its cursor, instead of separate news/changes/brief/story tools.
+
 ## Reporting and incremental reads
 
 The bundled catalog contains 2,116 asset topics: 1,528 US-listed equities, 502 crypto assets, and 86 index, commodity, bond and ETF topics. Default news collection uses English-language Google News RSS and is scheduled every ten minutes.

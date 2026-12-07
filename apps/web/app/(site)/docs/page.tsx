@@ -19,7 +19,7 @@ export default function DocsOverview() {
   return <DocsArticle
     eyebrow="Documentation"
     title="Get started with Rarebird."
-    description="Give your AI assistant access to recent stock and crypto news, research and market data. Connect once, then ask in your own words."
+    description="Five capabilities for stock and crypto: search, attention, asset overview, feed and research. Connect once, then ask in your own words."
     actions={<><PageButton href="/docs/quickstart">Connect your agent</PageButton><PageButton href="/docs/connect#first-rest-requests" variant="secondary">Build with the API</PageButton></>}
     note={<span className="docs-access-note"><Check size={15} aria-hidden="true" /> Free public access <span>·</span> No Rarebird account or API key</span>}
   >

@@ -2,14 +2,14 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema, type CallToolRequest } from "@modelcontextprotocol/sdk/types.js";
 import { env } from "@rarebird/db";
-import { NEWS_TOOLS, NEWS_AGENT_INSTRUCTIONS } from "@rarebird/contracts";
+import { NEWS_TOOLS, NEWS_AGENT_INSTRUCTIONS, LEGACY_NEWS_TOOLS } from "@rarebird/contracts";
 import { callNewsTool, canonicalToolName } from "./news-routes.js";
 import { NewsError } from "./news.js";
 import { researchAnswerText } from "./research-presentation.js";
 import type { ResearchResponse } from "@rarebird/contracts";
 import { recordServiceCall } from "./telemetry.js";
 
-const knownTools = new Set<string>(NEWS_TOOLS.map(tool => tool.name));
+const knownTools = new Set<string>([...NEWS_TOOLS, ...LEGACY_NEWS_TOOLS].map(tool => tool.name));
 
 export async function mcpResponse(request: Request) {
     const oidcToken = request.headers.get("x-vercel-oidc-token");
@@ -25,8 +25,8 @@ export async function mcpResponse(request: Request) {
         return new Response("Origin not allowed", { status: 403 });
     if (Number(request.headers.get("content-length") ?? 0) > 16384)
         return new Response("Request too large", { status: 413 });
-    const server = new Server({ name: "rarebird", title: "Rarebird", version: "0.3.1" }, { capabilities: { tools: {} }, instructions: NEWS_AGENT_INSTRUCTIONS });
-    server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: NEWS_TOOLS.map(tool => ({ ...tool, inputSchema: { ...tool.inputSchema, type: "object" as const }, annotations: { readOnlyHint: tool.name !== "rarebird_collection", destructiveHint: false, openWorldHint: true } })) }));
+    const server = new Server({ name: "rarebird", title: "Rarebird", version: "0.4.0" }, { capabilities: { tools: {} }, instructions: NEWS_AGENT_INSTRUCTIONS });
+    server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: NEWS_TOOLS.map(tool => ({ ...tool, inputSchema: { ...tool.inputSchema, type: "object" as const }, annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true } })) }));
     server.setRequestHandler(CallToolRequestSchema, async (call: CallToolRequest) => {
         const startedAt = performance.now();
         const toolName = canonicalToolName(call.params.name);

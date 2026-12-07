@@ -191,7 +191,7 @@ test("workflow roving tabs, wrapping arrows, Home/End and step buttons work with
   await expect(connect).toBeFocused();
   await expect(connect).toHaveAttribute("aria-selected", "true");
   await expect(panel).toContainText("rarebird_attention");
-  await expect(panel).toContainText("GET /api/v2/attention");
+  await expect(panel).toContainText("GET /api/v3/attention");
   const step = panel.getByRole("button", { name: "Step 1 of 5: Connect your agent", exact: true });
   await step.focus();
   await page.keyboard.press("Space");

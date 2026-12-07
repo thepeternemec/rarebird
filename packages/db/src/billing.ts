@@ -31,7 +31,7 @@ export const TRIAL_MICRO = 6 * MICRO_PER_DOLLAR;
  * Match the existing pricing predicates exactly; this does not change prices.
  */
 export function costRequiresBody(path: string): boolean {
-  return path.includes("/v2/changes") || path.includes("/v2/news") || path.includes("/v2/watch");
+  return path.includes("/v3/feed") || path.includes("/v2/changes") || path.includes("/v2/news") || path.includes("/v2/watch");
 }
 
 /**
@@ -51,6 +51,7 @@ export function costFor(path: string, body: unknown): number {
     ? ((body as { items: unknown[] }).items.length)
     : null;
 
+  if (path.includes("/v3/feed")) return items === null ? 0 : items ? PRICE.checkMoved : PRICE.checkEmpty;
   if (path.includes("/v2/changes")) return items ? PRICE.checkMoved : PRICE.checkEmpty;
   if (path.includes("/v2/news")) return items ? PRICE.checkMoved : PRICE.checkEmpty;
   if (path.includes("/v2/brief")) return PRICE.brief;

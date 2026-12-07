@@ -64,34 +64,20 @@ export default function DocsData() {
     <DocsSection id="how-does-since-last-time-work" title="How does “since last time” work?">
       <p>
         Think of it as a bookmark. After reading the news, your agent can save where it stopped.
-        On the next check, Rarebird uses that bookmark to return newly indexed items. Developers
+        On the next check, Rarebird uses that bookmark to return newly scored, accepted evidence. Developers
         call the bookmark a <code>cursor</code>; you do not need to handle it yourself.
       </p>
       <p>
-        The bookmark belongs to one asset and expires after thirty days. If your assistant loses
+        The bookmark belongs to one asset and expires after seven days. If your assistant loses
         it, switches to another chat without saved context, or waits too long, it needs a new
         starting point. It should tell you when it cannot reconstruct the full gap.
       </p>
     </DocsSection>
 
-    <DocsSection id="why-are-similar-headlines-grouped" title="Why are similar headlines grouped?">
-      <p>
-        In the terminal, select an asset and choose “Summarize headlines” for a short answer to
-        what the recent headlines report. Each point links to its publishers. When an automatic
-        summary is unavailable, Rarebird shows original headlines and labels the result. These
-        sentences only reflect headlines, so open the reports for the full context.
-      </p>
-      <p>
-        Several publishers may cover the same development. The feed shows one original headline
-        for similar reports, with a “view sources” link underneath. Open it to see each report’s
-        headline, publisher, publication time and link. No reporting is deleted.
-      </p>
-      <p>
-        Grouping uses headline similarity within a 24-hour window. It keeps obvious differences
-        in figures, outcomes and uncertainty separate, but it is approximate and can still miss
-        a match or group unrelated reporting. A publisher count describes coverage, not proof.
-        The feed reads up to 200 recent reports per asset; it is not a complete archive.
-      </p>
+    <DocsSection id="why-are-similar-headlines-grouped" title="Why are repeated reports omitted?">
+      <p>The accepted feed requires saved Jev identity ≥0.90, relevance ≥0.65 and materiality ≥0.40. Unknown required scores, rejected matches and low-materiality reports stay out of default user results. The same feed tool handles the first read and later changes.</p>
+      <p>Identical normalized headlines and saved duplicate judgments ≥0.90 use one accepted source representative. A substantive update about the same event can remain separate. Uncompared reporting can still repeat; source counts do not prove independent verification.</p>
+      <p>Original headlines, source links, timestamps and saved judgments stay attached. Complete retained candidates and original judgments remain available separately for diagnostics. Nothing is deleted or rescored by a public read.</p>
     </DocsSection>
 
     <DocsSection id="can-i-ask-for-older-news" title="Can I ask for older news?">

@@ -1,3 +1,4 @@
+import { isCoreTool, callCoreTool } from "./core-tools.js";
 import { usefulNewsPage, usefulWatchMany, usefulNewsPresentation } from "./useful-news.js";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -160,6 +161,7 @@ export function canonicalToolName(name: string): string {
 
 export async function callNewsTool(name: string, args: unknown, oidcToken?: string | null) {
     name = canonicalToolName(name);
+    if (isCoreTool(name)) return callCoreTool(name, args, oidcToken);
     if (name === "rarebird_attention") return readAttentionAssessments(args);
     if (name === "rarebird_spotlight") return readMarketSpotlight(args);
     if (name === "rarebird_scored_feed") return readEventFlow(args, undefined, true);

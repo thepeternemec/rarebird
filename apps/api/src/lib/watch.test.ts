@@ -10,7 +10,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { hasDatabaseEnv } from "@rarebird/db";
-import { NEWS_TOOLS } from "@rarebird/contracts";
+import { LEGACY_NEWS_TOOLS } from "@rarebird/contracts";
 import { WATCH_LIMIT, newsPage, watchMany } from "./news.js";
 
 const NVDA = "b_bb964843350e";
@@ -72,13 +72,13 @@ test("the batch is capped", async (t) => {
   assert.equal(out.checked, WATCH_LIMIT, `expected at most ${WATCH_LIMIT} watches to be checked`);
 });
 
-test("the advertised schema matches the enforced cap", () => {
+test("the compatibility watch schema matches the enforced cap", () => {
   // This one needs no database, which matters: every other test in this file is
   // skipped without one, and a file that skips entirely reads as coverage. This
   // asserts the number an agent is told and the number the server enforces are
   // the same number.
-  const tool = NEWS_TOOLS.find((t) => t.name === "rarebird_watch");
-  assert.ok(tool, "rarebird_watch must be in NEWS_TOOLS");
+  const tool = LEGACY_NEWS_TOOLS.find((t) => t.name === "rarebird_watch");
+  assert.ok(tool, "rarebird_watch must be in LEGACY_NEWS_TOOLS");
 
   const watches = (tool.inputSchema as { properties?: { watches?: { maxItems?: number } } })
     .properties?.watches;
@@ -86,7 +86,7 @@ test("the advertised schema matches the enforced cap", () => {
 
   // Every tool rejects unknown arguments, so a typo is an error rather than a
   // silently ignored field.
-  for (const t of NEWS_TOOLS) {
+  for (const t of LEGACY_NEWS_TOOLS) {
     assert.equal(
       (t.inputSchema as { additionalProperties?: boolean }).additionalProperties,
       false,

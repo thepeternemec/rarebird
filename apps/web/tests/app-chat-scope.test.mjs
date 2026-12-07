@@ -54,7 +54,7 @@ test("the research guide links to attention and preserves agent and REST questio
   assert.match(html, /href="\/app\/stocks#market-attention"/);
   assert.match(html, /href="\/app\/crypto#market-attention"/);
   assert.match(html, /rarebird_research/);
-  assert.match(html, /api\/v2\/research/);
+  assert.match(html, /api\/v3\/research/);
   assert.doesNotMatch(html, /<textarea\b|<form\b|ask-rarebird|Open Ask Rarebird|Ask inside the market workspace/);
 });
 

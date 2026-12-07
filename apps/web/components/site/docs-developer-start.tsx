@@ -8,14 +8,14 @@ import { RAREBIRD_API_URL } from "./connection-details";
 const EXAMPLES = [
   {
     id: "curl", label: "cURL", language: "Bash", title: "Ask a research question",
-    code: `curl --fail-with-body "https://www.rarebird.network/api/v2/research" \\
+    code: `curl --fail-with-body "https://www.rarebird.network/api/v3/research" \\
   -H "Content-Type: application/json" \\
   -d '{"question":"What changed with NVIDIA?"}'`,
   },
   {
     id: "javascript", label: "JavaScript", language: "JavaScript", title: "Ask a research question",
     code: `const response = await fetch(
-  "https://www.rarebird.network/api/v2/research",
+  "https://www.rarebird.network/api/v3/research",
   {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -30,8 +30,8 @@ console.log(research);`,
   },
   {
     id: "catalog", label: "Find an asset", language: "Bash", title: "Search the supported catalog",
-    code: `curl --fail-with-body --get "https://www.rarebird.network/api/v2/topics" \\
-  --data-urlencode "q=bitcoin" \\
+    code: `curl --fail-with-body --get "https://www.rarebird.network/api/v3/search" \\
+  --data-urlencode "query=bitcoin" \\
   --data-urlencode "limit=5"`,
   },
 ] as const;
@@ -68,7 +68,7 @@ export default function DocsDeveloperStart() {
       <pre key={example.id} tabIndex={0} aria-label={`${example.language} integration example`}><code>{example.code}</code></pre>
     </TerminalPanel>
     <div className="docs-example-next">
-      <p>Research returns coverage, evidence and an answer when available. For raw headlines, find the asset first, then pass its returned <code>beat_id</code> to <code>/v2/news</code>.</p>
+      <p>Research returns coverage, evidence and an answer when available. Use <code>/v3/asset?asset=AAPL</code> for price, useful news and attention, or <code>/v3/feed?asset=AAPL</code> for accepted evidence and cursor follow-ups.</p>
       <PageButton href="#read-responses" variant="text">Understand the response</PageButton>
     </div>
   </InsetPanel>;

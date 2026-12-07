@@ -68,7 +68,7 @@ test("MCP ticker lookup asks users to disambiguate a shared symbol", async () =>
 
 test("MCP exposes scored feed and spotlight tools and validates scope before doing work", async () => {
   const list=await call("tools/list",{});
-  for(const name of ["rarebird_attention","rarebird_spotlight","rarebird_scored_feed"]) assert.ok(list?.tools?.some(t=>t.name===name));
+  for(const name of ["rarebird_search","rarebird_attention","rarebird_asset","rarebird_feed","rarebird_research"]) assert.ok(list?.tools?.some(t=>t.name===name));
   const attention=await call("tools/call",{name:"rarebird_attention",arguments:{asset:"all"}});
   assert.equal(attention?.isError,true);
   const spotlight=await call("tools/call",{name:"rarebird_spotlight",arguments:{asset:"all"}});

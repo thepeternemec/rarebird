@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { SEED_BEATS, NEWS_TOOLS } from "./index.js";
+import { SEED_BEATS, NEWS_TOOLS, LEGACY_NEWS_TOOLS } from "./index.js";
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
 const ROOT = "../../../";
@@ -141,7 +141,7 @@ test("the docs name the tools, and every tool they name exists", () => {
   // all, so the loop never ran and the guard could not fail. It now asserts both
   // directions — an agent guide that names no tools is as broken as one that
   // names a tool the server does not have.
-  const defined = new Set<string>(NEWS_TOOLS.map((t) => t.name));
+  const defined = new Set<string>([...NEWS_TOOLS,...LEGACY_NEWS_TOOLS].map((t) => t.name));
   const seen = new Set<string>();
   for (const [name, text] of [
     ["AGENTS.md", agents],
@@ -156,7 +156,7 @@ test("the docs name the tools, and every tool they name exists", () => {
     }
   }
   assert.ok(seen.size > 0, "no doc names a single tool — the agent guide should list them");
-  for (const tool of defined) {
+  for (const { name: tool } of NEWS_TOOLS) {
     assert.ok(seen.has(tool), `${tool} exists but no doc tells an agent to call it`);
   }
 });

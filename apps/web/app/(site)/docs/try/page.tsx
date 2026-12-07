@@ -7,7 +7,7 @@ export const metadata = {
   title: "Research questions",
   description: "Ask stock and crypto research questions through your assistant or REST. Explore saved market attention and evidence in the app.",
 };
-const REQUEST = `curl -X POST "https://www.rarebird.network/api/v2/research" \\
+const REQUEST = `curl -X POST "https://www.rarebird.network/api/v3/research" \\
   -H "Content-Type: application/json" \\
   -d '{"question":"What could change the outlook for NVIDIA?"}'`;
 

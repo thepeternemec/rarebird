@@ -1,3 +1,4 @@
+import CoreCapabilities from "@/components/site/core-capabilities";
 import { Check } from "lucide-react";
 import CopyButton from "@/components/site/copy-button";
 import AgentInstructions from "@/components/site/agent-instructions";
@@ -23,7 +24,7 @@ export default function DocsQuickstart() {
   return <DocsArticle
     eyebrow="Agent setup"
     title="Connect your AI agent."
-    description="Add Rarebird as an MCP connection to use its news, research and market tools from your assistant. Follow these three steps."
+    description="Add Rarebird as an MCP connection to use five tools for search, attention, asset overviews, evidence feeds and research. Follow these three steps."
     actions={<><PageButton href="#add-rarebird">Start setup</PageButton><PageButton href="/docs/try" variant="secondary">Try a live question</PageButton></>}
     note={<span className="docs-access-note"><Check size={15} aria-hidden="true" /> Free public access <span>·</span> No Rarebird account or API key</span>}
   >
@@ -32,6 +33,11 @@ export default function DocsQuickstart() {
       { title: "Choose your assistant", detail: "Follow your client’s setup." },
       { title: "Test a lookup", detail: "Check the sources and dates." },
     ]} />
+
+    <DocsSection id="five-capabilities" title="Five tools, matched to your task">
+      <CoreCapabilities />
+      <p>The asset overview combines price, useful news and attention. Feed follows later evidence through the same tool. Reconnect an existing client to refresh its tool list; older names remain callable for compatibility.</p>
+    </DocsSection>
 
     <DocsSection id="add-rarebird" eyebrow="Step 01" title="Copy the connection URL">
       <DocsMcpConnection />
