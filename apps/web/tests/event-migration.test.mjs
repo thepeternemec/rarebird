@@ -25,7 +25,7 @@ test("Vercel initializes private application storage after a successful build", 
   assert.match(config.buildCommand, /npm run build && node db\/migrate-events-production\.mjs$/);
   const source = readFileSync(script, "utf8");
   assert.match(source, /sql\.begin/);
-  assert.match(source, /lock_timeout='5s'/);
+  assert.match(source, /lock_timeout='20s'/);
   assert.match(source, /statement_timeout='60s'/);
   assert.match(source, /"\.\/schema\.sql"/);
   assert.match(source, /await tx\.unsafe\(base\)/);

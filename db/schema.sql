@@ -37,22 +37,42 @@ create table if not exists public.news_worker_keys (
 -- Deduplication is per topic on the publisher URL. The provider returns the
 -- same story repeatedly across windows, so this is what makes a repeat run a
 -- no-op rather than a duplicate.
-create unique index if not exists news_articles_beat_id_url_key
+do $ensure_index$
+begin
+  if to_regclass('public.news_articles_beat_id_url_key') is null then
+    create unique index if not exists news_articles_beat_id_url_key
   on public.news_articles (beat_id, url);
+  end if;
+end $ensure_index$;
 
 -- The read path: newest-first within a topic, and the cursor walk uses
 -- (beat_id, id) for its boundary comparison.
-create index if not exists news_articles_beat_id_idx
+do $ensure_index$
+begin
+  if to_regclass('public.news_articles_beat_id_idx') is null then
+    create index if not exists news_articles_beat_id_idx
   on public.news_articles (beat_id, id);
+  end if;
+end $ensure_index$;
 
-create index if not exists news_articles_published_idx
+do $ensure_index$
+begin
+  if to_regclass('public.news_articles_published_idx') is null then
+    create index if not exists news_articles_published_idx
   on public.news_articles (published_at);
+  end if;
+end $ensure_index$;
 
 -- The catalog reports a per-topic count and a count inside a time window. The
 -- (beat_id, id) index cannot serve that; without this the counts query scans
 -- every article and took ~1.9s at 30k rows, which the dashboard felt.
-create index if not exists news_articles_beat_published_idx
+do $ensure_index$
+begin
+  if to_regclass('public.news_articles_beat_published_idx') is null then
+    create index if not exists news_articles_beat_published_idx
   on public.news_articles (beat_id, published_at desc);
+  end if;
+end $ensure_index$;
 
 -- ── append_news_articles ────────────────────────────────────────────────
 -- One atomic write per topic: insert the batch, then stamp freshness. Doing
@@ -72,8 +92,13 @@ create index if not exists news_articles_beat_published_idx
 -- The index makes the lookup cheap; it is not UNIQUE because rows stored before
 -- this existed already contain duplicates, and a failing migration would be a
 -- worse outcome than a duplicate. `db/dedupe.mjs` removes those.
-create index if not exists news_articles_content_idx
+do $ensure_index$
+begin
+  if to_regclass('public.news_articles_content_idx') is null then
+    create index if not exists news_articles_content_idx
   on public.news_articles (beat_id, lower(trim(title)), lower(trim(source)));
+  end if;
+end $ensure_index$;
 
 -- append_news_articles is defined in db/news-ingest.sql (applied by every migration).
 
@@ -101,7 +126,12 @@ create table if not exists public.api_usage (
 );
 
 -- For the sweep that drops expired windows.
-create index if not exists api_usage_window_idx on public.api_usage (window_start);
+do $ensure_index$
+begin
+  if to_regclass('public.api_usage_window_idx') is null then
+    create index if not exists api_usage_window_idx on public.api_usage (window_start);
+  end if;
+end $ensure_index$;
 
 -- ── Accounts, balance and a billable ledger ─────────────────────────────
 -- The pivot: the API stops being anonymous and starts being metered. A trial
@@ -148,8 +178,13 @@ create table if not exists public.usage_ledger (
   created_at      timestamptz not null default now()
 );
 
-create index if not exists usage_ledger_account_idx
+do $ensure_index$
+begin
+  if to_regclass('public.usage_ledger_account_idx') is null then
+    create index if not exists usage_ledger_account_idx
   on public.usage_ledger (account_id, created_at desc);
+  end if;
+end $ensure_index$;
 
 -- Stripe top-ups, keyed by the Checkout session so a replayed webhook cannot
 -- credit an account twice.
@@ -163,26 +198,51 @@ create table if not exists public.topups (
 
 -- An API key now belongs to an account. Nullable so existing keys keep working
 -- until they are migrated.
-alter table public.api_keys
+do $add_column$
+begin
+  if not exists (select 1 from pg_attribute where attrelid='public.api_keys'::regclass and attname='account_id' and not attisdropped) then
+    alter table public.api_keys
   add column if not exists account_id uuid references public.accounts(account_id) on delete cascade;
+  end if;
+end $add_column$;
 
-create index if not exists api_keys_account_idx on public.api_keys (account_id);
+do $ensure_index$
+begin
+  if to_regclass('public.api_keys_account_idx') is null then
+    create index if not exists api_keys_account_idx on public.api_keys (account_id);
+  end if;
+end $ensure_index$;
 
 -- ── GitHub identity ─────────────────────────────────────────────────────
 -- Self-serve keys are gated on a GitHub account rather than on nothing. Without
 -- some identity, minting keys is free and the rate limit stops meaning anything —
 -- one person could hold a thousand keys. GitHub is the cheapest identity that a
 -- developer already has, and it needs no email delivery to verify.
-alter table public.accounts
+do $add_column$
+begin
+  if not exists (select 1 from pg_attribute where attrelid='public.accounts'::regclass and attname='github_user_id' and not attisdropped) then
+    alter table public.accounts
   add column if not exists github_user_id text unique;
+  end if;
+end $add_column$;
 
-create index if not exists accounts_github_idx
+do $ensure_index$
+begin
+  if to_regclass('public.accounts_github_idx') is null then
+    create index if not exists accounts_github_idx
   on public.accounts (github_user_id) where github_user_id is not null;
+  end if;
+end $ensure_index$;
 
 -- The login, for display. Email is optional on GitHub and often hidden, so it
 -- cannot be the identity.
-alter table public.accounts
+do $add_column$
+begin
+  if not exists (select 1 from pg_attribute where attrelid='public.accounts'::regclass and attname='github_login' and not attisdropped) then
+    alter table public.accounts
   add column if not exists github_login text;
+  end if;
+end $add_column$;
 
 -- Scheduled operational checks. The authenticated monitor also bootstraps this
 -- additive table, so rollout does not need production credentials locally.
@@ -228,8 +288,13 @@ create table if not exists public.newsbeat_intelligence_events (
   evidence_updated_at timestamptz not null,
   signal jsonb not null
 );
-create index if not exists newsbeat_intelligence_events_asset_time_idx
+do $ensure_index$
+begin
+  if to_regclass('public.newsbeat_intelligence_events_asset_time_idx') is null then
+    create index if not exists newsbeat_intelligence_events_asset_time_idx
   on public.newsbeat_intelligence_events (beat_id, evidence_updated_at desc);
+  end if;
+end $ensure_index$;
 create table if not exists public.newsbeat_intelligence_revisions (
   event_id text not null references public.newsbeat_intelligence_events(id),
   version integer not null,
@@ -240,8 +305,18 @@ create table if not exists public.newsbeat_intelligence_revisions (
 
 
 -- Contextual signal construction and idempotent review-alert journal.
-alter table public.newsbeat_intelligence_jobs add column if not exists pipeline_version text;
-alter table public.newsbeat_intelligence_jobs add column if not exists last_attempt_version text;
+do $add_column$
+begin
+  if not exists (select 1 from pg_attribute where attrelid='public.newsbeat_intelligence_jobs'::regclass and attname='pipeline_version' and not attisdropped) then
+    alter table public.newsbeat_intelligence_jobs add column if not exists pipeline_version text;
+  end if;
+end $add_column$;
+do $add_column$
+begin
+  if not exists (select 1 from pg_attribute where attrelid='public.newsbeat_intelligence_jobs'::regclass and attname='last_attempt_version' and not attisdropped) then
+    alter table public.newsbeat_intelligence_jobs add column if not exists last_attempt_version text;
+  end if;
+end $add_column$;
 create table if not exists public.newsbeat_signal_alerts (
   id text primary key,
   beat_id text not null,
@@ -254,26 +329,66 @@ create table if not exists public.newsbeat_signal_alerts (
   construction jsonb not null,
   unique (event_id, context_id, signal_version)
 );
-create index if not exists newsbeat_signal_alerts_asset_context_time_idx
+do $ensure_index$
+begin
+  if to_regclass('public.newsbeat_signal_alerts_asset_context_time_idx') is null then
+    create index if not exists newsbeat_signal_alerts_asset_context_time_idx
   on public.newsbeat_signal_alerts (beat_id, context_id, triggered_at desc);
+  end if;
+end $ensure_index$;
 
 -- Measured venue context, timing decisions and prospective evaluation.
 create table if not exists public.newsbeat_market_sources (instrument_id text primary key, snapshot jsonb, last_attempt_at timestamptz not null default now(), last_error text);
 create table if not exists public.newsbeat_market_bars (instrument_id text not null, started_at timestamptz not null, open_price double precision not null check(open_price>0), high_price double precision not null, low_price double precision not null, close_price double precision not null check(close_price>0), volume double precision not null check(volume>=0), trades integer not null check(trades>=0), observed_at timestamptz not null, primary key(instrument_id,started_at));
-create index if not exists newsbeat_market_bars_retention_idx on public.newsbeat_market_bars(started_at);
+do $ensure_index$
+begin
+  if to_regclass('public.newsbeat_market_bars_retention_idx') is null then
+    create index if not exists newsbeat_market_bars_retention_idx on public.newsbeat_market_bars(started_at);
+  end if;
+end $ensure_index$;
 create table if not exists public.newsbeat_quant_contexts (beat_id text not null, context_id text not null check(context_id in ('fundamentals','liquidity','risk')), policy_version text not null, computed_at timestamptz not null, bundle jsonb not null, primary key(beat_id,context_id));
 create table if not exists public.newsbeat_quant_evaluations (id text primary key, beat_id text not null, event_id text not null, signal_version integer not null, context_id text not null, cohort text not null check(cohort in ('all_constructions','review_alert')), policy_version text not null, decision_at timestamptz not null, next_due_at timestamptz, record jsonb not null, unique(event_id,signal_version,context_id,cohort,policy_version));
-create index if not exists newsbeat_quant_evaluations_due_idx on public.newsbeat_quant_evaluations(next_due_at) where next_due_at is not null;
-create index if not exists newsbeat_quant_evaluations_context_time_idx on public.newsbeat_quant_evaluations(beat_id,context_id,decision_at desc);
+do $ensure_index$
+begin
+  if to_regclass('public.newsbeat_quant_evaluations_due_idx') is null then
+    create index if not exists newsbeat_quant_evaluations_due_idx on public.newsbeat_quant_evaluations(next_due_at) where next_due_at is not null;
+  end if;
+end $ensure_index$;
+do $ensure_index$
+begin
+  if to_regclass('public.newsbeat_quant_evaluations_context_time_idx') is null then
+    create index if not exists newsbeat_quant_evaluations_context_time_idx on public.newsbeat_quant_evaluations(beat_id,context_id,decision_at desc);
+  end if;
+end $ensure_index$;
 create table if not exists public.newsbeat_quant_alerts (id text primary key, beat_id text not null, event_id text not null, signal_version integer not null, context_id text not null, policy_version text not null, triggered_at timestamptz not null, resolved_at timestamptz, resolution text, construction jsonb not null, unique(event_id,context_id,signal_version,policy_version));
-create index if not exists newsbeat_quant_alerts_context_time_idx on public.newsbeat_quant_alerts(beat_id,context_id,triggered_at desc);
+do $ensure_index$
+begin
+  if to_regclass('public.newsbeat_quant_alerts_context_time_idx') is null then
+    create index if not exists newsbeat_quant_alerts_context_time_idx on public.newsbeat_quant_alerts(beat_id,context_id,triggered_at desc);
+  end if;
+end $ensure_index$;
 create table if not exists public.newsbeat_quant_worker (id text primary key, lease_token text, lease_until timestamptz, last_started_at timestamptz, last_success_at timestamptz, last_error text);
 
 -- Independent market-discovery episodes and frozen forward observations.
 create table if not exists public.newsbeat_market_anomalies (id text primary key, instrument_id text not null, detector_version text not null, minutes integer not null, direction text not null check(direction in ('up','down','flat')), opened_at timestamptz not null, closed_at timestamptz, next_due_at timestamptz, record jsonb not null);
-create unique index if not exists newsbeat_market_anomalies_episode_idx on public.newsbeat_market_anomalies(instrument_id,detector_version,minutes,direction) where closed_at is null;
-create index if not exists newsbeat_market_anomalies_due_idx on public.newsbeat_market_anomalies(next_due_at) where next_due_at is not null;
-create index if not exists newsbeat_market_anomalies_recent_idx on public.newsbeat_market_anomalies(instrument_id,opened_at desc);
+do $ensure_index$
+begin
+  if to_regclass('public.newsbeat_market_anomalies_episode_idx') is null then
+    create unique index if not exists newsbeat_market_anomalies_episode_idx on public.newsbeat_market_anomalies(instrument_id,detector_version,minutes,direction) where closed_at is null;
+  end if;
+end $ensure_index$;
+do $ensure_index$
+begin
+  if to_regclass('public.newsbeat_market_anomalies_due_idx') is null then
+    create index if not exists newsbeat_market_anomalies_due_idx on public.newsbeat_market_anomalies(next_due_at) where next_due_at is not null;
+  end if;
+end $ensure_index$;
+do $ensure_index$
+begin
+  if to_regclass('public.newsbeat_market_anomalies_recent_idx') is null then
+    create index if not exists newsbeat_market_anomalies_recent_idx on public.newsbeat_market_anomalies(instrument_id,opened_at desc);
+  end if;
+end $ensure_index$;
 
 -- Explicit temporary one-minute news collection; one bounded row per priority asset.
 create table if not exists public.newsbeat_fast_collection (beat_id text primary key,token_hash text not null,requested_at timestamptz not null,expires_at timestamptz not null,lease_token text,lease_until timestamptz,last_attempt_at timestamptz,last_success_at timestamptz,last_error text);
@@ -314,8 +429,18 @@ begin
   end if;
 end $discovery_asset_upgrade$;
 -- Receipt-time cursor scans otherwise sort/scan the whole publication window.
-create index if not exists news_articles_receipt_cursor_idx on public.news_articles(first_indexed_at,id);
-create index if not exists newsbeat_discovery_published_idx on public.newsbeat_discovery_observations(published_at desc);
+do $ensure_index$
+begin
+  if to_regclass('public.news_articles_receipt_cursor_idx') is null then
+    create index if not exists news_articles_receipt_cursor_idx on public.news_articles(first_indexed_at,id);
+  end if;
+end $ensure_index$;
+do $ensure_index$
+begin
+  if to_regclass('public.newsbeat_discovery_published_idx') is null then
+    create index if not exists newsbeat_discovery_published_idx on public.newsbeat_discovery_observations(published_at desc);
+  end if;
+end $ensure_index$;
 create table if not exists public.newsbeat_discovery_scans (
   id text primary key,
   cursor_at timestamptz not null,
@@ -331,7 +456,12 @@ create table if not exists public.rarebird_stock_worker (
   last_scan_at timestamptz, last_error text, snapshot jsonb,
   bar_version bigint not null default 0
 );
-alter table public.rarebird_stock_worker add column if not exists bar_version bigint not null default 0;
+do $add_column$
+begin
+  if not exists (select 1 from pg_attribute where attrelid='public.rarebird_stock_worker'::regclass and attname='bar_version' and not attisdropped) then
+    alter table public.rarebird_stock_worker add column if not exists bar_version bigint not null default 0;
+  end if;
+end $add_column$;
 create table if not exists public.rarebird_stock_bars (
   feed text not null, symbol text not null, started_at timestamptz not null,
   observed_at timestamptz not null, bar jsonb not null,
@@ -341,19 +471,44 @@ create table if not exists public.rarebird_stock_alerts (
   id text primary key, policy text not null, feed text not null, symbol text not null,
   created_at timestamptz not null, closed_at timestamptz, next_due_at timestamptz, record jsonb not null
 );
-create unique index if not exists rarebird_stock_open_idx on public.rarebird_stock_alerts(policy,feed,symbol) where closed_at is null;
-create index if not exists rarebird_stock_recent_idx on public.rarebird_stock_alerts(policy,feed,created_at desc);
-create index if not exists rarebird_stock_due_idx on public.rarebird_stock_alerts(next_due_at) where next_due_at is not null;
+do $ensure_index$
+begin
+  if to_regclass('public.rarebird_stock_open_idx') is null then
+    create unique index if not exists rarebird_stock_open_idx on public.rarebird_stock_alerts(policy,feed,symbol) where closed_at is null;
+  end if;
+end $ensure_index$;
+do $ensure_index$
+begin
+  if to_regclass('public.rarebird_stock_recent_idx') is null then
+    create index if not exists rarebird_stock_recent_idx on public.rarebird_stock_alerts(policy,feed,created_at desc);
+  end if;
+end $ensure_index$;
+do $ensure_index$
+begin
+  if to_regclass('public.rarebird_stock_due_idx') is null then
+    create index if not exists rarebird_stock_due_idx on public.rarebird_stock_alerts(next_due_at) where next_due_at is not null;
+  end if;
+end $ensure_index$;
 create table if not exists public.rarebird_stock_events (
   sequence bigserial primary key, id text not null unique,
   alert_id text not null, version integer not null, policy text not null, feed text not null,
   recorded_at timestamptz not null, payload jsonb not null, unique(alert_id,version)
 );
-create index if not exists rarebird_stock_events_replay_idx on public.rarebird_stock_events(policy,feed,sequence);
+do $ensure_index$
+begin
+  if to_regclass('public.rarebird_stock_events_replay_idx') is null then
+    create index if not exists rarebird_stock_events_replay_idx on public.rarebird_stock_events(policy,feed,sequence);
+  end if;
+end $ensure_index$;
 create table if not exists public.rarebird_stock_outbox (
   event_id text primary key references public.rarebird_stock_events(id) on delete cascade,
   destination_hash text not null, status text not null default 'pending' check(status in ('pending','delivered','failed','skipped')),
   attempts integer not null default 0, next_attempt_at timestamptz not null,
   lease_token text, lease_until timestamptz, delivered_at timestamptz
 );
-create index if not exists rarebird_stock_delivery_idx on public.rarebird_stock_outbox(next_attempt_at) where status='pending';
+do $ensure_index$
+begin
+  if to_regclass('public.rarebird_stock_delivery_idx') is null then
+    create index if not exists rarebird_stock_delivery_idx on public.rarebird_stock_outbox(next_attempt_at) where status='pending';
+  end if;
+end $ensure_index$;

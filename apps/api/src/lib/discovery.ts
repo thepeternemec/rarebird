@@ -16,7 +16,12 @@ export const DISCOVERY_SCHEMA = `create table if not exists public.newsbeat_disc
   evidence_type text not null check (evidence_type in ('press','official_filing')),
   observation jsonb not null
 );
-create index if not exists newsbeat_discovery_published_idx on public.newsbeat_discovery_observations(published_at desc);
+do $ensure_index$
+begin
+  if to_regclass('public.newsbeat_discovery_published_idx') is null then
+    create index if not exists newsbeat_discovery_published_idx on public.newsbeat_discovery_observations(published_at desc);
+  end if;
+end $ensure_index$;
 create table if not exists public.newsbeat_discovery_scans (
   id text primary key,
   cursor_at timestamptz not null,

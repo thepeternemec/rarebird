@@ -14,4 +14,9 @@ create table if not exists public.attention_assessments (
   record jsonb,
   check(attention_score is null or attention_score between 0 and 100)
 );
-create index if not exists attention_assessments_current_rank on public.attention_assessments(asset,expires_at,attention_score desc);
+do $ensure_index$
+begin
+  if to_regclass('public.attention_assessments_current_rank') is null then
+    create index if not exists attention_assessments_current_rank on public.attention_assessments(asset,expires_at,attention_score desc);
+  end if;
+end $ensure_index$;

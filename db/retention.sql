@@ -19,12 +19,37 @@ begin
   if old.status in ('scored','failed') then raise exception 'Completed event-flow judgments are immutable'; end if;
   return new;
 end $$;
-create index if not exists event_flow_reports_retention_idx on public.event_flow_reports(captured_at);
+do $ensure_index$
+begin
+  if to_regclass('public.event_flow_reports_retention_idx') is null then
+    create index if not exists event_flow_reports_retention_idx on public.event_flow_reports(captured_at);
+  end if;
+end $ensure_index$;
 
-create index if not exists rarebird_stock_bars_retention_idx on public.rarebird_stock_bars(started_at);
-create index if not exists rarebird_stock_events_retention_idx on public.rarebird_stock_events(recorded_at);
-create index if not exists attention_event_journal_retention_idx on public.attention_event_journal(first_assessed_at);
-create index if not exists usage_ledger_retention_idx on public.usage_ledger(created_at);
+do $ensure_index$
+begin
+  if to_regclass('public.rarebird_stock_bars_retention_idx') is null then
+    create index if not exists rarebird_stock_bars_retention_idx on public.rarebird_stock_bars(started_at);
+  end if;
+end $ensure_index$;
+do $ensure_index$
+begin
+  if to_regclass('public.rarebird_stock_events_retention_idx') is null then
+    create index if not exists rarebird_stock_events_retention_idx on public.rarebird_stock_events(recorded_at);
+  end if;
+end $ensure_index$;
+do $ensure_index$
+begin
+  if to_regclass('public.attention_event_journal_retention_idx') is null then
+    create index if not exists attention_event_journal_retention_idx on public.attention_event_journal(first_assessed_at);
+  end if;
+end $ensure_index$;
+do $ensure_index$
+begin
+  if to_regclass('public.usage_ledger_retention_idx') is null then
+    create index if not exists usage_ledger_retention_idx on public.usage_ledger(created_at);
+  end if;
+end $ensure_index$;
 
 create or replace function public.rarebird_prune_history(p_limit integer default 1000)
 returns jsonb language plpgsql security invoker set search_path to '' as $retention$

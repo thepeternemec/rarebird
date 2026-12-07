@@ -5,13 +5,15 @@ do $private$
 declare item record; api_role text;
 begin
   for item in
-    select c.oid::regclass as relation from pg_class c
+    select c.oid::regclass as relation,c.relrowsecurity from pg_class c
     join pg_namespace n on n.oid=c.relnamespace
     where n.nspname='public' and c.relkind in ('r','p')
       and (c.relname ~ '^(news_|newsbeat_|rarebird_|event_flow_|typesafe_|attention_)'
         or c.relname in ('accounts','account_balance','api_keys','api_usage','usage_ledger','topups'))
   loop
-    execute format('alter table %s enable row level security', item.relation);
+    if not item.relrowsecurity then
+      execute format('alter table %s enable row level security', item.relation);
+    end if;
     execute format('revoke all on table %s from public', item.relation);
     for api_role in select rolname from pg_roles where rolname in ('anon','authenticated')
     loop execute format('revoke all on table %s from %I', item.relation, api_role); end loop;

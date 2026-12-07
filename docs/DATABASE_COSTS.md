@@ -125,3 +125,13 @@ Production migration lock acquisition is bounded at 20 seconds (statements remai
 bounded at 60 seconds). The previous five-second lock timeout could reject a
 release while an existing long evidence read completed. A timeout still rolls back
 the migration and prevents promotion; workers are not cancelled to deploy.
+
+Repeated production migrations check index and column existence before `ADD COLUMN`, retain
+already-installed immutable triggers while replacing their function bodies, and
+only enable RLS when it is not already enabled. This avoids exclusive locks for
+no-op schema changes on busy evidence tables. Browser-role privilege revocation
+still runs; fresh databases receive the same columns, triggers and RLS protection.
+
+CI also runs the full production migration while a separate local transaction
+holds the read/write table locks used by live evidence work. This catches no-op
+schema statements that would unnecessarily block a busy production instance.

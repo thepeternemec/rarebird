@@ -89,6 +89,8 @@ jobs:
         run: node --test packages/db/dist/users.test.js
       - name: Verify seven-day history cleanup against disposable Postgres
         run: node db/check-retention.mjs
+      - name: Verify repeated migrations coexist with live evidence locks
+        run: node db/check-migration-locks.mjs
 
   intelligence-live-read:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

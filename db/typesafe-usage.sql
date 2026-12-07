@@ -30,8 +30,18 @@ create table if not exists public.typesafe_usage_attempts (
       and output_usd_per_million is not null and pricing_source is not null and pricing_checked_at is not null))
 );
 -- Raw timestamp range enables a bounded index scan before grouping into UTC days.
-create index if not exists typesafe_usage_attempts_started_at_idx on public.typesafe_usage_attempts (started_at);
-create index if not exists typesafe_usage_attempts_scope_started_at_idx on public.typesafe_usage_attempts (scope, started_at);
+do $ensure_index$
+begin
+  if to_regclass('public.typesafe_usage_attempts_started_at_idx') is null then
+    create index if not exists typesafe_usage_attempts_started_at_idx on public.typesafe_usage_attempts (started_at);
+  end if;
+end $ensure_index$;
+do $ensure_index$
+begin
+  if to_regclass('public.typesafe_usage_attempts_scope_started_at_idx') is null then
+    create index if not exists typesafe_usage_attempts_scope_started_at_idx on public.typesafe_usage_attempts (scope, started_at);
+  end if;
+end $ensure_index$;
 comment on table public.typesafe_usage_attempts is
   'One committed pending row BEFORE each application provider attempt; cache hits excluded. Pending/crashed/failed/invalid calls have unknown charge. No credentials, request state, answers, or provider error bodies.';
 comment on column public.typesafe_usage_attempts.estimated_cost_usd is
@@ -50,7 +60,17 @@ create table if not exists public.typesafe_request_data (
   check (jsonb_typeof(input) = 'object'),
   check (output is null or jsonb_typeof(output) = 'object')
 );
-create index if not exists typesafe_request_data_group_idx on public.typesafe_request_data(group_id);
-create index if not exists typesafe_request_data_assets_idx on public.typesafe_request_data using gin(asset_ids);
+do $ensure_index$
+begin
+  if to_regclass('public.typesafe_request_data_group_idx') is null then
+    create index if not exists typesafe_request_data_group_idx on public.typesafe_request_data(group_id);
+  end if;
+end $ensure_index$;
+do $ensure_index$
+begin
+  if to_regclass('public.typesafe_request_data_assets_idx') is null then
+    create index if not exists typesafe_request_data_assets_idx on public.typesafe_request_data using gin(asset_ids);
+  end if;
+end $ensure_index$;
 comment on table public.typesafe_request_data is
   'Exact application JSON input and validated JSON output for public-news TypeSafe calls after capture was deployed. No authorization headers, secrets, or provider error bodies. Prior payloads are not reconstructed.';
