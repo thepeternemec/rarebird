@@ -35,7 +35,7 @@ test("compact live blocks move right to left, pause and resume without more read
   await panel.getByRole("button", { name: "Resume attention feed", exact: true }).click();
   await expect(track).toHaveCSS("animation-play-state", "running");
   expect(reads).toBe(readsBefore); expect(api.evaluations).toBe(0); expect(api.blockedWrites).toEqual([]);
-  expect((await panel.locator("[data-assessment-id]").first().boundingBox())!.height).toBeLessThanOrEqual(240);
+  expect((await panel.locator("[data-assessment-id]").first().boundingBox())!.height).toBeLessThanOrEqual(280);
   await expectNoHorizontalOverflow(page);
 });
 

@@ -7,7 +7,17 @@ test('workspace uses compact homepage scrolling blocks and inspects stored evide
   await page.goto('/app/stocks'); const panel = page.getByRole('region', { name: 'Market attention', exact: true });
   await expect(panel).toContainText('TEST ONLY measured move'); await expect(panel).toContainText('Expires');
   await expect(panel.locator('.ha-track')).toHaveCSS('animation-name', 'ha-roll-left');
-  expect((await panel.locator('[data-assessment-id]').first().boundingBox())!.height).toBeLessThanOrEqual(240);
+  expect((await panel.locator('[data-assessment-id]').first().boundingBox())!.height).toBeLessThanOrEqual(280);
+  const card = panel.locator('[data-assessment-id]').first();
+  const footerLayout = await card.locator('footer').evaluate(element => {
+    const expiry = element.querySelector('.ha-times')!, actions = element.querySelector('.ha-actions')!;
+    const items = Array.from(actions.children).map(child => child.matches('.rb-share-control') ? child.querySelector('button')! : child);
+    const bounds = element.getBoundingClientRect();
+    return { expiryAboveActions: expiry.getBoundingClientRect().bottom <= actions.getBoundingClientRect().top,
+      labelsIntact: [expiry, ...items].every(item => getComputedStyle(item).whiteSpace === 'nowrap' && item.scrollWidth <= item.clientWidth + 1),
+      targetsFit: items.every(item => { const rect = item.getBoundingClientRect(); return rect.height >= 44 && rect.width >= 44 && rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1; }) };
+  });
+  expect(footerLayout).toEqual({ expiryAboveActions: true, labelsIntact: true, targetsFit: true });
   await expect(panel).not.toContainText('TEST ONLY fresh market and reporting evidence');
   await expect(panel).toContainText('1/3 candidate assets assessed');
   await expect(page.getByRole('region', { name: 'Ask Rarebird', exact: true })).toHaveCount(0);
@@ -22,7 +32,7 @@ test('workspace uses compact homepage scrolling blocks and inspects stored evide
   await detail.getByRole('button', { name: 'Close finding', exact: true }).click();
   await expect(detail).toHaveCount(0);
   await expect(panel.getByRole('button', { name: 'Details', exact: true })).toBeFocused();
-  await panel.getByRole('link').filter({ hasText: 'NVDA' }).click(); await expect(page).toHaveURL(/beat=b_bb964843350e/);
+  await panel.getByRole('link', { name: 'Open NVDA asset window', exact: true }).press('Enter'); await expect(page).toHaveURL(/beat=b_bb964843350e/);
   expect(api.evaluations).toBe(0); expect(api.blockedWrites).toEqual([]); await expectNoHorizontalOverflow(page);
   await page.screenshot({ path: test.info().outputPath('market-attention.png'), fullPage: true });
 });
@@ -147,7 +157,7 @@ test('Emerging evidence stays prose-first, bounded and read-only at 320px with u
   await expect(card).toContainText('TEST ONLY supply terms could change revenue');
   await expect(card).toContainText('Response: No significant response observed');
   await expect(card.locator('.ha-score')).toHaveCount(0);
-  expect((await card.boundingBox())!.height).toBeLessThanOrEqual(240);
+  expect((await card.boundingBox())!.height).toBeLessThanOrEqual(280);
   await panel.getByRole('button', { name: 'Pause attention feed', exact: true }).click();
   await card.getByRole('button', { name: 'Details', exact: true }).click();
   const detail = panel.getByRole('region', { name: 'Attention assessment details', exact: true });

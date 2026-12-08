@@ -10,7 +10,7 @@
 .ha-track { display: flex; width: max-content; animation: ha-roll-left 60s linear infinite; }
 .ha-group { display: flex; flex-shrink: 0; gap: 14px; margin: 0; padding: 0 14px 0 0; list-style: none; }
 .ha-group > li { flex: 0 0 286px; width: 286px; min-width: 0; }
-.ha-card { position: relative; display: flex; flex-direction: column; height: 224px; min-width: 0; padding: 14px 16px; border: 1px solid var(--rb-line); border-radius: 15px; background: var(--rb-surface); overflow-wrap: anywhere; }
+.ha-card { position: relative; display: flex; flex-direction: column; height: 280px; min-width: 0; padding: 14px 16px; border: 1px solid var(--rb-line); border-radius: 15px; background: var(--rb-surface); overflow-wrap: anywhere; }
 .ha-card > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .ha-card h3 { min-width: 0; font-size: 18px; line-height: 22px; }
 .ha-card h3 a { display: block; color: var(--rb-ink); text-decoration: none; }
@@ -18,7 +18,12 @@
 .ha-open::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: 15px; }
 .ha-card:has(.ha-open:focus-visible) { outline: 2px solid var(--rb-ink); outline-offset: -2px; }
 .ha-source a, .ha-details { position: relative; z-index: 2; }
-.ha-actions { display: inline-flex; align-items: center; gap: 12px; }
+/* Keep time separate from navigation: every control has a stable, generous target. */
+.ha-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: stretch; gap: 4px; }
+.ha-actions > .rb-share-control { display: flex; min-width: 0; }
+.ha-actions .rb-share-trigger, .ha-actions .ha-details, .ha-actions .ha-inspect { width: 100%; min-height: 44px; margin: 0; padding: 8px 4px; border: 0; border-radius: 7px; background: transparent; color: var(--rb-ink); font: 11px/18px var(--font-mono); white-space: nowrap; overflow-wrap: normal; }
+.ha-actions .rb-share-trigger:hover, .ha-actions .ha-details:hover, .ha-actions .ha-inspect:hover { background: var(--rb-wash); text-decoration: none; }
+.ha-actions :is(button,a):focus-visible { outline: 2px solid var(--rb-ink); outline-offset: -2px; }
 .ha-details { padding: 0; border: 0; background: transparent; color: var(--rb-muted); font: inherit; font-size: 11px; line-height: 17px; min-height: 28px; cursor: pointer; }
 .ha-details:hover { color: var(--rb-ink); text-decoration: underline; text-underline-offset: 3px; }
 .ha-card h3 a:hover { text-decoration: underline; text-underline-offset: 4px; }
@@ -27,16 +32,18 @@
 .ha-score small { display: block; color: var(--rb-muted); font: 9px/15px var(--font-mono); }
 .ha-finding { overflow: hidden; margin-top: 8px !important; color: var(--rb-muted); font: 9px/15px var(--font-mono); text-transform: uppercase; white-space: nowrap; text-overflow: ellipsis; }
 .ha-change { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; height: 57px; margin-top: 7px !important; font-size: 13px; line-height: 19px; }
-.ha-development { height: 240px; }
+.ha-development { height: 280px; }
 .ha-development .ha-change { height: 38px; -webkit-line-clamp: 2; flex-shrink: 0; }
 .ha-significance { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; margin-top: 3px !important; color: var(--rb-muted); font-size: 10px; line-height: 15px; }
 .ha-response { margin-top: 3px !important; color: var(--rb-muted); font-size: 10px; line-height: 15px; }
 .ha-source { overflow: hidden; margin-top: auto !important; color: var(--rb-muted); font-size: 10px; line-height: 17px; white-space: nowrap; text-overflow: ellipsis; }
 .ha-source a { text-decoration: underline; text-underline-offset: 3px; }
-.ha-card > footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--rb-line); }
-.ha-times { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--rb-muted); font: 9px/17px var(--font-mono); }
+.ha-card > footer { display: flex; flex: 0 0 auto; flex-direction: column; align-items: stretch; gap: 4px; margin-top: 8px; padding-top: 9px; border-top: 1px solid var(--rb-line); }
+.ha-times { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--rb-muted); font: 10px/17px var(--font-mono); white-space: nowrap; overflow-wrap: normal; }
+.ha-times time { white-space: nowrap; }
+.ha-card > :is(header,.ha-finding,.ha-change,.ha-significance,.ha-response,.ha-source) { flex-shrink: 0; }
 .ha-times > svg { flex-shrink: 0; }
-.ha-inspect { display: inline-flex; flex-shrink: 0; align-items: center; gap: 4px; min-height: 28px; color: var(--rb-ink); font-size: 11px; line-height: 17px; }
+.ha-inspect { position: relative; z-index: 2; display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; text-decoration: none; gap: 4px; min-height: 28px; color: var(--rb-ink); font-size: 11px; line-height: 17px; }
 .ha-inspect:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ha-footer { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-top: 12px; color: var(--rb-muted); font-size: 11px; line-height: 18px; }
 .ha-footer > p { max-width: 780px; }
