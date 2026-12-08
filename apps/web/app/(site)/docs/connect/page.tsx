@@ -1,3 +1,4 @@
+import { pageMetadata } from "@/lib/seo";
 import CopyButton from "@/components/site/copy-button";
 import CoreCapabilities from "@/components/site/core-capabilities";
 import DocsArticle, { DocsSection } from "@/components/site/docs-article";
@@ -5,7 +6,7 @@ import DocsMcpConnection from "@/components/site/docs-mcp-connection";
 import DocsDeveloperStart from "@/components/site/docs-developer-start";
 import { PageButton, TerminalPanel } from "@/components/site/public-page";
 
-export const metadata = { title: "Rarebird API & tool reference", description: "Five capabilities for people and agents: search, attention, asset overview, feed and research. The same saved evidence over MCP and REST." };
+export const metadata = pageMetadata('/docs/connect', 'Financial Market API & MCP Tool Reference | Rarebird', 'Explore Rarebird’s five MCP tools and REST endpoints for asset search, market attention, price and news overviews, evidence feeds and research.');
 const ASSET = `curl --fail-with-body 'https://www.rarebird.network/api/v3/asset?asset=AAPL'`;
 const FEED = `curl --fail-with-body 'https://www.rarebird.network/api/v3/feed?asset=AAPL'
 

@@ -1,3 +1,4 @@
+import { pageMetadata } from "@/lib/seo";
 import StatusBoard from "@/components/site/status-board";
 import {
   CardTray,
@@ -12,11 +13,8 @@ import {
 import "./status.css";
 
 export const metadata = {
-  title: "Rarebird service status",
-  description: "Operational checks for the Rarebird news API, MCP connection and news collection, with a public status feed.",
-  alternates: {
-    types: { "application/atom+xml": "https://www.rarebird.network/api/status/feed" },
-  },
+  ...pageMetadata("/status", "Market Data & MCP Service Status | Rarebird", "Check Rarebird’s stock and crypto news collection, market data and MCP availability. View operational checks and the public status feed."),
+  alternates: { canonical: "/status", types: { "application/atom+xml": "https://www.rarebird.network/api/status/feed" } },
 };
 
 export default function StatusPage() {

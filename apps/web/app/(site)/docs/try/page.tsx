@@ -1,12 +1,10 @@
+import { pageMetadata } from "@/lib/seo";
 import CopyButton from "@/components/site/copy-button";
 import DocsArticle, { DocsSection } from "@/components/site/docs-article";
 import { InsetPanel, PageButton, TerminalPanel, WorkflowRibbon } from "@/components/site/public-page";
 import "./try.css";
 
-export const metadata = {
-  title: "Research questions",
-  description: "Ask stock and crypto research questions through your assistant or REST. Explore saved market attention and evidence in the app.",
-};
+export const metadata = pageMetadata('/docs/try', 'Stock & Crypto Research with AI Agents | Rarebird', 'Ask stock and crypto research questions through a connected AI agent or REST API. Explore plain-language answers, saved market attention and evidence.');
 const REQUEST = `curl -X POST "https://www.rarebird.network/api/v3/research" \\
   -H "Content-Type: application/json" \\
   -d '{"question":"What could change the outlook for NVIDIA?"}'`;

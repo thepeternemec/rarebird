@@ -1,8 +1,9 @@
+import { pageMetadata } from "@/lib/seo";
 import { KeyRound, RotateCcw, ShieldCheck, Timer } from "lucide-react";
 import { GitHubIcon } from "@/components/site/interface-icons";
 import { PublicPage, PageHero, PageButton, PageSection, SectionHeading, CardTray, FeatureCard, WorkflowRibbon } from "@/components/site/public-page";
 
-export const metadata = { title: "Try Rarebird with an API key", description: "Run a seven-day Rarebird REST trial in your agent, starting with the first metered request. Up to $6 in usage credit; public news stays free." };
+export const metadata = pageMetadata('/keys', 'Optional REST API Keys & Trial | Rarebird', 'Evaluate Rarebird’s metered REST API with an optional account key and a seven-day trial. Public MCP and evidence reads need no API key.');
 
 export default function Keys() {
   return <PublicPage active="/keys" className="rb-keys-page">

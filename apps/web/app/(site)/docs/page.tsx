@@ -1,3 +1,4 @@
+import { pageMetadata } from "@/lib/seo";
 import { Check, Code2, Plug } from "lucide-react";
 import CopyButton from "@/components/site/copy-button";
 import DocsArticle, { DocsSection } from "@/components/site/docs-article";
@@ -5,10 +6,7 @@ import DocsMcpConnection from "@/components/site/docs-mcp-connection";
 import { CardTray, FeatureCard, PageButton } from "@/components/site/public-page";
 import { RAREBIRD_FIRST_QUESTION } from "@/components/site/connection-details";
 
-export const metadata = {
-  title: "Get started with Rarebird",
-  description: "Connect your AI assistant to Rarebird, ask your first market question, or build with the API. Clear setup steps and copyable examples.",
-};
+export const metadata = pageMetadata('/docs', 'Stock & Crypto MCP and API Documentation | Rarebird', 'Connect an AI agent to Rarebird, explore stock and crypto evidence, and build with five read-only MCP tools and REST capabilities.');
 
 const QUESTIONS = [
   { label: "Recent news", text: RAREBIRD_FIRST_QUESTION },

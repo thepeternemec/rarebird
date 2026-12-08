@@ -17,6 +17,7 @@ function load(source, stubs = {}) {
   new Function("module", "exports", "require", outputText)(module, module.exports, name => Object.hasOwn(stubs, name) ? stubs[name] : require(name));
   return module.exports;
 }
+const seo = load(read("lib/seo.ts"));
 const icons = load(read("components/site/interface-icons.tsx"));
 const ui = load(read("components/site/public-page.tsx"), {
   "./home-navigation": { default: ({ contentId }) => h("nav", { "data-skip-to": contentId }) },
@@ -48,6 +49,7 @@ test("landing leads with shared live attention, not predictions or public chat",
   const home = load(read("app/(site)/page.tsx"), {
     "next/navigation": { redirect: () => { throw new Error("Unexpected redirect"); } },
     "@/lib/legacy-market-link": {},
+    "@/lib/seo": seo,
     "@/components/site/public-page": ui,
     "@/components/site/home-workflow": workflow,
     "@/components/site/home-attention-preview": preview,
@@ -59,8 +61,8 @@ test("landing leads with shared live attention, not predictions or public chat",
   });
   const markup = renderToStaticMarkup(await home.default({ searchParams: Promise.resolve({}) }));
   const text = markup.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-  assert.equal(home.metadata.title, "Rarebird — TypeSafe AI for markets");
-  assert.match(home.metadata.description, /TypeSafe AI for markets/);
+  assert.equal(home.metadata.title, "Rarebird | Stock & Crypto Intelligence for AI Agents");
+  assert.match(home.metadata.description, /TypeSafe AI/);
   assert.match(home.metadata.description, /market activity and relevant news together/);
   assert.match(text, /TypeSafe AI for markets\. Know what deserves attention\./);
   assert.match(text, /Stocks \+ crypto for people and agents/);

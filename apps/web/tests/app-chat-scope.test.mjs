@@ -43,6 +43,7 @@ test("the research guide links to attention and preserves agent and REST questio
   assert.doesNotMatch(source, /ResearchQuestion|research-question/);
   const wrapper = ({ children }) => h("div", null, children);
   const page = load("app/(site)/docs/try/page.tsx", {
+    "@/lib/seo": load("lib/seo.ts"),
     "@/components/site/copy-button": { default: () => null },
     "@/components/site/docs-article": { default: wrapper, DocsSection: wrapper },
     "@/components/site/public-page": {

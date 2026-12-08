@@ -1,3 +1,4 @@
+import { pageMetadata, SITE_TITLE, SITE_DESCRIPTION } from "@/lib/seo";
 import { redirect } from "next/navigation";
 import { legacyMarketDestination } from "@/lib/legacy-market-link";
 import { ArrowRight, ArrowUpRight, Braces, ChartNoAxesCombined, Check, Cpu, Fingerprint, GitFork, Newspaper, ShieldCheck } from "lucide-react";
@@ -10,15 +11,8 @@ import CopyButton from "@/components/site/copy-button";
 import { RAREBIRD_MCP_URL } from "@/components/site/connection-details";
 import "./rarebird-home.css";
 
-const TITLE = "Rarebird — TypeSafe AI for markets";
-const DESCRIPTION = "TypeSafe AI for markets. Jev assesses market activity and relevant news together to surface stock and crypto developments worth investigating—with evidence, uncertainty and clear expiry.";
 const REPO = "https://github.com/thepeternemec/rarebird";
-
-export const metadata = {
-  title: TITLE, description: DESCRIPTION, alternates: { canonical: "/" },
-  openGraph: { title: TITLE, description: DESCRIPTION, url: "/", siteName: "Rarebird", type: "website" },
-  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
-};
+export const metadata = pageMetadata("/", SITE_TITLE, SITE_DESCRIPTION);
 
 const FEATURES = [
   { icon: ChartNoAxesCombined, title: "Notice what stands out", description: "Find unusual measured activity and developments worth a closer look. A move can deserve attention even when no matching news is found.", href: "/app/stocks", action: "Explore market attention" },
@@ -45,7 +39,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
     footer={<SiteFooter landing compact description="Market attention, backed by evidence. For people and agents." />}>
       <PageHero id="home-title" className="rb-home-hero" eyebrow="Stocks + crypto for people and agents"
         title={<>TypeSafe AI for markets.<br />Know what deserves attention.</>}
-        description="Jev brings market activity and relevant news together to highlight developments worth investigating—with source-linked evidence, uncertainty, and what would change the assessment."
+        description="Find stock and crypto developments worth investigating. Jev connects unusual market activity with relevant news, source evidence, uncertainty and clear expiry."
         actions={<><PageButton href="/app/stocks">Explore market attention</PageButton><PageButton href="/docs/quickstart" variant="secondary">Connect your agent</PageButton></>}
         note={<span>Source-linked evidence. Clear expiry. No price forecasts.</span>} />
 

@@ -1,12 +1,9 @@
+import { pageMetadata } from "@/lib/seo";
 import WorkspaceShell, { WorkspaceEvidence } from "@/components/site/workspace-shell";
 import TokenLookup from "@/components/site/token-lookup";
 import { parseTokenAsset } from "@rarebird/contracts";
 
-export const metadata = {
-  title: "Token intelligence | Rarebird",
-  description: "Look up a token by chain and contract. Compare DEX pools and check issuer records and company reporting for supported tokenized stocks.",
-  alternates: { canonical: "/tokens" },
-};
+export const metadata = pageMetadata('/tokens', 'Token Contract & DEX Pool Intelligence | Rarebird', 'Look up a token by chain and contract. Compare DEX pools and inspect issuer records and company reporting for supported tokenized stocks.');
 
 export default async function TokensPage({ searchParams }: { searchParams: Promise<{ asset?: string }> }) {
   const { asset } = await searchParams;

@@ -1,3 +1,4 @@
+import { pageMetadata } from "@/lib/seo";
 import { FAQ, ROADMAP } from "@/components/site/content";
 import {
   CardTray,
@@ -10,7 +11,7 @@ import {
   SectionHeading,
 } from "@/components/site/public-page";
 
-export const metadata = { title: "Rarebird FAQ", description: "How to ask your assistant about company news, connect Rarebird, and let your agent check current information when it helps." };
+export const metadata = pageMetadata('/faq', 'Stock, Crypto & AI Agent FAQ | Rarebird', 'Answers about Rarebird’s stock and crypto news, market coverage, MCP connection, source evidence, access and limitations.');
 
 export default function Page() {
   return <PublicPage active="/faq" className="rb-faq-page">

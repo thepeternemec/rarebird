@@ -1,3 +1,4 @@
+import { pageMetadata } from "@/lib/seo";
 import fs from "node:fs/promises";
 import path from "node:path";
 import CopyButton from "@/components/site/copy-button";
@@ -13,7 +14,7 @@ import {
   TerminalPanel,
 } from "@/components/site/public-page";
 
-export const metadata = { title: "llms.txt" };
+export const metadata = pageMetadata('/llms', 'Rarebird Agent Guide & llms.txt', 'Read Rarebird’s machine-readable integration guide: five MCP and REST capabilities for stock and crypto evidence, exact asset identity and coverage.');
 
 /** Render the same build-time file that agents receive at the plain-text URL. */
 export default async function Llms() {

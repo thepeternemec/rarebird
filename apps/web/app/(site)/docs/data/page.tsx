@@ -1,7 +1,8 @@
+import { pageMetadata } from "@/lib/seo";
 import DocsArticle, { DocsSection, DocsTable } from "@/components/site/docs-article";
 import { InsetPanel, PageButton } from "@/components/site/public-page";
 
-export const metadata = { title: "Understand the news", description: "Learn what Rarebird covers, where headlines come from, and how to interpret freshness and follow-up updates." };
+export const metadata = pageMetadata('/docs/data', 'Financial News Coverage & Evidence Quality | Rarebird', 'Understand Rarebird’s stock and crypto news coverage, relevance filtering, source links, timestamps and limits before using the evidence in an AI agent.');
 
 export default function DocsData() {
   return <DocsArticle

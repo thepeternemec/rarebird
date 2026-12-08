@@ -1,32 +1,6 @@
 import type { MetadataRoute } from "next";
-
-const ORIGIN = "https://www.rarebird.network";
-
-// Only public, indexable pages. API endpoints and generated image routes are omitted.
-const PAGES = [
-  "/",
-  "/app",
-  "/app/stocks",
-  "/app/crypto",
-  "/app/engine",
-  "/connect",
-  "/tokens",
-  "/market-checks",
-  "/for-agents",
-  "/docs",
-  "/docs/connect",
-  "/docs/data",
-  "/docs/quickstart",
-  "/docs/try",
-  "/faq",
-  "/keys",
-  "/legal/cookies",
-  "/legal/terms",
-  "/llms",
-  "/pricing",
-  "/status",
-] as const;
-
+import { INDEXABLE_PATHS, SITE_ORIGIN } from "@/lib/seo";
+/** Canonical public pages, without redirects or artificial modification dates. */
 export default function sitemap(): MetadataRoute.Sitemap {
-  return PAGES.map((path) => ({ url: `${ORIGIN}${path}` }));
+  return INDEXABLE_PATHS.map(path => ({ url: new URL(path, SITE_ORIGIN).href }));
 }

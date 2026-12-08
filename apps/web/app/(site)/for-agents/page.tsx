@@ -1,3 +1,4 @@
+import { pageMetadata } from "@/lib/seo";
 import { CORE_ROUTES } from "@rarebird/contracts";
 import { Braces, Cable, ListChecks, MessageSquareText, Radio } from "lucide-react";
 import CopyButton from "@/components/site/copy-button";
@@ -16,11 +17,7 @@ import {
 import AgentCallExplorer from "./agent-call-explorer";
 import "./for-agents.css";
 
-export const metadata = {
-  title: "Rarebird for agents | MCP and REST",
-  description: "Five capabilities for agents: search, attention, asset overview, feed and research, with original evidence, Jev provenance and explicit coverage.",
-  alternates: { canonical: "/for-agents" },
-};
+export const metadata = pageMetadata('/for-agents', 'Financial Market MCP Server & API | Rarebird', 'Connect AI agents to stock and crypto intelligence through Rarebird’s MCP server and REST API. Read relevance-scored news, market attention and evidence.');
 
 const origin = "https://www.rarebird.network";
 const tools = CORE_ROUTES.map(route => ({ view: route.title, detail: route.purpose, mcp: [route.tool], rest: [`${route.method} ${route.path}`] }));
@@ -31,7 +28,7 @@ export default function ForAgents() {
       eyebrow="Rarebird for agents"
       id="agent-title"
       title={<>One connection.<br /><span>Five clear capabilities.</span></>}
-      description="Search, discover attention, open an asset overview, follow the evidence or ask a question. One MCP connection, the same five capabilities over REST, no API key required."
+      description="Connect to Rarebird’s financial market MCP server for stock and crypto intelligence. Search assets, discover attention, follow scored news or ask a question. The same five capabilities are available over REST, with no API key required."
       actions={<>
         <CopyButton text={origin + "/api/mcp"} label="Copy MCP connection URL" copiedLabel="MCP URL copied" className="rb-page-button rb-page-button--primary" />
         <PageButton variant="secondary" href="/docs/quickstart">Setup instructions</PageButton>
@@ -49,8 +46,8 @@ export default function ForAgents() {
       />
       <WorkflowRibbon steps={[
         { title: "You ask", detail: "“What stock setups are developing?”", icon: <MessageSquareText size={24} aria-hidden="true" /> },
-        { title: "Your agent calls Rarebird", detail: <code>rarebird_stock_screener</code>, icon: <Radio size={24} aria-hidden="true" /> },
-        { title: "Evidence comes back", detail: "Feed readiness and any active setups, with reasons and expiry.", icon: <ListChecks size={24} aria-hidden="true" /> },
+        { title: "Your agent calls Rarebird", detail: <code>rarebird_attention</code>, icon: <Radio size={24} aria-hidden="true" /> },
+        { title: "Evidence comes back", detail: "Saved market attention with source evidence, coverage and expiry.", icon: <ListChecks size={24} aria-hidden="true" /> },
       ]} />
       <div className="rb-agent-section-action"><PageButton href="#tool-explorer" variant="text">Try a live request</PageButton></div>
     </PageSection>

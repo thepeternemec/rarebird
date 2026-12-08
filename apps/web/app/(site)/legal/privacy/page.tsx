@@ -1,5 +1,6 @@
+import { pageMetadata } from "@/lib/seo";
 import { PageButton, PageHero, PageSection, PublicPage } from "@/components/site/public-page";
-export const metadata = { title: "Privacy notice", description: "How Rarebird uses account information and essential sign-in cookies." };
+export const metadata = pageMetadata('/legal/privacy', 'Privacy Notice | Rarebird', 'How Rarebird uses account information, essential sign-in cookies and service providers, including retention and your privacy rights.');
 export default function Privacy() {
   return <PublicPage active="/legal/privacy" className="rb-legal-page">
     <PageHero eyebrow="Legal" title="Privacy notice" description="How account information is used when you sign in to Rarebird." note={<>Last updated <time dateTime="2026-12-06">6 December 2026</time></>} />

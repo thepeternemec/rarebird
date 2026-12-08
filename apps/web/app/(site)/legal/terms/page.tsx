@@ -1,9 +1,7 @@
+import { pageMetadata } from "@/lib/seo";
 import { PageButton, PageHero, PageSection, PublicPage } from "@/components/site/public-page";
 
-export const metadata = {
-  title: "Terms of service",
-  description: "The terms that apply to using Rarebird, written to match what the service actually does.",
-};
+export const metadata = pageMetadata('/legal/terms', 'Terms of Service | Rarebird', 'Read the terms for Rarebird’s market workspace, financial news evidence, MCP and REST API, including access rules and service limitations.');
 
 /**
  * Terms of service.

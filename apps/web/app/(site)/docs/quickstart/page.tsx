@@ -1,3 +1,4 @@
+import { pageMetadata } from "@/lib/seo";
 import CoreCapabilities from "@/components/site/core-capabilities";
 import { Check } from "lucide-react";
 import CopyButton from "@/components/site/copy-button";
@@ -8,10 +9,7 @@ import DocsAgentSetup from "@/components/site/docs-agent-setup";
 import { InsetPanel, PageButton, TerminalPanel, WorkflowRibbon } from "@/components/site/public-page";
 import { RAREBIRD_FIRST_QUESTION } from "@/components/site/connection-details";
 
-export const metadata = {
-  title: "Connect your AI agent to Rarebird",
-  description: "Copy Rarebird’s MCP URL, follow the setup for Claude, ChatGPT, Cursor or Codex, and test your first lookup. No Rarebird account or API key needed.",
-};
+export const metadata = pageMetadata('/docs/quickstart', 'Connect Rarebird MCP to Your AI Agent | Rarebird', 'Set up the Rarebird financial market MCP server in Claude, ChatGPT, Cursor or Codex. Copy the connection URL and test a stock or crypto lookup.');
 
 const HELP = [
   { question: "Where do I paste the connection URL?", answer: <>In your assistant’s remote MCP server settings. Choose your assistant above for the exact steps. Pasting the URL into an ordinary chat message does not enable Rarebird.</> },

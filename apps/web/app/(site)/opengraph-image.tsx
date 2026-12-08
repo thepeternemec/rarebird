@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { BrandWordmark } from "@/components/site/brand-mark";
 
-export const alt = "Rarebird — Stock opportunity screener for AI agents";
+export const alt = "Rarebird — Stock and crypto intelligence for AI agents";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -23,16 +23,16 @@ export default function OpenGraphImage() {
 
       <div style={{ display: "flex", flexDirection: "column", marginTop: 60 }}>
         <span style={{ fontSize: 18, color: "#bbbbbb", letterSpacing: 2 }}>
-          STOCK OPPORTUNITY SCREENER FOR AI AGENTS
+          STOCK + CRYPTO INTELLIGENCE FOR AI AGENTS
         </span>
         <span style={{ marginTop: 22, fontSize: 56, fontWeight: 700, letterSpacing: -2, lineHeight: 1.09 }}>
           Your agent’s eyes
         </span>
         <span style={{ fontSize: 56, fontWeight: 700, letterSpacing: -2, lineHeight: 1.09 }}>
-          on the stock market.
+          on financial markets.
         </span>
         <span style={{ marginTop: 26, fontSize: 24, color: "#bbbbbb" }}>
-          Spot the setup. Track the change.
+          Market activity. Relevant news. Traceable evidence.
         </span>
       </div>
 
@@ -48,7 +48,7 @@ export default function OpenGraphImage() {
           fontSize: 18,
         }}
       >
-        <span>Screen. Notify. Measure.</span>
+        <span>TypeSafe AI · MCP · REST</span>
         <span>RAREBIRD.NETWORK</span>
       </div>
     </div>,

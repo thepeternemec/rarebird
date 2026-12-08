@@ -1,14 +1,11 @@
+import { pageMetadata } from "@/lib/seo";
 import { redirect } from "next/navigation";
 import WorkspaceShell from "@/components/site/workspace-shell";
 import MarketTerminal from "@/components/site/market-terminal";
 import { workspaceSelection, type WorkspaceQuery } from "@/lib/workspace-selection";
 import { workspaceAssetHref, workspaceCoinHref } from "@/lib/workspace-links";
 
-export const metadata = {
-  title: "Crypto workspace | Rarebird",
-  description: "Explore crypto, inspect setups, follow reporting and see the evidence available to your agent in one workspace.",
-  alternates: { canonical: "/app/crypto" },
-};
+export const metadata = pageMetadata('/app/crypto', 'Crypto Market Attention & News | Rarebird', 'Explore crypto prices, market activity and relevant reporting. Read TypeSafe AI attention findings with source evidence, coverage and expiry.');
 export default async function MarketPage({ searchParams }: { searchParams: Promise<WorkspaceQuery> }) {
   const query = await searchParams;
   const selection = workspaceSelection({ ...query, market: "crypto" });

@@ -1,9 +1,7 @@
+import { pageMetadata } from "@/lib/seo";
 import { PageButton, PageHero, PageSection, PublicPage } from "@/components/site/public-page";
 
-export const metadata = {
-  title: "Cookie notice",
-  description: "Essential sign-in cookies, local preferences and cookieless analytics.",
-};
+export const metadata = pageMetadata('/legal/cookies', 'Cookie Notice | Rarebird', 'How Rarebird uses essential sign-in cookies, local preferences and cookieless analytics.');
 
 export default function Cookies() {
   return (

@@ -1,3 +1,4 @@
+import { pageMetadata } from "@/lib/seo";
 import {
   CardTray,
   FeatureCard,
@@ -11,11 +12,7 @@ import {
 } from "@/components/site/public-page";
 import "../product-features.css";
 
-export const metadata = {
-  title: "Timing — Rarebird",
-  description: "How Rarebird checks unusual moves, market participation and timing across its six-asset intelligence pilot.",
-  alternates: { canonical: "https://www.rarebird.network/market-checks" },
-};
+export const metadata = pageMetadata('/market-checks', 'Market Anomaly Detection & Timing Checks | Rarebird', 'Learn how Rarebird’s measured market pilot checks unusual moves, participation and timing, with explicit data limits and evidence for AI agents.');
 const CHECKS = [
   ["01", "Is the move unusual?", "Compare the asset with its market baseline, rather than treating every price change as a signal."],
   ["02", "Is there support?", "Check traded volume, spread and available liquidity before treating a move as confirmed."],

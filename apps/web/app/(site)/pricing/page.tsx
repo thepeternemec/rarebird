@@ -1,13 +1,11 @@
+import { pageMetadata } from "@/lib/seo";
 import { Bot, Braces, Check, Clock3, Code2, Fingerprint, Terminal } from "lucide-react";
 import { PublicPage, PageHero, PageButton, PageSection, SectionHeading, CardTray, FeatureCard, InsetPanel, PageFAQ } from "@/components/site/public-page";
 import { EARLY_ACCESS_END, PRO_MONTHLY_PRICE } from "@/components/site/access-offer";
 import "./pricing.css";
 
-export const metadata = {
-  title: "Pricing | Rarebird",
-  description: `Use the app and agent free through ${EARLY_ACCESS_END}. Rarebird Pro is planned at ${PRO_MONTHLY_PRICE} USD per month for both.`,
-  alternates: { canonical: "/pricing" },
-};
+export const metadata = pageMetadata("/pricing", "Pricing & Early Access | Rarebird",
+  `Use the app and agent free through ${EARLY_ACCESS_END}. Rarebird Pro is planned at ${PRO_MONTHLY_PRICE} USD per month for both.`);
 
 const INCLUDED = [
   { icon: Terminal, title: "The market workspace", description: "Explore stock and crypto prices, recent reporting and the original source evidence." },

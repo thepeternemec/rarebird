@@ -1,8 +1,9 @@
+import { pageMetadata } from "@/lib/seo";
 import CopyButton from "@/components/site/copy-button";
 import DocsArticle, { DocsSection, DocsTable } from "@/components/site/docs-article";
 import { PageButton, TerminalPanel } from "@/components/site/public-page";
 
-export const metadata = { title: "Signals and measurements — Rarebird docs", description: "Understand Rarebird's review, wait and reassess decisions. Explore the optional market measurements, data limits and agent response fields." };
+export const metadata = pageMetadata('/docs/intelligence', 'Market Anomaly Signals & Measurements | Rarebird', 'Understand Rarebird’s market measurements, attention judgments, review decisions and uncertainty. Learn how to interpret stock and crypto evidence.');
 
 const METRICS = [
   ["Asset return", "How the identified venue market changed over the displayed window."],
