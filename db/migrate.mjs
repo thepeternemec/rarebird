@@ -29,6 +29,7 @@ try {
     await tx.unsafe(readFileSync(join(here, "typesafe-usage.sql"), "utf8"));
     await tx.unsafe(readFileSync(join(here, "attention-assessments.sql"), "utf8"));
     await tx.unsafe(readFileSync(join(here, "emerging-attention.sql"), "utf8"));
+    await tx.unsafe(readFileSync(join(here, "discovery-shares.sql"), "utf8"));
     await tx.unsafe(readFileSync(join(here, "retention.sql"), "utf8"));
     await tx.unsafe(readFileSync(join(here, "user-auth.sql"), "utf8"));
     await tx.unsafe(readFileSync(join(here, "private-access.sql"), "utf8"));

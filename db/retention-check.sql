@@ -26,9 +26,16 @@ begin
     values(account,'__trial_start__',0,12345,now()-interval '8 days'),
           (account,'/v2/news',0,12345,now()-interval '8 days');
 
+  insert into public.rarebird_discovery_shares(id,assessed_at,record) values
+    (repeat('1',32),now()-interval '8 days','{}'),(repeat('2',32),now(),'{}');
+
   -- A live scoring lease protects its graph, without preventing other cleanup.
   update public.event_flow_state set lease_until=now()+interval '1 minute' where singleton;
   result:=public.rarebird_prune_history(1000);
+  if exists(select 1 from public.rarebird_discovery_shares where id=repeat('1',32))
+    or not exists(select 1 from public.rarebird_discovery_shares where id=repeat('2',32)) then
+    raise exception 'shared findings must retain by original assessment time'; end if;
+
   if not (result->>'event_graph_busy')::boolean or not exists(select 1 from public.event_flow_reports where report_id='__retention_old__') then
     raise exception 'retention did not respect scoring lease'; end if;
   update public.event_flow_state set lease_until=null where singleton;

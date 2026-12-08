@@ -105,6 +105,7 @@ begin
     ('news_articles','published_at'),
     ('event_flow_priority_sources','captured_at'),('event_flow_requests','reserved_at'),('event_flow_budget','day'),
     ('typesafe_usage_attempts','started_at'),
+    ('rarebird_discovery_shares','assessed_at'),
     ('attention_event_journal','first_assessed_at'),('attention_assessments','attempted_at'),
     ('newsbeat_intelligence_revisions','recorded_at'),('newsbeat_signal_alerts','triggered_at'),
     ('newsbeat_market_bars','started_at'),('newsbeat_market_sources','last_attempt_at'),

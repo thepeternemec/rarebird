@@ -15,7 +15,7 @@ function load(source, stubs = {}) {
   return module.exports;
 }
 const source = read("../components/site/home-attention-preview.tsx");
-const { HomeAttentionPreviewPanel: Panel } = load(source, { "@rarebird/contracts": contracts, "./use-attention-feed": {}, "./home-attention-preview.css": {} });
+const { HomeAttentionPreviewPanel: Panel } = load(source, { "./share-discovery": { default: () => null }, "@rarebird/contracts": contracts, "./use-attention-feed": {}, "./home-attention-preview.css": {} });
 const { attentionFixture, emergingAttentionFixture } = load(read("../e2e/attention-fixtures.ts"));
 const now = Date.parse("2026-11-30T15:00:10Z");
 const render = props => renderToStaticMarkup(h(Panel, { now, ...props }));

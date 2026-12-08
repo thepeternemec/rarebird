@@ -36,6 +36,7 @@ if (process.env.VERCEL_ENV !== "production") {
       await tx.unsafe(usage);
       await tx.unsafe(attention);
       await tx.unsafe(emerging);
+      await tx.unsafe(readFileSync(new URL("./discovery-shares.sql", import.meta.url), "utf8"));
       await tx.unsafe(readFileSync(new URL("./retention.sql", import.meta.url), "utf8"));
       await tx.unsafe(readFileSync(new URL("./user-auth.sql", import.meta.url), "utf8"));
       await tx.unsafe(privacy);

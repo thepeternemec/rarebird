@@ -9,7 +9,7 @@ const sql = postgres(connection,{max:1,prepare:false,onnotice:()=>{}});
 const rollback = new Error('rollback_fixture');
 try {
   await sql.begin(async tx => {
-    for (const file of ['schema.sql','news-ingest.sql','event-flow.sql','typesafe-usage.sql','attention-assessments.sql','emerging-attention.sql','retention.sql','private-access.sql','retention-check.sql'])
+    for (const file of ['schema.sql','news-ingest.sql','event-flow.sql','typesafe-usage.sql','attention-assessments.sql','emerging-attention.sql','discovery-shares.sql','retention.sql','private-access.sql','retention-check.sql'])
       await tx.unsafe(readFileSync(new URL(file,import.meta.url),'utf8'));
     throw rollback;
   });

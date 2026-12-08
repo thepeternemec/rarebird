@@ -1,5 +1,6 @@
 "use client";
 
+import ShareDiscovery from "./share-discovery";
 import { useState } from "react";
 import { ArrowUpRight, Clock3, Pause, Play } from "lucide-react";
 import type { AttentionAssessment, AttentionAssessmentFeedResponse } from "@rarebird/contracts";
@@ -42,7 +43,7 @@ function AttentionBlock({ row, now, duplicate = false, onInspect }: { row: Atten
     {plainDevelopment && <p className="ha-significance" title={event.significance}>{event.significance}</p>}
     {event && <p className="ha-response">Response: {marketResponseLabel(event.market_response)}</p>}
     <p className="ha-source">{report ? <a href={report.url} target="_blank" rel="noreferrer" tabIndex={tabIndex} title={`Published ${new Date(report.published_at).toLocaleString()}`}>{report.source}</a> : row.market ? <><a href={row.market.source_url} target="_blank" rel="noreferrer" tabIndex={tabIndex}>{row.market.source}</a> · No supported news match</> : "Market evidence unavailable"}</p>
-    <footer><span className="ha-times" title={`Assessed ${new Date(row.evaluated_at).toLocaleString()}`}><Clock3 size={12} aria-hidden="true" />Expires <time dateTime={row.expires_at}>{time(row.expires_at)}</time></span><span className="ha-actions">{onInspect && <button type="button" className="ha-details" tabIndex={tabIndex} onClick={() => onInspect(row)}>Details</button>}<span className="ha-inspect" aria-hidden="true">Open <ArrowUpRight size={13} aria-hidden="true" /></span></span></footer>
+    <footer><span className="ha-times" title={`Assessed ${new Date(row.evaluated_at).toLocaleString()}`}><Clock3 size={12} aria-hidden="true" />Expires <time dateTime={row.expires_at}>{time(row.expires_at)}</time></span><span className="ha-actions"><ShareDiscovery asset={row} assessment={row} tabIndex={tabIndex} compact />{onInspect && <button type="button" className="ha-details" tabIndex={tabIndex} onClick={() => onInspect(row)}>Details</button>}<span className="ha-inspect" aria-hidden="true">Open <ArrowUpRight size={13} aria-hidden="true" /></span></span></footer>
   </article>;
 }
 

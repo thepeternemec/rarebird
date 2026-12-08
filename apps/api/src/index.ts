@@ -34,6 +34,9 @@ export { runStockScreener, readStockScreener } from "./lib/stock-screener-store.
 export { runOperationalCheck } from "./lib/operations.js";
 export { handleTelegramUpdate, runTelegramFeed } from "./lib/telegram.js";
 
+import { discoveryShareRoutes } from "./lib/discovery-share-routes.js";
+export { readSharedDiscovery } from "./lib/discovery-shares.js";
+
 const app = new Hono();
 const restOperations = new Set(
   [...newsRoutes.routes, ...marketRoutes.routes, ...agentRoutes.routes, ...assetEngineRoutes.routes, ...eventFlowRoutes.routes]
@@ -98,6 +101,8 @@ app.get("/", (c) =>
 
 
 
+// Website sharing support; the five advertised agent capabilities are unchanged.
+app.route("/shares", discoveryShareRoutes);
 app.route("/v3", coreRoutes);
 app.route("/v2", newsRoutes);
 app.route("/v2", agentRoutes);

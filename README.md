@@ -33,6 +33,12 @@ We're building a relevance layer for real-time world information: a pipeline tha
 
 The goal is simple: give agents a dependable way to discover relevant information, inspect why it was selected, and decide what to do next.
 
+## Share the discovery
+
+Share a stock or crypto finding with its original assessment time, why-now, uncertainty and source evidence. Add your own perspective in the share composer, then open X or Telegram, copy for Discord, or share through your device. Public discovery links preserve a snapshot for seven days and link back to the current asset view.
+
+[Sharing and retention](docs/SHARING.md)
+
 ## Why TypeSafe AI
 
 Rarebird uses **TypeSafe AI's Jev** to evaluate explicit questions over structured source evidence. Each judgment has a defined meaning:

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import ShareDiscovery from "./share-discovery";
 import type { AttentionAssessment, AttentionAssessmentFeedResponse } from "@rarebird/contracts";
 import { HomeAttentionPreviewPanel, emergingStatus, marketResponseLabel } from "./home-attention-preview";
 import { useAttentionFeed } from "./use-attention-feed";
@@ -52,6 +53,7 @@ export function AttentionAssessmentDetail({ assessment: row, onClose }: { assess
   useEffect(() => { detail.current?.focus({ preventScroll: true }); detail.current?.scrollIntoView({ block: "nearest" }); }, [row.id]);
   return <section ref={detail} tabIndex={-1} className="ms-detail" aria-label="Attention assessment details" onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); onClose(); } }}>
     <header><h3>{row.ticker} · {row.label}</h3><button type="button" onClick={onClose}>Close finding</button></header>
+    <ShareDiscovery asset={row} assessment={row} />
     <p className="ms-change">{row.what_changed}</p><dl><div><dt>Why now</dt><dd>{row.why_now}</dd></div><div><dt>What would change this</dt><dd>{row.invalidation}</dd></div></dl>
     <p className="ms-assessment-meta">{row.finding.replaceAll("_", " ")} · {row.attention_score.toFixed(1)} attention /100 · Assessed {time(row.evaluated_at)} · Expires <time dateTime={row.expires_at}>{time(row.expires_at)}</time></p>
     {row.emerging && <EmergingEvidence event={row.emerging} assessedAt={row.evaluated_at} />}
