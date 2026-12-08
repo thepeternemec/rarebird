@@ -30,7 +30,7 @@ test("account entry is reachable on desktop and mobile while public feeds remain
   await page.goto("/app/stocks");
   await expect(page.getByRole("navigation",{name:"Rarebird workspace",exact:true})).toBeVisible();
   if(page.viewportSize()!.width<=760){
-    await page.getByRole("button",{name:"Open workspace menu",exact:true}).click();
+    await page.getByRole("button",{name:"Open navigation menu",exact:true}).click();
     await page.getByRole("link",{name:/Your account/}).click();
   }else await page.locator(".rb-account-nav").click();
   // No Supabase credentials in CI: a helpful unavailable account screen is honest.

@@ -142,7 +142,8 @@ test("shared branding pairs the supplied bird with the lightweight Rarebird name
   assert.match(markup, /brand-wordmark-light/);
   assert.match(markup, />rarebird<\/span>/);
   assert.doesNotMatch(markup, /<svg|<path/);
-  for (const component of ["home-navigation", "mobile-navigation", "workspace-shell", "site-footer"]) {
+  for (const component of ["home-navigation", "mobile-navigation", "site-footer"]) {
     assert.match(read(`components/site/${component}.tsx`), /<BrandLockup\s*\/>/);
   }
+  assert.match(read("components/site/workspace-shell.tsx"), /<HomeNavigation active=\{active\} contentId="workspace-content"/);
 });

@@ -114,9 +114,10 @@ test("the chosen theme changes rendered surfaces and persists across reload and 
   await expectNoHorizontalOverflow(page);
 });
 
-test("desktop navigation dropdown is keyboard reachable and Escape restores the trigger", async ({ page }) => {
+for (const navigationPath of ["/", "/app/stocks", "/app/crypto"]) {
+test(`desktop navigation dropdown is keyboard reachable and Escape restores the trigger on ${navigationPath}`, async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 0) < 1000, "The desktop dropdown is replaced by a native modal on mobile.");
-  await page.goto("/");
+  await page.goto(navigationPath);
   const nav = page.getByRole("navigation", { name: "Main navigation", exact: true });
   await expect(nav.getByRole("button", { name: "Product", exact: true })).toHaveCount(0);
   const developers = nav.getByRole("button", { name: "Developers", exact: true });
@@ -139,9 +140,9 @@ test("desktop navigation dropdown is keyboard reachable and Escape restores the 
   await expectNoHorizontalOverflow(page);
 });
 
-test("mobile navigation is a real keyboard-trapped dialog with Escape, scroll lock and focus return", async ({ page }) => {
+test(`mobile navigation is a real keyboard-trapped dialog with Escape, scroll lock and focus return on ${navigationPath}`, async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 0) >= 1000, "Mobile dialog interaction is covered at both 390px and 320px.");
-  await page.goto("/");
+  await page.goto(navigationPath);
   const trigger = page.getByRole("button", { name: "Open navigation menu", exact: true });
   await trigger.focus();
   await page.keyboard.press("Enter");
@@ -169,6 +170,8 @@ test("mobile navigation is a real keyboard-trapped dialog with Escape, scroll lo
   await expect(page.locator("body")).not.toHaveCSS("overflow", "hidden");
   await expectNoHorizontalOverflow(page);
 });
+
+}
 
 test("workflow roving tabs, wrapping arrows, Home/End and step buttons work without submitting requests", async ({ page }) => {
   await page.goto("/");

@@ -1,12 +1,7 @@
 /* One asset, one desk. The page itself scrolls, so reporting is never trapped in a
    viewport-sized pane; only the watchlist keeps its own scroller. */
-.rb-app.rb-app-terminal { width: 100%; max-width: 1800px; height: auto; min-height: 100dvh; padding: 66px 20px 10px; display: flex; flex-direction: column; }
-.rb-app-terminal .rb-workspace-header { inset: 0 20px auto; }
-.rb-app-terminal .rb-workspace-header-inner { max-width: 1760px; min-height: 56px; padding: 4px 12px; border-width: 0 0 1px; border-radius: 0; background: var(--bg-base); }
-.rb-app-terminal .rb-app-nav { gap: 4px; }
-.rb-app-terminal .rb-app-nav > a { min-height: 34px; padding: 8px 20px; border-radius: 5px; font-size: 11px; text-transform: none; font-family: var(--font-sans); }
-.rb-app-terminal .rb-workspace-guide { display: none; }
-.rb-app-terminal .rb-app-main { display: flex; flex: 1; min-height: 0; align-items: flex-start; }
+.rb-app.rb-app-terminal { width: 100%; max-width: 1800px; height: auto; min-height: 100dvh; padding: calc(100px + env(safe-area-inset-top)) 20px 10px; display: flex; flex-direction: column; }
+.rb-app-terminal .rb-app-main { display: flex; flex: 1; min-height: 0; flex-direction: column; align-items: stretch; }
 .tw-terminal { display: flex; flex: none; flex-direction: column; width: 100%; min-width: 0; color: var(--text-primary); font-size: 12px; }
 .tw-terminal *, .tw-terminal *::before, .tw-terminal *::after { box-sizing: border-box; }
 .tw-terminal :is(h1,h2,h3,p,dl,dd,figure) { margin: 0; }
@@ -138,9 +133,7 @@
 @media (max-width: 1150px) { .tw-command { grid-template-columns: 175px minmax(200px,1fr) auto; gap: 12px; } .tw-layout { grid-template-columns: 175px minmax(0,1fr); gap: 12px; } .tw-list-row small { max-width: 65px; } .tw-evidence-grid { grid-template-columns: minmax(0,1fr) 250px; } .tw-news { padding-inline: 14px; } .tw-inspector { padding-inline: 13px; } .tw-price-history { display: none; } .tw-stat { padding-inline: 8px; } .tw-measurement-note { flex-wrap: wrap; } }
 @media (max-width: 950px) { .tw-workspace-label { font-size: 8px; letter-spacing: .04em; } .tw-evidence-grid { grid-template-columns: minmax(0,1fr) 220px; } .tw-news-columns, .tw-headline { grid-template-columns: minmax(0,1fr) 36px 36px 36px 36px; gap: 6px; } .tw-main-price > small { max-width: 220px; } .tw-asset-heading { padding-inline: 15px; gap: 9px; } .tw-asset-name > small { display: none; } .tw-asset-monogram { width: 30px; height: 30px; } }
 @media (max-width: 760px) {
-  .rb-app.rb-app-terminal { height: auto; min-height: 100dvh; padding: 111px 12px 20px; }
-  .rb-app-terminal .rb-workspace-header { inset-inline: 12px; }
-  .rb-app-terminal .rb-workspace-header-inner { padding: 5px 8px; }
+  .rb-app.rb-app-terminal { height: auto; min-height: 100dvh; padding: calc(92px + env(safe-area-inset-top)) 12px 20px; }
   .tw-command { grid-template-columns: minmax(0,1fr) auto auto; min-height: 48px; gap: 8px; }
   .tw-workspace-label { display: none; }
   .tw-refresh { padding-inline: 9px; }
