@@ -62,7 +62,7 @@ export async function readAttentionAssessments(raw: unknown = {}, options: { sql
       return !obsoleteWatch && marketValid && newsValid && Date.parse(a.expires_at) > now && Date.parse(a.evaluated_at) <= now ? [{ ...a, ...explainAttentionEvidence(a) }] : [];
     });
     output.ranking = rankAttentionAssessments(valid, now).slice(0, query.limit);
-    output.valid_until = iso(Math.min(now + 60_000, ...output.ranking.map(a => Date.parse(a.expires_at))));
+    output.valid_until = iso(Math.min(now + 60_000, ...output.ranking.map(a => Date.parse(a.expires_at)), ...(output.news_discoveries ?? []).map(n => Date.parse(n.expires_at))));
     const workerFresh = last !== null && Date.parse(last) <= now && now - Date.parse(last) < 6 * 60_000;
     output.status = !workerFresh || state?.status !== "ready" || output.coverage.truncated ? "partial" : (output.ranking.length || output.news_discoveries?.length) ? "ready" : "empty";
     return output;

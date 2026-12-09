@@ -244,7 +244,9 @@ test("news discovery persists independently when the paid asset batch has no bud
     AttentionAssessmentFeedResponseSchema.parse(feed);
     assert.equal(feed.news_discoveries?.[0]?.report.report_id, "treasury");
     assert.equal(feed.ranking.length, 0); assert.equal(feed.status, "partial");
-    assert.equal(storage.statements.filter(q => q.startsWith("select status,last_success_at")).length, 1);
+    const nearExpiry = await readAttentionAssessments({ asset: "crypto" }, { sql: storage.sql, now: now + 23*3600000 - 1000 });
+    assert.equal(nearExpiry.valid_until, at(23*3600000), "response validity cannot outlive news expiry");
+    assert.equal(storage.statements.filter(q => q.startsWith("select status,last_success_at")).length, 2);
     assert.equal((await readAttentionAssessments({ asset: "equity" }, { sql: storage.sql, now })).news_discoveries?.length, 0);
     assert.equal((await readAttentionAssessments({ asset: "crypto" }, { sql: storage.sql, now: now + 24*3600000 })).news_discoveries?.length, 0);
   } finally { process.env = saved; }
