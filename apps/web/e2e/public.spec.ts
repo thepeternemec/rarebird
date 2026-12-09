@@ -238,6 +238,18 @@ test("pricing remains legible on its real dark/light card backgrounds and distin
   await expectReadable(early.getByText("App and agent free through December 31, 2026.", { exact: true }));
   await expectWithinViewportX(early);
   await expectWithinViewportX(pro);
+  const agentRates = page.locator("#agents");
+  const empty = agentRates.getByRole("article", { name: "Check for new evidence", exact: true });
+  const evidence = agentRates.getByRole("article", { name: "Receive useful evidence", exact: true });
+  for (const [card, price, example] of [[empty, "$0.0005", "$0.50 per 1,000 requests"], [evidence, "$0.004", "$4.00 per 1,000 requests"]] as const) {
+    await expect(card).toContainText(example);
+    await expectReadable(card.getByText(price, { exact: true }));
+    await expectWithinViewportX(card);
+  }
+  await expect(agentRates).toContainText("$0.85");
+  await expect(agentRates).toContainText("MCP tool calls are not metered today");
+  await expect(agentRates).toContainText("$6 in usage credit");
+  await expect(agentRates.getByRole("link", { name: "REST trial details", exact: true })).toHaveAttribute("href", "/keys");
   const question = page.locator("summary").filter({ hasText: "Are Jev model credits included?" });
   await question.focus();
   await page.keyboard.press("Enter");

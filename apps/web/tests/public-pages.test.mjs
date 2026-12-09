@@ -139,3 +139,21 @@ test("one-time key presentation still escapes untrusted strings and never puts a
   assert.match(html, /name="referrer" content="no-referrer"/);
   assert.match(html, /Signing in again does not restart the trial/);
 });
+
+
+test("agent pricing publishes actual keyed feed rates and preserves the public MCP distinction", async () => {
+  const billing = await import("@rarebird/db");
+  const { default: Pricing } = load(read("app/(site)/pricing/page.tsx"), {
+    "@rarebird/db": billing,
+    "@/lib/seo": seo,
+    "@/components/site/public-page": ui,
+    "@/components/site/access-offer": load(read("components/site/access-offer.ts")),
+    "./pricing.css": {},
+  });
+  const html = renderToStaticMarkup(h(Pricing));
+  const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  for (const micro of [billing.PRICE.checkEmpty, billing.PRICE.checkMoved]) assert.ok(text.includes(`$${micro / billing.MICRO_PER_DOLLAR}`));
+  for (const expected of ["$0.50 per 1,000 requests", "$4.00 per 1,000 requests", "$0.85", "12,000", "1,500", "per empty response", "per evidence response", "account-linked REST requests", "MCP tool calls are not metered today"]) assert.ok(text.includes(expected), expected);
+  assert.match(html, /id="agents"/); assert.match(html, /href="\/keys"/);
+  assert.doesNotMatch(text, /bundled prediction allowance|current experimental engine/);
+});
