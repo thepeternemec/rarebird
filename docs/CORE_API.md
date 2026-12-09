@@ -67,3 +67,6 @@ Complete retained candidate graphs remain at `GET /v2/events`. Complete retained
 MCP clients may cache tool definitions: reconnect to refresh the five-tool list. Existing clients calling old names continue to work. A legacy raw REST cursor requires a fresh core-feed baseline.
 
 The live website docs, landing agent section, README, `skill.md`, `llms.txt` and `auth.md` describe the same five capabilities. Detailed historical feature guides remain available for operators and existing integrations.
+
+
+Attention includes `news_discoveries` alongside its existing `ranking`. News discovery reads the worker's saved, bounded latest-day Jev evidence independently of the asset assessment batch. It requires identity >= 0.90, relevance >= 0.65, materiality >= 0.40, novelty >= 0.50 and original model/request/scoring provenance. It withholds ambiguous cross-market ticker headlines and routine forecast/target commentary. Each entry carries the exact asset, original report and scores, publication/collection/scoring times, heuristic priority and publication-based expiry. Missing price data does not hide this reporting and does not imply an unpriced opportunity. There are still five public capabilities; no new model call or collection occurs on a read.

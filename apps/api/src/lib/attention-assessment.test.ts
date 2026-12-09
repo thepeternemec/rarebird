@@ -249,7 +249,7 @@ test("attention leads with the strongest material development instead of a newer
   assert.equal(a.lead_report_id, "earnings");
   assert.ok(a.what_changed.slice(0, 155).includes("cuts its annual profit outlook"));
   assert.match(a.what_changed, /moved down 0\.15%/);
-  assert.deepEqual(a.news.map(n => n.report_id), ["latest", "earnings"], "selecting a lead does not reorder retained evidence");
+  assert.deepEqual(a.news.map(n => n.report_id), ["earnings"], "routine low-materiality evidence is withheld from attention");
   assert.equal(a.jev.scores.news_significance, .9);
 });
 

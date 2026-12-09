@@ -1,3 +1,4 @@
+import { usefulAttentionEvidence } from "@rarebird/contracts";
 import { createHash } from "node:crypto";
 import {
   AttentionAssessmentSchema, AttentionMarketObservationSchema, AttentionNewsObservationSchema,
@@ -63,7 +64,7 @@ export function prepareAttentionCandidate(candidate: AttentionCandidate, now: Cl
     const parsed = AttentionNewsObservationSchema.safeParse(item);
     if (!parsed.success) return [];
     const n = parsed.data;
-    if (!safeUrl(n.url) || !n.title.trim() || n.title.length > 500 || n.source.length > 120 || n.report_id.length > 200 ||
+    if (!usefulAttentionEvidence(candidate.beat_id, n) || !safeUrl(n.url) || !n.title.trim() || n.title.length > 500 || n.source.length > 120 || n.report_id.length > 200 ||
         millis(n.published_at) > at || at - millis(n.published_at) >= DAY ||
         (n.known_at !== null && (millis(n.known_at) > at || millis(n.known_at) < millis(n.published_at)))) return [];
     return [n];
@@ -116,7 +117,7 @@ export function composeAttentionAssessment(candidate: AttentionCandidate, result
   // Independently flagged market moves remain available as watches even with low Jev scores.
   const emerging = composeEmergingEvent(prepared, result, index, at);
   if (!emerging?.qualifies && !market?.unusual && (scores.meaningful! < 0.5 || scores.current_attention! < 0.5)) return null;
-  const significant = news.filter(n => n.identity >= 0.7 && n.relevance >= 0.5 && n.materiality >= 0.5);
+  const significant = news.filter(n => usefulAttentionEvidence(prepared.beat_id, n));
   const significantNews = significant.length > 0 && scores.news_significance! >= 0.5;
   // Every relevant report must have a known timestamp and a fully post-information measured window.
   const postNews = Boolean(market && market.baseline_status === "ready" && significant.length && significant.every(n =>
@@ -158,7 +159,7 @@ export function composeAttentionAssessment(candidate: AttentionCandidate, result
     beat_id: prepared.beat_id, ticker: prepared.ticker, label: prepared.label, asset: prepared.asset,
     attention_score, score_kind: "heuristic_attention_not_probability" as const, finding,
     ...(emerging ? { emerging } : {}),
-    ...explainAttentionEvidence({ label: prepared.label, finding, market, news, ...(emerging ? { emerging } : {}), jev: { scores, model: result.model, request_hash: result.request_hash, request_id: result.request_id ?? null } }),
+    ...explainAttentionEvidence({ beat_id: prepared.beat_id, label: prepared.label, finding, market, news, ...(emerging ? { emerging } : {}), jev: { scores, model: result.model, request_hash: result.request_hash, request_id: result.request_id ?? null } }),
     invalidation: invalidations[finding],
     created_at: iso(at), evaluated_at: iso(at), expires_at: iso(expiry), input_hash,
     market, news, news_coverage: prepared.news_coverage,

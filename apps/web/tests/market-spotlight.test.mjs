@@ -10,7 +10,7 @@ function load(path, stubs = {}) { const { outputText } = ts.transpileModule(read
 const attentionContract = load('../../../packages/contracts/src/attention-assessment.ts', { './stock-attention.js': load('../../../packages/contracts/src/stock-attention.ts') });
 const { attentionFixture, emergingAttentionFixture } = load('../e2e/attention-fixtures.ts');
 const shared = load('../components/site/home-attention-preview.tsx', { './share-discovery': { default: () => null }, '@rarebird/contracts': attentionContract, './use-attention-feed': {} });
-const { MarketSpotlightPanel, AttentionAssessmentDetail } = load('../components/site/market-spotlight.tsx', { './share-discovery': { default: () => null }, '@rarebird/contracts': attentionContract, './home-attention-preview': shared, './use-attention-feed': {} });
+const { MarketSpotlightPanel, AttentionAssessmentDetail } = load('../components/site/market-spotlight.tsx', { './share-discovery': { default: () => null }, '@rarebird/contracts': attentionContract, './news-discoveries': { NewsDiscoveries: () => null }, './home-attention-preview': shared, './use-attention-feed': {} });
 const now = Date.parse('2026-11-30T15:00:00Z');
 const render = (data, props = {}) => renderToStaticMarkup(createElement(MarketSpotlightPanel, { data, now, ...props }));
 test('workspace uses the exact compact homepage cards, source, score, expiry and pause control', () => {
@@ -129,4 +129,14 @@ test('ranking lead stays scoped to available pairs, and optional cohort fields r
   const legacy = render(data);
   assert.match(legacy, /Initial all-event cohort/);
   assert.doesNotMatch(legacy, /First-qualification cohort|ranking comparison|False-alert reviews|0%/);
+});
+
+
+test('qualified news developments remain discoverable before a measured price move', () => {
+  const data = emergingAttentionFixture(); data.ranking[0].market = null;
+  data.ranking[0].emerging.market_response = 'unknown'; data.ranking[0].emerging.status = 'developing';
+  const html = render(data);
+  assert.match(html, /data-assessment-id=/); assert.match(html, /New development/); assert.match(html, /Response: Unknown/);
+  data.ranking[0].emerging.qualifies = false;
+  assert.doesNotMatch(render(data), /data-assessment-id=/);
 });

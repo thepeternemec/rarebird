@@ -64,8 +64,8 @@ test("legacy/null/nonfinite/missing provenance/non-scored judgments never become
 });
 
 test("identity/relevance gates use exact boundaries and asset classes never leak into each other", () => {
-  const rows = [report("pass", { p1: .85, p2: .7 }), report("identity", { p1: .8499 }),
-    report("relevance", { p2: .6999 }), report("crypto", { beat_id: btc.beat_id }), report("unknown", { beat_id: "unknown" })];
+  const rows = [report("pass", { p1: .9, p2: .65 }), report("identity", { p1: .8999 }),
+    report("relevance", { p2: .6499 }), report("crypto", { beat_id: btc.beat_id }), report("unknown", { beat_id: "unknown" })];
   const result = aggregate(rows);
   assert.equal(result.coverage.mapping_candidates, 3);
   assert.equal(result.coverage.excluded_mappings, 2);
@@ -74,10 +74,10 @@ test("identity/relevance gates use exact boundaries and asset classes never leak
   // The same judgments rank independently under the crypto class; equities stay out.
   const crypto = aggregate(rows, {}, "crypto");
   assert.equal(crypto.asset, "crypto");
-  // Crypto uses a disclosed lower identity floor; equities keep the app-wide policy.
-  assert.deepEqual(crypto.gates, { identity: 0.75, relevance: 0.70 });
-  assert.deepEqual(aggregate(rows).gates, { identity: 0.85, relevance: 0.70 });
-  assert.equal(aggregate([report("near", { beat_id: btc.beat_id, p1: .8, p2: .9 })], {}, "crypto").coverage.eligible_mappings, 1);
+  // Both classes use the public useful-evidence policy.
+  assert.deepEqual(crypto.gates, { identity: 0.90, relevance: 0.65 });
+  assert.deepEqual(aggregate(rows).gates, { identity: 0.90, relevance: 0.65 });
+  assert.equal(aggregate([report("near", { beat_id: btc.beat_id, p1: .8, p2: .9 })], {}, "crypto").coverage.eligible_mappings, 0);
   assert.equal(aggregate([report("near", { p1: .8, p2: .9 })]).coverage.eligible_mappings, 0);
   assert.deepEqual(crypto.ranking.map(r => r.beat_id), [btc.beat_id]);
   assert.equal(crypto.coverage.catalog_assets, SEED_BEATS.filter(a => a.asset === "crypto").length);

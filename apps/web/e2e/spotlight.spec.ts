@@ -202,7 +202,7 @@ for (const response of ['unknown', 'reaction_underway', 'no_significant_response
     await expect(card).toContainText('New development · Crypto');
     await expect(card).not.toContainText(/Emerging|early/i);
     await expect(card).toContainText(`Response: ${response === 'unknown' ? 'Unknown' : response === 'reaction_underway' ? 'Reaction underway' : 'No significant response observed'}`);
-    await expect(card.getByRole('link', { name: /BTC/ })).toHaveAttribute('href', '/app/crypto?beat=b_06c91290de1c#asset-window');
+    await expect(card.locator('h3').getByRole('link', { name: /BTC/ })).toHaveAttribute('href', '/app/crypto?beat=b_06c91290de1c#asset-window');
     expect(api.evaluations).toBe(0); expect(api.blockedWrites).toEqual([]);
   });
 }

@@ -212,3 +212,42 @@ test("canonical reads improve legacy prose for app and agents without new infere
   assert.equal(storage.rows.get(original.beat_id)!.record, legacy, "presentation does not rewrite the saved record");
   assert.ok(storage.statements.every(q => q.startsWith("select")));
 });
+
+
+test("flat and tiny own moves cannot become broad crypto watches through Bitcoin divergence", () => {
+  const rows = [
+    { id: "bitcoin", symbol: "BTC", name: "Bitcoin", observed_at: at(-1000), change_1h: .0132, change_24h: .03 },
+    { id: "cap-usd", symbol: "RENAMED", name: "Provider renamed", observed_at: at(-1000), change_1h: 0, change_24h: 0 },
+    { id: "ethereum", symbol: "ETH", name: "Ethereum", observed_at: at(-1000), change_1h: .0024, change_24h: -.01 },
+  ];
+  const observations = [...cryptoAttentionObservations(rows, "https://www.coingecko.com", now).values()];
+  const cap = observations.find(r => r.return_percent === 0)!;
+  assert.equal(cap.relative_return_percent, null); assert.equal(cap.unusual, false);
+  const eth = observations.find(r => r.return_percent === .24)!;
+  assert.equal(eth.unusual, false); assert.equal(eth.context_24h_return_percent, -1);
+  const moving = [...cryptoAttentionObservations([rows[0]!, { ...rows[2]!, change_1h: -.006 }], "https://www.coingecko.com", now).values()].find(r => r.return_percent === -.6)!;
+  assert.equal(moving.unusual, true, "meaningful own movement plus benchmark divergence still qualifies");
+});
+
+
+test("news discovery persists independently when the paid asset batch has no budget", async () => {
+  const saved = { ...process.env }; configure();
+  const storage = fakeStorage(); storage.setBudget(false); let paid = 0;
+  const bitcoin = { ...candidate(), beat_id: "b_06c91290de1c", ticker: "BTC", label: "Bitcoin", asset: "crypto" as const, market: null,
+    news: [{ report_id: "treasury", title: "Company sells Bitcoin treasury to repay debt", source: "Bitcoin News", url: "https://example.com/treasury",
+      published_at: at(-3600000), known_at: at(-3500000), identity: .94, relevance: .83, novelty: .82, materiality: .62, cluster_reports: 1,
+      model: "jev-1.14.0", request_hash: "original-request", scored_at: at(-3000000) }] };
+  try {
+    const result = await runAttentionAssessments({ sql: storage.sql, now: () => now, sources: async () => ({ candidates: [bitcoin], coverage: { market_assets: 0, news_assets: 1, truncated: false, notes: [] } }), evaluate: async () => { paid++; throw Error("must not call"); } });
+    assert.equal(result.status, "budget_exhausted"); assert.equal(paid, 0);
+    const feed = await readAttentionAssessments({ asset: "crypto" }, { sql: storage.sql, now });
+    AttentionAssessmentFeedResponseSchema.parse(feed);
+    assert.equal(feed.news_discoveries?.[0]?.report.report_id, "treasury");
+    assert.equal(feed.ranking.length, 0); assert.equal(feed.status, "partial");
+    const nearExpiry = await readAttentionAssessments({ asset: "crypto" }, { sql: storage.sql, now: now + 23*3600000 - 1000 });
+    assert.equal(nearExpiry.valid_until, at(23*3600000), "response validity cannot outlive news expiry");
+    assert.equal(storage.statements.filter(q => q.startsWith("select status,last_success_at")).length, 2);
+    assert.equal((await readAttentionAssessments({ asset: "equity" }, { sql: storage.sql, now })).news_discoveries?.length, 0);
+    assert.equal((await readAttentionAssessments({ asset: "crypto" }, { sql: storage.sql, now: now + 24*3600000 })).news_discoveries?.length, 0);
+  } finally { process.env = saved; }
+});

@@ -94,3 +94,14 @@ test("six-question mappings remain bounded by the adapter cap without rescoring 
   assert.ok(JSON.stringify(input.questions.q0_6).includes("adverse asset-specific"));
   assert.throws(()=>eventQuestions(Array(17).fill(job),originals,new Map(),"fixture"),/too_large/);
 });
+
+
+test("mapping questions explicitly distinguish crypto Dash from DoorDash without extra paid questions", () => {
+  const dash = SEED_BEATS.find(a => a.ticker === "DASH" && a.asset === "crypto")!;
+  const a = report("dash", "New Analyst Forecast: $DASH Given $185 Price Target");
+  const job = { job_id: jobId("mapping", a.report_id, dash.beat_id), kind: "mapping" as const, left_report_id: a.report_id, right_report_id: null, beat_id: dash.beat_id };
+  const input = eventQuestions([job], new Map([[a.report_id, a]]), new Map(), "test-model");
+  assert.equal(Object.keys(input.questions).length, 6);
+  assert.match(JSON.stringify(input.state), /DoorDash/);
+  assert.match(JSON.stringify(input.questions.q0_1), /shared ticker alone is insufficient/);
+});

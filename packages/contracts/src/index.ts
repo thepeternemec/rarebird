@@ -34,3 +34,5 @@ export * from "./market-spotlight.js";
 export * from "./attention-assessment.js";
 
 export * from "./core.js";
+
+export * from "./evidence-quality.js";

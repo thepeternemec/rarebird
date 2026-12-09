@@ -1,3 +1,4 @@
+import { evidenceIdentitySupported } from "@rarebird/contracts";
 import type { EventFlowResponse, EventTopicSchema } from "@rarebird/contracts";
 import type { z } from "zod";
 
@@ -17,7 +18,7 @@ export function usefulEventFlow(flow: EventFlowResponse, beatId?: string, now = 
   const pairs = flow.events.flatMap(e => e.relationships);
   const events = flow.events.flatMap(event => {
     const reports = event.reports.flatMap(report => {
-      const topics = report.topics.filter(t => usefulMapping(t, beatId));
+      const topics = report.topics.filter(t => usefulMapping(t, beatId) && evidenceIdentitySupported(t.beat_id, report.title));
       const at = Date.parse(report.published_at ?? "");
       const title = report.title.trim().toLowerCase().replace(/\s+/g, " ");
       if (!topics.length || !Number.isFinite(at) || at > now || now - at > USEFUL_WINDOW_HOURS * 3600000 || seen.has(title)) return [];
