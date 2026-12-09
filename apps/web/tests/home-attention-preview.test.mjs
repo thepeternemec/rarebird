@@ -14,8 +14,11 @@ function load(source, stubs = {}) {
   new Function("module", "exports", "require", outputText)(module, module.exports, name => Object.hasOwn(stubs, name) ? stubs[name] : require(name));
   return module.exports;
 }
+const news = load(read("../components/site/news-discoveries.tsx"), { "./share-discovery": { default: () => null }, "@/lib/discovery-sharing": {
+  assetSharePath: n => `/app/${n.asset === "crypto" ? "crypto" : "stocks"}?beat=${n.beat_id}#asset-window`, safeEvidenceUrl: s => s.startsWith("https://") ? s : undefined,
+} });
 const source = read("../components/site/home-attention-preview.tsx");
-const { HomeAttentionPreviewPanel: Panel } = load(source, { "./share-discovery": { default: () => null }, "@rarebird/contracts": contracts, "./use-attention-feed": {}, "./home-attention-preview.css": {} });
+const { HomeAttentionPreviewPanel: Panel } = load(source, { "./news-discoveries": news, "./share-discovery": { default: () => null }, "@rarebird/contracts": contracts, "./use-attention-feed": {}, "./home-attention-preview.css": {} });
 const { attentionFixture, emergingAttentionFixture } = load(read("../e2e/attention-fixtures.ts"));
 const now = Date.parse("2026-11-30T15:00:10Z");
 const render = props => renderToStaticMarkup(h(Panel, { now, ...props }));
@@ -124,4 +127,47 @@ test("qualifying development cards lead with prose and significance, leaving ori
   assert.doesNotMatch(html, /class="ha-score"|72\.5|unpriced|before the market|early opportunity/i);
   assert.match(html, /href="\/app\/crypto\?beat=b_06c91290de1c#asset-window"/);
   assert.deepEqual(data.ranking[0], original);
+});
+
+
+function independentNews(asset = "equity") {
+  const row = attentionFixture(asset).ranking[0];
+  return { beat_id: row.beat_id, ticker: row.ticker, label: row.label, asset, known_at: row.evaluated_at, expires_at: row.expires_at,
+    priority: 40, score_kind: "heuristic_evidence_priority_not_probability", report: { ...row.news[0], report_id: "INDEPENDENT_REPORT",
+      title: "TEST ONLY independent news discovery", model: "jev-test", request_hash: "original-request", scored_at: row.evaluated_at,
+      product: .67, recency_weight: .99, contribution: .66 } };
+}
+for (const asset of ["equity", "crypto"]) {
+  test(`${asset} workspace shares one heading and strip for news and assessed findings`, () => {
+    const data = attentionFixture(asset); data.news_discoveries = [independentNews(asset), independentNews(asset === "crypto" ? "equity" : "crypto")];
+    const html = render({ data, workspaceAsset: asset, onNewsInspect() {} });
+    assert.equal((html.match(/<h2/g) ?? []).length, 1);
+    assert.equal((html.match(/class="ha-track"/g) ?? []).length, 1);
+    assert.equal((html.match(/data-news-id=/g) ?? []).length, 1);
+    assert.equal((html.match(/data-assessment-id=/g) ?? []).length, 1);
+    assert.match(html, /News discoveries and market moves, together/);
+    assert.match(html, /Looping 2 current findings/);
+    assert.doesNotMatch(html, /nd-panel|nd-list/);
+  });
+}
+test("a report already leading an assessment appears once in the shared strip", () => {
+  const data = attentionFixture(); const n = independentNews(); n.report.report_id = data.ranking[0].news[0].report_id; data.news_discoveries = [n];
+  const html = render({ data, workspaceAsset: "equity" });
+  assert.doesNotMatch(html, /data-news-id=/); assert.match(html, /Looping 1 current finding/);
+});
+test("independent news survives empty assessments but expired, future and failed evidence does not", () => {
+  const data = attentionFixture("crypto"); data.ranking = []; data.news_discoveries = [independentNews("crypto")];
+  assert.match(render({ data, workspaceAsset: "crypto" }), /data-news-id=/);
+  assert.doesNotMatch(render({ data, workspaceAsset: "crypto", failed: true }), /data-news-id=/);
+  for (const update of [n => { n.expires_at = new Date(now).toISOString(); }, n => { n.report.published_at = new Date(now + 1).toISOString(); }]) {
+    const changed = structuredClone(data); update(changed.news_discoveries[0]);
+    assert.doesNotMatch(render({ data: changed, workspaceAsset: "crypto" }), /data-news-id=/);
+  }
+});
+
+
+test("a news report is not hidden when the assessment explicitly has no displayed lead", () => {
+  const data = attentionFixture(); const n = independentNews();
+  n.report.report_id = data.ranking[0].news[0].report_id; data.ranking[0].lead_report_id = null; data.news_discoveries = [n];
+  assert.match(render({ data, workspaceAsset: "equity" }), /data-news-id=/);
 });

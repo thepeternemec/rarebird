@@ -19,18 +19,22 @@ const data = () => ({ status: "partial", valid_until: iso(60000), ranking: [], c
   report: { title: "TEST ONLY Bitcoin treasury sale repays debt", source: "TEST Publisher", url: "https://example.com/report", published_at: iso(-3600000),
     identity: .94, relevance: .83, novelty: .82, materiality: .62, report_id: "test", model: "jev-test", scored_at: iso(-3000000), request_hash: "original-request" },
 }] });
-const render = (d, extra = {}) => renderToStaticMarkup(createElement(module.exports.NewsDiscoveries, { data: d, now, asset: "crypto", ...extra }));
+const block = (extra = {}) => renderToStaticMarkup(createElement(module.exports.NewsDiscoveryBlock, { row: data().news_discoveries[0], onInspect() {}, ...extra }));
 
-test("crypto news discovery renders independently of empty market rankings and links to the exact price/news window", () => {
-  const html = render(data());
-  for (const text of ["News discoveries", "TEST ONLY Bitcoin treasury sale", "TEST Publisher", "Partial coverage", "Evidence", "original-request", "jev-test", "#asset-window", "Open BTC price and news"]) assert.ok(html.includes(text), text);
-  assert.doesNotMatch(html, /attention \/100|unpriced opportunity|<script/);
+test("news uses the shared attention card geometry, actions and real asset identity without a synthetic attention score", () => {
+  const html = block();
+  for (const text of ["ha-card ha-news", "News discovery", "TEST ONLY Bitcoin treasury sale", "TEST Publisher", "Evidence", "#asset-window", "Open BTC price and news", "Expires"]) assert.ok(html.includes(text), text);
+  assert.doesNotMatch(html, /attention \/100|original-request|jev-test|<h2|unpriced opportunity|<script/);
 });
-test("expired, future or wrong-class discovery is withheld; stale snapshots and failures have honest states", () => {
-  for (const change of [n => { n.expires_at = iso(0); }, n => { n.asset = "equity"; }, n => { n.report.published_at = iso(1); }]) {
-    const d = data(); change(d.news_discoveries[0]); assert.doesNotMatch(render(d), /TEST ONLY Bitcoin treasury sale/);
-  }
-  assert.match(render(data(), { failed: true }), /temporarily unavailable/);
-  const stale = data(); stale.valid_until = iso(0); assert.match(render(stale), /temporarily unavailable/);
-  const pending = data(); delete pending.news_discoveries; assert.match(render(pending), /next background scan/);
+test("news evidence keeps exact original scores, model and provenance on request", () => {
+  const row = data().news_discoveries[0]; row.known_at = null;
+  const original = structuredClone(row);
+  const html = renderToStaticMarkup(createElement(module.exports.NewsDiscoveryDetail, { row, onClose() {} }));
+  for (const text of ["News discovery evidence", "original-request", "jev-test", "identity 0.94", "materiality 0.62", "Collected Unknown", "Market response and whether this information is priced in are unknown", "Close finding"]) assert.ok(html.includes(text), text);
+  assert.deepEqual(row, original);
+});
+test("visual news copies do not duplicate the original identity or keyboard actions", () => {
+  const html = block({ duplicate: true });
+  assert.doesNotMatch(html, /data-news-id=/);
+  assert.equal((html.match(/tabindex="-1"/g) ?? []).length, 4);
 });

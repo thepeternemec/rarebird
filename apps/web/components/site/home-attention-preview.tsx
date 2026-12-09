@@ -1,9 +1,10 @@
 "use client";
 
+import { NewsDiscoveryBlock } from "./news-discoveries";
 import ShareDiscovery from "./share-discovery";
 import { useState } from "react";
 import { ArrowUpRight, Clock3, Pause, Play } from "lucide-react";
-import type { AttentionAssessment, AttentionAssessmentFeedResponse } from "@rarebird/contracts";
+import type { AttentionAssessment, AttentionAssessmentFeedResponse, AttentionNewsDiscovery } from "@rarebird/contracts";
 import { useAttentionFeed } from "./use-attention-feed";
 import "./home-attention-preview.css";
 
@@ -48,31 +49,47 @@ function AttentionBlock({ row, now, duplicate = false, onInspect }: { row: Atten
 }
 
 /** A compact, looping view of real saved findings. No synthetic assets or model calls. */
-export function HomeAttentionPreviewPanel({ data, now, loading = false, failed = false, workspaceAsset, onInspect }: {
+export function HomeAttentionPreviewPanel({ data, now, loading = false, failed = false, workspaceAsset, onInspect, onNewsInspect }: {
   data: AttentionAssessmentFeedResponse | null; now: number; loading?: boolean; failed?: boolean;
-  workspaceAsset?: "equity" | "crypto"; onInspect?: (row: AttentionAssessment) => void;
+  workspaceAsset?: "equity" | "crypto"; onInspect?: (row: AttentionAssessment) => void; onNewsInspect?: (row: AttentionNewsDiscovery) => void;
 }) {
   const [paused, setPaused] = useState(false);
   const current = !failed && data && data.status !== "unavailable" && Date.parse(data.valid_until) > now ? data : null;
-  const rows = current?.ranking.filter(row => (!workspaceAsset || row.asset === workspaceAsset && (row.market?.unusual === true || row.emerging?.qualifies === true)) && Date.parse(row.evaluated_at) <= now && Date.parse(row.expires_at) > now).slice(0, workspaceAsset ? 10 : 3) ?? [];
+  const assessments = current?.ranking.filter(row => (!workspaceAsset || row.asset === workspaceAsset && (row.market?.unusual === true || row.emerging?.qualifies === true)) && Date.parse(row.evaluated_at) <= now && Date.parse(row.expires_at) > now).slice(0, workspaceAsset ? 10 : 3) ?? [];
+  const news = workspaceAsset && current ? (current.news_discoveries ?? []).filter(row => row.asset === workspaceAsset
+    && Date.parse(row.report.published_at) <= now && Date.parse(row.expires_at) > now
+    && !assessments.some(assessment => assessment.beat_id === row.beat_id && (assessment.emerging?.qualifies ? assessment.emerging.report_id
+      : assessment.lead_report_id === undefined ? assessment.news[0]?.report_id : assessment.lead_report_id) === row.report.report_id)) : [];
+  type Entry = { kind: "assessment"; row: AttentionAssessment } | { kind: "news"; row: AttentionNewsDiscovery };
+  const rows: Entry[] = [];
+  // Preserve order within each source; alternate them without comparing different score scales.
+  for (let i = 0; i < Math.max(assessments.length, news.length); i++) {
+    if (news[i]) rows.push({ kind: "news", row: news[i]! });
+    if (assessments[i]) rows.push({ kind: "assessment", row: assessments[i]! });
+  }
   // Each group must span the viewport; pad only with clearly hidden visual copies.
   // Longer app feeds keep every original finding instead of repeating only the first six.
   const loopRows = rows.length ? Array.from({ length: Math.max(6, rows.length) }, (_, index) => rows[index % rows.length]!) : [];
   const Container = workspaceAsset ? "div" : "section";
   const inspect = onInspect ? (row: AttentionAssessment) => { setPaused(true); onInspect(row); } : undefined;
+  const inspectNews = onNewsInspect ? (row: AttentionNewsDiscovery) => { setPaused(true); onNewsInspect(row); } : undefined;
+  const entryKey = (entry: Entry) => entry.kind === "news" ? `news:${entry.row.beat_id}:${entry.row.report.report_id}` : entry.row.id;
+  const block = (entry: Entry, duplicate: boolean) => entry.kind === "news"
+    ? <NewsDiscoveryBlock row={entry.row} duplicate={duplicate} onInspect={inspectNews} />
+    : <AttentionBlock row={entry.row} now={now} duplicate={duplicate} onInspect={inspect} />;
   return <Container className={`ha-preview ${workspaceAsset ? "ha-workspace" : "rb-home-width"}`} aria-labelledby={workspaceAsset ? undefined : "home-attention-title"} aria-busy={loading}>
     <header className="ha-header">
-      <div><span className="ha-eyebrow rb-home-label rb-home-capsule">{workspaceAsset ? workspaceAsset === "crypto" ? "Crypto attention" : "Stock attention" : "Live market attention"}</span><h2 id={workspaceAsset ? "workspace-attention-title" : "home-attention-title"}>{workspaceAsset ? "Market attention" : "Market attention. In motion."}</h2><p>{workspaceAsset ? "Measured moves and qualified developments, assessed with TypeSafe AI. More news discoveries are shown above." : "Findings assessed with TypeSafe AI. New and materially changed evidence leads; ongoing watches remain available."}</p></div>
+      <div><span className="ha-eyebrow rb-home-label rb-home-capsule">{workspaceAsset ? workspaceAsset === "crypto" ? "Crypto attention" : "Stock attention" : "Live market attention"}</span><h2 id={workspaceAsset ? "workspace-attention-title" : "home-attention-title"}>{workspaceAsset ? "Market attention" : "Market attention. In motion."}</h2><p>{workspaceAsset ? "News discoveries and market moves, together. Selected with TypeSafe AI." : "Findings assessed with TypeSafe AI. New and materially changed evidence leads; ongoing watches remain available."}</p></div>
       <div className="ha-controls"><span className="ha-status" role="status">{loading ? "Reading the feed…" : failed || !current ? "Preview unavailable" : current.status === "partial" ? "Partial coverage" : current.status === "empty" || !rows.length ? "No current findings" : "Current findings"}</span>
         {rows.length > 0 && <button type="button" className="ha-motion-toggle" aria-label={paused ? "Resume attention feed" : "Pause attention feed"} aria-pressed={paused} onClick={() => setPaused(value => !value)}>{paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}<span>{paused ? "Resume" : "Pause"}</span></button>}
       </div>
     </header>
     {rows.length ? <div className="ha-marquee" data-paused={paused ? "true" : "false"}>
       <div className="ha-track" style={{ animationDuration: `${loopRows.length * 10}s` }}>
-        <ol className="ha-group" aria-label="Current attention findings">{loopRows.map((row, index) => <li key={`${row.id}:${index}`} className={index >= rows.length ? "ha-repeat" : undefined} aria-hidden={index >= rows.length ? true : undefined}><AttentionBlock row={row} now={now} duplicate={index >= rows.length} onInspect={inspect} /></li>)}</ol>
-        <ol className="ha-group ha-group-copy" aria-hidden="true">{loopRows.map((row, index) => <li key={`${row.id}:copy:${index}`}><AttentionBlock row={row} now={now} duplicate onInspect={inspect} /></li>)}</ol>
+        <ol className="ha-group" aria-label="Current attention findings">{loopRows.map((row, index) => <li key={`${entryKey(row)}:${index}`} className={index >= rows.length ? "ha-repeat" : undefined} aria-hidden={index >= rows.length ? true : undefined}>{block(row, index >= rows.length)}</li>)}</ol>
+        <ol className="ha-group ha-group-copy" aria-hidden="true">{loopRows.map((row, index) => <li key={`${entryKey(row)}:copy:${index}`}>{block(row, true)}</li>)}</ol>
       </div>
-    </div> : <div className="ha-empty"><p>{loading ? "Reading saved market assessments. No model is called by this page." : failed || !current ? "The current preview could not be read. Open the app to check the feed and its coverage." : workspaceAsset ? "No qualifying measured moves or developments in this saved scan. News discoveries above do not require a price move. Missing or partial coverage is not a quiet-market claim." : "No unexpired finding is available in this preview. Missing or partial coverage is not a quiet-market claim."}</p><a className="rb-home-text-link" href="/app/stocks">Explore the app <ArrowUpRight size={15} aria-hidden="true" /></a></div>}
+    </div> : <div className="ha-empty"><p>{loading ? "Reading saved market assessments. No model is called by this page." : failed || !current ? "The current preview could not be read. Open the app to check the feed and its coverage." : workspaceAsset ? "No qualifying measured moves or developments in this saved scan. News discoveries do not require a price move. Missing or partial coverage is not a quiet-market claim." : "No unexpired finding is available in this preview. Missing or partial coverage is not a quiet-market claim."}</p><a className="rb-home-text-link" href="/app/stocks">Explore the app <ArrowUpRight size={15} aria-hidden="true" /></a></div>}
     <footer className="ha-footer"><p>{rows.length > 0 ? `Looping ${rows.length} current finding${rows.length === 1 ? "" : "s"}. ` : ""}A bounded preview, not a full-market scan. Scores are priorities, not probabilities or price forecasts.</p><div><a href="/app/stocks">Stocks <ArrowUpRight size={14} aria-hidden="true" /></a><a href="/app/crypto">Crypto <ArrowUpRight size={14} aria-hidden="true" /></a></div></footer>
   </Container>;
 }

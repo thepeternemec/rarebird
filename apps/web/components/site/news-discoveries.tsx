@@ -1,29 +1,46 @@
 "use client";
 
-import type { AttentionAssessmentFeedResponse } from "@rarebird/contracts";
+import { useEffect, useRef } from "react";
+import { ArrowUpRight, Clock3 } from "lucide-react";
+import type { AttentionNewsDiscovery } from "@rarebird/contracts";
 import { assetSharePath, safeEvidenceUrl } from "@/lib/discovery-sharing";
 import ShareDiscovery from "./share-discovery";
-import "./news-discoveries.css";
 
-export function NewsDiscoveries({ data, now, asset, failed = false, loading = false }: {
-  data: AttentionAssessmentFeedResponse | null; now: number; asset: "equity" | "crypto"; failed?: boolean; loading?: boolean;
+export const newsDiscoveryKey = (row: AttentionNewsDiscovery) => `${row.beat_id}:${row.report.report_id}`;
+const time = (value: string) => new Date(value).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
+
+/** A saved news judgment stays news; it never becomes a synthetic market assessment. */
+export function NewsDiscoveryBlock({ row, duplicate = false, onInspect }: {
+  row: AttentionNewsDiscovery; duplicate?: boolean; onInspect?: (row: AttentionNewsDiscovery) => void;
 }) {
-  const usable = !failed && data && data.status !== "unavailable" && Date.parse(data.valid_until) > now;
-  const rows = usable ? (data.news_discoveries ?? []).filter(n => n.asset === asset && Date.parse(n.expires_at) > now && Date.parse(n.report.published_at) <= now) : [];
-  return <section className="nd-panel" aria-label="News discoveries" aria-busy={loading}>
-    <header><h2>News discoveries</h2><p>Material reporting selected with TypeSafe AI · Past 24 hours</p></header>
-    {rows.length ? <ul className="nd-list">{rows.map(row => <li className="nd-card" key={`${row.beat_id}:${row.report.report_id}`}>
-      <a className="nd-asset" href={assetSharePath(row)}>{row.ticker}<span>{row.label}</span></a>
-      <p className="nd-headline">{row.report.title}</p>
-      <p className="nd-source">{row.report.source} · <time dateTime={row.report.published_at}>{new Date(row.report.published_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time></p>
-      <details className="nd-evidence"><summary>Evidence</summary>
-        <p><a href={safeEvidenceUrl(row.report.url)} target="_blank" rel="noreferrer">Read original report ↗</a></p>
-        <p>Original Jev judgments: identity {row.report.identity.toFixed(2)}, relevance {row.report.relevance.toFixed(2)}, novelty {row.report.novelty.toFixed(2)}, materiality {row.report.materiality.toFixed(2)}.</p>
-        <p>{row.report.model} · Scored {new Date(row.report.scored_at).toLocaleString()} · Request {row.report.request_hash}</p>
-        <p>Headline evidence, not a price forecast. Market response and whether this information is priced in are unknown.</p>
-      </details>
-      <footer><ShareDiscovery asset={row} compact /><a href={assetSharePath(row)} aria-label={`Open ${row.ticker} price and news`}>Open asset ↗</a></footer>
-    </li>)}</ul> : <p className="nd-empty">{loading ? "Loading saved discoveries…" : failed || !usable ? "News discovery is temporarily unavailable." : !data?.news_discoveries ? "The next background scan is preparing news discoveries." : "No qualifying news discoveries in the current saved scan. Search an asset to inspect its reporting."}</p>}
-    {usable && data?.coverage.truncated && <p className="nd-coverage">Partial coverage · Selection uses saved, scored reporting; it is not a full-market scan.</p>}
+  const tabIndex = duplicate ? -1 : undefined, href = assetSharePath(row);
+  return <article className="ha-card ha-news" data-news-id={duplicate ? undefined : newsDiscoveryKey(row)} aria-label={`${row.ticker} news discovery`}>
+    <header><h3><a className="ha-open" href={href} tabIndex={tabIndex} aria-label={`Open ${row.ticker} ${row.label} price and news`}>{row.ticker}<span>{row.label}</span></a></h3></header>
+    <p className="ha-finding">News discovery · {row.asset === "crypto" ? "Crypto" : "Stock"}</p>
+    <p className="ha-change" title={row.report.title}>{row.report.title}</p>
+    <p className="ha-source"><a href={safeEvidenceUrl(row.report.url)} target="_blank" rel="noreferrer" tabIndex={tabIndex} title={`Published ${time(row.report.published_at)}`}>{row.report.source}</a></p>
+    <footer><span className="ha-times"><Clock3 size={12} aria-hidden="true" />Expires <time dateTime={row.expires_at}>{time(row.expires_at)}</time></span>
+      <span className="ha-actions"><ShareDiscovery asset={row} compact tabIndex={tabIndex} />
+        {onInspect && <button type="button" className="ha-details" tabIndex={tabIndex} onClick={() => onInspect(row)}>Evidence</button>}
+        <a className="ha-inspect" href={href} tabIndex={tabIndex} aria-label={`Open ${row.ticker} price and news`}>Open <ArrowUpRight size={13} aria-hidden="true" /></a>
+      </span>
+    </footer>
+  </article>;
+}
+
+export function NewsDiscoveryDetail({ row, onClose }: { row: AttentionNewsDiscovery; onClose: () => void }) {
+  const detail = useRef<HTMLElement>(null);
+  useEffect(() => { detail.current?.focus({ preventScroll: true }); detail.current?.scrollIntoView({ block: "nearest" }); }, [row.beat_id, row.report.report_id]);
+  return <section ref={detail} tabIndex={-1} className="ms-detail" aria-label="News discovery evidence" onKeyDown={event => {
+    if (event.key === "Escape") { event.stopPropagation(); onClose(); }
+  }}>
+    <header><h3>{row.ticker} · {row.label}</h3><button type="button" onClick={onClose}>Close finding</button></header>
+    <ShareDiscovery asset={row} />
+    <p className="ms-change">{row.report.title}</p>
+    <p><a href={safeEvidenceUrl(row.report.url)} target="_blank" rel="noreferrer">{row.report.source} · Read original report ↗</a></p>
+    <p>Published {time(row.report.published_at)} · Collected {row.known_at ? time(row.known_at) : "Unknown"} · Expires {time(row.expires_at)}</p>
+    <p>Original Jev judgments: identity {row.report.identity}, relevance {row.report.relevance}, novelty {row.report.novelty}, materiality {row.report.materiality}.</p>
+    <p>{row.report.model} · Scored {time(row.report.scored_at)} · Request {row.report.request_hash}</p>
+    <p>Headline evidence, not a price forecast. Market response and whether this information is priced in are unknown.</p>
   </section>;
 }

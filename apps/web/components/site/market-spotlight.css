@@ -1,4 +1,4 @@
-.ms-panel { min-width: 0; margin-bottom: 18px; color: var(--rb-ink); }
+.ms-panel { min-width: 0; margin-bottom: 18px; padding: 20px; border: 1px solid var(--rb-line); border-radius: 20px; background: var(--rb-surface); color: var(--rb-ink); }
 .ms-panel .ha-workspace { min-width: 0; margin-top: 0; }
 .ha-workspace .ha-eyebrow { display: inline-block; padding: 4px 10px; border-radius: 999px; background: var(--rb-wash); color: var(--rb-muted); font: 10px/18px var(--font-mono); text-transform: uppercase; }
 .ha-workspace .ha-header h2 { margin-top: 10px; font-size: 24px; line-height: 1.2; font-weight: 500; }
@@ -25,3 +25,9 @@
 .ms-emerging-report { margin-top: 8px; }
 .ms-emerging blockquote { margin: 8px 0; padding-left: 12px; border-left: 2px solid var(--rb-line); color: var(--rb-muted); white-space: pre-wrap; }
 @media (max-width: 760px) { .ha-workspace .ha-header h2 { font-size: 23px; } .ms-detail { padding: 14px; } .ms-detail > header { align-items: flex-start; flex-wrap: wrap; gap: 8px; } }
+
+/* News and measured findings share one frame, strip, card geometry and navigation. */
+.ms-panel > .ms-detail { border: 0; border-top: 1px solid var(--rb-line); border-radius: 0; padding: 18px 0 0; }
+@media (max-width: 760px) { .ms-panel { padding: 14px; border-radius: 17px; } }
+.ms-panel .ha-marquee { container-type: inline-size; }
+.ms-panel .ha-group > li { flex-basis: min(286px, 100cqw); width: min(286px, 100cqw); }

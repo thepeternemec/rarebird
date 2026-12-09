@@ -45,7 +45,7 @@ test("the landing and every public page family compose the same real page primit
 test("landing leads with shared live attention, not predictions or public chat", async () => {
   const workflow = load(read("components/site/home-workflow.tsx"));
   const narrative = load(read("components/site/enterprise-landing/landing-narrative.tsx"));
-  const preview = load(read("components/site/home-attention-preview.tsx"), { "./share-discovery": { default: () => null }, "@rarebird/contracts": contracts, "./home-attention-preview.css": {}, "./use-attention-feed": { useAttentionFeed: () => ({ data: null, now: 0, loading: true, failed: false }) } });
+  const preview = load(read("components/site/home-attention-preview.tsx"), { "./news-discoveries": { NewsDiscoveryBlock: () => null }, "./share-discovery": { default: () => null }, "@rarebird/contracts": contracts, "./home-attention-preview.css": {}, "./use-attention-feed": { useAttentionFeed: () => ({ data: null, now: 0, loading: true, failed: false }) } });
   const home = load(read("app/(site)/page.tsx"), {
     "next/navigation": { redirect: () => { throw new Error("Unexpected redirect"); } },
     "@/lib/legacy-market-link": {},

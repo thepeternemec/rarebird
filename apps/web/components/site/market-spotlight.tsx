@@ -1,6 +1,6 @@
 "use client";
 
-import { NewsDiscoveries } from "./news-discoveries";
+import { NewsDiscoveryDetail, newsDiscoveryKey } from "./news-discoveries";
 import { useEffect, useRef, useState } from "react";
 import ShareDiscovery from "./share-discovery";
 import type { AttentionAssessment, AttentionAssessmentFeedResponse } from "@rarebird/contracts";
@@ -73,16 +73,23 @@ export function MarketSpotlightPanel({ data, now, failed = false, loading = fals
   data: AttentionAssessmentFeedResponse | null; now: number; failed?: boolean; loading?: boolean; asset?: "equity" | "crypto";
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedNewsId, setSelectedNewsId] = useState<string | null>(null);
   const panel = useRef<HTMLElement>(null);
   const usable = !failed && data && Date.parse(data.valid_until) > now && data.status !== "unavailable" ? data : null;
   const selected = usable?.ranking.find(row => row.id === selectedId && row.asset === asset && Date.parse(row.evaluated_at) <= now && Date.parse(row.expires_at) > now);
+  const selectedNews = usable?.news_discoveries?.find(row => newsDiscoveryKey(row) === selectedNewsId && row.asset === asset
+    && Date.parse(row.report.published_at) <= now && Date.parse(row.expires_at) > now);
+  function closeNews() {
+    const original = Array.from(panel.current?.querySelectorAll<HTMLElement>("[data-news-id]") ?? []).find(element => element.dataset.newsId === selectedNewsId);
+    setSelectedNewsId(null); original?.querySelector<HTMLButtonElement>(".ha-details")?.focus({ preventScroll: true });
+  }
   function close() {
     const original = Array.from(panel.current?.querySelectorAll<HTMLElement>("[data-assessment-id]") ?? []).find(element => element.dataset.assessmentId === selectedId);
     setSelectedId(null); original?.querySelector<HTMLButtonElement>(".ha-details")?.focus({ preventScroll: true });
   }
   return <section ref={panel} id="market-attention" className="ms-panel" aria-label="Market attention" aria-busy={loading}>
-    <NewsDiscoveries data={data} now={now} asset={asset} failed={failed} loading={loading} />
-    <HomeAttentionPreviewPanel data={data} now={now} failed={failed} loading={loading} workspaceAsset={asset} onInspect={row => setSelectedId(row.id)} />
+    <HomeAttentionPreviewPanel data={data} now={now} failed={failed} loading={loading} workspaceAsset={asset} onInspect={row => { setSelectedId(row.id); setSelectedNewsId(null); }} onNewsInspect={row => { setSelectedNewsId(newsDiscoveryKey(row)); setSelectedId(null); }} />
+    {selectedNews && <NewsDiscoveryDetail row={selectedNews} onClose={closeNews} />}
     {selected && <AttentionAssessmentDetail assessment={selected} onClose={close} />}
     {usable && <>
       <p className="ms-coverage">{usable.coverage.evaluated_assets}/{usable.coverage.candidate_assets} candidate assets assessed · {usable.coverage.market_assets} with market observations · {usable.coverage.news_assets} with reporting · worker {usable.coverage.worker_status}{usable.coverage.truncated ? " · truncated coverage" : ""}</p>
