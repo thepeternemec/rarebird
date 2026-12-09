@@ -60,7 +60,7 @@ test("landing leads with live attention and evidence instead of chat", async ({ 
   await expect(answer).toContainText("Open a finding to inspect its evidence, assessment and expiry.");
   await expect(answer).not.toContainText("ASK RAREBIRD");
   await expect(answer.getByRole("link", { name: "crypto attention feeds", exact: true })).toHaveAttribute("href", "/app/crypto");
-  await expect(page).toHaveTitle("Rarebird — TypeSafe AI for markets");
+  await expect(page).toHaveTitle("Rarebird | Stock & Crypto Intelligence for AI Agents");
   expect(api.blockedWrites).toEqual([]); expect(api.evaluations).toBe(0);
   await expectNoHorizontalOverflow(page);
 });
