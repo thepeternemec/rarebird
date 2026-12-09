@@ -130,3 +130,13 @@ test('ranking lead stays scoped to available pairs, and optional cohort fields r
   assert.match(legacy, /Initial all-event cohort/);
   assert.doesNotMatch(legacy, /First-qualification cohort|ranking comparison|False-alert reviews|0%/);
 });
+
+
+test('qualified news developments remain discoverable before a measured price move', () => {
+  const data = emergingAttentionFixture(); data.ranking[0].market = null;
+  data.ranking[0].emerging.market_response = 'unknown'; data.ranking[0].emerging.status = 'developing';
+  const html = render(data);
+  assert.match(html, /data-assessment-id=/); assert.match(html, /New development/); assert.match(html, /Response: Unknown/);
+  data.ranking[0].emerging.qualifies = false;
+  assert.doesNotMatch(render(data), /data-assessment-id=/);
+});

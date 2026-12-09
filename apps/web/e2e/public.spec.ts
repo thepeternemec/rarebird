@@ -51,7 +51,7 @@ test("landing leads with live attention and evidence instead of chat", async ({ 
   await expect(preview).toContainText("Partial coverage");
   await expect(preview).toContainText("Expires");
   await expect(preview.locator('[data-assessment-id="TEST_ONLY_assessment"]:not([aria-hidden="true"] *)')).toBeVisible();
-  await expect(preview.locator('a[href="/app/crypto?beat=b_06c91290de1c#asset-window"]:not([aria-hidden="true"] *)')).toHaveCount(1);
+  await expect(preview.locator('h3 a[href="/app/crypto?beat=b_06c91290de1c#asset-window"]:not([aria-hidden="true"] *)')).toHaveCount(1);
   await expect(page.getByRole("region", { name: "Ask Rarebird", exact: true })).toHaveCount(0);
   await expect(page.locator(".research-question-form")).toHaveCount(0);
   const question = page.locator("summary").filter({ hasText: "What can I use today?" });
