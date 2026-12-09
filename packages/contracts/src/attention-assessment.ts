@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { StockAttentionEvidenceSchema } from "./stock-attention.js";
 import { AttentionAssetSchema } from "./stock-attention.js";
 
 const time = z.string().datetime();
@@ -9,6 +10,7 @@ export const AttentionMarketObservationSchema = z.object({
   source: z.string(), source_url: z.string(), scope: z.string(), direction: z.enum(["up", "down", "flat"]),
   return_percent: finite.nullable(), relative_return_percent: finite.nullable(), residual_z: finite.nullable(),
   relative_volume: finite.nonnegative().nullable(), volatility_ratio: finite.nonnegative().nullable(), spread_bps: finite.nonnegative().nullable(),
+  context_24h_return_percent: finite.nullable().optional(),
   acceleration_percent: finite.nullable().optional(),
   unusual: z.boolean(), detector: z.string(), baseline_status: z.enum(["ready", "insufficient"]), reasons: z.array(z.string()),
 });
@@ -16,6 +18,7 @@ export const AttentionNewsObservationSchema = z.object({
   report_id: z.string(), event_id: z.string().optional(), title: z.string(), url: z.string(), source: z.string(), published_at: time, known_at: time.nullable(),
   identity: probability, relevance: probability, novelty: probability, materiality: probability,
   cluster_reports: z.number().int().positive(),
+  model: z.string().optional(), request_hash: z.string().optional(), scored_at: time.optional(),
 });
 export const EmergingEvidenceSchema = z.object({
   report_id: z.string().max(200), event_id: z.string().max(200).nullable(), title: z.string().max(500),
@@ -75,9 +78,16 @@ export const AttentionAssessmentSchema = z.object({
 export const AttentionAssessmentQuerySchema = z.object({
   asset: AttentionAssetSchema.optional(), beat_id: z.string().regex(/^b_[0-9a-f]{12}$/).optional(), limit: z.coerce.number().int().min(1).max(50).default(20),
 }).strict();
+export const AttentionNewsDiscoverySchema = z.object({
+  beat_id: z.string(), ticker: z.string(), label: z.string(), asset: AttentionAssetSchema,
+  report: StockAttentionEvidenceSchema, known_at: time.nullable(), expires_at: time,
+  priority: finite.min(0).max(100), score_kind: z.literal("heuristic_evidence_priority_not_probability"),
+});
+export type AttentionNewsDiscovery = z.infer<typeof AttentionNewsDiscoverySchema>;
 export const AttentionAssessmentFeedResponseSchema = z.object({
   status: z.enum(["ready", "partial", "empty", "unavailable"]), generated_at: time, valid_until: time,
   policy: z.literal("combined-asset-attention"), version: z.literal("1"), ranking: z.array(AttentionAssessmentSchema),
+  news_discoveries: z.array(AttentionNewsDiscoverySchema).max(20).optional(),
   coverage: z.object({
     candidate_assets: z.number().int().nonnegative(), evaluated_assets: z.number().int().nonnegative(),
     market_assets: z.number().int().nonnegative(), news_assets: z.number().int().nonnegative(),

@@ -1,3 +1,5 @@
+import { usefulAttentionEvidence } from "@rarebird/contracts";
+import { newsDiscoveries, currentNewsDiscoveries } from "./attention-news-discovery.js";
 import { randomUUID } from "node:crypto";
 import { db, env, hasDatabaseEnv, type Sql } from "@rarebird/db";
 import { AttentionAssessmentQuerySchema, AttentionAssessmentSchema, AttentionAssessmentFeedResponseSchema, type AttentionAssessment, type AttentionAssessmentFeedResponse, type AttentionCandidate } from "@rarebird/contracts";
@@ -41,8 +43,9 @@ export async function readAttentionAssessments(raw: unknown = {}, options: { sql
         order by attention_score desc,beat_id limit 2000`, [now / 1000, query.asset ?? null, query.beat_id ?? null]),
     ]);
     const state = states[0];
-    const stored = state?.coverage ? decode<Partial<AttentionAssessmentFeedResponse["coverage"]> & { emerging_evaluation?: unknown }>(state.coverage) : {};
-    const { emerging_evaluation, ...saved } = stored;
+    const stored = state?.coverage ? decode<Partial<AttentionAssessmentFeedResponse["coverage"]> & { emerging_evaluation?: unknown; news_discoveries?: unknown }>(state.coverage) : {};
+    const { emerging_evaluation, news_discoveries, ...saved } = stored;
+    output.news_discoveries = currentNewsDiscoveries(news_discoveries, now, query.asset, query.beat_id, query.limit);
     const evaluation = AttentionAssessmentFeedResponseSchema.shape.evaluation.safeParse(emerging_evaluation);
     if (evaluation.success && evaluation.data) output.evaluation = evaluation.data;
     const last = state?.last_success_at ? new Date(state.last_success_at).toISOString() : null;
@@ -52,13 +55,16 @@ export async function readAttentionAssessments(raw: unknown = {}, options: { sql
       const parsed = AttentionAssessmentSchema.safeParse(decode(row.record));
       if (!parsed.success) return [];
       const a = parsed.data, marketValid = !a.market || Date.parse(a.market.expires_at) > now && Date.parse(a.market.observed_at) <= now && Date.parse(a.market.known_at) <= now;
-      const newsValid = a.news.every(n => Date.parse(n.published_at) <= now && now - Date.parse(n.published_at) < 24 * 3600_000 && (n.known_at === null || Date.parse(n.known_at) <= now));
-      return marketValid && newsValid && Date.parse(a.expires_at) > now && Date.parse(a.evaluated_at) <= now ? [{ ...a, ...explainAttentionEvidence(a) }] : [];
+      const newsValid = a.news.every(n => usefulAttentionEvidence(a.beat_id, n) && Date.parse(n.published_at) <= now && now - Date.parse(n.published_at) < 24 * 3600_000 && (n.known_at === null || Date.parse(n.known_at) <= now));
+      // Withhold obsolete broad watches until the worker reassesses with the corrected inputs.
+      const broad = a.market?.detector.startsWith("crypto-hourly-movement-heuristic-");
+      const obsoleteWatch = broad && a.market?.unusual && Math.abs(a.market.return_percent ?? 0) < .5;
+      return !obsoleteWatch && marketValid && newsValid && Date.parse(a.expires_at) > now && Date.parse(a.evaluated_at) <= now ? [{ ...a, ...explainAttentionEvidence(a) }] : [];
     });
     output.ranking = rankAttentionAssessments(valid, now).slice(0, query.limit);
     output.valid_until = iso(Math.min(now + 60_000, ...output.ranking.map(a => Date.parse(a.expires_at))));
     const workerFresh = last !== null && Date.parse(last) <= now && now - Date.parse(last) < 6 * 60_000;
-    output.status = !workerFresh || state?.status !== "ready" || output.coverage.truncated ? "partial" : output.ranking.length ? "ready" : "empty";
+    output.status = !workerFresh || state?.status !== "ready" || output.coverage.truncated ? "partial" : (output.ranking.length || output.news_discoveries?.length) ? "ready" : "empty";
     return output;
   } catch { return output; }
 }
@@ -115,11 +121,14 @@ export async function runAttentionAssessments(options: Dependencies = {}) {
     set lease_token=$1,lease_until=to_timestamp($2)+interval '90 seconds',status='running',last_run_at=to_timestamp($2)
     where singleton and (lease_until is null or lease_until<to_timestamp($2)) returning singleton`, [token, started / 1000]);
   if (!lease.length) return { status: "leased", evaluated: 0 };
+  let discoverySnapshot: ReturnType<typeof newsDiscoveries> | undefined;
+  let sourceCoverage: object | undefined;
   const finish = async (status: string, coverage?: object, success = false) => {
     // Aggregate the bounded research log once per authorized worker run, never per public read.
     // This global rollup deliberately stays global on exact-asset/stock/crypto filtered feeds.
     const evaluation = success && coverage ? await readEmergingEvaluation(sql, clock()) : undefined;
-    const payload = coverage ? { ...coverage, ...(evaluation ? { emerging_evaluation: { ...evaluation, scope: "all_assets", as_of: iso(clock()) } } : {}) } : undefined;
+    const availableCoverage = coverage ?? sourceCoverage;
+    const payload = availableCoverage ? { ...availableCoverage, ...(discoverySnapshot ? { news_discoveries: discoverySnapshot } : {}), ...(evaluation ? { emerging_evaluation: { ...evaluation, scope: "all_assets", as_of: iso(clock()) } } : {}) } : undefined;
     await sql.unsafe(`update public.attention_assessment_state set status=$2,lease_token=null,lease_until=null,
       last_success_at=case when $4 then to_timestamp($5) else last_success_at end,coverage=coalesce($3::jsonb,coverage)
       where singleton and lease_token=$1`, [token, status, payload ? json(payload) : null, success, clock() / 1000]);
@@ -130,7 +139,10 @@ export async function runAttentionAssessments(options: Dependencies = {}) {
     await maintainEmergingOutcomes(sql, started);
     const { candidates: rawCandidates, coverage: sources } = await (options.sources ?? loadAttentionCandidates)(sql, started);
     const now = clock();
+    discoverySnapshot = newsDiscoveries(rawCandidates, now);
     const candidates = rawCandidates.map(c => prepareAttentionCandidate(c, iso(now))).filter(c => c.market !== null || c.news.length > 0);
+    sourceCoverage = { candidate_assets: candidates.length, evaluated_assets: 0, market_assets: sources.market_assets,
+      news_assets: sources.news_assets, excluded_assets: 0, truncated: true, worker_status: "failed", worker_last_success_at: null, notes: sources.notes };
     const attempts = candidates.length ? await sql.unsafe<Attempt[]>(
       "select beat_id,input_hash,attempted_at,attempt_status,expires_at from public.attention_assessments where beat_id=any($1::text[])", [candidates.map(c => c.beat_id)]) : [];
     const batchLimit = Math.min(8, config.dailyQuestions === null ? 8 : Math.floor(config.dailyQuestions / 5));
@@ -152,6 +164,7 @@ export async function runAttentionAssessments(options: Dependencies = {}) {
     const coverage = (evaluated: number, excluded = 0): AttentionAssessmentFeedResponse["coverage"] => ({ candidate_assets: candidates.length,
       evaluated_assets: evaluated, market_assets: sources.market_assets, news_assets: sources.news_assets, excluded_assets: excluded,
       truncated: sources.truncated || due.length > batch.length || incompleteAttempts, worker_status: "ready", worker_last_success_at: iso(clock()), notes: sources.notes });
+    sourceCoverage = coverage(0);
     if (!batch.length) {
       if (due.length) { await finish("budget_exhausted"); return { status: "budget_exhausted", evaluated: 0 }; }
       await finish("ready", coverage(0), true); return { status: "ready", evaluated: 0, candidates: candidates.length };

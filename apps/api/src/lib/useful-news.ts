@@ -1,3 +1,4 @@
+import { evidenceIdentitySupported } from "@rarebird/contracts";
 import { boundedPage, db, freshness, NewsError, readCursor, signCursor, topicById, WATCH_LIMIT, renderBrief, type Watch } from "./news.js";
 import { clusterStories, storyView } from "./cluster.js";
 import { USEFUL_IDENTITY, USEFUL_RELEVANCE, USEFUL_MATERIALITY, USEFUL_WINDOW_HOURS } from "./useful-evidence.js";
@@ -58,16 +59,17 @@ export async function usefulNewsPage(beatId: string, cursor?: string, sqlOverrid
     const unscored = stats.unfinished_candidates + stats.unmapped_candidates;
     const last = iso(states[0]?.last_success_at);
     const feedFreshness = freshness(last, asset.freshness_slo_minutes);
-    return { ...bounded, beat_id: beatId, cursor: await signCursor(beatId, sequence, "evidence_changes"),
+    return { ...bounded, items: bounded.items.filter(item => evidenceIdentitySupported(beatId, item.title)), beat_id: beatId, cursor: await signCursor(beatId, sequence, "evidence_changes"),
       history_cursor: await signCursor(beatId, rows[bounded.items.length - 1]?.evidence_cursor ?? after ?? "0", "evidence_history"), freshness: feedFreshness,
       coverage: { status: unscored > 0 || !stats.scored_candidates || feedFreshness.status !== "fresh" ? "partial" : "ready",
         window_hours: USEFUL_WINDOW_HOURS, candidate_reports: stats.assessed_candidates + stats.unmapped_candidates,
+        identity_review_withheld_on_page: bounded.items.filter(item => !evidenceIdentitySupported(beatId, item.title)).length,
         scored_reports: stats.scored_candidates, eligible_reports: stats.eligible_candidates,
         rejected_reports: stats.scored_candidates - stats.eligible_candidates, unscored_reports: unscored },
       selection: { method: "saved_typesafe_evidence", minimum_identity: USEFUL_IDENTITY, minimum_relevance: USEFUL_RELEVANCE, minimum_materiality: USEFUL_MATERIALITY,
         duplicates: "normalized_headline_or_saved_duplicate_probability_at_least_0.90" },
       limitations: ["Headline-level semantic judgments, not verified facts or price forecasts. Null scores remain unknown.",
-        "Only accepted saved evidence is shown; empty or partial coverage does not mean no news. Reads never invoke inference.",
+        "Cross-market ticker collisions without entity context are withheld; cursors still advance over inspected records. Only accepted saved evidence is shown; empty or partial coverage does not mean no news. Reads never invoke inference.",
         "Changes follow scoring completion, not publication time. Refresh the baseline for a latest-day overview. Raw candidates: /api/v2/news; full judgments: /api/v2/typesafe-data."] };
   } catch (error) {
     if (error instanceof NewsError) throw error;

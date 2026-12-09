@@ -1,4 +1,4 @@
-import { SEED_BEATS, cryptoCatalogBeatId, type AttentionCandidate, type AttentionMarketObservation, type QuantBundle, type StockScreenResult } from "@rarebird/contracts";
+import { SEED_BEATS, usefulAttentionEvidence, cryptoCatalogBeatId, type AttentionCandidate, type AttentionMarketObservation, type QuantBundle, type StockScreenResult } from "@rarebird/contracts";
 import type { Sql } from "@rarebird/db";
 import { cryptoMarkets } from "./market.js";
 import { aggregateStockAttention, type AttentionMapping, type AttentionPair } from "./stock-attention.js";
@@ -63,21 +63,22 @@ export function cryptoAttentionObservations(rows: CryptoRow[], sourceUrl: string
   const output = new Map<string, AttentionMarketObservation>();
   // A cash-pegged token is expected to diverge from BTC. Its own move can still
   // flag a possible depeg, but BTC-relative movement alone must not flag it.
-  const pegged = new Set(["USDT", "USDC", "DAI", "USDE", "FDUSD", "PYUSD", "TUSD", "USDD", "USDS", "USDP", "RLUSD", "FRAX", "USDG", "GUSD", "USDT0", "LUSD", "EURC", "EURS"]);
+  // Pinned provider identities, never a live symbol or a price-near-$1 guess.
+  const pegged = new Set(["tether", "usd-coin", "dai", "ethena-usde", "first-digital-usd", "paypal-usd", "true-usd", "usdd", "usds", "paxos-standard", "ripple-usd", "frax", "global-dollar", "gusd", "usdt0", "liquity-usd", "euro-coin", "stasis-eurs", "cap-usd"]);
   const btc = rows.find(r => r.id === "bitcoin" && r.observed_at && current(r.observed_at, now, 5 * 60_000));
   for (const row of rows) {
     if (!row.observed_at || !current(row.observed_at, now, 5 * 60_000) || !finite(row.change_1h)) continue;
     const beatId = cryptoCatalogBeatId(row.id), asset = beatId ? catalog.get(beatId) : undefined;
     if (!asset || asset.asset !== "crypto") continue;
     const change = row.change_1h * 100;
-    const relative = !pegged.has(asset.ticker.toUpperCase()) && btc && finite(btc.change_1h) && Math.abs(Date.parse(btc.observed_at!) - Date.parse(row.observed_at)) <= 60_000 ? (row.change_1h - btc.change_1h) * 100 : null;
-    const unusual = Math.abs(change) >= 1 || relative !== null && Math.abs(relative) >= 0.75;
+    const relative = !pegged.has(row.id) && btc && finite(btc.change_1h) && Math.abs(Date.parse(btc.observed_at!) - Date.parse(row.observed_at)) <= 60_000 ? (row.change_1h - btc.change_1h) * 100 : null;
+    const unusual = Math.abs(change) >= 1 || Math.abs(change) >= 0.5 && relative !== null && Math.abs(relative) >= 0.75;
     output.set(asset.beat_id, { id: `crypto:${asset.beat_id}:${row.observed_at}`, observed_at: row.observed_at, known_at: iso(now),
       window_start: iso(Date.parse(row.observed_at) - 3600_000), window_end: row.observed_at, expires_at: iso(Date.parse(row.observed_at) + 5 * 60_000),
       source: "CoinGecko", source_url: sourceUrl, scope: "Pinned CoinGecko provider ID linked to the catalog; provider rolling one-hour return. Broad movement screen only; no per-asset historical unusualness, volume or liquidity baseline. Recognized cash-pegged tokens are screened on their own return, not against Bitcoin.",
-      direction: direction(change), return_percent: change, relative_return_percent: relative, residual_z: null, relative_volume: null, volatility_ratio: null, spread_bps: null,
-      unusual, detector: "crypto-hourly-movement-heuristic-v2", baseline_status: "insufficient",
-      reasons: unusual ? ["Hourly move exceeds 1% or differs from Bitcoin by at least 0.75 percentage points; an uncalibrated movement threshold, not an anomaly probability."] : [] });
+      direction: direction(change), return_percent: change, context_24h_return_percent: finite(row.change_24h) ? row.change_24h * 100 : null, relative_return_percent: relative, residual_z: null, relative_volume: null, volatility_ratio: null, spread_bps: null,
+      unusual, detector: "crypto-hourly-movement-heuristic-v3", baseline_status: "insufficient",
+      reasons: unusual ? ["Hourly move exceeds 1%, or moves at least 0.5% and differs from Bitcoin by at least 0.75 percentage points; an uncalibrated movement threshold, not an anomaly probability."] : [] });
   }
   return output;
 }
@@ -157,11 +158,11 @@ export async function loadAttentionCandidates(sql: Sql, now = Date.now(), fetchC
     if (!observation?.unusual && !evidence.length) continue;
     candidates.push({ beat_id: id, ticker: asset.ticker, label: asset.label, asset: asset.asset === "crypto" ? "crypto" : "equity", market: observation,
       news: evidence.map(e => ({ report_id: e.report_id, ...(eventIds.has(e.report_id) ? { event_id: eventIds.get(e.report_id)! } : {}), title: e.title, url: e.url, source: e.source, published_at: e.published_at,
-        known_at: firstSeen.get(e.report_id) ?? null, identity: e.identity, relevance: e.relevance, novelty: e.novelty, materiality: e.materiality, cluster_reports: e.cluster_reports })),
+        known_at: firstSeen.get(e.report_id) ?? null, identity: e.identity, relevance: e.relevance, novelty: e.novelty, materiality: e.materiality, cluster_reports: e.cluster_reports, model: e.model, request_hash: e.request_hash, scored_at: e.scored_at })),
       news_coverage: `Bounded latest-day stored accepted Jev mappings; up to ${maximum} candidates, strongest three complete-link deduplicated clusters per asset. Sampling and incomplete scoring can miss relevant reports; an absent match is not an explanation or proof of no news.` });
   }
   // Preserve prior event reports before the strongest-three presentation truncation.
-  const contextRows: EmergingSourceRow[] = selected.filter(r => r.status === "scored" && (r.p1 ?? 0) >= (catalog.get(r.beat_id)?.asset === "crypto" ? .75 : .85) && (r.p2 ?? 0) >= .7)
+  const contextRows: EmergingSourceRow[] = selected.filter(r => r.status === "scored" && usefulAttentionEvidence(r.beat_id, { title: r.title, identity: r.p1 ?? 0, relevance: r.p2 ?? 0, materiality: r.materiality_probability ?? 0 }))
     .map(r => ({ ...r, published_at: stamp(r.published_at), known_at: stamp(r.first_seen_at) }));
   let memoryUnavailable = false;
   const retained = await sql.unsafe<Array<{ beat_id: string; context: unknown; context_omitted: string | null }>>(`select j.beat_id,j.record->'emerging'->'context' as context,j.record->>'context_omitted' as context_omitted

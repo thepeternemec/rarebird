@@ -1,6 +1,7 @@
+import { usefulAttentionEvidence } from "@rarebird/contracts";
 import type { AttentionAssessment } from "@rarebird/contracts";
 
-type Evidence = Pick<AttentionAssessment, "label" | "finding" | "market" | "news" | "jev" | "emerging">;
+type Evidence = Pick<AttentionAssessment, "beat_id" | "label" | "finding" | "market" | "news" | "jev" | "emerging">;
 const rounded = (n: number) => Number(n.toFixed(2));
 const signed = (n: number) => `${n >= 0 ? "+" : ""}${rounded(n)}`;
 
@@ -14,7 +15,7 @@ export function explainAttentionEvidence(row: Evidence): Pick<AttentionAssessmen
       "A quiet measured window does not establish that this information is unpriced or predict a later move."].join(" "),
     lead_report_id: emergingReport.report_id,
   };
-  const significant = news.filter(n => n.identity >= .7 && n.relevance >= .5 && n.materiality >= .5);
+  const significant = news.filter(n => usefulAttentionEvidence(row.beat_id, n));
   const significantNews = significant.length > 0 && (scores.news_significance ?? 0) >= .5;
   // Match strength chooses an attributed source, not a model-written explanation.
   const report = [...(significantNews ? significant : !market ? news : [])].sort((a, b) =>

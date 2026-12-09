@@ -1,4 +1,6 @@
 "use client";
+
+import { NewsDiscoveries } from "./news-discoveries";
 import { useEffect, useRef, useState } from "react";
 import ShareDiscovery from "./share-discovery";
 import type { AttentionAssessment, AttentionAssessmentFeedResponse } from "@rarebird/contracts";
@@ -58,7 +60,7 @@ export function AttentionAssessmentDetail({ assessment: row, onClose }: { assess
     <p className="ms-assessment-meta">{row.finding.replaceAll("_", " ")} · {row.attention_score.toFixed(1)} attention /100 · Assessed {time(row.evaluated_at)} · Expires <time dateTime={row.expires_at}>{time(row.expires_at)}</time></p>
     {row.emerging && <EmergingEvidence event={row.emerging} assessedAt={row.evaluated_at} />}
     <details className="ms-method"><summary>Evidence and model provenance</summary>
-      {row.market && <><p>Market: {row.market.return_percent === null ? "Return unavailable" : `${row.market.return_percent > 0 ? "+" : ""}${row.market.return_percent.toFixed(2)}% observed return`} · {time(row.market.window_start)}–{time(row.market.window_end)} · {row.market.scope}. <a href={row.market.source_url} target="_blank" rel="noreferrer">{row.market.source}</a></p><p>Baseline: {row.market.baseline_status} · Relative return: {score(row.market.relative_return_percent)} · Residual z: {score(row.market.residual_z)} · Relative volume: {score(row.market.relative_volume)} · Volatility ratio: {score(row.market.volatility_ratio)} · Spread bps: {score(row.market.spread_bps)}</p></>}
+      {row.market && <><p>Market: {row.market.return_percent === null ? "Return unavailable" : `${row.market.return_percent > 0 ? "+" : ""}${row.market.return_percent.toFixed(2)}% observed return`} · {time(row.market.window_start)}–{time(row.market.window_end)} · {row.market.scope}. <a href={row.market.source_url} target="_blank" rel="noreferrer">{row.market.source}</a></p><p>24-hour return context: {row.market.context_24h_return_percent == null ? "Unavailable" : `${row.market.context_24h_return_percent.toFixed(2)}%`} · Baseline: {row.market.baseline_status} · Relative return: {score(row.market.relative_return_percent)} · Residual z: {score(row.market.residual_z)} · Relative volume: {score(row.market.relative_volume)} · Volatility ratio: {score(row.market.volatility_ratio)} · Spread bps: {score(row.market.spread_bps)}</p></>}
       {row.news.map(report => <p key={report.report_id}><a href={report.url} target="_blank" rel="noreferrer">{report.title}</a> · {report.source} · {time(report.published_at)} · Original scores: identity {score(report.identity)}, relevance {score(report.relevance)}, novelty {score(report.novelty)}, materiality {score(report.materiality)}</p>)}
       <p>News coverage: {row.news_coverage}</p><p>Assessment {row.id} · {row.jev.model} · evidence hash {row.input_hash} · request hash {row.jev.request_hash} · request ID {row.jev.request_id ?? "Unknown"}</p>
       <p>Original Jev scores: meaningful {score(row.jev.scores.meaningful)} · current attention {score(row.jev.scores.current_attention)} · news significance {score(row.jev.scores.news_significance)} · market support {score(row.jev.scores.market_support)} · contradiction {score(row.jev.scores.contradiction)}</p>
@@ -79,6 +81,7 @@ export function MarketSpotlightPanel({ data, now, failed = false, loading = fals
     setSelectedId(null); original?.querySelector<HTMLButtonElement>(".ha-details")?.focus({ preventScroll: true });
   }
   return <section ref={panel} id="market-attention" className="ms-panel" aria-label="Market attention" aria-busy={loading}>
+    <NewsDiscoveries data={data} now={now} asset={asset} failed={failed} loading={loading} />
     <HomeAttentionPreviewPanel data={data} now={now} failed={failed} loading={loading} workspaceAsset={asset} onInspect={row => setSelectedId(row.id)} />
     {selected && <AttentionAssessmentDetail assessment={selected} onClose={close} />}
     {usable && <>

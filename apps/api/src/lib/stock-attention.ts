@@ -1,4 +1,4 @@
-import { SEED_BEATS, type StockAttentionResponse, type StockAttentionEvidence } from "@rarebird/contracts";
+import { SEED_BEATS, usefulAttentionEvidence, type StockAttentionResponse, type StockAttentionEvidence } from "@rarebird/contracts";
 
 export const ATTENTION_WINDOW_MS = 4 * 60 * 60 * 1000;
 export const ATTENTION_MAPPING_LIMIT = 20_000;
@@ -26,12 +26,10 @@ const unit = (n: unknown): n is number => typeof n === "number" && Number.isFini
 const titleKey = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").trim();
 const pairKey = (a: string, b: string) => JSON.stringify([a, b].sort());
 
-/** Acceptance floors. Equities keep the app-wide display policy; crypto headlines are
- *  routinely market roundups rather than one exact asset, so identity runs lower there.
- *  The crypto floor is an explicit, uncalibrated research heuristic, never a claim of certainty. */
+/** Shared useful-evidence gates; no relaxed crypto identity policy. */
 export const ATTENTION_FLOOR: Record<AttentionAsset, { identity: number; relevance: number }> = {
-  equity: { identity: 0.85, relevance: 0.70 },
-  crypto: { identity: 0.75, relevance: 0.70 },
+  equity: { identity: 0.90, relevance: 0.65 },
+  crypto: { identity: 0.90, relevance: 0.65 },
 };
 
 /** A bounded attention index, not an independence calculation or joint probability. */
@@ -70,8 +68,7 @@ export function aggregateStockAttention(rows: AttentionMapping[], pairs: Attenti
       coverage.incomplete_mappings++; continue;
     }
     coverage.complete_mappings++;
-    const floor = ATTENTION_FLOOR[type];
-    if (identity < floor.identity || relevance < floor.relevance) { coverage.excluded_mappings++; continue; }
+    if (!usefulAttentionEvidence(r.beat_id, { title: r.title, identity, relevance, materiality })) { coverage.excluded_mappings++; continue; }
     coverage.eligible_mappings++;
     const product = identity * relevance * novelty * materiality;
     const halfLife = adaptive ? 2 + 10 * novelty * materiality : 2;
@@ -152,9 +149,7 @@ export function aggregateStockAttention(rows: AttentionMapping[], pairs: Attenti
       "Title-only semantic judgments. Novelty has not been verified against comprehensive prior coverage or market expectations; high novelty does not establish that news is unpriced.",
       "Equity and crypto are ranked separately and never compete in one list. The identity and relevance gates are the shared display policy, not a per-asset-class calibration; crypto tickers also collide with ordinary words, so identity errors are especially plausible there.",
       `Report strength = identity × relevance × novelty × materiality × recency decay. Requires identity >= ${ATTENTION_FLOOR[type].identity} and relevance >= ${ATTENTION_FLOOR[type].relevance}; all four scores and provenance must be present.`,
-      type === "crypto"
-        ? "The crypto identity floor is lower than the equity floor because crypto headlines are often market roundups naming several assets. The 0.75 floor is an uncalibrated research heuristic, not a claim that identity is reliable."
-        : "Equities use the app-wide display policy for accepted mappings.",
+      "Both asset classes require materiality >= 0.40 and explicit entity context for cross-market ticker collisions. Saved semantic scores are never rewritten.",
       "Exact URL/title copies or stored same-event/duplicate scores >= 0.90 form complete-link evidence clusters; only the strongest report per cluster contributes. Uncompared reports may still overlap; clusters and publisher counts do not establish independence.",
       "For the strongest three cluster strengths a,b,c: score = 100 × [a + (1-a) × (0.25b + (1-0.25b) × 0.125c)]. Remaining clusters do not increase the score. This saturation rule is heuristic, not a probability union.",
       `Rolling ${windowHours}-hour publication window, using original publication time. ${adaptive ? "Adaptive half-life = 2 + 10 × novelty × materiality hours (2–12h); older material developments decay gradually." : "Two-hour half-life."} Future/missing publication times are excluded; ingestion/scoring never refreshes source age.`,
