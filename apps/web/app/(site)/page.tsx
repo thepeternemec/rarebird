@@ -1,6 +1,7 @@
 import { pageMetadata, SITE_TITLE, SITE_DESCRIPTION } from "@/lib/seo";
 import { redirect } from "next/navigation";
 import { legacyMarketDestination } from "@/lib/legacy-market-link";
+import deploymentMode from "../../../../deployment-mode.json";
 import { ArrowRight, ArrowUpRight, Braces, ChartNoAxesCombined, Check, Cpu, Fingerprint, GitFork, Newspaper, ShieldCheck } from "lucide-react";
 import { PublicPage, PageHero, PageButton, PageSection, SectionHeading, CardTray, FeatureCard, TerminalPanel, PageFAQ } from "@/components/site/public-page";
 import HomeAttentionPreview from "@/components/site/home-attention-preview";
@@ -23,7 +24,7 @@ const FEATURES = [
 
 const QUESTIONS = [
   { question: "What does Rarebird do?", answer: "Rarebird helps people and agents decide which stocks and crypto deserve a closer look. It brings measured market activity and relevant reporting into one asset-level Jev assessment, then publishes a ranked finding with evidence, uncertainty and expiry." },
-  { question: "What can I use today?", answer: <>Explore the live <a href="/app/stocks">stock</a> and <a href="/app/crypto">crypto attention feeds</a>. Open a finding to inspect its evidence, assessment and expiry. Your agent can read the same saved assessments through <a href="/docs/quickstart">MCP</a> or REST. Coverage is bounded and may be partial.</> },
+  { question: "What can I use today?", answer: deploymentMode.landingOnly ? "The app, live feeds and agent access are temporarily paused while we build the next version. You can explore the project and documentation here, and follow our updates for the relaunch." : <>Explore the live <a href="/app/stocks">stock</a> and <a href="/app/crypto">crypto attention feeds</a>. Open a finding to inspect its evidence, assessment and expiry. Your agent can read the same saved assessments through <a href="/docs/quickstart">MCP</a> or REST. Coverage is bounded and may be partial.</> },
   { question: "Does a price move need a matching headline?", answer: "No. Unusual measured activity can remain on watch without a supported news explanation. Rarebird also separates news-supported moves, important reporting without a clear measured response, and conflicting evidence. A nearby headline does not prove what caused a move." },
   { question: "What does an attention score mean?", answer: "It is a heuristic investigation priority based on Jev’s combined assessment—not a probability that a price will rise, a confidence percentage or a forecast of returns. Read the evidence, coverage and expiry alongside the score." },
   { question: "How complete is the coverage?", answer: <>News coverage spans a 2,116-topic catalog; measured market coverage varies by asset, provider and available history. Broad crypto uses a disclosed movement screen, not the historical anomaly baseline available in the pilot. Missing or partial coverage never means nothing happened. <a href="/docs/data">See coverage and limitations.</a></> },
@@ -41,9 +42,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
         title={<>TypeSafe AI for markets.<br />Know what deserves attention.</>}
         description="Find stock and crypto developments worth investigating. Jev connects unusual market activity with relevant news, source evidence, uncertainty and clear expiry."
         actions={<><PageButton href="/app/stocks">Explore market attention</PageButton><PageButton href="/docs/quickstart" variant="secondary">Connect your agent</PageButton></>}
-        note={<span>Source-linked evidence. Clear expiry. No price forecasts.</span>} />
+        note={<span>{deploymentMode.landingOnly ? "The app is paused while we build the next version." : "Source-linked evidence. Clear expiry. No price forecasts."}</span>} />
 
-      <HomeAttentionPreview />
+      {!deploymentMode.landingOnly && <HomeAttentionPreview />}
 
       <section className="rb-home-foundation rb-home-width" aria-labelledby="home-process-title">
         <p id="home-process-title">From market activity to a reason to look closer.</p>

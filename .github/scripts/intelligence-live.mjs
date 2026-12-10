@@ -1,4 +1,9 @@
 import assert from "node:assert/strict";
+import deploymentMode from "../../deployment-mode.json" with { type: "json" };
+if (deploymentMode.landingOnly) {
+  console.log("Live application checks skipped: this deployment intentionally pauses all backend traffic.");
+  process.exit(0);
+}
 
 const origin = "https://www.rarebird.network";
 const read = async path => {

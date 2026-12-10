@@ -134,6 +134,7 @@ test("provider availability accepts only boolean enabled values and fails closed
 test("middleware forwards refreshed cookies to this request and never caches another user's session",async()=>{
   let configs=[];
   const {middleware}=compile("../middleware.ts",{
+    "../../deployment-mode.json": { default: { landingOnly: false } },
     ...nextStubs,"./lib/auth/config":{authConfig:()=>config},"./lib/auth/policy":policy,
     "@supabase/ssr":{createServerClient:(url,key,options)=>{
       configs.push(options);

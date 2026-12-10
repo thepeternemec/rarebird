@@ -1,0 +1,8 @@
+.rb-paused { display: grid; align-items: center; min-height: calc(100svh - 200px); padding: 88px 24px; }
+.rb-paused-content { width: min(100%, 840px); margin-inline: auto; }
+.rb-paused-label { display: inline-flex; align-items: center; gap: 12px; color: var(--rb-muted); font: 12px/1.5 var(--font-mono); letter-spacing: .07em; text-transform: uppercase; }
+.rb-paused-label > span { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--rb-line); border-radius: 50%; color: var(--rb-ink); }
+.rb-paused h1 { margin: 30px 0 24px; font-size: clamp(42px, 7vw, 88px); font-weight: 500; line-height: 1.05; letter-spacing: -.055em; text-wrap: balance; }
+.rb-paused-content > p { color: var(--rb-muted); font-size: clamp(17px, 2vw, 22px); line-height: 1.6; }
+.rb-paused-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 40px; }
+@media (max-width: 480px) { .rb-paused { min-height: calc(100svh - 140px); padding: 70px 20px; } .rb-paused-actions { align-items: stretch; flex-direction: column; } .rb-paused-actions > a { justify-content: center; } }

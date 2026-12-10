@@ -2,8 +2,26 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { authConfig } from "./lib/auth/config";
 import { PRIVATE_AUTH_HEADERS } from "./lib/auth/policy";
+import deploymentMode from "../../deployment-mode.json";
 
 export async function middleware(request: NextRequest) {
+  // Keep the public website available while every application/backend entry
+  // point is stopped. This runs before auth, route handlers or database reads.
+  if (deploymentMode.landingOnly) {
+    const path = request.nextUrl.pathname;
+    const headers = { "Cache-Control": "no-store", "Retry-After": "3600", "X-Robots-Tag": "noindex" };
+    if (path === "/api" || path.startsWith("/api/") || !["GET", "HEAD"].includes(request.method)) {
+      return NextResponse.json({ status: "paused", message: "Rarebird is paused while we build the next version." }, { status: 503, headers });
+    }
+    if (/^\/(?:app|auth|account|sign-in|keys|tokens|ask|status|market-checks|discoveries)(?:\/|$)/.test(path)) {
+      const destination = request.nextUrl.clone();
+      destination.pathname = "/paused";
+      destination.search = "";
+      return NextResponse.rewrite(destination, { headers });
+    }
+    return NextResponse.next();
+  }
+  if (!/^\/(?:account|auth)(?:\/|$)/.test(request.nextUrl.pathname) && request.nextUrl.pathname !== "/sign-in") return NextResponse.next();
   const writes: { name: string; value: string; options: CookieOptions }[] = [];
   const cacheHeaders: Record<string, string> = {};
   const config = authConfig();
@@ -26,4 +44,4 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 // Public market pages and shared feed snapshots remain anonymous and cacheable.
-export const config = { matcher: ["/account/:path*", "/sign-in", "/auth/:path*"] };
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };

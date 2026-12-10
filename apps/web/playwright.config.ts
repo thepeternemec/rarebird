@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import deploymentMode from "../../deployment-mode.json";
 
 // Deliberately no webServer: use an already-running, explicitly selected app.
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? process.env.E2E_BASE_URL ?? "http://127.0.0.1:3012";
@@ -11,6 +12,7 @@ if (!["localhost", "127.0.0.1", "[::1]"].includes(target.hostname)) {
 
 export default defineConfig({
   testDir: "./e2e",
+  testMatch: deploymentMode.landingOnly ? "maintenance.spec.ts" : /^(?!.*maintenance\.spec\.ts).*\.spec\.ts$/,
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,

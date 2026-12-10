@@ -6,9 +6,14 @@
 import { readFileSync } from "node:fs";
 import postgres from "postgres";
 import { databaseUrl } from "./connection.mjs";
+const deploymentMode = JSON.parse(readFileSync(new URL("../deployment-mode.json", import.meta.url), "utf8"));
 
 if (process.env.VERCEL_ENV !== "production") {
   console.log("Event storage migration skipped outside a Vercel production build.");
+} else if (deploymentMode.landingOnly === true) {
+  // This committed mode also blocks all app, API, MCP and auth traffic before
+  // handlers run. Restore normal migrations before reopening the application.
+  console.log("Landing-only deployment: application endpoints are paused; no database migration or connection is needed.");
 } else if (!databaseUrl()) {
   console.error("Production event storage migration requires DATABASE_URL; deployment must not be promoted.");
   process.exitCode = 1;

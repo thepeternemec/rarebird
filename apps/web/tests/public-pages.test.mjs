@@ -47,6 +47,7 @@ test("landing leads with shared live attention, not predictions or public chat",
   const narrative = load(read("components/site/enterprise-landing/landing-narrative.tsx"));
   const preview = load(read("components/site/home-attention-preview.tsx"), { "./news-discoveries": { NewsDiscoveryBlock: () => null }, "./share-discovery": { default: () => null }, "@rarebird/contracts": contracts, "./home-attention-preview.css": {}, "./use-attention-feed": { useAttentionFeed: () => ({ data: null, now: 0, loading: true, failed: false }) } });
   const home = load(read("app/(site)/page.tsx"), {
+    "../../../../deployment-mode.json": { default: { landingOnly: false } },
     "next/navigation": { redirect: () => { throw new Error("Unexpected redirect"); } },
     "@/lib/legacy-market-link": {},
     "@/lib/seo": seo,

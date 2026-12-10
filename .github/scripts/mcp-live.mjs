@@ -1,4 +1,9 @@
 import assert from "node:assert/strict";
+import deploymentMode from "../../deployment-mode.json" with { type: "json" };
+if (deploymentMode.landingOnly) {
+  console.log("Live application checks skipped: this deployment intentionally pauses all backend traffic.");
+  process.exit(0);
+}
 
 const endpoint = "https://www.rarebird.network/api/mcp";
 let protocolVersion = "2025-03-26";
