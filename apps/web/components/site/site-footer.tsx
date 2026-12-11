@@ -1,6 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import { BrandLockup } from "./brand-mark";
 import { EARLY_ACCESS_END } from "./access-offer";
+import deploymentMode from "../../../../deployment-mode.json";
 import { AGENT_SETUP_HREF, CRYPTO_HREF, SCREENER_HREF } from "@/lib/navigation";
 import "./site-footer.css";
 
@@ -72,7 +73,7 @@ export default function SiteFooter({ landing = false, compact = false, workspace
         </div>
       </div>
       <div className="rb-footer-meta">
-        <p>App and agent free through {EARLY_ACCESS_END}</p>
+        <p>{deploymentMode.landingOnly ? "App, API and MCP — coming early 2027." : <>App and agent free through {EARLY_ACCESS_END}</>}</p>
         <a href="https://github.com/thepeternemec/rarebird" aria-label="Rarebird on GitHub">Open source on GitHub <ArrowUpRight size={14} aria-hidden="true" /></a>
       </div>
     </div>

@@ -23,7 +23,7 @@ const GROUPS = [
   ] },
 ];
 const MOBILE_LINKS = [
-  { href: "/account", label: "Your account", description: "Sign in and manage agent access" },
+  ...(!deploymentMode.landingOnly ? [{ href: "/account", label: "Your account", description: "Sign in and manage agent access" }] : []),
   ...GROUPS[0]!.links,
   { href: "/pricing", label: "Pricing", description: "Early access and planned membership" },
 ];

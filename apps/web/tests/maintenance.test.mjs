@@ -8,7 +8,7 @@ const source = readFileSync(new URL("../middleware.ts", import.meta.url), "utf8"
 function middlewareFor(landingOnly) {
   const module = { exports: {} };
   const stubs = {
-    "next/server": { NextResponse }, "../../deployment-mode.json": { landingOnly },
+    "next/server": { NextResponse }, "../../deployment-mode.json": { landingOnly, launchMessage: "Coming early 2027." },
     "@supabase/ssr": { createServerClient() { throw new Error("must not refresh auth"); } },
     "./lib/auth/config": { authConfig() { throw new Error("must not read auth configuration"); } },
     "./lib/auth/policy": { PRIVATE_AUTH_HEADERS: {} },
@@ -22,18 +22,28 @@ test("paused API, MCP, cron and public server actions stop before auth or databa
   for (const [path, method] of [["/api/mcp", "POST"], ["/api/cron/ingest", "GET"], ["/api/v3/feed", "GET"], ["/", "POST"]]) {
     const response = await middleware(new NextRequest("https://www.rarebird.network" + path, { method, headers: { cookie: "sb-test-auth-token=saved" } }));
     assert.equal(response.status, 503);
-    assert.equal((await response.json()).status, "paused");
+    assert.deepEqual(await response.json(), { status: "paused", message: "Coming early 2027." });
     assert.equal(response.headers.get("cache-control"), "no-store");
   }
 });
 test("all app deep links and private pages show the paused screen without retaining query data", async () => {
   const middleware = middlewareFor(true);
-  for (const path of ["/app", "/app/stocks?beat=AAPL", "/app/coins/bitcoin", "/auth/callback?code=private", "/account", "/sign-in", "/discoveries/example"]) {
+  for (const path of ["/app", "/app/stocks?beat=AAPL", "/app/coins/bitcoin", "/auth/callback?code=private", "/account", "/sign-in", "/discoveries/example", "/connect", "/for-agents", "/docs/connect", "/docs/quickstart", "/docs/try"]) {
     const response = await middleware(new NextRequest("https://www.rarebird.network" + path));
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("x-middleware-rewrite"), "https://www.rarebird.network/paused");
     assert.equal(response.headers.get("x-robots-tag"), "noindex");
   }
+});
+test("browser visits to API and MCP show the launch page while POST requests stay unavailable", async () => {
+  const middleware = middlewareFor(true);
+  for (const path of ["/api", "/api/mcp", "/api/v3/feed"]) {
+    const response = await middleware(new NextRequest("https://www.rarebird.network" + path, { headers: { accept: "text/html" } }));
+    assert.equal(response.headers.get("x-middleware-rewrite"), "https://www.rarebird.network/paused");
+  }
+  const response = await middleware(new NextRequest("https://www.rarebird.network/api/mcp", { method: "POST", headers: { accept: "text/html" } }));
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).message, "Coming early 2027.");
 });
 test("marketing and static assets remain accessible without authentication or private cache headers", async () => {
   for (const mode of [true, false]) {

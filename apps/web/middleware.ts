@@ -10,10 +10,13 @@ export async function middleware(request: NextRequest) {
   if (deploymentMode.landingOnly) {
     const path = request.nextUrl.pathname;
     const headers = { "Cache-Control": "no-store", "Retry-After": "3600", "X-Robots-Tag": "noindex" };
-    if (path === "/api" || path.startsWith("/api/") || !["GET", "HEAD"].includes(request.method)) {
-      return NextResponse.json({ status: "paused", message: "Rarebird is paused while we build the next version." }, { status: 503, headers });
+    const api = path === "/api" || path.startsWith("/api/");
+    const documentRequest = api && ["GET", "HEAD"].includes(request.method) && request.headers.get("accept")?.includes("text/html");
+    if ((api && !documentRequest) || !["GET", "HEAD"].includes(request.method)) {
+      return NextResponse.json({ status: "paused", message: deploymentMode.launchMessage }, { status: 503, headers });
     }
-    if (/^\/(?:app|auth|account|sign-in|keys|tokens|ask|status|market-checks|discoveries)(?:\/|$)/.test(path)) {
+    if (documentRequest || /^\/(?:app|auth|account|sign-in|keys|tokens|ask|status|market-checks|discoveries|connect|for-agents)(?:\/|$)/.test(path)
+      || /^\/docs\/(?:connect|quickstart|try)(?:\/|$)/.test(path)) {
       const destination = request.nextUrl.clone();
       destination.pathname = "/paused";
       destination.search = "";
