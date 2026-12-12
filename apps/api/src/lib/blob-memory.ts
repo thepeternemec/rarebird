@@ -99,6 +99,7 @@ export class MemoryRepository {
     catch (error) {
       // Creation conflicts and lost acknowledgments are resolved by state, not by resending a write.
       const observed = await this.control().catch(() => null);
+      console.warn("Snapshot acquisition failed", { failure: storageFailure(error), bucket, observed_bucket: observed?.value.bucket ?? null, etag_changed: observed?.etag !== current.etag });
       if (blobConflict(error) || observed && observed.value.bucket >= bucket) return null;
       throw error;
     }
