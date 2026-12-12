@@ -18,6 +18,7 @@ export interface ObjectStore {
 }
 /** No retries of writes: an ambiguous response is resolved by the next consistent read. */
 export class VercelObjectStore implements ObjectStore {
+  constructor(private sdk: { get: typeof get; put: typeof put; del: typeof del } = { get, put, del }) {}
   async read(path: string) {
     // Immutable snapshots are cached by version; control/lease/receipt reads always go to consistent origin storage.
     let cache: ReturnType<typeof getCache> | null = null;
@@ -26,24 +27,28 @@ export class VercelObjectStore implements ObjectStore {
       const entry = await cache?.get(path).catch(() => null);
       if (entry && typeof entry === "object" && "value" in entry && entry.value && typeof entry.value === "object" && "etag" in entry && typeof entry.etag === "string") return { text: JSON.stringify(entry.value), etag: entry.etag };
     }
-    const result = await get(path, { access: "private", useCache: false, abortSignal: AbortSignal.timeout(8000) });
+    // Compressed private responses can carry W/ ETags that the write API rejects.
+    // Ask for the original representation; never strip a weak validator into a strong one.
+    // https://github.com/vercel/storage/pull/1121
+    const result = await this.sdk.get(path, { access: "private", useCache: false, headers: { "Accept-Encoding": "identity" }, abortSignal: AbortSignal.timeout(8000) });
     if (!result || result.statusCode !== 200 || !result.stream) return null;
     if (result.blob.size > MAX_SNAPSHOT_BYTES) throw new Error("snapshot_too_large");
     const text = await new Response(result.stream).text();
     if (Buffer.byteLength(text) > MAX_SNAPSHOT_BYTES) throw new Error("snapshot_too_large");
     const row = { text, etag: result.blob.etag };
+    if ([CONTROL, CURRENT].includes(path) && (!row.etag || row.etag.startsWith("W/"))) throw new Error("weak_storage_etag");
     // Store the parsed value: caching a JSON string inside JSON expands escaped
     // quotes and can push an otherwise bounded snapshot over the cache item limit.
     await cache?.set(path, { value: JSON.parse(text), etag: row.etag }, { ttl: 3600 }).catch(() => {});
     return row;
   }
   async write(path: string, text: string, expected: string | null, days: number) {
-    const result = await put(path, text, { access: "private", addRandomSuffix: false, contentType: "application/json",
+    const result = await this.sdk.put(path, text, { access: "private", addRandomSuffix: false, contentType: "application/json",
       allowOverwrite: expected !== null, ...(expected ? { ifMatch: expected } : {}), ttlDays: days, cacheControlMaxAge: 60,
       abortSignal: AbortSignal.timeout(8000) });
     return result.etag;
   }
-  async remove(path: string) { await del(path, { abortSignal: AbortSignal.timeout(8000) }); }
+  async remove(path: string) { await this.sdk.del(path, { abortSignal: AbortSignal.timeout(8000) }); }
 }
 export const blobConflict = (error: unknown) => error instanceof BlobPreconditionFailedError || (error instanceof Error && error.message === "conflict");
 export class MemoryRepository {
@@ -99,6 +104,7 @@ export class MemoryRepository {
     catch (error) {
       // Creation conflicts and lost acknowledgments are resolved by state, not by resending a write.
       const observed = await this.control().catch(() => null);
+      console.warn("Snapshot acquisition failed", { failure: storageFailure(error), bucket, observed_bucket: observed?.value.bucket ?? null, etag_changed: observed?.etag !== current.etag });
       if (blobConflict(error) || observed && observed.value.bucket >= bucket) return null;
       throw error;
     }
@@ -159,7 +165,7 @@ export class MemoryLease {
 export function storageFailure(error: unknown): string {
   if (error instanceof z.ZodError) return "invalid_control_shape:" + error.issues.map(i => i.path.join(".")).slice(0, 3).join(",");
   if (blobConflict(error)) return "conditional_write_conflict";
-  if (error instanceof Error && ["lease_lost", "snapshot_too_large", "snapshot_unavailable", "invalid_snapshot_clock", "invalid_pipeline_budget"].includes(error.message)) return error.message;
+  if (error instanceof Error && ["lease_lost", "weak_storage_etag", "snapshot_too_large", "snapshot_unavailable", "invalid_snapshot_clock", "invalid_pipeline_budget"].includes(error.message)) return error.message;
   const name = error instanceof Error ? error.constructor.name : "Unknown";
   return /^[A-Za-z]{1,60}Error$/.test(name) ? name : "storage_error";
 }
