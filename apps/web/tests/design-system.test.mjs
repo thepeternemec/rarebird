@@ -111,7 +111,10 @@ test("the public chrome is shared and the removed promotional branding stays rem
     assert.ok(!nav.includes(`label: "${label}"`), `${label} is not duplicated in public navigation`);
   }
   assert.doesNotMatch(nav, /label: "Product"/);
-  assert.match(nav, /className="rb-home-nav-open" href="\/app">Open app/);
+  assert.match(nav, /\{!insideApp && <a className="rb-home-nav-open" href="\/app">Open app/);
+  // Inside the app the header must not offer to open the app again.
+  assert.match(read("components/site/workspace-shell.tsx"), /<HomeNavigation[^>]*insideApp/);
+  assert.match(read("components/site/mobile-navigation.tsx"), /\{!workspace && showAppLink && <a className="mobile-nav-primary"/);
   for (const file of ["components/site/site-footer.tsx", "components/site/site-footer.css", "components/site/market-terminal.css"]) {
     assert.doesNotMatch(read(file), /rb-footer-banner|rb-footer-workspace-banner|FooterSignalMark|MADE FOR YOUR AGENT|rb-footer-art/);
   }

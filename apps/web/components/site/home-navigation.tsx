@@ -28,7 +28,8 @@ const MOBILE_LINKS = [
   { href: "/pricing", label: "Pricing", description: "Early access and planned membership" },
 ];
 
-export default function HomeNavigation({ active, contentId = "home-title" }: { active?: string; contentId?: string }) {
+/** `insideApp` hides the redundant "Open app" entry: the visitor is already there. */
+export default function HomeNavigation({ active, contentId = "home-title", insideApp = false }: { active?: string; contentId?: string; insideApp?: boolean }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const nav = useRef<HTMLElement>(null);
   const id = useId();
@@ -67,8 +68,8 @@ export default function HomeNavigation({ active, contentId = "home-title" }: { a
         </div>)}
         <a href="/pricing" aria-current={active === "/pricing" ? "page" : undefined}>Pricing</a>
       </div>
-      <div className="rb-home-nav-actions">{deploymentMode.authEnabled && !deploymentMode.landingOnly && <AccountNav />}<a className="rb-home-nav-docs" href="/docs" aria-current={active?.startsWith("/docs") ? "page" : undefined}>Docs</a><ThemeToggle /><a className="rb-home-nav-open" href="/app">Open app <PixelArrowUpRight size={14} /></a></div>
-      <MobileNavigation links={MOBILE_LINKS} variant="landing" active={active} />
+      <div className="rb-home-nav-actions">{deploymentMode.authEnabled && !deploymentMode.landingOnly && <AccountNav />}<a className="rb-home-nav-docs" href="/docs" aria-current={active?.startsWith("/docs") ? "page" : undefined}>Docs</a><ThemeToggle />{!insideApp && <a className="rb-home-nav-open" href="/app">Open app <PixelArrowUpRight size={14} /></a>}</div>
+      <MobileNavigation links={MOBILE_LINKS} variant="landing" active={active} showAppLink={!insideApp} />
     </nav>
   </header>;
 }

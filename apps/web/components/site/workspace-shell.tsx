@@ -14,7 +14,7 @@ export default function WorkspaceShell({ active, title, description, children, t
   terminal?: boolean;
 }) {
   return <>
-    <HomeNavigation active={active} contentId="workspace-content" />
+    <HomeNavigation active={active} contentId="workspace-content" insideApp={active !== "/tokens"} />
     <div className={terminal ? "rb-app rb-app-terminal" : "rb-app"}>
       <main className="rb-app-main" id="workspace-content" tabIndex={-1}>
         <nav className="rb-app-nav" aria-label="Rarebird workspace">

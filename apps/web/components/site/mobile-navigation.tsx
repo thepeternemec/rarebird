@@ -9,10 +9,11 @@ import { EVENTS_HREF } from "@/lib/navigation";
 type NavigationLink = { href: string; label: string; description: string };
 
 /** Native modality plus a Tab boundary loop keep the mobile menu self-contained. */
-export default function MobileNavigation({ links, active, variant = "site" }: {
+export default function MobileNavigation({ links, active, variant = "site", showAppLink = true }: {
   links: readonly NavigationLink[];
   active?: string;
   variant?: "site" | "workspace" | "landing";
+  showAppLink?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -84,7 +85,7 @@ export default function MobileNavigation({ links, active, variant = "site" }: {
             ))}
           </nav>
           <div className="mobile-nav-bottom">
-            {!workspace && <a className="mobile-nav-primary" href={EVENTS_HREF} onClick={() => setOpen(false)}>Open app<ArrowRight size={16} aria-hidden="true" /></a>}
+            {!workspace && showAppLink && <a className="mobile-nav-primary" href={EVENTS_HREF} onClick={() => setOpen(false)}>Open app<ArrowRight size={16} aria-hidden="true" /></a>}
             <div className="mobile-nav-appearance"><span>Appearance</span><ThemeToggle /></div>
           </div>
         </div>
