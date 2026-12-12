@@ -3,18 +3,6 @@ import { PageButton, PageHero, PageSection, PublicPage } from "@/components/site
 
 export const metadata = pageMetadata('/legal/terms', 'Terms of Service | Rarebird', 'Read the terms for Rarebird’s market workspace, financial news evidence, MCP and REST API, including access rules and service limitations.');
 
-/**
- * Terms of service.
- *
- * Every factual claim here is drawn from the codebase rather than from another
- * company's document: the metered key with its $6 trial and 402, the anonymous
- * 120-a-minute tier, headlines-only with links to publishers, the ten-minute
- * refresh, the absence of any account for readers. Terms that describe a service
- * other than the one being operated are worse than no terms, because they bind.
- *
- * Two facts cannot come from code — the registered entity and the forum for
- * disputes. They are marked and must be completed before this is relied on.
- */
 export default function Terms() {
   return (
     <PublicPage active="/legal/terms" className="rb-legal-page">
@@ -22,7 +10,7 @@ export default function Terms() {
         eyebrow="Legal"
         title="Terms of service"
         description="What you agree to by using Rarebird, and what we agree to. Short, because the service is small and most of it is public."
-        note={<>Last updated <time dateTime="2026-10-20">20 October 2026</time></>}
+        note={<>Last updated <time dateTime="2026-12-12">12 December 2026</time></>}
       />
       <PageSection aria-label="Terms of service text">
         <article className="rb-prose">
@@ -31,18 +19,15 @@ export default function Terms() {
               Rarebird is operated by founder Peter Nemec through <strong>Tephra d.o.o.</strong>,
               a company registered in the court register of the Republic of Slovenia
               (&ldquo;Rarebird&rdquo;, &ldquo;we&rdquo;). You can reach us at{" "}
-              <a href="mailto:contact@rarebird.network">contact@rarebird.network</a>.
+              <a href="mailto:hello@rarebird.network">hello@rarebird.network</a>.
             </p>
 
             <h2>2. What the service is</h2>
             <p>
-              A read-only interface to financial news headlines: a catalogue of equities and crypto
-              assets, the headlines attached to each, and a cursor that answers one question —{" "}
-              <em>has this topic moved since I last asked?</em> It is available as HTTP endpoints and
-              as tools over MCP.
+              A market workspace and read-only agent interface joining identified stock and crypto measurements with relevant reporting, structured judgments and source links. Five capabilities are available over HTTP and MCP.
             </p>
             <p>
-              Headlines come from Google News RSS, refreshed on a ten-minute schedule. Coverage
+              Reporting comes from Google News RSS and selected publishers; prices come from market-data providers. Collection runs on a ten-minute schedule with a twelve-hour evidence serving window. Coverage
               varies by asset and is not guaranteed for any particular one.
             </p>
 
@@ -54,8 +39,7 @@ export default function Terms() {
                 any price, and no licence to one is granted here.
               </li>
               <li>
-                <strong>It is not a search engine or a feed.</strong> You name a topic; we do not
-                rank the world&rsquo;s news for you.
+                <strong>Coverage is bounded.</strong> The service prioritizes selected market and news evidence; it does not observe every report or market.
               </li>
               <li>
                 <strong>It is not advice.</strong> Nothing here is investment, legal or trading
@@ -63,34 +47,10 @@ export default function Terms() {
               </li>
             </ul>
 
-            <h2>4. Use without an account</h2>
-            <p>
-              Every read endpoint is public. Anonymous callers are limited to 120 requests a minute,
-              identified by calling address — hashed and never stored in the clear.
-            </p>
-
-            <h2>5. Keys, trial and metering</h2>
-            <p>
-              A key is optional. It raises the limit to 1,200 requests a minute and is{" "}
-              <strong>metered</strong>: each call is charged against a balance. When the balance
-              reaches zero or the seven-day trial ends, keyed requests return <code>402</code>.
-              The free anonymous tier remains available.
-            </p>
-            <p>
-              An account receives <strong>up to $6.00 of trial credit for seven days</strong>,
-              starting with its first metered call. Unused trial credit expires at the end of that
-              period. The credit is provided as part of the developer trial. See{" "}
-              <a href="/pricing">pricing</a> for the status of Rarebird Pro.
-            </p>
-            <p>
-              Keys are self-served through GitHub, requesting the <code>read:user</code> scope only.
-              The key is shown once; only a hash is stored, so we cannot recover it. Signing in again
-              rotates it and revokes the previous one without resetting the trial.
-            </p>
-            <p>
-              You are responsible for keeping your key secret and for activity under it. Tell us at
-              once if it is exposed.
-            </p>
+            <h2>4. Public early access</h2>
+            <p>The app and five public MCP/API capabilities are available without an account or API key during early access. Use reasonable request rates and check each response’s freshness and coverage.</p>
+            <h2>5. Planned paid access</h2>
+            <p>Billing, API-key issuance and metered trial credits are not enabled. Rates shown on the <a href="/pricing">pricing page</a> are proposed rates, not active charges. No payment is started by a public lookup.</p>
 
             <h2>6. Publisher rights</h2>
             <p>
@@ -129,7 +89,7 @@ export default function Terms() {
             <p>
               We may change, suspend or withdraw any part of the service. Material changes to these
               terms will be reflected in the date at the top of this page. You may stop using the
-              service at any time; we may suspend a key that breaches section 7 or stops paying.
+              service at any time; we may suspend access that breaches section 7.
             </p>
             <p>
               Sections 6, 10 and 11 survive the end of your use.
@@ -154,7 +114,7 @@ export default function Terms() {
             <h2>12. Contact</h2>
             <p>
               Questions about these terms, or a deal that needs a different one:{" "}
-              <a href="mailto:contact@rarebird.network">contact@rarebird.network</a>.
+              <a href="mailto:hello@rarebird.network">hello@rarebird.network</a>.
             </p>
 
           <nav className="rb-page-actions" aria-label="Related legal pages">

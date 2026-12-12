@@ -13,7 +13,7 @@ export default function DocsData() {
   >
     <DocsSection id="which-companies-can-i-ask-about" title="Which companies can I ask about?">
       <p>
-        Rarebird currently supports 1,528 US-listed equities, 502 crypto assets, and 86 index, commodity, bond and ETF topics. Search by
+        The identity catalog includes 1,528 US-listed equities, 502 crypto assets, and 86 index, commodity, bond and ETF topics. Catalog membership is not a guarantee of prices or scored reporting. Search by
         company name or ticker. A ticker is a short market symbol, such as NVDA for Nvidia.
       </p>
       <p>
@@ -26,7 +26,7 @@ export default function DocsData() {
 
     <DocsSection id="where-does-the-news-come-from" title="Where does the news come from?">
       <p>
-        Rarebird collects English-language headline metadata through Google News RSS. Each item
+        Rarebird collects English-language headline metadata through Google News RSS and selected crypto publishers. Each item
         carries a headline, publisher, publication time and a link that leads to the reporting.
         Current links may redirect through Google News.
       </p>
@@ -48,6 +48,7 @@ export default function DocsData() {
           <thead><tr><th>Status</th><th>What it means for your answer</th></tr></thead>
           <tbody>
             <tr><td>Fresh</td><td>A source check succeeded recently. The headlines themselves may be older.</td></tr>
+            <tr><td>Partial</td><td>Only bounded sources and completed accepted judgments are available. Missing or pending evidence is not a quiet-market claim.</td></tr>
             <tr><td>Stale</td><td>The last successful check is older than expected. Treat the coverage as potentially out of date.</td></tr>
             <tr><td>Unavailable</td><td>No successful coverage check is available. The agent should explain the gap.</td></tr>
           </tbody>
@@ -69,7 +70,7 @@ export default function DocsData() {
         call the bookmark a <code>cursor</code>; you do not need to handle it yourself.
       </p>
       <p>
-        The bookmark belongs to one asset and expires after seven days. If your assistant loses
+        The bookmark belongs to one asset and expires after twelve hours. If your assistant loses
         it, switches to another chat without saved context, or waits too long, it needs a new
         starting point. It should tell you when it cannot reconstruct the full gap.
       </p>
@@ -83,9 +84,7 @@ export default function DocsData() {
 
     <DocsSection id="can-i-ask-for-older-news" title="Can I ask for older news?">
       <p>
-        The API has a thirty-day window for available indexed articles. It is not a complete
-        historical archive, and coverage within that window varies by asset. The latest-news view
-        starts with recent items; older pages are available through the API’s history controls.
+        Only the rolling twelve-hour evidence window is available. Older accepted items within that window can be paged with the feed’s history cursor. Expired evidence cannot be reconstructed, even if a collector stops; this service does not maintain a historical archive.
       </p>
     </DocsSection>
 

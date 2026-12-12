@@ -17,10 +17,10 @@ test("the API reference and quickstart expose five readable core capabilities", 
 test("landing explains the five capabilities and the mounted API serves the same catalog", async ({page,request})=>{
   await page.goto("/");
   const connect=page.locator("#connect-agent");
-  await expect(connect).toContainText("Five capabilities through MCP and REST: search, attention, asset overview, feed and research.");
+  await expect(connect).toContainText("Five capabilities over MCP and REST: search, attention, asset overview, feed and research.");
   await expectNoHorizontalOverflow(page);
   const root=await request.get("/api");
-  expect(root.status()).toBe(200);expect((await root.json()).routes).toHaveLength(5);
+  expect(root.status()).toBe(200);expect((await root.json()).operations).toHaveLength(5);
   const search=await request.get("/api/v3/search?query=AAPL");
   expect(search.status()).toBe(200);expect((await search.json()).items[0].ticker).toBe("AAPL");
 });

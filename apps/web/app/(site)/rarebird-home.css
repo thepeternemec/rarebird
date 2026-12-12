@@ -322,3 +322,14 @@
 @media (prefers-reduced-motion: reduce) {
   .rb-home *, .rb-home *::before, .rb-home *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Relaunch: keep the ambient dot motion and give the live feed more room. */
+.rb-home-live-note { display: inline-flex; align-items: center; gap: 9px; }
+.rb-home-live-note > span { width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: rb-live-dot 3s ease-in-out infinite; }
+.rb-home-foundation { margin-top: 88px; }
+.rb-home-section { padding-block: 88px; }
+.rb-home-engine { padding-bottom: 0; }
+.rb-home-build { border-top: 1px solid var(--rb-line); padding-top: 64px; }
+@keyframes rb-live-dot { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@media (max-width: 760px) { .rb-home-foundation { margin-top: 56px; } .rb-home-section { padding-block: 64px; } .rb-home-engine { padding-bottom: 0; } }
+@media (prefers-reduced-motion: reduce) { .rb-home-live-note > span { animation: none; } }

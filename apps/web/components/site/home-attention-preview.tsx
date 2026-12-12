@@ -56,7 +56,7 @@ export function HomeAttentionPreviewPanel({ data, now, loading = false, failed =
   const [paused, setPaused] = useState(false);
   const current = !failed && data && data.status !== "unavailable" && Date.parse(data.valid_until) > now ? data : null;
   const assessments = current?.ranking.filter(row => (!workspaceAsset || row.asset === workspaceAsset && (row.market?.unusual === true || row.emerging?.qualifies === true)) && Date.parse(row.evaluated_at) <= now && Date.parse(row.expires_at) > now).slice(0, workspaceAsset ? 10 : 3) ?? [];
-  const news = workspaceAsset && current ? (current.news_discoveries ?? []).filter(row => row.asset === workspaceAsset
+  const news = current ? (current.news_discoveries ?? []).filter(row => (!workspaceAsset || row.asset === workspaceAsset)
     && Date.parse(row.report.published_at) <= now && Date.parse(row.expires_at) > now
     && !assessments.some(assessment => assessment.beat_id === row.beat_id && (assessment.emerging?.qualifies ? assessment.emerging.report_id
       : assessment.lead_report_id === undefined ? assessment.news[0]?.report_id : assessment.lead_report_id) === row.report.report_id)) : [];
@@ -67,6 +67,7 @@ export function HomeAttentionPreviewPanel({ data, now, loading = false, failed =
     if (news[i]) rows.push({ kind: "news", row: news[i]! });
     if (assessments[i]) rows.push({ kind: "assessment", row: assessments[i]! });
   }
+  if (!workspaceAsset) rows.splice(3);
   // Each group must span the viewport; pad only with clearly hidden visual copies.
   // Longer app feeds keep every original finding instead of repeating only the first six.
   const loopRows = rows.length ? Array.from({ length: Math.max(6, rows.length) }, (_, index) => rows[index % rows.length]!) : [];

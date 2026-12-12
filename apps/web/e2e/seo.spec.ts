@@ -46,6 +46,7 @@ test("discovery files list successful canonical pages and keep API/auth flows ou
   expect(text).toContain("Allow: /"); expect(text).toContain("Disallow: /api/"); expect(text).toContain("Disallow: /auth/");
   expect(text).toContain(`Sitemap: ${SITE_ORIGIN}/sitemap.xml`);
   expect(text).not.toMatch(/Disallow: \/(?:_next|sign-in|account)/);
-  await page.goto("/sign-in", { waitUntil: "domcontentloaded" });
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  const auth = await request.get("/auth/session");
+  expect(auth.status()).toBe(503);
+  expect((await auth.json()).error.code).toBe("authentication_disabled");
 });

@@ -5,10 +5,10 @@ import ts from "typescript";
 import { NextRequest, NextResponse } from "next/server.js";
 
 const source = readFileSync(new URL("../middleware.ts", import.meta.url), "utf8");
-function middlewareFor(landingOnly) {
+function middlewareFor(landingOnly, authEnabled = false) {
   const module = { exports: {} };
   const stubs = {
-    "next/server": { NextResponse }, "../../deployment-mode.json": { landingOnly, launchMessage: "Coming early 2027." },
+    "next/server": { NextResponse }, "../../deployment-mode.json": { landingOnly, authEnabled, launchMessage: "Coming early 2027." },
     "@supabase/ssr": { createServerClient() { throw new Error("must not refresh auth"); } },
     "./lib/auth/config": { authConfig() { throw new Error("must not read auth configuration"); } },
     "./lib/auth/policy": { PRIVATE_AUTH_HEADERS: {} },
@@ -55,4 +55,19 @@ test("marketing and static assets remain accessible without authentication or pr
       assert.equal(response.headers.get("cache-control"), null);
     }
   }
+});
+
+test("relaunch opens market and agent reads while sign-in stays disabled without auth requests", async () => {
+  const middleware = middlewareFor(false);
+  for (const path of ["/app/stocks", "/app/crypto", "/api/mcp", "/api/v3/asset", "/docs/quickstart"]) {
+    const response = await middleware(new NextRequest("https://www.rarebird.network" + path));
+    assert.equal(response.headers.get("x-middleware-next"), "1");
+  }
+  for (const path of ["/sign-in", "/account"]) {
+    const response = await middleware(new NextRequest("https://www.rarebird.network" + path));
+    assert.equal(response.headers.get("location"), "https://www.rarebird.network/app/stocks");
+  }
+  const response = await middleware(new NextRequest("https://www.rarebird.network/auth/session"));
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error.code, "authentication_disabled");
 });

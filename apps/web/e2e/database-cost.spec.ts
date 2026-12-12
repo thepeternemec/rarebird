@@ -1,6 +1,6 @@
 import { test, expect } from "./fixtures";
 
-const endpoints = ["attention", "stock-screener", "stock-quotes", "events", "asset-engine/feed", "catalysts"];
+const endpoints = ["attention", "stock-quotes", "events", "asset-engine/feed"];
 
 test("anonymous snapshots omit credentials, avoid focus refetches and keep manual refresh canonical", async ({ page, context, api }, testInfo) => {
   const baseURL = testInfo.project.use.baseURL as string;

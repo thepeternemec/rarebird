@@ -29,6 +29,7 @@ function actionFixture(options = {}) {
     signOut: async input => { calls.push(["signOut", input]); return { error: null }; },
   } };
   const actions = compile("../lib/auth/actions.ts", {
+    "../../../../deployment-mode.json": { default: { authEnabled: options.authEnabled !== false } },
     "next/headers": { cookies: async () => cookies, headers: async () => new Headers({ origin: options.origin ?? origin }) },
     "next/navigation": { redirect: url => { throw new Error("redirect:" + url); } },
     "next/cache": { revalidatePath: path => calls.push(["revalidate", path]) },
@@ -44,6 +45,11 @@ function actionFixture(options = {}) {
   });
   return { actions, calls, cookies, client };
 }
+test("the public relaunch keeps dormant OAuth disabled before provider work", async () => {
+  const { actions, calls } = actionFixture({ authEnabled: false });
+  assert.match((await actions.beginSignIn({}, form({ provider: "google" }))).error, /without an account/);
+  assert.deepEqual(calls, []);
+});
 const form = fields => { const data = new FormData(); for (const [k,v] of Object.entries(fields)) data.set(k,v); return data; };
 
 test("return paths and provider choices cannot become open redirects or arbitrary providers", () => {
@@ -127,7 +133,7 @@ test("provider availability accepts only boolean enabled values and fails closed
 test("middleware forwards refreshed cookies to this request and never caches another user's session",async()=>{
   let configs=[];
   const {middleware}=compile("../middleware.ts",{
-    "../../deployment-mode.json": { default: { landingOnly: false } },
+    "../../deployment-mode.json": { default: { landingOnly: false, authEnabled: true } },
     ...nextStubs,"./lib/auth/config":{authConfig:()=>config},"./lib/auth/policy":policy,
     "@supabase/ssr":{createServerClient:(url,key,options)=>{
       configs.push(options);

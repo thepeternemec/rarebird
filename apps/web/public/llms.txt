@@ -2,11 +2,11 @@
 
 Type-safe stock and crypto intelligence for people and autonomous agents.
 
-Public app, API and MCP access are paused. Coming early 2027.
+The app, API and MCP are available in free early access. Sign-in and billing are disabled.
 
 2,116 assets covered by the bundled identity catalog; price/news coverage remains partial.
 
-The next implementation uses Vercel Functions and private Blob snapshots, one ten-minute batch and a rolling twelve-hour evidence window. No PostgreSQL is required for the financial runtime. Reads do not collect, call a model, write counters, notify or trade.
+The market runtime uses Vercel Functions and private Blob snapshots, one ten-minute batch and a rolling twelve-hour evidence window. No PostgreSQL is required for the financial runtime. Reads do not collect, call a model, write counters, notify or trade.
 
 Five capabilities: rarebird_search, rarebird_attention, rarebird_asset, rarebird_feed, rarebird_research. MCP: https://www.rarebird.network/api/mcp. REST: /api/v3/search, /api/v3/attention, /api/v3/asset, /api/v3/feed, /api/v3/research.
 

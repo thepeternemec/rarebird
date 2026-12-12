@@ -6,9 +6,11 @@ import { authClient, verifiedUser } from "./server";
 import { availableProviders } from "./providers";
 import { authOrigin, authProvider, safeAuthNext } from "./policy";
 import { authConfig } from "./config";
+import deploymentMode from "../../../../deployment-mode.json";
 
 export type AuthActionState = { error?: string; secret?: string };
 export async function beginSignIn(_state: AuthActionState, form: FormData): Promise<AuthActionState> {
+  if (!deploymentMode.authEnabled) return { error: "Sign-in is not enabled. Explore Rarebird without an account." };
   const provider = authProvider(form.get("provider"));
   if (!provider) return { error: "Choose Google, Apple or X to continue." };
   const origin = authOrigin();

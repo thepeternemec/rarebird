@@ -18,7 +18,7 @@ export async function middleware(request: NextRequest) {
     if ((api && !documentRequest) || !["GET", "HEAD"].includes(request.method)) {
       return NextResponse.json({ status: "paused", message: deploymentMode.launchMessage }, { status: 503, headers });
     }
-    if (documentRequest || /^\/(?:app|auth|account|sign-in|keys|tokens|ask|status|market-checks|discoveries|connect|for-agents)(?:\/|$)/.test(path)
+    if (documentRequest || /^\/(?:app|auth|account|sign-in|tokens|ask|status|market-checks|discoveries|connect|for-agents)(?:\/|$)/.test(path)
       || /^\/docs\/(?:connect|quickstart|try)(?:\/|$)/.test(path)) {
       const destination = request.nextUrl.clone();
       destination.pathname = "/paused";
@@ -26,6 +26,12 @@ export async function middleware(request: NextRequest) {
       return NextResponse.rewrite(destination, { headers });
     }
     return NextResponse.next();
+  }
+  if (!deploymentMode.authEnabled && /^\/(?:auth|account|sign-in)(?:\/|$)/.test(request.nextUrl.pathname)) {
+    if (request.nextUrl.pathname.startsWith("/auth/") || !["GET", "HEAD"].includes(request.method)) {
+      return NextResponse.json({ error: { code: "authentication_disabled", message: "Public Rarebird access does not require sign-in." } }, { status: 503, headers: PRIVATE_AUTH_HEADERS });
+    }
+    return NextResponse.redirect(new URL("/app/stocks", request.url));
   }
   if (request.nextUrl.pathname === "/" && (request.nextUrl.searchParams.has("beat") || request.nextUrl.searchParams.has("market"))) {
     const destination = request.nextUrl.clone(), beat = destination.searchParams.get("beat");

@@ -1,6 +1,6 @@
 # Vercel snapshot runtime
 
-The financial intelligence runtime uses Vercel Functions, a **private Vercel Blob store**, Runtime Cache and CDN delivery. It has no PostgreSQL dependency. Public launch mode remains paused, production cron scheduling remains disabled, and both pipeline flags default to false.
+The financial intelligence runtime uses Vercel Functions, a **private Vercel Blob store**, Runtime Cache and CDN delivery. It has no PostgreSQL dependency. Free early access enables public market reads and one production ten-minute cron. Both pipeline flags default to false in source; production explicitly sets them to true. Sign-in remains disabled.
 
 ## Execution
 
@@ -49,7 +49,7 @@ The control file retains at most two UTC days of small attempt IDs, job hashes, 
 
 Create a private Blob store in `iad1` and connect it to the Rarebird Vercel project. Keep its credentials server-side. The SDK uses the connected `BLOB_STORE_ID` and Vercel OIDC; a long-lived read-write token is not needed. An optional server-only `BLOB_READ_WRITE_TOKEN` can support local development. No browser token or direct upload endpoint is needed. `.env.example` lists the complete active pipeline settings. `DATABASE_URL`, Supabase SQL URLs and the retired worker flags are not read by this runtime.
 
-After reviewing the implementation, an operator can enable the single Vercel cron and the two pipeline switches for a controlled private trial. Keep `deployment-mode.json` paused until the product is ready. Turning off `RAREBIRD_PIPELINE_ENABLED` stops all provider/model work on the next authenticated invocation. Never enable preview pipelines or restore the removed minute schedules.
+Production uses the connected private Blob store and existing provider credentials. Public access is controlled by `deployment-mode.json`; background work is controlled separately by the single Vercel cron and two pipeline switches. Turning off `RAREBIRD_PIPELINE_ENABLED` stops all provider/model work on the next authenticated invocation. Never enable preview pipelines or restore the removed minute schedules.
 
 OAuth remains an optional, dormant integration. The app does not read or write Supabase application tables. No old dataset is migrated. The Supabase project is not deleted or paused by this code change.
 

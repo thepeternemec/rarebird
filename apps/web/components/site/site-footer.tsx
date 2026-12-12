@@ -27,7 +27,7 @@ const links = [
     items: [
       { href: AGENT_SETUP_HREF, label: "Connect your agent" },
       { href: "/docs", label: "Documentation" },
-      { href: "/keys", label: "Get a key" },
+      { href: "/keys", label: "API access" },
       { href: "/llms", label: "llms.txt" },
     ],
   },
@@ -45,7 +45,7 @@ const links = [
       { href: "/legal/terms", label: "Terms" },
       { href: "/legal/cookies", label: "Cookies" },
       { href: "/legal/privacy", label: "Privacy" },
-      { href: "mailto:contact@rarebird.network", label: "Contact" },
+      { href: "mailto:hello@rarebird.network", label: "Contact" },
     ],
   },
 ] as const;
@@ -73,7 +73,7 @@ export default function SiteFooter({ landing = false, compact = false, workspace
         </div>
       </div>
       <div className="rb-footer-meta">
-        <p>{deploymentMode.landingOnly ? "App, API and MCP — coming early 2027." : <>App and agent free through {EARLY_ACCESS_END}</>}</p>
+        <p>{deploymentMode.landingOnly ? "App, API and MCP — coming early 2027." : <>Free early access · Stocks + crypto</>}</p>
         <a href="https://github.com/thepeternemec/rarebird" aria-label="Rarebird on GitHub">Open source on GitHub <ArrowUpRight size={14} aria-hidden="true" /></a>
       </div>
     </div>
