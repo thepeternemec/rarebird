@@ -4,7 +4,7 @@ import DocsArticle, { DocsSection, DocsTable } from "@/components/site/docs-arti
 import { PageButton, TerminalPanel } from "@/components/site/public-page";
 
 export const metadata = pageMetadata('/docs/intelligence', 'Market Attention & TypeSafe AI Evidence | Rarebird', 'How Rarebird joins stock and crypto measurements with relevant reporting, structured Jev judgments, uncertainty and expiry.');
-const REQUEST = 'curl -s "https://www.rarebird.network/api/v3/asset?beat_id=b_bb964843350e"';
+const REQUEST = 'curl -s "https://www.rarebird.network/api/v3/asset?asset=b_bb964843350e"';
 export default function IntelligenceDocs() {
   return <DocsArticle eyebrow="Rarebird / Intelligence" title={<>Understand<br />the finding.</>}
     description="Measured activity and relevant reporting in one view. Inspect what changed, why it may matter and where the evidence is incomplete."

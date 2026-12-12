@@ -30,7 +30,7 @@ export default function TryRarebird() {
         { title: "Keep the evidence.", detail: "Read the explanation alongside its supporting reasoning, original sources and dates. The API also returns structured evidence for agents." },
         { title: "Know what would change the view.", detail: "Read the unknowns and observable next checks. Missing measurements cannot establish a price reaction or timing signal." },
       ]} />
-      <p>News research covers the 2,116-asset catalog. Deeper measured market checks remain a six-asset pilot.
+      <p>Search resolves identities in the 2,116-topic catalog. Price and scored-news coverage are bounded and may be partial; catalog membership does not guarantee a current finding.
         Questions requiring older history, full reports or unavailable market data will show those limits.</p>
     </DocsSection>
 
