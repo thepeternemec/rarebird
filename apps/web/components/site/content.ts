@@ -7,93 +7,27 @@
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api";
 
 export const ROADMAP = [
-  {
-    "when": "Available today",
-    "what": "A source-linked news foundation: discover assets, group related headlines, check freshness and track what changed. Original headlines, sources and timestamps stay inspectable; generated news summaries are retired."
-  },
-  {
-    "when": "TypeSafe semantic engine",
-    "what": "The asset engine checks headline identity and market relevance, exposes the probabilities, and routes matches using explicit acceptance and review thresholds. Older generative intelligence is retired."
-  },
-  {
-    "when": "Future workflows / planned",
-    "what": "Build on that intelligence with saved watches, agent delivery and notifications. Tokenized-asset mapping remains a longer-term application."
-  },
-  {
-    "when": "Built in the open",
-    "what": "Follow the public product direction and source code. Tell us which questions your agent needs to understand and which signals would be useful."
-  }
+  { when: "Available today", what: "One stock or crypto window joins saved prices, relevant reporting and TypeSafe AI judgments. People and agents read the same source-linked findings." },
+  { when: "A smaller runtime", what: "A bounded ten-minute batch keeps twelve hours of evidence in Vercel. Reads use saved snapshots and do not start provider or model work." },
+  { when: "Next", what: "Improve source coverage, exact identity matching and the questions that surface material developments. Sharing supports research and discussion in existing communities." },
+  { when: "Built in the open", what: "Help improve evidence quality, measurement and agent workflows through the public source code. Saved watches, delivery and payments remain planned." },
 ];
 
 export const FAQ = [
-  {
-    "q": "Does Rarebird already produce deeper intelligence?",
-    "a": "The news foundation is live, and a first six-asset event-intelligence pilot adds persistent event memory, conditional implications, uncertainty and follow-up checks. These are model hypotheses from headlines. Task-specific relevance, broader context and stronger verification remain planned."
-  },
-  {
-    "q": "Can I try Rarebird before connecting an assistant?",
-    "a": "Yes. Open the free live lookup, search for a supported company or crypto asset, and read its headlines with publisher links and dates. The lookup uses the public API and needs no Rarebird account, key or card. Generated news summaries are retired; the compatibility summary endpoint returns original headlines only. This tests the news service in your browser; your assistant needs a separate MCP connection."
-  },
-  {
-    "q": "What does Rarebird do?",
-    "a": "Rarebird is building meaningful signals for AI agents: what changed, why it may matter, and what to investigate next. Today, agents can read source-linked and grouped headlines, track changes, inspect collected evidence and available market measurements. The TypeSafe asset engine provides explicit headline identity and relevance judgments; old event forecasts and generative models are retired."
-  },
-  {
-    "q": "Do I need to know how to code?",
-    "a": "No coding is needed if your assistant lets you add a remote MCP connection. MCP is a way for an AI assistant to use an outside service. Add the Rarebird address once, then ask questions normally. If your assistant does not offer this connection, you can explore news directly in the Rarebird terminal."
-  },
-  {
-    "q": "What can I ask?",
-    "a": "Try “What is happening with Nvidia?”, “Give me the latest headlines about Apple”, or “What changed with Bitcoin since our last check?” You can ask about supported US-listed companies and crypto assets. Follow-up checks depend on your assistant retaining the previous check."
-  },
-  {
-    "q": "Will my agent know when to check the news?",
-    "a": "A connected agent can choose Rarebird when current news would help answer your question, even if you do not mention Rarebird by name. For example, it can check recent company headlines while researching a business. Add the suggested instruction in our getting-started guide to make that preference clear. Your assistant controls tool selection and may ask you to approve a lookup."
-  },
-  {
-    "q": "Will it keep watching when I close the chat?",
-    "a": "Rarebird answers when your assistant calls it. It does not keep your chat running or send alerts by itself. Recurring checks need a scheduling feature in your assistant or another workflow that you set up. Stock-screening webhooks require explicit operator configuration; a public lookup does not start delivery."
-  },
-  {
-    "q": "How do I connect it to my assistant?",
-    "a": "Open the getting-started guide and copy https://www.rarebird.network/api/mcp into your assistant’s remote MCP connection settings. The exact steps depend on the app. Test the connection, enable its news tools, and ask your first question. Pasting the address into an ordinary chat does not necessarily connect it."
-  },
-  {
-    "q": "Does it work with ChatGPT, Claude, Grok or other assistants?",
-    "a": "The connection depends on the features available in your assistant and account. If it supports custom remote MCP servers, you can try the Rarebird connection. Developers can also connect agents through the API. Rarebird is not yet listed or approved in every assistant’s connector directory; the name of the app alone does not guarantee support."
-  },
-  {
-    "q": "Is Rarebird free?",
-    "a": "Yes. Public MCP and REST reads are free during early access, with no Rarebird account, key or credit card. The public limit is 120 requests a minute. Your assistant may charge separately. A GitHub-issued key is optional for a seven-day metered REST trial; paid checkout is not live yet."
-  },
-  {
-    "q": "What is the seven-day API key trial?",
-    "a": "It lets you test a REST integration in your own agent for seven days with up to $6 in usage credit and a 1,200-per-minute limit. The clock starts on the first metered REST call, not when you sign in. You can see the deadline and credit left with the key. When either runs out, keyed requests stop with a 402 response; remove the key to keep using the free public connection. Rotating a key does not restart the trial. The key does not unlock different news."
-  },
-  {
-    "q": "Which companies and topics can I follow?",
-    "a": "The current catalog includes 1,528 US-listed equities, 502 crypto assets, and 86 index, commodity, bond and ETF topics. Search by company name or ticker. Rarebird does not yet cover every company, private business or general news topic. If there is no match, your assistant should tell you rather than substitute a different company."
-  },
-  {
-    "q": "How recent is the news?",
-    "a": "Catalog news collection is scheduled every ten minutes. Some topics may update later if a source is delayed or a check fails. Your assistant can see when a topic was last checked successfully and should tell you if the coverage is out of date. It is not a second-by-second breaking-news feed."
-  },
-  {
-    "q": "Where do the answers come from?",
-    "a": "Rarebird supplies English-language headlines, publisher names, dates and article links collected through Google News RSS. Your assistant uses that material to answer your question. Full article text is not included, so detailed claims may need the original reporting. Open the linked sources to read further; some publishers require a subscription."
-  },
-  {
-    "q": "What does “nothing new” mean?",
-    "a": "No new items were found in the checked window. That does not prove nothing happened to the company. Coverage may be quiet, delayed or unavailable, so your assistant should also check when the source was last refreshed."
-  },
-  {
-    "q": "Can it help with trading or Polymarket research?",
-    "a": "Yes, it can add relevant company and crypto news to your research. The news foundation supplies reporting with sources and freshness, with source evidence and a six-asset measured pilot. The TypeSafe asset engine can evaluate headline identity and relevance using separate provider credits. It does not produce price forecasts or trading signals. Rarebird does not place trades or connect to your Polymarket account. Check each figure’s source and freshness."
-  },
-  {
-    "q": "Can I use it in Telegram or Discord?",
-    "a": "Share a live brief from Ask Rarebird to Telegram. In a configured group, use /ask BTC or /ask NVDA for the same sourced research. Developers can connect other chat apps through the API."
-  }
+  { q: "What does Rarebird do?", a: "Rarebird highlights stock and crypto developments worth investigating. It joins available market measurements and relevant reporting, with explanations, uncertainty, source links and expiry. It does not place trades." },
+  { q: "Can I use the app without an account?", a: "Yes. Open stocks or crypto, select an asset and inspect its price, reporting and metadata in one window. Public reads need no account, key or credit card during early access. Sign-in and billing are not enabled." },
+  { q: "What does TypeSafe AI check?", a: "Jev assesses exact asset identity, relevance, novelty and materiality using structured questions and validated outputs. Accepted agent evidence requires identity of at least 0.90, relevance of at least 0.65 and materiality of at least 0.40. A valid schema does not make a judgment automatically correct." },
+  { q: "Can news appear before a price move?", a: "News discoveries can surface novel, material reporting without requiring a measured price move. This is a reason to investigate. It does not establish that news is unpriced, or that a price will move next." },
+  { q: "How recent is the evidence?", a: "Collection runs every ten minutes. Evidence is served within a rolling twelve-hour window. Each price, report and judgment retains its original timestamp. A delayed or missing source is labeled, and coverage is partial." },
+  { q: "Why might a stock price be older?", a: "Rarebird displays the latest saved provider measurement with its original observation time, including outside trading hours. An older measurement is not relabeled as current. When a quote is unavailable, the response says so." },
+  { q: "How do I connect an agent?", a: "Add https://www.rarebird.network/api/mcp as a remote Streamable HTTP MCP server in a compatible assistant. It exposes five tools: search, attention, asset, feed and research. The same capabilities are available over REST; the getting-started guide includes examples." },
+  { q: "What can I ask?", a: "Try “What deserves attention in crypto right now?”, “What changed with NVIDIA?” or “Explain the evidence for this Apple finding.” Research answers lead with plain text; supporting evidence and scores are available when requested. A supported asset may have limited coverage." },
+  { q: "Does reading a finding call a model?", a: "No. The app, MCP and API read saved snapshots. Only the scheduled production batch collects and scores new evidence, with explicit work and daily spend limits." },
+  { q: "Which assets are supported?", a: "The identity catalog includes 1,528 US-listed equities, 502 crypto assets and 86 other market topics. Catalog membership is not a promise of price or news coverage. Resolve the exact asset before reading, especially when symbols collide." },
+  { q: "Where do the answers come from?", a: "Reporting comes from Google News RSS and selected crypto publishers, with original headlines, publisher links and timestamps. Market measurements come from Alpaca and CoinGecko. Full article text is not collected. Source delays, missing scores and rejected matches remain visible as coverage limitations." },
+  { q: "Are the scores price forecasts?", a: "No. Identity, relevance and materiality are semantic judgments. Attention prioritizes investigation, not profit. The service does not provide calibrated probabilities that a price will rise by a stated amount in the next hour." },
+  { q: "Will my agent keep watching when I close the chat?", a: "Rarebird answers tool calls. Recurring checks require a schedule in your assistant or another workflow you configure. A public lookup does not subscribe you to notifications or start a personal background worker." },
+  { q: "Can I share a discovery?", a: "Yes. A discovery card offers X, Telegram and copy options with its asset, explanation and source context. You choose and send the post yourself. Shared evidence retains its original expiry; sharing does not renew it." },
 ];
 
 export function hhmm(iso: string | null): string {

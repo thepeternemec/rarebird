@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { PublicPage, PageButton } from "@/components/site/public-page";
 import deploymentMode from "../../../../../deployment-mode.json";
 import "./paused.css";
@@ -10,6 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default function PausedPage() {
+  if (!deploymentMode.landingOnly) redirect("/app/stocks");
   return <PublicPage active="/app" skipTo="paused-title" className="rb-paused">
     <section className="rb-paused-content" aria-labelledby="paused-title">
       <span className="rb-paused-label"><span aria-hidden="true">Ⅱ</span> App · API · MCP</span>

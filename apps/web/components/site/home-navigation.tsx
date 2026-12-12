@@ -23,7 +23,7 @@ const GROUPS = [
   ] },
 ];
 const MOBILE_LINKS = [
-  ...(!deploymentMode.landingOnly ? [{ href: "/account", label: "Your account", description: "Sign in and manage agent access" }] : []),
+  ...(deploymentMode.authEnabled && !deploymentMode.landingOnly ? [{ href: "/account", label: "Your account", description: "Sign in and manage agent access" }] : []),
   ...GROUPS[0]!.links,
   { href: "/pricing", label: "Pricing", description: "Early access and planned membership" },
 ];
@@ -67,7 +67,7 @@ export default function HomeNavigation({ active, contentId = "home-title" }: { a
         </div>)}
         <a href="/pricing" aria-current={active === "/pricing" ? "page" : undefined}>Pricing</a>
       </div>
-      <div className="rb-home-nav-actions">{!deploymentMode.landingOnly && <AccountNav />}<a className="rb-home-nav-docs" href="/docs" aria-current={active?.startsWith("/docs") ? "page" : undefined}>Docs</a><ThemeToggle /><a className="rb-home-nav-open" href="/app">Open app <PixelArrowUpRight size={14} /></a></div>
+      <div className="rb-home-nav-actions">{deploymentMode.authEnabled && !deploymentMode.landingOnly && <AccountNav />}<a className="rb-home-nav-docs" href="/docs" aria-current={active?.startsWith("/docs") ? "page" : undefined}>Docs</a><ThemeToggle /><a className="rb-home-nav-open" href="/app">Open app <PixelArrowUpRight size={14} /></a></div>
       <MobileNavigation links={MOBILE_LINKS} variant="landing" active={active} />
     </nav>
   </header>;

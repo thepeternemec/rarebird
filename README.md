@@ -4,7 +4,7 @@
 
 Rarebird joins stock and crypto prices with source-linked reporting, then asks TypeSafe AI's Jev which developments deserve attention. Structured schemas, explicit identity checks, original scores and expiring evidence let agents inspect the reasoning instead of trusting an unexplained number.
 
-**The public app, API and MCP are paused. The next version is coming early 2027.** This implementation replaces the previous PostgreSQL runtime; it does not resume live collection when deployed.
+**Free early access:** [stocks](https://www.rarebird.network/app/stocks), [crypto](https://www.rarebird.network/app/crypto) and [five MCP/API capabilities](https://www.rarebird.network/docs/quickstart). The market runtime uses Vercel, with a rolling twelve-hour evidence window. Sign-in and billing remain disabled.
 
 ## Small runtime, useful evidence
 

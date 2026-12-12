@@ -40,7 +40,7 @@ export default function DocsConnect() {
       <TerminalPanel title="Read accepted evidence and follow changes" action={<CopyButton text={FEED} label="Copy feed requests" />}>
         <pre tabIndex={0}><code>{FEED}</code></pre>
       </TerminalPanel>
-      <p>Follow every page while <code>has_more</code>, then save the latest returned cursor. To read older accepted items, pass <code>history_cursor</code> as <code>before</code>. Keep history and changes cursors separate. Cursors expire after seven days; the default evidence window is the latest 24 hours.</p>
+      <p>Follow every page while <code>has_more</code>, then save the latest returned cursor. To read older accepted items, pass <code>history_cursor</code> as <code>before</code>. Keep history and changes cursors separate. Cursors expire after twelve hours or a cold memory reset; evidence is limited to the rolling twelve-hour window.</p>
       <p>Changes follow scoring completion, so a previously collected article can arrive when its saved Jev assessment becomes available. A cursor from a raw legacy feed requires a new baseline.</p>
     </DocsSection>
     <DocsSection id="read-responses" title="Useful evidence, explicit gaps">
@@ -49,12 +49,12 @@ export default function DocsConnect() {
       <p>Check <code>status</code>, coverage, timestamps and expiry. Partial or empty evidence does not establish that nothing happened. A nearby headline does not prove what caused a price move. Public reads and questions never invoke a new model, start collection, notify or trade.</p>
     </DocsSection>
     <DocsSection id="access-and-limits" title="Access and limits">
-      <p>Public MCP and anonymous REST access need no account key. Anonymous access allows 120 requests per minute; an optional account key raises the limit to 1,200. Keyed REST usage retains its existing trial and credit rules. Your assistant or market-data provider may have separate charges.</p>
+      <p>Public MCP and REST reads need no account key during early access. Sign-in, key issuance, metered credit and billing are disabled. Use reasonable request rates and avoid tight retries. Your assistant may charge separately.</p>
       <p>Handle <code>400</code> invalid arguments/cursors, <code>404</code> unknown identities, <code>410</code> expired cursors, <code>429</code> rate limits and <code>503</code> unavailable evidence. Follow Retry-After and avoid tight retries. Ambiguous asset selectors return <code>needs_clarification</code> with candidates.</p>
     </DocsSection>
     <DocsSection id="compatibility" title="Existing integrations and advanced diagnostics"><span id="stock-screener" /><span id="asset-engine" /><span id="token-intelligence" />
-      <p>The older API routes and tool names remain callable for existing app screens and integrations. They are outside the five-tool discovery list. New integrations should use the five operations above.</p>
-      <p>Original retained candidates and complete saved judgments remain available in <code>/v2/events</code> and <code>/v2/typesafe-data</code>, including rejected mappings and failed or pending attempts. They are diagnostic reads, not the filtered user feed.</p>
+      <p>A small set of read-only v2 adapters supports the stock and crypto workspace. Removed SQL engines return retired-operation errors; old MCP aliases are not advertised or callable. New integrations should use the five operations above.</p>
+      <p>Original retained candidates and complete saved judgments remain available in <code>/v2/events</code> and <code>/v2/typesafe-data</code>, including rejected mappings and original successful batch inputs and outputs. Failed or ambiguous paid attempts remain conservative spend receipts; they do not have invented answers. They are diagnostic reads, not the filtered user feed.</p>
       <p id="jev-predictions">Jev scores are semantic judgments, not price forecasts or verified facts. Public reads do not trigger inference. See the <a href="https://github.com/thepeternemec/rarebird/blob/main/docs/CORE_API.md">core API and compatibility guide</a>, <a href="/docs/data">coverage and freshness</a> and <a href="/docs/intelligence">signals and evidence</a>.</p>
     </DocsSection>
   </DocsArticle>;

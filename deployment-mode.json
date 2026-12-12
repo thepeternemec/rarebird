@@ -1,4 +1,5 @@
 {
-  "landingOnly": true,
-  "launchMessage": "Coming early 2027."
+  "landingOnly": false,
+  "launchMessage": "Coming early 2027.",
+  "authEnabled": false
 }

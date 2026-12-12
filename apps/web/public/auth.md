@@ -1,6 +1,6 @@
 # Rarebird access
 
-Public app, MCP, API and sign-in are paused until early 2027.
+The app, MCP and API are open in free early access without an account. Sign-in remains disabled.
 
 The snapshot runtime's five agent capabilities are read-only and do not require an account key. API-key issuance, metered account credits and billing are not enabled. Planned pricing is not an active charge.
 

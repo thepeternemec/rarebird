@@ -1,11 +1,9 @@
-# Launch pause
+# Public access and pausing
 
-`deployment-mode.json` retains `landingOnly: true` and “Coming early 2027.” Marketing stays available; app/auth/API/MCP entry points remain paused and sign-in is hidden. The app source is preserved.
+Free early access uses `deployment-mode.json` with `landingOnly: false` and `authEnabled: false`. App, API and MCP access are open. The sign-in toolbar entry and OAuth routes stay disabled independently of market access.
 
-The new runtime has one `/api/cron/refresh` schedule every ten minutes instead of eleven schedules. Vercel's project-level cron switch remains disabled. Both `RAREBIRD_PIPELINE_ENABLED` and `RAREBIRD_SCORING_ENABLED` default to false. Preview pipelines are refused even if flags are supplied.
+To restore the maintenance page, set `landingOnly: true` and deploy. This pauses public app/API/MCP routes, including their deep links. An Authorization-bearing request to the exact `/api/cron/refresh` path can still reach its separately protected Node handler.
 
-An Authorization-bearing request to the exact refresh path can reach the Node handler while public access stays paused. The handler verifies `CRON_SECRET`; the pipeline then checks its production environment and flags. This permits a deliberate private trial later, without exposing the app. No trial is started by the source change or deployment.
+To stop provider and model work, set `RAREBIRD_PIPELINE_ENABLED=false` and deploy, or disable project cron scheduling. The public access flag does not control background collection. The runtime has only one ten-minute cron; never restore the retired minute schedules. Preview pipelines are refused even if flags are supplied.
 
-There is no production SQL migration step. No original dataset is migrated or required. The Supabase project is not paused/deleted by this implementation; its application database is unused by the financial runtime. OAuth code remains optional and dormant, without SQL user/key/credit writes.
-
-See [activation and cost limits](VERCEL_SNAPSHOTS.md). A future public launch must be an explicit operator decision, separate from testing this branch.
+There is no production SQL migration step or old dataset requirement. Optional Supabase OAuth adapters remain dormant; the market runtime does not use Supabase application tables. See [activation and cost limits](VERCEL_SNAPSHOTS.md).

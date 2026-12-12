@@ -8,6 +8,8 @@ import { NewsError } from "./lib/env.js";
 import { searchAssets, callCoreTool, attentionFor, assetFeed, eventFlow, feedFor, quoteFresh, typeSafeData } from "./lib/read-model.js";
 import { mcpResponse } from "./lib/mcp.js";
 import { createDiscoveryShare } from "./lib/discovery-shares.js";
+import { snapshotStatus } from "./lib/status.js";
+export type { SnapshotStatus } from "./lib/status.js";
 export { readSharedDiscovery } from "./lib/discovery-shares.js";
 export { runRefresh } from "./lib/refresh.js";
 export { storageFailure } from "./lib/blob-memory.js";
@@ -24,6 +26,10 @@ app.onError((error, c) => {
 });
 app.get("/", c => c.json({ name: "Rarebird", architecture: "vercel-rolling-snapshots-v1", memory_hours: 12, operations: CORE_ROUTES }));
 app.get("/health", c => c.json({ status: "ok", database: "none" }));
+app.get("/status", async c => {
+  c.header("Cache-Control", "public, max-age=0, s-maxage=30");
+  return c.json(snapshotStatus(await reader(), Date.now()));
+});
 app.get("/v2/tools", c => c.json({ tools: CORE_TOOLS }));
 app.get("/v2/topics", c => {
   const { q = "", limit = "6", asset, view: _view } = c.req.query();

@@ -35,14 +35,14 @@ test("landing leads with live attention and evidence instead of chat", async ({ 
   await page.route("**/api/{v2,public/snapshots}/attention?**", route => route.fulfill({ json: fixture }));
   await page.goto("/");
   const hero = page.locator("[data-page-hero]");
-  await expect(hero.getByRole("heading", { level: 1 })).toContainText("TypeSafe AI for markets.");
-  await expect(hero.getByRole("heading", { level: 1 })).toContainText("Know what deserves attention.");
-  await expect(hero).toContainText("Stocks + crypto for people and agents");
-  await expect(page.locator("#attention-process-title")).toContainText("TypeSafe AI.");
-  await expect(page.locator("#attention-process-title")).toContainText("Market and news, together.");
-  await expect(hero).toContainText("No price forecasts");
-  await expect(hero.getByRole("link", { name: "Explore market attention", exact: true })).toHaveAttribute("href", "/app/stocks");
-  await expect(hero.getByRole("link", { name: "Connect your agent", exact: true })).toHaveAttribute("href", "/docs/quickstart");
+  await expect(hero.getByRole("heading", { level: 1 })).toContainText("Find what matters.");
+  await expect(hero.getByRole("heading", { level: 1 })).toContainText("In stocks and crypto.");
+  await expect(hero).toContainText("Live early access · People + agents");
+  await expect(page.locator("#attention-process-title")).toContainText("Market and news.");
+  await expect(page.locator("#attention-process-title")).toContainText("A clearer picture.");
+  await expect(hero).toContainText("Updated every 10 minutes");
+  await expect(hero.getByRole("link", { name: "Explore stocks", exact: true })).toHaveAttribute("href", "/app/stocks");
+  await expect(hero.getByRole("link", { name: "Explore crypto", exact: true })).toHaveAttribute("href", "/app/crypto");
   const preview = page.getByRole("region", { name: "Market attention. In motion.", exact: true });
   await expect(preview).toContainText("TEST ONLY measured move");
   await expect(preview).not.toContainText("TEST ONLY fresh market");
@@ -54,12 +54,12 @@ test("landing leads with live attention and evidence instead of chat", async ({ 
   await expect(preview.locator('h3 a[href="/app/crypto?beat=b_06c91290de1c#asset-window"]:not([aria-hidden="true"] *)')).toHaveCount(1);
   await expect(page.getByRole("region", { name: "Ask Rarebird", exact: true })).toHaveCount(0);
   await expect(page.locator(".research-question-form")).toHaveCount(0);
-  const question = page.locator("summary").filter({ hasText: "What can I use today?" });
+  const question = page.locator("summary").filter({ hasText: "What should I use Rarebird for?" });
   await question.focus(); await page.keyboard.press("Enter");
   const answer = question.locator("..").locator(".rb-page-faq-answer");
-  await expect(answer).toContainText("Open a finding to inspect its evidence, assessment and expiry.");
+  await expect(answer).toContainText("Discover stock and crypto developments worth investigating.");
   await expect(answer).not.toContainText("ASK RAREBIRD");
-  await expect(answer.getByRole("link", { name: "crypto attention feeds", exact: true })).toHaveAttribute("href", "/app/crypto");
+
   await expect(page).toHaveTitle("Rarebird | Stock & Crypto Intelligence for AI Agents");
   expect(api.blockedWrites).toEqual([]); expect(api.evaluations).toBe(0);
   await expectNoHorizontalOverflow(page);
@@ -110,7 +110,7 @@ test("the chosen theme changes rendered surfaces and persists across reload and 
   await page.goto("/pricing");
   await expect(page.locator("html")).toHaveAttribute("data-theme", next);
   await expect(body).toHaveCSS("background-color", expectedCanvas[next]);
-  await expect(page.getByRole("heading", { name: "Rarebird Pro", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Market intelligence.");
   await expectNoHorizontalOverflow(page);
 });
 
@@ -218,43 +218,20 @@ test("workflow roving tabs, wrapping arrows, Home/End and step buttons work with
   await expectNoHorizontalOverflow(page);
 });
 
-test("pricing remains legible on its real dark/light card backgrounds and distinguishes planned checkout", async ({ page }) => {
+test("planned per-request pricing is readable and cannot start checkout", async ({ page }) => {
   await page.goto("/pricing");
-  const early = page.getByRole("article", { name: "Early access", exact: true });
-  const pro = page.getByRole("article", { name: "Rarebird Pro", exact: true });
-  const currentPrice = early.getByText("$0", { exact: true });
-  const plannedPrice = pro.getByText("$8.99", { exact: true });
-  await expect(currentPrice).toBeVisible();
-  await expect(plannedPrice).toBeVisible();
-  await expect(early).toContainText("December 31, 2026");
-  await expect(early.getByRole("link", { name: "Open the app", exact: true })).toHaveAttribute("href", "/app/stocks");
-  await expect(pro.getByRole("button")).toHaveCount(0);
-  const note = pro.getByText("Paid membership checkout is not available yet.", { exact: true });
-  await expectReadable(currentPrice);
-  await expectReadable(plannedPrice);
-  await expectReadable(pro.getByText("USD / month", { exact: true }));
-  await expectReadable(pro.getByText("Planned price after early access.", { exact: true }));
-  await expectReadable(note);
-  await expectReadable(early.getByText("App and agent free through December 31, 2026.", { exact: true }));
-  await expectWithinViewportX(early);
-  await expectWithinViewportX(pro);
-  const agentRates = page.locator("#agents");
-  const empty = agentRates.getByRole("article", { name: "Check for new evidence", exact: true });
-  const evidence = agentRates.getByRole("article", { name: "Receive useful evidence", exact: true });
-  for (const [card, price, example] of [[empty, "$0.0005", "$0.50 per 1,000 requests"], [evidence, "$0.004", "$4.00 per 1,000 requests"]] as const) {
+  await expect(page.locator("[data-page-hero]")).toContainText("Billing is not enabled");
+  const agents = page.locator("#agents");
+  for (const [price, example] of [["$0.0005", "$0.50 per 1,000 requests"], ["$0.004", "$4.00 per 1,000 requests"]]) {
+    const card = agents.locator(".rb-feature-card").filter({ hasText: price });
     await expect(card).toContainText(example);
-    await expectReadable(card.getByText(price, { exact: true }));
+    await expectReadable(card.getByRole("heading"));
     await expectWithinViewportX(card);
   }
-  await expect(agentRates).toContainText("$0.85");
-  await expect(agentRates).toContainText("MCP tool calls are not metered today");
-  await expect(agentRates).toContainText("$6 in usage credit");
-  await expect(agentRates.getByRole("link", { name: "REST trial details", exact: true })).toHaveAttribute("href", "/keys");
-  const question = page.locator("summary").filter({ hasText: "Are Jev model credits included?" });
-  await question.focus();
-  await page.keyboard.press("Enter");
-  const answer = question.locator("..").locator(".rb-page-faq-answer");
-  await expect(answer).toContainText("separate TypeSafe provider credits");
-  await expectReadable(answer);
+  await expect(agents).toContainText("planned prices, not active charges");
+  await expect(agents.getByRole("button")).toHaveCount(0);
+  const question = page.getByText("Does reading a finding call a model?", { exact: true });
+  await question.focus(); await page.keyboard.press("Enter");
+  await expect(page.locator("details[open]")).toContainText("same saved evidence as the app");
   await expectNoHorizontalOverflow(page);
 });

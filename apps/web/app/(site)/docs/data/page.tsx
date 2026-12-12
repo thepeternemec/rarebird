@@ -69,7 +69,7 @@ export default function DocsData() {
         call the bookmark a <code>cursor</code>; you do not need to handle it yourself.
       </p>
       <p>
-        The bookmark belongs to one asset and expires after seven days. If your assistant loses
+        The bookmark belongs to one asset and expires after twelve hours. If your assistant loses
         it, switches to another chat without saved context, or waits too long, it needs a new
         starting point. It should tell you when it cannot reconstruct the full gap.
       </p>

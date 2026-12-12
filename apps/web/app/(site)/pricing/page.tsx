@@ -4,13 +4,13 @@ import { Bot, Braces, Clock3 } from "lucide-react";
 import { PublicPage, PageHero, PageButton, PageSection, SectionHeading, CardTray, FeatureCard, PageFAQ } from "@/components/site/public-page";
 import "./pricing.css";
 const rate = (micro: number) => `$${micro / MICRO_PER_DOLLAR}`;
-export const metadata = pageMetadata("/pricing", "Planned App & Agent Pricing | Rarebird", "Rarebird is coming early 2027. Preview planned per-request agent pricing. Billing is not enabled.");
+export const metadata = pageMetadata("/pricing", "Planned App & Agent Pricing | Rarebird", "Rarebird is open in free early access. Explore planned per-request agent pricing; billing is not enabled.");
 export default function Pricing() {
   return <PublicPage active="/pricing" className="rb-pricing-page">
-    <PageHero eyebrow="Coming early 2027" title={<>Market intelligence.<br /><span>For you and your agent.</span></>}
+    <PageHero eyebrow="Free early access" title={<>Market intelligence.<br /><span>For you and your agent.</span></>}
       description="A simpler workspace and five agent tools, backed by the same source-linked market and news evidence."
       actions={<PageButton href="#agents" variant="secondary"><Bot size={16} aria-hidden="true" />Planned agent rates</PageButton>}
-      note={<><Clock3 size={14} aria-hidden="true" /> App, API and MCP access are paused. Billing is not enabled.</>} />
+      note={<><Clock3 size={14} aria-hidden="true" /> App, API and MCP are open. Billing is not enabled.</>} />
     <PageSection id="agents" aria-labelledby="agent-pricing-title">
       <SectionHeading id="agent-pricing-title" eyebrow="Agent requests" title={<>Pay for the request.<br /><span>Keep the evidence together.</span></>} />
       <CardTray columns={2}>
@@ -21,8 +21,8 @@ export default function Pricing() {
       <PageButton href="/docs">Explore the technology</PageButton>
     </PageSection>
     <PageSection><PageFAQ items={[
-      { question: "Can I connect an agent today?", answer: "App, API and MCP access are paused while we build the next version, coming early 2027." },
-      { question: "Does reading a finding call a model?", answer: "No. The planned tools read the same saved evidence as the app. Background Jev scoring is controlled separately by the operator." },
+      { question: "Can I connect an agent today?", answer: "Yes. Connect the public MCP endpoint or use the five REST capabilities. No Rarebird account key is needed during early access." },
+      { question: "Does reading a finding call a model?", answer: "No. The tools read the same saved evidence as the app. Background Jev scoring is controlled separately by the operator." },
       { question: "Will I need an account key?", answer: "The snapshot runtime supports public reads without account keys. Future billing and access policies will be announced before paid access starts." },
     ]} /></PageSection>
   </PublicPage>;

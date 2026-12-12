@@ -171,3 +171,13 @@ test("a news report is not hidden when the assessment explicitly has no displaye
   n.report.report_id = data.ranking[0].news[0].report_id; data.ranking[0].lead_report_id = null; data.news_discoveries = [n];
   assert.match(render({ data, workspaceAsset: "equity" }), /data-news-id=/);
 });
+
+test("landing shows independent stock and crypto news before combined assessments exist, with three originals", () => {
+  const data = attentionFixture(); data.ranking = [];
+  data.news_discoveries = [independentNews(), independentNews("crypto"), { ...independentNews(), beat_id: "another", report: { ...independentNews().report, report_id: "third" } }, { ...independentNews(), beat_id: "fourth" }];
+  const html = render({ data });
+  assert.equal((html.match(/data-news-id=/g) ?? []).length, 3);
+  assert.match(html, /Looping 3 current findings/);
+  assert.match(html, /\/app\/crypto\?beat=/);
+  assert.doesNotMatch(html, /data-assessment-id=/);
+});

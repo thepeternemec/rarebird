@@ -1,6 +1,6 @@
 # Rarebird for agents
 
-Rarebird joins identified stock/crypto prices and relevant source-linked reporting using validated TypeSafe AI judgments. The public app, API and MCP are paused until early 2027. Do not describe the current public endpoint as operational while `deployment-mode.json` has `landingOnly: true`.
+Rarebird joins identified stock/crypto prices and relevant source-linked reporting using validated TypeSafe AI judgments. The public app, API and MCP are available in free early access when `deployment-mode.json` has `landingOnly: false`. Sign-in and billing remain disabled. Check current snapshot freshness and coverage before describing any asset as current.
 
 The snapshot implementation advertises five read-only capabilities:
 
