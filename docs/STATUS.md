@@ -1,21 +1,9 @@
-> Current implementation: the [event flow](EVENT_FLOW.md) presents persisted TypeSafe asset mappings, duplicate and same-event judgments. Background scoring is bounded per run, enabled in production when a TypeSafe key is present, and imposes no daily limit unless the operator configures one; GET reads do not infer. Daily usage is recorded from measured tokens. The [asset workbench](ASSET_ENGINE.md) remains available for explicit evaluations. Generative research and scheduled generative intelligence remain retired; event scoring does not restore them.
+# Current implementation status
 
-# Feed coverage and capability boundaries
+**2,116 topics** in the bundled identity catalog: 1,528 US-listed equities, 502 crypto assets and 86 index, commodity, bond and ETF topics. Catalog membership is not a guarantee of prices or scored news.
 
-Updated 2 December 2026. This describes implementation scope; deployment readiness is reported by the live API.
+The Vercel snapshot implementation is under development. It preserves stock/crypto windows and five shared MCP/REST capabilities, replaces PostgreSQL and minute workers, and enforces a twelve-hour evidence serving window. Public app/API/MCP access and live collection remain paused. No old dataset is migrated.
 
-The bundled news catalog contains **2,116 topics**: 1,528 US-listed equities, 502 crypto assets, and 86 index, commodity, bond and ETF topics. News-catalog coverage is separate from the catalog-equities stock-screening universe (1,528 US equities).
+Builds and offline tests require no database or provider credentials. Live source coverage, Vercel Blob provisioning and production performance must be evaluated separately from deterministic offline tests. No fixed cost or performance parity is claimed.
 
-| Component | Implemented behavior | Boundary |
-| --- | --- | --- |
-| Event flow | Stored TypeSafe topic mappings, duplicate/same-event probabilities and source-preserving groups | Opt-in bounded background processing; incomplete candidates, uncertain matches and missing configuration are explicit; not verified facts or price forecasts |
-| News collection | Scheduled catalog checks, source-linked headlines, asset matching and cursor-based arrivals | Ten-minute schedule and a bounded recent window; per-asset freshness and source availability vary |
-| Market and issuer feeds | Stock/crypto price and reference utilities; four-issuer SEC evidence pilot | Provider-specific coverage, cache and persistence behavior; no universal feed cursor |
-| Stock screener | Catalog US equities (~1,528) versus SPY; Alpaca bars/quotes; deterministic relative-strength and participation checks | Regular session, 66 aligned-minute baseline; IEX or entitled SIP coverage |
-| Setup lifecycle | Stable IDs, updates, holds, invalidation, expiry and frozen 15/60-minute observations | Reference observations, not executed trades |
-| Agent integration | MCP, REST, cursor replay and optional signed webhook outbox | Webhook delivery needs a configured receiver and actual acknowledgements |
-| News and research | Stock/crypto catalog, source-linked reporting, grouping, question research and supporting market utilities | Headline metadata and explicit per-source freshness/coverage limits |
-
-Check `/api/v2/stock-screener` or run `npm run stocks:doctor -- --json` for source readiness, scan freshness and notification configuration.
-
-[Feed guide](FEEDS.md) · [Collection controls](COLLECTION.md) · [Stock methodology](STOCK-SCREENER.md) · [Activation](STOCK-OPERATIONS.md)
+See [architecture and activation](VERCEL_SNAPSHOTS.md), [interface](CORE_API.md), [pause policy](PAUSED.md) and [development](DEVELOPMENT.md).

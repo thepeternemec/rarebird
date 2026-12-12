@@ -1,3 +1,5 @@
+> Historical PostgreSQL implementation. This playbook does not configure the current runtime. See [Vercel snapshots](VERCEL_SNAPSHOTS.md) and do not start its retired workers or migrations.
+
 # Measured market timing
 
 Rarebird separates source interpretation from quantitative measurement. A small model proposes one grounded market hypothesis; deterministic code measures information delta, price response, participation and observed liquidity. A `review_now` record asks an agent to investigate. It does not execute a trade.

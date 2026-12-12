@@ -36,7 +36,7 @@ export interface AssetEngineResponse {
   asset: { beat_id: string; label: string; ticker: string; asset: Asset };
   generated_at: string;
   thresholds: AssetThresholds;
-  feed: { status: "fresh" | "stale" | "unavailable"; last_success_at: string | null; window_hours: 24; records_read: number; has_more: boolean; next_before_id: string | null };
+  feed: { status: "fresh" | "stale" | "unavailable"; last_success_at: string | null; window_hours: 12 | 24; records_read: number; has_more: boolean; next_before_id: string | null };
   market: { provider: "alpaca" | "coingecko" | null; instrument: string | null; status: "fresh" | "stale" | "unavailable" | "unsupported"; price_usd: number | null; observed_at: string | null; source_url: string | null };
   headlines: AssetHeadline[];
   judgments: AssetJudgment[];

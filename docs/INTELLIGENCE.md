@@ -1,3 +1,5 @@
+> Historical PostgreSQL implementation. This playbook does not configure the current runtime. See [Vercel snapshots](VERCEL_SNAPSHOTS.md) and do not start its retired workers or migrations.
+
 # Contextual signal construction
 
 Rarebird is building signals that explain potential market drivers and define when context warrants attention. Summaries and duplicate reduction prepare evidence; signal construction adds a hypothesis, trigger, invalidation and a decision to review, watch, suppress or reassess.

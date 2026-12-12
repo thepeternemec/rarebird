@@ -1,6 +1,5 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { db, findOrCreateSupabaseAccount } from "@rarebird/db";
 import { authClient } from "@/lib/auth/server";
 import { authOrigin, PRIVATE_AUTH_HEADERS, safeAuthNext } from "@/lib/auth/policy";
 export const dynamic = "force-dynamic";
@@ -22,7 +21,6 @@ export async function GET(request: Request) {
     // Never use the callback/session payload as the authorization decision.
     const { data, error } = await client.auth.getUser();
     if (error || !data.user || data.user.is_anonymous) return fail();
-    await findOrCreateSupabaseAccount(db(), { id: data.user.id, email: data.user.email });
     return NextResponse.redirect(`${origin}${next}`, { status: 303, headers: PRIVATE_AUTH_HEADERS });
   } catch { return fail(); }
 }

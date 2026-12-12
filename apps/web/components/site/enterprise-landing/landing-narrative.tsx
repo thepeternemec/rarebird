@@ -6,7 +6,7 @@ import { ArrowRight, Check, Clock3, FileQuestion, Newspaper, ShieldCheck } from 
 const STORIES = [
   {
     id: "evidence", label: "Market evidence", title: <>See what changed.<br />Keep the evidence.</>,
-    description: "Find stock and crypto developments worth a closer look. Measured moves, volume, volatility and liquidity sit beside source-linked, deduplicated news where available. Moves without matching news stay visible. Exact asset identities, timestamps and coverage gaps stay attached.",
+    description: "Find stock and crypto developments worth a closer look. Clearly labeled snapshot moves and prices sit beside source-linked, deduplicated news. Moves without matching news stay visible. Exact asset identities, timestamps and coverage gaps stay attached.",
     href: "/docs/data", action: "Explore the evidence",
   },
   {

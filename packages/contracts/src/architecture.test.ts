@@ -10,29 +10,8 @@ const architecture = readFileSync(
 
 // Keep the architecture guide aligned with the single-deployment layout and
 // the current stored-read / scheduled-update boundary.
-const REQUIRED = [
-  "one Next.js deployment",
-  "packages/contracts",
-  "packages/db",
-  "db/schema.sql",
-  "apps/api",
-  "apps/worker",
-  "/api/v2/*",
-  "/api/mcp",
-  "Scheduled routes",
-  "PostgreSQL",
-];
-
-const FORBIDDEN = [
-  "/v1/poll",
-  "/v1/delta",
-  "packages/sdk",
-  "packages/realtime",
-  "apps/bots",
-  "ledger",
-  "x402",
-  "supabase/functions",
-];
+const REQUIRED = ["Vercel", "private Blob", "ten-minute", "twelve-hour", "five", "paused"];
+const FORBIDDEN = ["db/schema.sql", "packages/db", "apps/worker", "/v1/poll", "supabase/functions"];
 
 test("ARCHITECTURE.md describes the current simplified system", () => {
   for (const needle of REQUIRED) {

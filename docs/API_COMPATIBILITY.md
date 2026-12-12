@@ -1,3 +1,5 @@
+> Historical PostgreSQL implementation. This playbook does not configure the current runtime. See [Vercel snapshots](VERCEL_SNAPSHOTS.md) and do not start its retired workers or migrations.
+
 # Compatibility API inventory
 
 New users and agents use the [five core capabilities](CORE_API.md). These older routes remain callable for existing app screens and integrations; they are outside the primary API and MCP discovery list. This inventory preserves documentation of every retained route without expanding the five-capability front door. No raw-data or operator endpoint is silently redefined as an accepted user feed.

@@ -154,9 +154,9 @@ test("invalidation identifies observable changes specific to each finding", () =
   for (const [assessment, pattern] of cases) assert.match(assessment.invalidation, pattern);
 });
 
-test("expiry is bounded by every input, 24h publication freshness and evaluation lifetime", () => {
+test("expiry is bounded by every input, 12h publication freshness and evaluation lifetime", () => {
   assert.equal(compose(candidate()).expires_at, "2026-12-03T16:10:00.000Z");
-  const nearlyOld = news({ published_at: "2026-12-02T16:02:00.000Z", known_at: "2026-12-02T16:03:00.000Z" });
+  const nearlyOld = news({ published_at: "2026-12-03T04:02:00.000Z", known_at: "2026-12-03T04:03:00.000Z" });
   assert.equal(compose(candidate({ news: [nearlyOld] })).expires_at, "2026-12-03T16:02:00.000Z");
   assert.equal(compose(candidate({ market: null })).expires_at, "2026-12-03T16:15:00.000Z");
   assert.equal(compose(candidate({ market: market({ observed_at: "2026-12-03T15:01:00.000Z", window_start: "2026-12-03T14:30:00.000Z", window_end: "2026-12-03T15:01:00.000Z", known_at: "2026-12-03T15:01:30.000Z" }) })).expires_at, "2026-12-03T16:01:00.000Z");

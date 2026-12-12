@@ -1,3 +1,5 @@
+> Historical PostgreSQL implementation. This playbook does not configure the current runtime. See [Vercel snapshots](VERCEL_SNAPSHOTS.md) and do not start its retired workers or migrations.
+
 # News collection frequency
 
 Rarebird's catalog is scheduled every **10 minutes**. Faster news checks are optional for NVIDIA, Apple, Microsoft, Alphabet, Bitcoin and Ethereum.

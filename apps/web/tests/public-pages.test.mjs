@@ -102,50 +102,10 @@ test("shared public composition has one focusable main and hero, native FAQ and 
   assert.doesNotMatch(markup, /style="[^"]*opacity:0|aria-hidden="true"[^>]*>Evidence first/);
 });
 
-const apiSource = read("../api/src/lib/key-routes.ts");
-const auth = load(apiSource + "\nexport const __presentation = { page, issued, unconfigured };", {
-  hono: { Hono: class { get() { return this; } } },
-  "@rarebird/db": {},
-  "./github.js": {},
-}).__presentation;
-
-test("standalone sign-in and error HTML shares the actual web dark/light palette and local fonts", () => {
-  const authCss = postcss.parse(auth.unconfigured().match(/<style>([\s\S]*?)<\/style>/)[1]);
-  const webCss = postcss.parse(read("app/(site)/design-system.css"));
-  const values = (root, selector) => {
-    const result = {};
-    root.walkRules(rule => { if (rule.selector === selector) rule.walkDecls(d => { result[d.prop] = d.value; }); });
-    return result;
-  };
-  for (const selector of [":root", 'html[data-theme="light"]']) {
-    const web = { ...values(webCss, ":root"), ...values(webCss, selector) };
-    const standalone = { ...values(authCss, ":root"), ...values(authCss, selector) };
-    for (const token of ["--rb-canvas", "--rb-surface", "--rb-wash", "--rb-line", "--rb-ink", "--rb-muted", "--rb-brand", "--rb-action", "--rb-action-ink", "--rb-dot"]) assert.equal(standalone[token], web[token], `${selector} ${token}`);
-  }
-  assert.match(auth.unconfigured(), /\/fonts\/geist-latin\.woff2/);
-  assert.match(auth.unconfigured(), /localStorage.getItem\("rarebird-theme"\)/);
-  assert.match(auth.unconfigured(), /class="hero"/);
-  assert.match(auth.unconfigured(), /class="panel"/);
-});
-
-test("one-time key presentation still escapes untrusted strings and never puts a key in a link", () => {
-  const html = auth.issued('fixture<actor>"', 'TEST_ONLY_key<&>"');
-  assert.match(html, /fixture&lt;actor&gt;&quot;/);
-  assert.match(html, /TEST_ONLY_key&lt;&amp;&gt;&quot;/);
-  assert.doesNotMatch(html, /fixture<actor>/);
-  const links = [...html.matchAll(/href="([^"]+)"/g)].map(match => match[1]);
-  assert.ok(links.length >= 3);
-  assert.ok(links.every(link => !link.includes("TEST_ONLY_key")));
-  assert.match(html, /noindex,nofollow/);
-  assert.match(html, /name="referrer" content="no-referrer"/);
-  assert.match(html, /Signing in again does not restart the trial/);
-});
-
-
-test("agent pricing publishes actual keyed feed rates and preserves the public MCP distinction", async () => {
-  const billing = await import("@rarebird/db");
+test("agent pricing clearly labels proposed rates and never promises active charging", async () => {
+  const billing = load(read("lib/pricing.ts"));
   const { default: Pricing } = load(read("app/(site)/pricing/page.tsx"), {
-    "@rarebird/db": billing,
+    "@/lib/pricing": billing,
     "@/lib/seo": seo,
     "@/components/site/public-page": ui,
     "@/components/site/access-offer": load(read("components/site/access-offer.ts")),
@@ -154,7 +114,7 @@ test("agent pricing publishes actual keyed feed rates and preserves the public M
   const html = renderToStaticMarkup(h(Pricing));
   const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
   for (const micro of [billing.PRICE.checkEmpty, billing.PRICE.checkMoved]) assert.ok(text.includes(`$${micro / billing.MICRO_PER_DOLLAR}`));
-  for (const expected of ["$0.50 per 1,000 requests", "$4.00 per 1,000 requests", "$0.85", "12,000", "1,500", "per empty response", "per evidence response", "account-linked REST requests", "MCP tool calls are not metered today"]) assert.ok(text.includes(expected), expected);
-  assert.match(html, /id="agents"/); assert.match(html, /href="\/keys"/);
-  assert.doesNotMatch(text, /bundled prediction allowance|current experimental engine/);
+  for (const expected of ["$0.50 per 1,000 requests", "$4.00 per 1,000 requests", "Planned", "not active charges", "Billing is not enabled"]) assert.ok(text.includes(expected), expected);
+  assert.match(html, /id="agents"/);
+  assert.doesNotMatch(text, /first metered request starts|12000|1,200 requests/);
 });

@@ -1,18 +1,17 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema, type CallToolRequest } from "@modelcontextprotocol/sdk/types.js";
-import { env } from "@rarebird/db";
-import { NEWS_TOOLS, NEWS_AGENT_INSTRUCTIONS, LEGACY_NEWS_TOOLS } from "@rarebird/contracts";
-import { callNewsTool, canonicalToolName } from "./news-routes.js";
-import { NewsError } from "./news.js";
+import { env } from "./env.js";
+import { CORE_TOOLS, CORE_AGENT_INSTRUCTIONS } from "@rarebird/contracts";
+import { callCoreTool, isCoreTool } from "./read-model.js";
+import { NewsError } from "./env.js";
 import { researchAnswerText } from "./research-presentation.js";
 import type { ResearchResponse } from "@rarebird/contracts";
-import { recordServiceCall } from "./telemetry.js";
 
-const knownTools = new Set<string>([...NEWS_TOOLS, ...LEGACY_NEWS_TOOLS].map(tool => tool.name));
 
-export async function mcpResponse(request: Request) {
-    const oidcToken = request.headers.get("x-vercel-oidc-token");
+
+
+export async function mcpResponse(request: Request, reader?: Parameters<typeof callCoreTool>[2]) {
     const origin = request.headers.get("origin");
     const allowed = [
         "https://www.rarebird.network", "https://rarebird.network",
@@ -25,24 +24,18 @@ export async function mcpResponse(request: Request) {
         return new Response("Origin not allowed", { status: 403 });
     if (Number(request.headers.get("content-length") ?? 0) > 16384)
         return new Response("Request too large", { status: 413 });
-    const server = new Server({ name: "rarebird", title: "Rarebird", version: "0.4.0" }, { capabilities: { tools: {} }, instructions: NEWS_AGENT_INSTRUCTIONS });
-    server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: NEWS_TOOLS.map(tool => ({ ...tool, inputSchema: { ...tool.inputSchema, type: "object" as const }, annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true } })) }));
+    const server = new Server({ name: "rarebird", title: "Rarebird", version: "0.4.0" }, { capabilities: { tools: {} }, instructions: CORE_AGENT_INSTRUCTIONS });
+    server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: CORE_TOOLS.map(tool => ({ ...tool, inputSchema: { ...tool.inputSchema, type: "object" as const }, annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true } })) }));
     server.setRequestHandler(CallToolRequestSchema, async (call: CallToolRequest) => {
-        const startedAt = performance.now();
-        const toolName = canonicalToolName(call.params.name);
-        const operation = knownTools.has(toolName) ? toolName : "unknown";
-        let outcome: "success" | "tool_error" = "tool_error";
+        const toolName = call.params.name;
         try {
-            const result = await callNewsTool(call.params.name, call.params.arguments ?? {}, oidcToken);
+            if (!isCoreTool(toolName)) throw new NewsError("unknown_tool", "Use one of Rarebird’s five advertised tools.", 400);
+            const result = await callCoreTool(toolName, call.params.arguments ?? {}, reader);
             const text = toolName === "rarebird_research" ? researchAnswerText(result as ResearchResponse) : JSON.stringify(result);
-            outcome = "success";
             return { content: [{ type: "text", text }], structuredContent: result };
         }
         catch (error) {
             return { isError: true, content: [{ type: "text", text: JSON.stringify({ error: error instanceof NewsError ? error.code : "request_failed", message: error instanceof NewsError ? error.message : "Unable to complete the news request. Check arguments and retry." }) }] };
-        }
-        finally {
-            recordServiceCall(request, "mcp", operation, outcome, startedAt);
         }
     });
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });

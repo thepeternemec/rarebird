@@ -1,3 +1,5 @@
+> Historical PostgreSQL implementation. This playbook does not configure the current runtime. See [Vercel snapshots](VERCEL_SNAPSHOTS.md) and do not start its retired workers or migrations.
+
 # Plain-language answers
 
 Ask a stock or crypto question on the homepage or above the market workspace. `POST /api/v2/research` and MCP `rarebird_research` use the same flow. The main answer is a short explanation of what matters, why it may matter and material uncertainty. Numerical scores, source lists, processing steps and detailed methodology are not the default presentation.

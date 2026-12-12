@@ -26,7 +26,7 @@ export function traderEvidence(beatId: string, headlines: AssetHeadline[], flow:
   };
   const inWindow = (row: TraderReport) => {
     const at = Date.parse(row.published_at ?? "");
-    return Number.isFinite(at) && at <= now + 300_000 && at >= now - 86400_000;
+    return Number.isFinite(at) && at <= now + 300_000 && at >= now - 43200_000;
   };
   const eligible = (row: TraderReport) => inWindow(row) && traderRoute(row.topic) !== "excluded";
   const stories: TraderStory[] = [];

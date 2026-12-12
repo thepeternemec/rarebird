@@ -1,3 +1,5 @@
+> Historical PostgreSQL implementation. This playbook does not configure the current runtime. See [Vercel snapshots](VERCEL_SNAPSHOTS.md) and do not start its retired workers or migrations.
+
 # Contextual Emerging events
 
 Emerging is an optional structured extension of the existing saved asset attention record, not a new prediction endpoint. Stock and crypto cards, Inspect, ASK and MCP `rarebird_attention` read the same `emerging` object. Public reads never collect, run inference, renew expiry, notify or trade.

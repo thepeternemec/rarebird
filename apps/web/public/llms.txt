@@ -1,24 +1,17 @@
 # Rarebird
 
-TypeSafe AI evidence for stocks and crypto. Five public capabilities, shared by MCP and REST. 2,116 assets covered by the identity catalog; price/news/scoring coverage varies and can be partial.
+Type-safe stock and crypto intelligence for people and autonomous agents.
 
-MCP: https://www.rarebird.network/api/mcp (Streamable HTTP, no API key required)
-REST: https://www.rarebird.network/api
+Public app, API and MCP access are paused. Coming early 2027.
 
-- rarebird_search — GET /v3/search?query=AAPL — resolve exact identities.
-- rarebird_attention — GET /v3/attention?asset=equity — discover what deserves investigation, why now and expiry.
-- rarebird_asset — GET /v3/asset?asset=AAPL — one price/news/attention overview with independent section coverage.
-- rarebird_feed — GET /v3/feed?asset=AAPL — accepted saved Jev evidence, source links and original scores; pass cursor for later scoring-completion arrivals, or history_cursor as before for older evidence.
-- rarebird_research — POST /v3/research — JSON question; clear text answer, material uncertainty and structured supporting evidence.
+2,116 assets covered by the bundled identity catalog; price/news coverage remains partial.
 
-Asset selectors accept a name, ticker or exact beat_id. Ambiguous symbols require clarification before data is fetched. Useful feed evidence requires saved identity >=0.90, relevance >=0.65 and materiality >=0.40; missing required scores, rejected matches and known duplicates are omitted. Optional null judgments remain unknown. Scores are semantic judgments, not price forecasts or verified facts. Preserve source/receipt/observation/scoring clocks, coverage and expiry. Empty/partial is not proof of no developments. Reads/questions never invoke a new model, collect, notify or trade. Lead with plain-language research answers and show detailed scores/evidence when requested.
+The next implementation uses Vercel Functions and private Blob snapshots, one ten-minute batch and a rolling twelve-hour evidence window. No PostgreSQL is required for the financial runtime. Reads do not collect, call a model, write counters, notify or trade.
 
-The API root lists five primary operations. /v2/tools publishes those five schemas. Older /v2 routes and MCP names remain compatible but are not advertised. Full retained raw candidates/judgments remain in /v2/events and /v2/typesafe-data. Keep diagnostic cursors separate from accepted feed cursors. Retention/cursor expiry is seven days; default evidence is latest-day.
+Five capabilities: rarebird_search, rarebird_attention, rarebird_asset, rarebird_feed, rarebird_research. MCP: https://www.rarebird.network/api/mcp. REST: /api/v3/search, /api/v3/attention, /api/v3/asset, /api/v3/feed, /api/v3/research.
 
-Docs: https://www.rarebird.network/docs
-Setup: https://www.rarebird.network/docs/quickstart
-API reference: https://www.rarebird.network/docs/connect
+Resolve exact identities before reading. Useful feed evidence requires saved identity >=0.90, relevance >=0.65 and materiality >=0.40. Keep original sources, timestamps, model provenance and expiry. Partial coverage is not absence of news. Scores prioritize investigation; they are not calibrated price forecasts. Lead with plain text and uncertainty; show supporting evidence only when requested.
+
+Source and current architecture: https://github.com/thepeternemec/rarebird
+Website: https://www.rarebird.network
 Agent instructions: https://www.rarebird.network/skill.md
-Optional account keys: https://www.rarebird.network/auth.md
-Status: https://www.rarebird.network/status
-Source: https://github.com/thepeternemec/rarebird

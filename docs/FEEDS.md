@@ -1,3 +1,5 @@
+> Historical PostgreSQL implementation. This playbook does not configure the current runtime. See [Vercel snapshots](VERCEL_SNAPSHOTS.md) and do not start its retired workers or migrations.
+
 # Feed collection for AI agents
 
 Rarebird's core job is to collect identifiable source observations and make them usable by agents. Start with the original reporting or measurements, retain their timestamps, and distinguish missing coverage from an empty result.

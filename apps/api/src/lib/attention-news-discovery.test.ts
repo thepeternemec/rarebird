@@ -27,10 +27,10 @@ test("news discovery does not require market data or a second asset assessment a
   assert.equal(rows[0]!.report.model, "jev-1.14.0");
   assert.equal(rows[0]!.report.request_hash, "original-request");
   assert.equal(rows[0]!.known_at, iso(-3500_000));
-  assert.equal(rows[0]!.expires_at, iso(23 * 3600_000));
+  assert.equal(rows[0]!.expires_at, iso(11 * 3600_000));
   assert.equal(currentNewsDiscoveries(rows, now, "equity").length, 0);
   assert.equal(currentNewsDiscoveries(rows, now, "crypto", bitcoin.beat_id).length, 1);
-  assert.equal(currentNewsDiscoveries(rows, now + 23 * 3600_000).length, 0);
+  assert.equal(currentNewsDiscoveries(rows, now + 11 * 3600_000).length, 0);
 });
 
 test("discovery withholds routine forecasts, low identity/materiality/novelty, unknown provenance and invalid clocks", () => {

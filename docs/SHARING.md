@@ -1,3 +1,5 @@
+> Historical PostgreSQL implementation. This playbook does not configure the current runtime. See [Vercel snapshots](VERCEL_SNAPSHOTS.md) and do not start its retired workers or migrations.
+
 # Share discoveries
 
 People can share a saved TypeSafe assessment from market-attention cards and finding details, or share the current asset view from a stock/crypto window. Share supports X and Telegram composers, copy text for Discord/chat, copy link and native device sharing where supported. Rarebird never posts on a user's behalf. An optional personal perspective stays in the outgoing message, separately labeled; it is not stored by Rarebird.

@@ -2,7 +2,6 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { db, findOrCreateSupabaseAccount, issueKeyForAccount } from "@rarebird/db";
 import { authClient, verifiedUser } from "./server";
 import { availableProviders } from "./providers";
 import { authOrigin, authProvider, safeAuthNext } from "./policy";
@@ -46,15 +45,6 @@ export async function signOut(_state: AuthActionState, _form: FormData): Promise
   revalidatePath("/account");
   redirect("/sign-in?signed_out=1");
 }
-export async function createAccountKey(_state: AuthActionState, form: FormData): Promise<AuthActionState> {
-  const { user, status } = await verifiedUser();
-  if (!user || status !== "signed_in") return { error: "Please sign in again before creating an API key." };
-  // Explicit acknowledgement also prevents accidental key revocation on sign-in.
-  if (form.get("confirm") !== "replace-key") return { error: "Confirm that replacing your key disconnects agents using the previous key." };
-  try {
-    const account = await findOrCreateSupabaseAccount(db(), { id: user.id, email: user.email });
-    const secret = await issueKeyForAccount(db(), account.accountId, "Rarebird account");
-    revalidatePath("/account");
-    return { secret };
-  } catch { return { error: "We couldn’t create your key. Please try again later." }; }
+export async function createAccountKey(_state: AuthActionState, _form: FormData): Promise<AuthActionState> {
+  return { error: "Account keys and billing are not enabled in the snapshot version. Public agent reads do not need a key." };
 }

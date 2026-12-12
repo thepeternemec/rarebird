@@ -10,7 +10,7 @@ const WORKFLOWS = [
   {
     name: "Market screening", tab: "Screen", question: "Which stock and crypto moves deserve a closer look?", href: "/app/stocks", action: "Explore market attention",
     steps: [
-      { title: "Read market data", icon: ChartNoAxesCombined, detail: "Observe numeric price movement, volume, volatility and liquidity where available. Keep the asset identity, observation times and coverage gaps attached." },
+      { title: "Read market data", icon: ChartNoAxesCombined, detail: "Read prices in ten-minute batches and measure snapshot returns where a valid comparison exists. Keep the asset identity, observation times and coverage gaps attached." },
       { title: "Link the news", icon: Newspaper, detail: "Attach source-linked reporting for the same asset and group duplicate reports. Nearby news adds context; it does not prove what caused a move." },
       { title: "Score attention", icon: Cpu, detail: "Jev assesses measured market evidence and linked news together for each asset. Moves without matching news remain visible, with uncertainty and coverage limits." },
       { title: "Rank findings", icon: ShieldCheck, detail: "Publish ranked, expiring findings with what changed, why it deserves attention and what would invalidate the assessment. Attention scores are not price forecasts." },
