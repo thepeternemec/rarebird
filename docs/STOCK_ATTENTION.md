@@ -1,3 +1,5 @@
+> Historical PostgreSQL implementation. This playbook does not configure the current runtime. See [Vercel snapshots](VERCEL_SNAPSHOTS.md) and do not start its retired workers or migrations.
+
 # Shared persisted asset attention
 
 `GET /api/v2/attention` and MCP `rarebird_attention` now read the same persisted asset-level Jev assessments shown by the stock/crypto workspace and used by ASK RAREBIRD for attention questions. Optional `asset=equity|crypto`, exact `beat_id`, and `limit=1..50` bound the read. Unknown parameters are rejected. This endpoint no longer returns the legacy news-only ranking described below.

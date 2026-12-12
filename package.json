@@ -2,7 +2,7 @@
   "name": "rarebird",
   "version": "0.2.0",
   "private": true,
-  "description": "Rarebird — open-source feed collection for AI agents. Source-linked stock and crypto news, market data, freshness and incremental updates over MCP and REST.",
+  "description": "Rarebird \u2014 open-source feed collection for AI agents. Source-linked stock and crypto news, market data, freshness and incremental updates over MCP and REST.",
   "license": "MIT",
   "engines": {
     "node": ">=22"
@@ -12,21 +12,12 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build:packages && npm run build -w @rarebird/api && npm run build -w rarebird-worker && npm run build -w rarebird-web",
-    "build:packages": "npm run build -w @rarebird/contracts && npm run build -w @rarebird/db",
-    "test": "npm run build:packages && npm run build -w rarebird-worker && npm run build -w @rarebird/api && node --test packages/contracts/dist/*.test.js packages/db/dist/*.test.js apps/worker/dist/*.test.js apps/api/dist/lib/*.test.js && node --test apps/web/tests/*.test.mjs",
-    "dev": "npm run dev:web",
-    "dev:web": "npm run dev -w rarebird-web",
-    "db:setup": "node db/migrate.mjs",
-    "key:issue": "node db/issue-key.mjs",
-    "db:prune": "node db/prune-mismatched.mjs",
+    "build": "npm run build:packages && npm run build -w @rarebird/api && npm run build -w rarebird-web",
+    "build:packages": "npm run build -w @rarebird/contracts",
+    "test": "npm run build:packages && npm run build -w @rarebird/api && node --test packages/contracts/dist/*.test.js apps/api/dist/lib/*.test.js apps/api/dist/lib/providers/*.test.js && node --test apps/web/tests/*.test.mjs",
+    "dev": "npm run dev -w rarebird-web",
     "check": "npm run build && npm test",
-    "prepare": "git config core.hooksPath .githooks || true",
-    "db:retain": "node db/retain.mjs",
-    "balance:grant": "node db/grant.mjs",
-    "db:dedupe": "node db/dedupe.mjs",
-    "stocks:worker": "node scripts/stock-screener-worker.mjs",
-    "stocks:doctor": "node scripts/stock-activation.mjs"
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "allowScripts": {
     "esbuild@0.28.2": true
@@ -47,7 +38,5 @@
     "type": "git",
     "url": "https://github.com/thepeternemec/rarebird.git"
   },
-  "dependencies": {
-    "postgres": "^3.4.9"
-  }
+  "dependencies": {}
 }

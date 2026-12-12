@@ -54,7 +54,7 @@ export default function ShareDiscovery({ asset, assessment, sharedUrl, tabIndex,
       <div className="rb-share-sheet">
         <header><span className="rb-share-eyebrow">Pass the intelligence on</span><button type="button" onClick={close} aria-label="Close sharing"><X size={18} aria-hidden="true" /></button></header>
         <h2 id={titleId}>Share {asset.ticker}{assessment ? " discovery" : " research"}</h2>
-        <p className="rb-share-description">{assessment ? "A saved finding, with its original assessment time and supporting evidence. Available for seven days from assessment." : "A direct link to this asset’s latest available price, news and evidence."}</p>
+        <p className="rb-share-description">{assessment ? "A saved finding, with its original assessment time and supporting evidence. Available within Rarebird’s 12-hour evidence window." : "A direct link to this asset’s latest available price, news and evidence."}</p>
         {busy && !error && !url && <p role="status">Preparing your discovery link…</p>}
         {url && <>
           <div className="rb-share-preview"><span>{asset.label} · {asset.asset === "crypto" ? "Crypto" : "Stock"}</span><p>{assessment?.what_changed ?? "Explore the current asset view on Rarebird."}</p>{assessment && <small>Saved assessment · not a forecast</small>}</div>

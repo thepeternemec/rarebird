@@ -1,3 +1,5 @@
+> Historical PostgreSQL implementation. This playbook does not configure the current runtime. See [Vercel snapshots](VERCEL_SNAPSHOTS.md) and do not start its retired workers or migrations.
+
 # US equity stock screener
 
 Rarebird screens the bundled news catalog's **US equities** (~1,528 symbols), with **SPY** as the market benchmark. It detects developing relative strength, records a setup once, follows its lifecycle and measures what happens next. It does not place orders.

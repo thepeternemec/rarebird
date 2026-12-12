@@ -1,3 +1,5 @@
+> Historical PostgreSQL implementation. This playbook does not configure the current runtime. See [Vercel snapshots](VERCEL_SNAPSHOTS.md) and do not start its retired workers or migrations.
+
 # Rarebird in Telegram
 
 A visitor can share a live brief from [Ask Rarebird](https://www.rarebird.network/ask) using Telegram’s chat picker. A group with the bot configured can request a brief using `/ask BTC` or `/ask@YourBot BTC`. Messages link to the full ticker view and the sources used for the reply. Opening the ticker view lets the visitor run a fresh check.

@@ -1,3 +1,5 @@
+> Historical PostgreSQL implementation. This playbook does not configure the current runtime. See [Vercel snapshots](VERCEL_SNAPSHOTS.md) and do not start its retired workers or migrations.
+
 # Market spotlight: measured gainers, losers and scored context
 
 `GET /api/v2/spotlight?asset=equity|crypto&limit=5` and MCP `rarebird_spotlight` return the same typed result. MCP `rarebird_scored_feed` reads a useful latest-day subset of persisted source reports and TypeSafe judgments from `/api/v2/events` (identity >= 0.90, relevance >= 0.65, materiality >= 0.40, known duplicates suppressed); use exact `beat_id`, `limit` and the returned `before` cursor. Connecting an agent now includes the scored evidence path, not only raw news.

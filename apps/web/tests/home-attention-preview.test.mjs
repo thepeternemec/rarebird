@@ -63,7 +63,7 @@ test("ticker stays bounded to three saved findings and never adds inference or c
   assert.equal([...render({ data }).matchAll(/data-assessment-id=/g)].length, 3);
   const reader = read("../components/site/use-attention-feed.ts");
   assert.match(source, /useAttentionFeed/);
-  assert.match(reader, /\/v2\/attention\?limit=3/); assert.match(reader, /intervalMs: 60000/); assert.match(reader, /startVisiblePolling/);
+  assert.match(reader, /\/v2\/attention\?limit=3/); assert.match(reader, /intervalMs: 600_000/); assert.match(reader, /startVisiblePolling/);
   assert.doesNotMatch(source + reader, /method:\s*["']POST|evaluateTypeSafe|\/cron\/|\/collection/);
 });
 

@@ -69,17 +69,10 @@ test("disabled providers and cross-origin sign-in fail before making OAuth reque
     assert.ok(result.error); assert.deepEqual(calls,[]);
   }
 });
-test("key actions reverify identity and ignore forged account/paid-state form values", async () => {
-  const { actions,calls } = actionFixture();
-  const result = await actions.createAccountKey({},form({confirm:"replace-key",accountId:"victim",stripe_customer_id:"paid",role:"admin"}));
-  assert.equal(result.secret,"ng_once_only");
-  assert.deepEqual(calls.slice(0,2),[["account",user],["key","server-account"]]);
-  const denied = actionFixture({verified:false});
-  assert.ok((await denied.actions.createAccountKey({},form({confirm:"replace-key"}))).error);
-  assert.deepEqual(denied.calls,[]);
-  const unconfirmed = actionFixture();
-  assert.ok((await unconfirmed.actions.createAccountKey({},form({accountId:"victim"}))).error);
-  assert.deepEqual(unconfirmed.calls,[]);
+test("key issuance stays disabled and forged paid/account fields cannot create database work", async () => {
+  const { actions, calls } = actionFixture();
+  const result = await actions.createAccountKey({}, form({confirm:"replace-key",accountId:"victim",role:"admin"}));
+  assert.ok(result.error.includes("not enabled")); assert.equal(result.secret, undefined); assert.deepEqual(calls, []);
 });
 test("sign-out targets only the current Supabase session and clears private account rendering", async () => {
   const {actions,calls} = actionFixture();
@@ -100,11 +93,11 @@ function callbackFixture(options = {}) {
   });
   return { route,calls,cookies };
 }
-test("callback exchanges and remotely verifies before provisioning the current identity only",async()=>{
+test("callback exchanges and remotely verifies without a SQL profile write",async()=>{
   const {route,calls,cookies}=callbackFixture();
   const response=await route.GET(new Request(origin+"/auth/callback?code=once&next=https://evil.test"));
   assert.equal(response.status,303);assert.equal(response.headers.get("location"),origin+"/app/crypto");
-  assert.deepEqual(calls,[["exchange","once"],["verify"],["account",user]]);
+  assert.deepEqual(calls,[["exchange","once"],["verify"]]);
   assert.equal(cookies.get("rb-auth-next").maxAge,0);
   assert.match(response.headers.get("cache-control"),/private, no-store/);
   assert.equal(response.headers.get("referrer-policy"),"no-referrer");

@@ -14,7 +14,7 @@ export const ATTENTION_VERSION = "1" as const;
 export const MAX_ATTENTION_CANDIDATES = 8;
 export const MAX_ATTENTION_NEWS = 6;
 const HOUR = 3_600_000;
-const DAY = 24 * HOUR;
+const DAY = 12 * HOUR;
 const dimensions = ["meaningful", "current_attention", "news_significance", "market_support", "contradiction"] as const;
 type Clock = Date | string;
 const millis = (value: string) => Date.parse(value);

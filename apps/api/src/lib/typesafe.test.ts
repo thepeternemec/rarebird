@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, test } from "node:test";
-import { NewsError } from "./news.js";
+import { NewsError } from "./env.js";
 import { evaluateTypeSafe, evaluateTypeSafeTyped, type TypeSafeInput, type TypeSafeTypedInput } from "./typesafe.js";
 import type { TypeSafeUsageLedger, TypeSafeUsageCompletion } from "./typesafe-usage.js";
 

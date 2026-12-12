@@ -1,6 +1,4 @@
 import { pageMetadata, SITE_TITLE, SITE_DESCRIPTION } from "@/lib/seo";
-import { redirect } from "next/navigation";
-import { legacyMarketDestination } from "@/lib/legacy-market-link";
 import deploymentMode from "../../../../deployment-mode.json";
 import { ArrowRight, ArrowUpRight, Braces, ChartNoAxesCombined, Check, Cpu, Fingerprint, GitFork, Newspaper, ShieldCheck } from "lucide-react";
 import { PublicPage, PageHero, PageButton, PageSection, SectionHeading, CardTray, FeatureCard, TerminalPanel, PageFAQ } from "@/components/site/public-page";
@@ -27,15 +25,12 @@ const QUESTIONS = [
   { question: "What can I use today?", answer: deploymentMode.landingOnly ? "The Rarebird app, API and MCP are coming early 2027. You can explore the project and documentation here, and follow our updates for the launch." : <>Explore the live <a href="/app/stocks">stock</a> and <a href="/app/crypto">crypto attention feeds</a>. Open a finding to inspect its evidence, assessment and expiry. Your agent can read the same saved assessments through <a href="/docs/quickstart">MCP</a> or REST. Coverage is bounded and may be partial.</> },
   { question: "Does a price move need a matching headline?", answer: "No. Unusual measured activity can remain on watch without a supported news explanation. Rarebird also separates news-supported moves, important reporting without a clear measured response, and conflicting evidence. A nearby headline does not prove what caused a move." },
   { question: "What does an attention score mean?", answer: "It is a heuristic investigation priority based on Jev’s combined assessment—not a probability that a price will rise, a confidence percentage or a forecast of returns. Read the evidence, coverage and expiry alongside the score." },
-  { question: "How complete is the coverage?", answer: <>News coverage spans a 2,116-topic catalog; measured market coverage varies by asset, provider and available history. Broad crypto uses a disclosed movement screen, not the historical anomaly baseline available in the pilot. Missing or partial coverage never means nothing happened. <a href="/docs/data">See coverage and limitations.</a></> },
+  { question: "How complete is the coverage?", answer: <>News coverage spans a 2,116-topic catalog; measured market coverage varies by asset, provider and available history. The new runtime uses ten-minute snapshots and a rolling 12-hour news window. Price changes are labeled by their measured window; historical anomaly baselines are not calculated. Missing or partial coverage never means nothing happened. <a href="/docs/data">See coverage and limitations.</a></> },
   { question: "What does type-safe AI mean here?", answer: "Structured schemas and runtime validation define what an agent can send and receive. TypeSafe AI’s Jev supplies bounded semantic judgments; Rarebird preserves the evidence and model provenance. Valid structure does not make a model’s judgment automatically correct. Public reads and questions do not invoke another model." },
   { question: "Does Rarebird trade or send alerts for me?", answer: "No. Opening the app or connecting an agent does not place trades or start notifications. Findings are reasons to investigate, not trading instructions or guarantees of profit." },
 ];
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ beat?: string; market?: string }> }) {
-  const { beat, market } = await searchParams;
-  if (typeof beat === "string" || typeof market === "string") redirect(legacyMarketDestination(beat, market));
-
+export default function Home() {
   return <PublicPage active="/" className="rb-home rb-landing" skipTo="home-title"
     footer={<SiteFooter landing compact description="Market attention, backed by evidence. For people and agents." />}>
       <PageHero id="home-title" className="rb-home-hero" eyebrow="Stocks + crypto for people and agents"

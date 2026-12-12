@@ -74,14 +74,14 @@ export default function TraderEvidencePanel({ asset, revision }: { asset: Lookup
           const response = await fetch(latest(`/v2/asset-engine/feed?beat_id=${asset.beat_id}&limit=50`), { signal, credentials: "omit" });
           const data = await response.json() as AssetEngineResponse;
           if (!response.ok || data.asset?.beat_id !== asset.beat_id || !Array.isArray(data.headlines)) throw new Error();
-          if (alive && !signal.aborted) { setRaw(previous => previous ? { ...data, headlines: [...new Map([...data.headlines, ...previous.headlines].map(row => [row.id, row])).values()] } : data);
+          if (alive && !signal.aborted) { setRaw(data);
             if (!expanded.current) setBefore(data.feed.next_before_id); setRawState("ready"); }
         } catch { if (alive) setRawState("error"); } })(),
         (async () => { try {
           const response = await fetch(latest(`/v2/events?beat_id=${asset.beat_id}&limit=50`), { signal, credentials: "omit" });
           const data = EventFlowResponseSchema.parse(await response.json());
           if (!response.ok || data.status === "unavailable") throw new Error();
-          if (alive && !signal.aborted) { setFlow(previous => previous ? { ...data, events: mergeEvents(previous.events, data.events) } : data);
+          if (alive && !signal.aborted) { setFlow(data);
             if (!expanded.current) setScoreBefore(data.pagination.next_before); setScoreState("ready"); }
         } catch { if (alive) setScoreState("error"); } })(),
         (async () => { if (asset.asset !== "equity" || Date.now() < officialDueAt) return; try {
@@ -97,7 +97,7 @@ export default function TraderEvidencePanel({ asset, revision }: { asset: Lookup
           }
         } catch { if (alive) setOfficialState("error"); } })(),
       ]);
-    }, { intervalMs: 60000, timeoutMs: 20000 });
+    }, { intervalMs: 600_000, timeoutMs: 20000 });
     return () => { alive = false; stop(); };
   }, [asset.beat_id, asset.asset, revision]);
   const evidence = useMemo(() => traderEvidence(asset.beat_id, raw?.headlines ?? [], flow, now), [asset.beat_id, raw, flow, now]);
@@ -127,7 +127,7 @@ export default function TraderEvidencePanel({ asset, revision }: { asset: Lookup
         const response = await fetch(`${API_BASE}/v2/events?${new URLSearchParams({ beat_id: asset.beat_id, limit: "50", before: scoreBefore })}`, { cache: "no-store", signal: AbortSignal.timeout(15000) });
         const data = EventFlowResponseSchema.parse(await response.json());
         if (!response.ok || data.status === "unavailable") throw new Error();
-        setFlow(previous => previous ? { ...data, events: mergeEvents(previous.events, data.events) } : data);
+        setFlow(data);
         setScoreBefore(data.pagination.next_before);
       })(),
     ]);
@@ -139,7 +139,7 @@ export default function TraderEvidencePanel({ asset, revision }: { asset: Lookup
         try { await navigator.clipboard.writeText(JSON.stringify({ asset, feed: raw?.feed, processing: flow?.processing, evidence: evidence.stories, filings: coverage }, null, 2)); setCopied(true); window.setTimeout(() => setCopied(false), 2000); } catch { setCopied(false); }
       }}><Copy size={12} aria-hidden="true" />{copied ? "Copied" : "Copy data"}</button></header>
       <div className="tw-coverage-line" role="status"><span>{rawState === "error" ? "News refresh unavailable" : raw ? `${raw.feed.status} collection` : "Loading reporting…"}</span><span>{evidence.scored} scored · {evidence.excluded} excluded · {evidence.duplicates} copies consolidated</span></div>
-      <div className="tw-news-columns" aria-hidden="true"><span>Reporting · latest 24h</span><span title="Asset identity">Ident</span><span title="Market relevance">Relev</span><span title="Novelty">Novel</span><span title="Materiality">Mater</span></div>
+      <div className="tw-news-columns" aria-hidden="true"><span>Reporting · latest 12h</span><span title="Asset identity">Ident</span><span title="Market relevance">Relev</span><span title="Novelty">Novel</span><span title="Materiality">Mater</span></div>
       <div className="tw-headlines">{shown.map(story => <button key={story.id} type="button" className="tw-headline" aria-pressed={!trace && chosen?.id === story.id} onClick={() => { setSelected(story.id); setTrace(null); }}>
         <span><span className="tw-headline-meta">{story.lead.source} · {traderTime(story.lead.published_at)}{story.reports.length > 1 && ` · ${story.reports.length} reports`}</span><strong>{story.lead.title}</strong><small>{statusLabel[traderRoute(story.lead.topic)]}</small></span>
         <span>{story.lead.topic?.status === "scored" ? probability(story.lead.topic.identity_probability) : "—"}</span><span>{story.lead.topic?.status === "scored" ? probability(story.lead.topic.relevance_probability) : "—"}</span><span>{story.lead.topic?.status === "scored" ? probability(story.lead.topic.novelty_probability) : "—"}</span><span>{story.lead.topic?.status === "scored" ? probability(story.lead.topic.materiality_probability) : "—"}</span>

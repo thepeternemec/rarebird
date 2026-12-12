@@ -13,8 +13,8 @@ import "./crypto-market-board.css";
 
 type Markets = Sourced<CryptoMarketsPayload>;
 type MarketState = { snapshot: Markets | null; loading: boolean; failed: boolean; now: number };
-const refreshMs = 120_000;
-const freshnessMs = 10 * 60_000;
+const refreshMs = 600_000;
+const freshnessMs = 12 * 60_000;
 
 export function useCryptoMarkets(enabled: boolean) {
   const [revision, setRevision] = useState(0);

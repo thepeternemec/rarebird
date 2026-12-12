@@ -50,7 +50,7 @@ test("reverse resolution refuses duplicate provider identities", () => {
 test("crypto quote freshness preserves retained stale prices and rejects unusable observations", () => {
   assert.equal(cryptoQuoteState(coin, snapshot, now), "fresh");
   assert.equal(cryptoQuoteState(coin, snapshot, now, true), "stale");
-  assert.equal(cryptoQuoteState({ ...coin, observed_at: new Date(now - 600001).toISOString() }, snapshot, now), "stale");
+  assert.equal(cryptoQuoteState({ ...coin, observed_at: new Date(now - 720001).toISOString() }, snapshot, now), "stale");
   assert.equal(cryptoQuoteState(coin, { ...snapshot, freshness: { status: "stale" } }, now), "stale");
   assert.equal(cryptoQuoteState({ ...coin, fetched_at: new Date(now - 120001).toISOString() }, snapshot, now), "stale");
   for (const patch of [{ observed_at: null }, { observed_at: "bad" }, { observed_at: new Date(now + 60001).toISOString() }, { price_usd: null }, { price_usd: NaN }, { price_usd: Infinity }]) {

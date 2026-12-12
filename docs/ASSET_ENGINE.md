@@ -1,3 +1,5 @@
+> Historical PostgreSQL implementation. This playbook does not configure the current runtime. See [Vercel snapshots](VERCEL_SNAPSHOTS.md) and do not start its retired workers or migrations.
+
 # TypeSafe asset identity and relevance
 
 The manual workbench matches raw collected news titles to an explicitly selected catalog identity. The main app now centers on the [persisted event flow](EVENT_FLOW.md), which adds opt-in background identity, relevance, same-event and duplicate scoring. TypeSafe Jev is the only active model provider. The old future-event prediction endpoint, generative research, model planner and scheduled generative intelligence remain retired. Original data and audit history are retained; existing news collection and market measurements continue.

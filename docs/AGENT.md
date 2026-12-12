@@ -1,3 +1,5 @@
+> Historical PostgreSQL implementation. This playbook does not configure the current runtime. See [Vercel snapshots](VERCEL_SNAPSHOTS.md) and do not start its retired workers or migrations.
+
 # Agent conversations
 
 `POST /api/v2/agent` accepts a `question` (3–600 characters), optional `beat_ids` (up to three catalog identities), optional `market` (`equity` or `crypto`), and up to four recent `history` turns. Each turn carries `question`, `beat_ids`, and optional `answer`, `tools`, `context`, and `token_asset`.

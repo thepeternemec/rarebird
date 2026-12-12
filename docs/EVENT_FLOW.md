@@ -1,3 +1,5 @@
+> Historical PostgreSQL implementation. This playbook does not configure the current runtime. See [Vercel snapshots](VERCEL_SNAPSHOTS.md) and do not start its retired workers or migrations.
+
 # Asset windows and persisted event evidence
 
 The app opens stock and crypto trader windows. Search a company or coin to see its quote, reporting, TypeSafe identity/relevance and pair judgments, source timestamps, and model metadata together. Events and Engine are no longer app tabs. Existing `/app?topic=`, `/app/engine?beat=` and `/app/forecasts?beat=` bookmarks retain their asset selection in the appropriate market window. The event API remains available for agents and supplies stored evidence to the asset view.

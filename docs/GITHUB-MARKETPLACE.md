@@ -1,3 +1,5 @@
+> Historical PostgreSQL implementation. This playbook does not configure the current runtime. See [Vercel snapshots](VERCEL_SNAPSHOTS.md) and do not start its retired workers or migrations.
+
 # GitHub Marketplace webhook
 
 Rarebird currently offers free public news and MCP access. The Marketplace receiver records plan notifications; it does not bill customers, grant credits, restrict public access, or provision paid plans. Keep the listing free until paid-plan provisioning and reconciliation are implemented and tested.

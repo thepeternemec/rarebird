@@ -1,0 +1,58 @@
+# Vercel snapshot runtime
+
+The financial intelligence runtime uses Vercel Functions, a **private Vercel Blob store**, Runtime Cache and CDN delivery. It has no PostgreSQL dependency. Public launch mode remains paused, production cron scheduling remains disabled, and both pipeline flags default to false.
+
+## Execution
+
+`GET /api/cron/refresh` is the only schedule in `apps/web/vercel.json`: once every ten minutes. The handler requires `CRON_SECRET`; `runRefresh` additionally requires `RAREBIRD_PIPELINE_ENABLED=true` and `VERCEL_ENV=production`. Scoring also requires `RAREBIRD_SCORING_ENABLED=true` and `TYPESAFE_API_KEY`. Deploying code alone does not turn these on. Authenticated cron requests can reach their separately protected handler while the public website remains paused.
+
+An enabled run:
+
+1. Reads the small control file consistently and acquires a conditional ETag lease once. Same-interval retries skip. The four-minute lease exceeds the function's three-minute maximum; there are no heartbeat writes or coordination polls.
+2. Reads and prunes the previous snapshot. Collects two broad Google News searches, eight rotating topic searches, four crypto publisher feeds, batched Alpaca snapshots and pinned CoinGecko identities. Upstream concurrency and response sizes are bounded; providers are not immediately retried.
+3. Queues up to twelve new stock mappings and twelve crypto mappings, fairly across exact assets, plus eight duplicate comparisons. Stable job IDs prevent repeat charging even if a different batch would create a different HTTP hash.
+4. Uses at most two headline/pair evaluations and one combined attention evaluation (six assets), at most 240 questions per run. Defaults cap all reservations at 30,000 questions and 480 calls per UTC day. These are conservative usage caps, not dollar forecasts.
+5. Saves a durable pending reservation **before** every paid request. Failed, pending and ambiguous jobs are not automatically retried. A failed completion write leaves its conservative pending reservation. Reads never invoke this path.
+6. Uploads a bounded immutable snapshot, then conditionally swaps the control pointer after rechecking ownership. A superseded worker cannot publish. Replaced snapshots are deleted; incomplete uploads have native TTL cleanup. Lost acknowledgments are resolved by a consistent pointer read.
+
+An empty or failed source cannot become a zero return, a quiet market, or a fabricated quote. Each provider section fails independently. A failed batch leaves the previous snapshot with its original observation times and expiry.
+
+## Findings
+
+Saved source-level judgments retain identity, relevance, novelty, materiality, favorable/adverse development scores, model, scoring time and request hash. Feed acceptance requires identity ≥0.90, relevance ≥0.65 and materiality ≥0.40. Exact normalized headline copies and original duplicate judgments ≥0.90 consolidate reporting. Same-event probability alone never removes a substantive update. Uncompared reports can still repeat.
+
+Novel, material reporting independently enters News discoveries. Combined Jev assessments join that evidence with measured snapshot returns, explain what changed and why now, and carry invalidation and expiry. Sparse snapshots have an explicitly insufficient statistical baseline: no invented minute-level z-score, volume anomaly, non-response claim or future-return probability.
+
+Movement thresholds use **percent**, not basis points: absolute measured return ≥1%, or ≥0.5% with ≥0.75 percentage-point benchmark divergence. The actual measured window and independent provider 24-hour context remain labeled. Stock last prices can remain visible outside market hours with their original timestamps; stale observations are labeled stale.
+
+## Read and transfer costs
+
+There are five canonical read capabilities, shared by MCP and REST. A tiny public manifest points to the immutable snapshot; public reads never download the cost/coordination ledger. Manifest generations are conditional and monotonic, so a delayed publisher cannot restore an older version. A failed manifest update is repaired by the next batch without repeating saved model jobs. A small subset of `/v2` read adapters keeps the current trader UI intact. Retired monitoring, paid evaluation, key/account-credit and SQL diagnostic engines are not mounted.
+
+Anonymous UI responses use a CDN TTL capped at thirty seconds and the earliest included evidence expiry, without stale serving. In-process and regional read-through caching coalesce origin reads. Immutable snapshots are cached by version; control/lease/receipt reads always bypass Blob's CDN. Cache eviction may cause another Blob read, never another collection or paid model call. No database metering, read counters, view counters or per-request telemetry writes remain. Sharing is a deliberate user write to a short-lived private Blob file.
+
+Snapshots are capped at 2 MB; older diagnostic payloads and oldest evidence yield when needed, with a coverage note. Price comparison samples keep only eight observations per asset within seventy minutes. No full price history is loaded or fetched. The source catalog is bundled and search reads it without storage access.
+
+The previous eleven configured schedules totaled **7,801 scheduled invocations/day**. The replacement is **144/day when enabled** (98.2% fewer configured invocations). Both counts describe configuration, not measured CPU savings or an invoice. Vercel function duration, Blob operations/transfer, read traffic and TypeSafe usage remain variable costs; this does not promise a fixed monthly bill.
+
+## Retention
+
+The application serves only the rolling **12-hour evidence window**. Every read rechecks timestamps, even when scheduled cleanup stops. News uses publication and receipt time; a new ingestion time cannot revive an old headline. Quote memory expires twelve hours after its last successful collection; its original observation time determines whether its last available price is fresh or stale. Provider-supplied 24-hour changes are context fields, not retained price history.
+
+Current snapshots are replaced each successful batch. Old original request payloads are removed when they reference expired reports. Diagnostic traces are limited to eight recent successful payloads and can be evicted sooner to preserve the size cap. Shared findings expire no later than their oldest included source's twelve-hour deadline; sharing does not renew retention.
+
+**Physical cleanup differs from serving expiry.** Blob native `ttlDays` has a minimum of one day and UTC-day cleanup. A stopped worker, provisional upload or share can remain physically stored past twelve hours until native cleanup, while application readers refuse it. Immutable regional cache entries live at most one hour and are also filtered before serving. This is not a guarantee of exact twelve-hour physical deletion. See [Vercel's Blob SDK reference](https://vercel.com/docs/vercel-blob/using-blob-sdk).
+
+The control file retains at most two UTC days of small attempt IDs, job hashes, question counts and statuses to enforce budgets across midnight/crashes. It contains no article text, old source payload or price history. This cost-safety metadata is separate from the evidence window.
+
+## Configuration and activation
+
+Create a private Blob store in `iad1` and connect it to the Rarebird Vercel project. Keep its credentials server-side. The SDK uses the connected `BLOB_STORE_ID` and Vercel OIDC; a long-lived read-write token is not needed. An optional server-only `BLOB_READ_WRITE_TOKEN` can support local development. No browser token or direct upload endpoint is needed. `.env.example` lists the complete active pipeline settings. `DATABASE_URL`, Supabase SQL URLs and the retired worker flags are not read by this runtime.
+
+After reviewing the implementation, an operator can enable the single Vercel cron and the two pipeline switches for a controlled private trial. Keep `deployment-mode.json` paused until the product is ready. Turning off `RAREBIRD_PIPELINE_ENABLED` stops all provider/model work on the next authenticated invocation. Never enable preview pipelines or restore the removed minute schedules.
+
+OAuth remains an optional, dormant integration. The app does not read or write Supabase application tables. No old dataset is migrated. The Supabase project is not deleted or paused by this code change.
+
+## Validation
+
+`npm run check` builds contracts, API and Next.js and runs database-free tests. `snapshot-system.test.ts` uses an in-memory object store and the real Jev validator with a deterministic offline transport. It tests lease races/fencing, acknowledgment loss, paid-call reservations, repeat suppression, cursor sequencing, exact identity, 12-hour expiry, missing prices and a fresh official Streamable HTTP MCP client. Parser, schema, attention and browser-interface regressions remain separate checks.

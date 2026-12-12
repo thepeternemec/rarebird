@@ -1,0 +1,221 @@
+import assert from "node:assert/strict";
+import { beforeEach, afterEach, test } from "node:test";
+import { SEED_BEATS, AttentionAssessmentFeedResponseSchema, EventFlowResponseSchema, TypeSafeDataResponseSchema, type Beat } from "@rarebird/contracts";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { MemoryRepository, type ObjectStore } from "./blob-memory.js";
+import { emptyMemory, RETENTION_MS, REFRESH_MS, pruneMemory, iso, type Memory, type Quote } from "./memory.js";
+import { refreshMemory, marketObservation, runRefresh } from "./refresh.js";
+import { makeReport } from "./providers.js";
+import { evaluateTypeSafeTyped, type TypeSafeAnswer } from "./typesafe.js";
+import { attentionFor, callCoreTool, feedFor, research, acceptedReports, assetOverview } from "./read-model.js";
+import { createApi } from "../index.js";
+import { createDiscoveryShare, readSharedDiscovery } from "./discovery-shares.js";
+
+const asset = (ticker: string, kind: string) => SEED_BEATS.find(b => b.ticker === ticker && (b.asset ?? "equity") === kind)!;
+const apple = asset("AAPL", "equity"), sol = asset("SOL", "crypto"), btc = asset("BTC", "crypto"), eth = asset("ETH", "crypto");
+const base = Date.parse("2026-12-12T12:00:00Z"), config = { scoring: true, questionCap: 30000, callCap: 480 };
+class TestStore implements ObjectStore {
+  rows = new Map<string, { text: string; etag: string }>(); writes = 0; removes = 0; counter = 0;
+  async read(path: string) { const row = this.rows.get(path); return row ? { ...row } : null; }
+  async write(path: string, text: string, expected: string | null, _days: number) {
+    const row = this.rows.get(path);
+    if (expected === null ? row : row?.etag !== expected) throw new Error("conflict");
+    const etag = String(++this.counter); this.rows.set(path, { text, etag }); this.writes++; return etag;
+  }
+  async remove(path: string) { this.rows.delete(path); this.removes++; }
+}
+function quote(b: Beat, now: number, price: number, change = .15): Quote {
+  return { beat_id: b.beat_id, symbol: b.ticker, price, observed_at: iso(now), collected_at: iso(now), provider: b.asset === "crypto" ? "coingecko" : "alpaca",
+    source_url: "https://example.com/market", feed: b.asset === "crypto" ? "reference" : "iex", kind: b.asset === "crypto" ? "reference_price" : "trade",
+    change_percent: 2, change_horizon: b.asset === "crypto" ? "24h" : "prior_close", bid: null, ask: null, change_1h_percent: b.asset === "crypto" ? change : null,
+    market_cap: null, volume_24h: null, provider_id: b.ticker === "BTC" ? "bitcoin" : b.ticker === "ETH" ? "ethereum" : b.asset === "crypto" ? "solana" : null };
+}
+const report = (title: string, slug: string, beat = apple, now = base) => makeReport(title, `https://example.com/${slug}`, "Fixture publisher", iso(now - 60_000), now, [beat.beat_id])!;
+function fixture(now = base) {
+  return { reports: [report("Apple announces an unexpected $20 billion share buyback", "buyback", apple, now),
+    report("Apple unveils $20 billion share repurchase authorization", "copy", apple, now),
+    report("Apple-snail population rises in a local pond", "snail", apple, now),
+    report("Solana reports a critical network vulnerability and emergency upgrade", "solana", sol, now)],
+    quotes: [quote(apple, now, 250), quote(sol, now, 130, .08), quote(btc, now, 95000, .15), quote(eth, now, 3500, .12)], news_sources: 4, notes: ["Offline fixture; no real news or price claims."] };
+}
+let previousKey: string | undefined;
+beforeEach(() => { previousKey = process.env.TYPESAFE_API_KEY; process.env.TYPESAFE_API_KEY = "offline-fixture-only"; });
+afterEach(() => { if (previousKey === undefined) delete process.env.TYPESAFE_API_KEY; else process.env.TYPESAFE_API_KEY = previousKey; });
+const evaluate: NonNullable<Parameters<typeof refreshMemory>[2]>["evaluate"] = (input, ledger) => evaluateTypeSafeTyped(input, async (_url, init) => {
+  assert.equal(init?.redirect, "error");
+  const wire = JSON.parse(String(init?.body)), tasks = wire.state.tasks ?? [];
+  const answers: Record<string, TypeSafeAnswer> = {};
+  for (const [name, q] of Object.entries(input.questions)) {
+    if (q.type === "score") { const level = Math.min(3, q.criteria.length - 1); answers[name] = { type: "score", score: level, confidence: 1, legend: Object.fromEntries(q.criteria.map((v, i) => [i, v])) as Record<string, string>, probabilities: Object.fromEntries(q.criteria.map((_, i) => [i, i === level ? 1 : 0])) }; continue; }
+    if (q.type === "choice") { const choice = "unknown" in q.criteria ? "unknown" : Object.keys(q.criteria)[0]!; answers[name] = { type: "choice", choice, confidence: 1, probabilities: Object.fromEntries(Object.keys(q.criteria).map(k => [k, k === choice ? 1 : 0])) }; continue; }
+    const match = name.match(/^q(\d+)_(\d+)$/), task = match ? tasks[Number(match[1])] : null;
+    const value = task?.right ? .97 : task?.left?.title.includes("snail") ? .08 : name.includes("contradiction") || name.includes("market_support") ? .1 : .94;
+    answers[name] = { type: "noul", noul: value };
+  }
+  return Response.json({ model: "jev-1.14.0", answers, usage: { input_tokens: 1000, output_tokens: 0 } });
+}, { ledger, scope: "events" });
+async function seeded(now = base) {
+  const store = new TestStore(); let clock = now;
+  const repo = new MemoryRepository(store, () => clock);
+  const result = await refreshMemory(repo, config, { collect: async () => fixture(now), evaluate });
+  return { store, repo, result, memory: await repo.read(), setClock: (value: number) => { clock = value; } };
+}
+
+test("one batch preserves useful source scores, rejects Apple-snail, consolidates copies and discovers crypto independently", async () => {
+  const { memory, result, repo } = await seeded();
+  assert.equal(result.status, "published");
+  assert.ok(memory.quotes[apple.beat_id]); assert.ok(memory.quotes[sol.beat_id]);
+  const appleFeed = feedFor(memory, apple.beat_id, base);
+  assert.equal(appleFeed.items.length, 1); assert.match(appleFeed.items[0]!.title, /buyback|repurchase/);
+  assert.equal(appleFeed.items[0]!.model, "jev-1.14.0"); assert.match(appleFeed.items[0]!.request_hash, /^[0-9a-f]{64}$/);
+  assert.ok(!JSON.stringify(appleFeed.items).includes("snail"));
+  assert.equal(acceptedReports(memory, sol.beat_id).length, 1);
+  const attention = AttentionAssessmentFeedResponseSchema.parse(attentionFor(memory, {}, base));
+  assert.ok(attention.news_discoveries!.some(row => row.beat_id === sol.beat_id));
+  assert.ok(attention.news_discoveries!.some(row => row.beat_id === apple.beat_id));
+  assert.ok(attention.ranking.every(row => ![btc.beat_id, eth.beat_id].includes(row.beat_id)));
+  assert.ok((await repo.control()).value.attempts.every(a => a.status === "succeeded"));
+  EventFlowResponseSchema.parse(await (await createApi(async () => memory).request(`/v2/events?beat_id=${apple.beat_id}`)).json());
+});
+
+test("tiny crypto percentages never become 100-times-larger anomaly watches; a real move retains its measured units", () => {
+  const memory = emptyMemory(), q = quote(btc, base, 95000, .15); memory.quotes[btc.beat_id] = q;
+  assert.equal(marketObservation(memory, q, base)!.return_percent, .15);
+  assert.equal(marketObservation(memory, q, base)!.unusual, false);
+  q.change_1h_percent = 1.2;
+  assert.equal(marketObservation(memory, q, base)!.return_percent, 1.2); assert.equal(marketObservation(memory, q, base)!.unusual, true);
+  assert.equal(marketObservation(memory, q, base)!.baseline_status, "insufficient");
+});
+
+test("concurrent schedulers acquire one lease; a stale owner cannot publish over its replacement", async () => {
+  const store = new TestStore(); let now = base;
+  const a = new MemoryRepository(store, () => now), b = new MemoryRepository(store, () => now);
+  const leases = await Promise.all([a.acquire(), b.acquire()]); assert.equal(leases.filter(Boolean).length, 1);
+  const old = leases.find(Boolean)!; now += REFRESH_MS;
+  const next = await b.acquire(); assert.ok(next);
+  const memory = emptyMemory(); memory.generated_at = iso(now);
+  await assert.rejects(() => old.publish(memory), /lease_lost/);
+  await next.publish(memory); assert.equal((await a.read()).generated_at, iso(now));
+  assert.equal([...store.rows.keys()].filter(k => k.includes("snapshots/")).length, 1);
+});
+
+test("a committed publication survives a lost acknowledgment; only one current snapshot remains", async () => {
+  const { repo, store, setClock } = await seeded(); setClock(base + REFRESH_MS);
+  const lease = await repo.acquire(); assert.ok(lease);
+  const memory = await repo.read(); memory.generated_at = iso(base + REFRESH_MS);
+  const original = store.write.bind(store); let fail = true;
+  store.write = async (path, text, expected, days) => { const etag = await original(path, text, expected, days); if (path.endsWith("control.json") && JSON.parse(text).lease === null && fail) { fail = false; throw new Error("lost_acknowledgment"); } return etag; };
+  await lease.publish(memory);
+  assert.equal((await repo.read()).generated_at, memory.generated_at);
+  assert.equal([...store.rows.keys()].filter(k => k.includes("snapshots/")).length, 1);
+});
+
+test("paid reservations survive timeouts and reject changed hashes for the same job; a fresh repository cannot retry them", async () => {
+  const store = new TestStore(); let now = base; const repo = new MemoryRepository(store, () => now), lease = await repo.acquire();
+  await lease!.reserve("hash-a", "attempt-a", 6, 6, 1, ["job-a"]);
+  await lease!.complete("attempt-a", "failed");
+  await assert.rejects(() => lease!.reserve("hash-b", "attempt-b", 6, 100, 100, ["job-a"]), /budget_or_duplicate/);
+  now += REFRESH_MS; const next = await new MemoryRepository(store, () => now).acquire();
+  await assert.rejects(() => next!.reserve("hash-c", "attempt-c", 6, 100, 100, ["job-a"]), /budget_or_duplicate/);
+  await assert.rejects(() => next!.reserve("hash-d", "attempt-d", 6, 6, 1, ["job-b"]), /budget_or_duplicate/);
+});
+
+test("public reads never download spend receipts, and a delayed manifest writer cannot restore an older version", async () => {
+  const { repo, store, memory } = await seeded();
+  const pointer = JSON.parse((await store.read("rarebird/v1/current.json"))!.text);
+  await repo.publishPointer("old-file.json", pointer.bucket - 1, iso(base - REFRESH_MS));
+  assert.equal(JSON.parse((await store.read("rarebird/v1/current.json"))!.text).path, pointer.path);
+  const original = store.read.bind(store);
+  store.read = async path => { if (path.endsWith("control.json")) throw new Error("public read accessed the private cost ledger"); return original(path); };
+  assert.equal((await repo.read()).sequence, memory.sequence);
+});
+
+test("a failed manifest publication preserves committed scoring and repairs on the next batch without another paid evaluation", async () => {
+  const store = new TestStore(); let now = base;
+  const repo = new MemoryRepository(store, () => now), original = store.write.bind(store);
+  store.write = async (path, text, expected, days) => { if (path.endsWith("current.json")) throw new Error("manifest_unavailable"); return original(path, text, expected, days); };
+  await assert.rejects(() => refreshMemory(repo, config, { collect: async () => fixture(), evaluate }), /manifest_unavailable/);
+  const saved = await repo.workingRead(); assert.ok(saved.reports.some(r => r.scores[apple.beat_id]));
+  assert.equal((await repo.read()).generated_at, null);
+  store.write = original; now += REFRESH_MS; let calls = 0;
+  await refreshMemory(repo, config, { collect: async () => fixture(), evaluate: async (...args) => { calls++; return evaluate!(...args); } });
+  assert.equal(calls, 0); assert.ok((await repo.read()).reports.some(r => r.scores[apple.beat_id]));
+});
+
+test("same-slot retries do no collection or inference; unchanged evidence reuses its original scores", async () => {
+  const { repo, memory, setClock } = await seeded(); let collected = 0, calls = 0;
+  const dependencies = { collect: async () => { collected++; return fixture(); }, evaluate: async (...args: Parameters<NonNullable<typeof evaluate>>) => { calls++; return evaluate!(...args); } };
+  assert.equal((await refreshMemory(repo, config, dependencies)).status, "skipped"); assert.equal(collected, 0); assert.equal(calls, 0);
+  setClock(base + REFRESH_MS);
+  await refreshMemory(repo, config, dependencies); assert.equal(collected, 1); assert.equal(calls, 0);
+  const next = await repo.read(); assert.deepEqual(next.reports.map(r => r.scores), memory.reports.map(r => r.scores));
+});
+
+test("12-hour cutoff applies even if the worker has stopped; old cursors cannot reconstruct evicted history", async () => {
+  const { memory, repo, setClock } = await seeded(); const cursor = feedFor(memory, apple.beat_id, base).cursor;
+  setClock(base + RETENTION_MS);
+  const expired = await repo.read(); assert.equal(expired.reports.length, 0); assert.equal(Object.keys(expired.quotes).length, 0);
+  assert.equal(expired.assessments.length, 0); assert.equal(expired.traces.length, 0);
+  assert.equal(attentionFor(expired, {}, base + RETENTION_MS).ranking.length, 0);
+  assert.throws(() => feedFor(expired, apple.beat_id, base + RETENTION_MS, cursor), /expired/);
+});
+
+test("committed scoring sequence delivers late-scored evidence; asset and direction cursors stay distinct", async () => {
+  const { memory } = await seeded(); const first = feedFor(memory, apple.beat_id, base);
+  const later = structuredClone(memory), row = report("Apple reports an unexpected factory shutdown", "late", apple, base - 600000);
+  row.scores[apple.beat_id] = { ...first.items[0]!.provenance, identity: .98, relevance: .9, novelty: .9, materiality: .9, favorable: .1, adverse: .9, sequence: ++later.sequence };
+  later.reports.push(row);
+  const page = feedFor(later, apple.beat_id, base + 1000, first.cursor);
+  assert.equal(page.items.length, 1); assert.equal(page.items[0]!.id, row.id);
+  assert.throws(() => feedFor(later, sol.beat_id, base, first.cursor), /different asset/);
+  assert.throws(() => feedFor(later, apple.beat_id, base, first.history_cursor!), /direction/);
+});
+
+test("asset and research keep missing/stale prices separate from useful reporting; human answers show evidence only on request", async () => {
+  const { memory } = await seeded(); delete memory.quotes[apple.beat_id];
+  const overview = assetOverview(memory, { asset: "AAPL" }, base)!;
+  assert.equal((overview as any).quote.status, "unavailable"); assert.ok((overview as any).news.items.length);
+  const answer = research(memory, { question: "What is AAPL's current price?" }, base);
+  assert.match(answer.answer!.answer, /price is unavailable/); assert.doesNotMatch(answer.answer!.answer, /buyback/);
+  const probability = research(memory, { question: "What's the probability of Bitcoin going up 1% in the next hour?" }, base);
+  assert.match(probability.answer!.answer, /no calibrated probability/);
+  let reads = 0; const ambiguous = await callCoreTool("rarebird_asset", { asset: "SUI" }, async () => { reads++; return memory; }, base);
+  assert.equal((ambiguous as any).status, "needs_clarification"); assert.equal(reads, 0);
+});
+
+test("five REST operations and a fresh official MCP client read the same snapshot with zero source calls or writes", async () => {
+  const { memory, store } = await seeded(Date.now()), writes = store.writes;
+  const api = createApi(async () => memory), previous = global.fetch;
+  global.fetch = async () => { throw new Error("Read path attempted outbound network"); };
+  const client = new Client({ name: "offline-regression", version: "1" });
+  try {
+    for (const path of ["/v3/search?query=AAPL", "/v3/attention?asset=crypto", "/v3/asset?asset=AAPL", "/v3/feed?asset=AAPL"]) assert.equal((await api.request(path)).status, 200);
+    assert.equal((await api.request("/v3/research", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question: "What deserves attention in Apple?" }) })).status, 200);
+    await client.connect(new StreamableHTTPClientTransport(new URL("https://www.rarebird.network/mcp"), { fetch: async (url, init) => api.fetch(new Request(url, init)) }));
+    const tools = await client.listTools(); assert.equal(tools.tools.length, 5);
+    const result = await client.callTool({ name: "rarebird_feed", arguments: { asset: "AAPL" } });
+    assert.equal(result.isError, undefined); assert.equal((result.structuredContent as any).items.length, 1);
+    const text = await client.callTool({ name: "rarebird_research", arguments: { question: "Why does Apple deserve attention?" } });
+    assert.ok(!JSON.stringify(text.content).includes("Supporting evidence:"));
+    TypeSafeDataResponseSchema.parse(await (await api.request("/v2/typesafe-data")).json());
+    assert.equal(store.writes, writes);
+  } finally { global.fetch = previous; await client.close(); }
+});
+
+test("explicit shares preserve the exact finding and expire with its oldest source; public reads do not extend it", async () => {
+  const { memory, store } = await seeded(), row = memory.assessments[0]!;
+  const shared = await createDiscoveryShare({ beat_id: row.beat_id, assessment_id: row.id, evaluated_at: row.evaluated_at }, store, async () => memory, base);
+  const writes = store.writes;
+  assert.deepEqual((await readSharedDiscovery(shared.id, store, base))!.assessment, row);
+  assert.equal(store.writes, writes);
+  assert.equal(await readSharedDiscovery(shared.id, store, Date.parse(shared.retained_until)), null);
+});
+
+test("pipeline is disabled by default, including preview builds with enabled flags", async () => {
+  const names = ["RAREBIRD_PIPELINE_ENABLED", "VERCEL_ENV"], saved = Object.fromEntries(names.map(n => [n, process.env[n]]));
+  try {
+    delete process.env.RAREBIRD_PIPELINE_ENABLED; process.env.VERCEL_ENV = "production"; assert.deepEqual(await runRefresh(), { status: "disabled" });
+    process.env.RAREBIRD_PIPELINE_ENABLED = "true"; process.env.VERCEL_ENV = "preview"; assert.deepEqual(await runRefresh(), { status: "disabled" });
+  } finally { for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+});

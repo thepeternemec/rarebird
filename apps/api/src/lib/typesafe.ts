@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import { createTypeSafeUsageLedger, withTypeSafeUsageDeadline, type TypeSafeUsageLedger, type TypeSafeUsageScope, type TypeSafeUsageCompletion } from "./typesafe-usage.js";
+import { withTypeSafeUsageDeadline, type TypeSafeUsageLedger, type TypeSafeUsageScope, type TypeSafeUsageCompletion } from "./typesafe-usage.js";
 import { z } from "zod";
-import { env } from "@rarebird/db";
-import { NewsError } from "./news.js";
+import { env } from "./env.js";
+import { NewsError } from "./env.js";
 import { consistentRoundedProbabilities } from "./typesafe-probabilities.js";
 
 export const TYPESAFE_MODEL = "jev-1.14.0";
@@ -92,7 +92,7 @@ export type TypeSafeContext = { scope?: TypeSafeUsageScope; ledger?: TypeSafeUsa
 
 /** Only this adapter may call the decision provider. Credentials never enter state or logs.
  * Every real transport requires a durable pending ledger row before HTTP. Injected transports
- * bypass DB/cache unless a test ledger is supplied. Cache hits do not create provider attempts.
+ * bypass cache unless a test ledger is supplied. Cache hits do not create provider attempts.
  */
 export async function evaluateTypeSafe(input: TypeSafeInput, fetcher: typeof fetch = fetch, context: TypeSafeContext = {}): Promise<TypeSafeResult> {
   // The same validator checks every answer against its requested type, so this wrapper
@@ -122,7 +122,8 @@ export async function evaluateTypeSafeTyped(input: TypeSafeTypedInput, fetcher: 
   const stored = fetcher === fetch ? cache.get(hash) : undefined;
   if (stored && stored.expires > Date.now()) return { ...await stored.task, cached: true };
   if (inFlight >= 2) throw new NewsError("typesafe_busy", "Two evaluations are already running. Try again shortly.", 503);
-  const ledger = context.ledger ?? (fetcher === fetch ? createTypeSafeUsageLedger() : undefined);
+  const ledger = context.ledger;
+  if (!ledger && fetcher === fetch) throw new NewsError("typesafe_usage_unavailable", "A durable evaluation reservation is required; no provider request was sent.", 503);
   const attemptId = randomUUID();
   const complete = async (completion: TypeSafeUsageCompletion) => {
     if (!ledger) return;

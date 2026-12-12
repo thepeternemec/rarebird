@@ -1,3 +1,5 @@
+> Historical PostgreSQL implementation. This playbook does not configure the current runtime. See [Vercel snapshots](VERCEL_SNAPSHOTS.md) and do not start its retired workers or migrations.
+
 # Activate the US-equity screener service
 
 The web deployment contains the detector, lifecycle journal, notification outbox and stock data API. Deploying it does not connect a price feed. Use this guide to activate those services and verify their actual state.

@@ -1,3 +1,5 @@
+> Historical PostgreSQL implementation. This playbook does not configure the current runtime. See [Vercel snapshots](VERCEL_SNAPSHOTS.md) and do not start its retired workers or migrations.
+
 > Current release: generative research and scheduled generative intelligence are retired. Source evidence and deterministic market measurements remain available. Use the [TypeSafe asset engine](ASSET_ENGINE.md) for headline identity and relevance judgments. Earlier generation descriptions below are historical compatibility context.
 
 # Question-driven research

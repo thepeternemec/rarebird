@@ -38,13 +38,11 @@ export function useSignalPrices(assets: LookupAsset[]) {
           return await response.json() as ResearchStockQuotes;
         }));
         const data: ResearchStockQuotes = { ...batches[0]!, quotes: Object.assign({}, ...batches.map(batch => batch.quotes)), prices: Object.assign({}, ...batches.map(batch => batch.prices)) };
-        if (!stopped) setStocks(previous => ({ ids, data: previous?.ids === ids && previous.data
-          ? { ...data, quotes: { ...previous.data.quotes, ...data.quotes }, prices: { ...previous.data.prices, ...data.prices } }
-          : data, failed: false }));
+        if (!stopped) setStocks({ ids, data, failed: false });
       } catch {
         if (!stopped) setStocks(previous => ({ ids, data: previous?.ids === ids ? previous.data : null, failed: true }));
       }
-    }, { intervalMs: 15_000, timeoutMs: 12_000 });
+    }, { intervalMs: 600_000, timeoutMs: 12_000 });
     return () => { stopped = true; stop(); };
   }, [ids, revision]);
 
@@ -64,7 +62,7 @@ export function useSignalPrices(assets: LookupAsset[]) {
       } finally {
         if (!stopped) setNow(Date.now());
       }
-    }, { intervalMs: 120_000, timeoutMs: 20_000, intervalFromCompletion: true });
+    }, { intervalMs: 600_000, timeoutMs: 20_000, intervalFromCompletion: true });
     return () => { stopped = true; stop(); };
   }, [needsCrypto, revision]);
 

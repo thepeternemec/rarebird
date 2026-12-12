@@ -6,12 +6,11 @@ import { useEffect, useId, useMemo, useRef, useState, useTransition } from "reac
 import { ArrowDownRight, ArrowUpRight, RefreshCw, Star, ChevronDown, ListFilter, X } from "lucide-react";
 import { SEED_BEATS, type CryptoMarketRow } from "@rarebird/contracts";
 import type { workspaceSelection } from "@/lib/workspace-selection";
-import { terminalAlert } from "@/lib/market-terminal-data";
 import { useWorkspaceWatchlist } from "@/lib/use-workspace-watchlist";
 import { workspaceAssetHref, workspaceCoinHref } from "@/lib/workspace-links";
 import CatalogSearch from "./catalog-search";
 import { cryptoCoverageLabel, cryptoQuoteState, useCryptoMarkets } from "./crypto-market-board";
-import { useStockScreen } from "./use-stock-screen";
+import { useAttentionFeed } from "./use-attention-feed";
 import { cryptoCatalogAssetForCoinId, cryptoCatalogProviderId, type LookupAsset } from "./landing-lookup-data";
 import { stockPriceFor, useSignalPrices } from "./signal-prices";
 import TraderEvidencePanel, { traderTime } from "./trader-evidence-panel";
@@ -52,7 +51,7 @@ export default function MarketTerminal({ selection }: { selection: ReturnType<ty
     document.addEventListener("keydown", close);
     return () => document.removeEventListener("keydown", close);
   }, [assetsOpen]);
-  const screen = useStockScreen(isStock), crypto = useCryptoMarkets(!isStock);
+  const screen = useAttentionFeed(isStock ? "equity" : "crypto", revision), crypto = useCryptoMarkets(!isStock);
   const watch = useWorkspaceWatchlist(selection.market);
   const coins = crypto.snapshot?.data.assets ?? [];
   const selectedCoinId = selection.coinId ?? (selection.asset ? cryptoCatalogProviderId(selection.asset.beat_id) : selection.unavailable ? undefined : "bitcoin");
@@ -72,11 +71,8 @@ export default function MarketTerminal({ selection }: { selection: ReturnType<ty
   const candidatePrice = asset ? stockPriceFor(stockData, asset.beat_id) : undefined;
   const price = candidatePrice?.symbol === asset?.ticker ? candidatePrice : undefined;
   const quote = asset ? stockData?.quotes[asset.beat_id] : undefined;
-  const row = isStock && asset ? screen.feed?.coverage.find(row => row.symbol === asset.ticker) : undefined;
-  const metrics = row?.metrics;
-  const held = screen.error || screen.stale;
-  const alert = screen.feed && asset ? [...screen.feed.active, ...screen.feed.recent].find(item => item.beat_id === asset.beat_id) : undefined;
-  const setup = alert && screen.feed ? terminalAlert(alert, screen.feed, screen.now, held) : undefined;
+  const assessment = screen.data?.ranking.find(row => row.beat_id === asset?.beat_id && Date.parse(row.expires_at) > screen.now);
+  const measurement = assessment?.market;
   const focusedName = asset?.label ?? coin?.name ?? selection.coinId ?? "Choose an asset";
   const symbol = asset?.ticker ?? coin?.symbol.toUpperCase() ?? "—";
   const currentPrice = isStock ? price?.price : cryptoState === "unavailable" ? null : coin?.price_usd;
@@ -89,7 +85,7 @@ export default function MarketTerminal({ selection }: { selection: ReturnType<ty
     assetWindow.current?.scrollIntoView({ block: "start" });
   }, [asset?.beat_id, selectedCoinId]);
   function choose(href: string) { setAssetsOpen(false); transition(() => router.push(href, { scroll: false })); }
-  function refresh() { setRevision(value => value + 1); if (isStock) { screen.refresh(); prices.refresh(); } else crypto.refresh(); }
+  function refresh() { setRevision(value => value + 1); if (isStock) { prices.refresh(); } else crypto.refresh(); }
   return <div className="tw-terminal" aria-busy={pending}>
     <div className="tw-command"><div className="tw-workspace-label"><span className="tw-live-dot" />{isStock ? "STOCK" : "CRYPTO"} WORKSPACE</div>
       <CatalogSearch key={`${selection.market}:${selection.query}`} id={searchId} market={selection.market} initialQuery={selection.query} onSelect={asset => choose(workspaceAssetHref(asset.beat_id))} marketCoins={isStock ? undefined : { coins, onSelect: id => choose(workspaceCoinHref(id)) }} />
@@ -120,10 +116,10 @@ export default function MarketTerminal({ selection }: { selection: ReturnType<ty
         <header className="tw-asset-heading"><div className="tw-asset-monogram" aria-hidden="true">{symbol.slice(0, 2)}</div><div><div className="tw-asset-name"><h1>{focusedName}</h1><span>{symbol}</span><small>{isStock ? "US equity" : "Cryptocurrency"}</small></div><p>{isStock ? `Alpaca · ${stockData?.feed.toUpperCase() ?? "checking feed"}` : crypto.snapshot ? <a href="https://www.coingecko.com/" target="_blank" rel="noreferrer">Data provided by CoinGecko</a> : "Checking price source"} · USD · <span>{isStock ? price ? { trade: "Last trade", minute_close: "Minute close", daily_close: "Session close", midpoint: "Bid–ask midpoint" }[price.kind] : "Price unavailable" : "24h market snapshot"}</span></p></div><div className="tw-main-price"><strong>{money(currentPrice)}</strong><Move value={priceChange} /><small>{priceChange == null ? "Change unavailable" : isStock ? "vs prior close" : "past 24h"} · {traderTime(observed)}</small>{!isStock && cryptoState !== "fresh" && <small>{cryptoState === "stale" ? "Last available price · Stale" : asset && !selectedCoinId ? "No verified price identity · unmapped" : "Price unavailable"}</small>}{(isStock ? prices.stocks?.failed : crypto.failed) && <small>Refresh unavailable · last received quote</small>}</div>{asset && <ShareDiscovery key={asset.beat_id} asset={{ ...asset, asset: isStock ? "equity" : "crypto" }} />}<RecordedHistory coin={isStock ? undefined : coin} /></header>
         <dl className="tw-market-stats">{isStock ? <>
           <Stat label="Bid / ask" value={quote?.symbol === symbol ? `${money(quote.bid)} / ${money(quote.ask)}` : "—"} note={quote ? traderTime(quote.observed_at) : "Two-sided quote unavailable"} />
-          <Stat label="Spread" value={quote && quote.midpoint > 0 ? bps((quote.ask - quote.bid) / quote.midpoint * 10000) : bps(metrics?.spread_bps)} note="Observed bid–ask spread" />
-          <Stat label="Relative move" value={metrics ? change(metrics.relative_return_bps / 100) : "—"} note="vs SPY · measured window" />
-          <Stat label="Relative volume" value={metrics ? `${metrics.relative_volume.toFixed(2)}×` : "—"} note="vs screening baseline" />
-          <Stat label="Screening" value={held ? "Refresh required" : row?.state.replaceAll("_", " ") ?? "Not measured"} note={row?.baseline ? `${row.baseline.contiguous_minutes}/${row.baseline.required_minutes} aligned min` : "Baseline unavailable"} />
+          <Stat label="Spread" value={quote && quote.midpoint > 0 ? bps((quote.ask - quote.bid) / quote.midpoint * 10000) : bps(measurement?.spread_bps ?? undefined)} note="Observed bid–ask spread" />
+          <Stat label="Relative move" value={change(measurement?.relative_return_percent)} note="vs SPY · measured window" />
+          <Stat label="Measured move" value={change(measurement?.return_percent)} note={measurement ? measurement.scope.split(";")[0] : "Waiting for two timely observations"} />
+          <Stat label="Attention" value={assessment ? assessment.finding.replaceAll("_", " ") : "No current finding"} note="Market and source-linked news · 10-minute batches" />
         </> : <>
           <Stat label="Market cap" value={coin?.market_cap_usd == null ? "—" : `$${compact(coin.market_cap_usd)}`} note={coin?.rank ? `Market rank #${coin.rank}` : "Rank unavailable"} />
           <Stat label="24h volume" value={coin?.volume_24h_usd == null ? "—" : `$${compact(coin.volume_24h_usd)}`} note="Provider-reported turnover" />
@@ -131,7 +127,7 @@ export default function MarketTerminal({ selection }: { selection: ReturnType<ty
           <Stat label="Price coverage" value={cryptoState === "fresh" ? "Fresh" : cryptoState === "stale" ? "Stale" : "Unavailable"} note={crypto.snapshot ? cryptoCoverageLabel(crypto.snapshot) : "Checking catalog price coverage"} />
           <Stat label="Observation" value={traderTime(observed)} note="Timestamp from price provider" />
         </>}</dl>
-        {isStock && <div className="tw-measurement-note"><span>{setup ? `${setup.state.replaceAll("_", " ")} setup · ${setup.reason}` : row?.reason ?? (screen.loading ? "Checking the selected stock’s measurements…" : "No qualifying setup in the current snapshot.")}</span><span>{setup ? `Valid until ${traderTime(setup.valid_until)} · Expires ${traderTime(setup.expires_at)}` : `Measured ${traderTime(metrics?.measured_at)}`}</span></div>}
+        {isStock && <div className="tw-measurement-note"><span>{assessment?.what_changed ?? "New reporting and clearly labeled snapshot moves appear in Market attention."}</span><span>{measurement ? `Measured ${traderTime(measurement.observed_at)}` : "Market response not established"}</span></div>}
         {asset ? <TraderEvidencePanel key={asset.beat_id} asset={asset} revision={revision} /> : <div className="tw-empty">{selection.coinId && !crypto.snapshot ? "Loading this coin’s exact identity…" : "No exact news-catalog identity matches this coin. Prices remain visible; no other asset’s reporting or judgments are substituted."}</div>}
       </article>
     </div>

@@ -1,3 +1,5 @@
+> Historical PostgreSQL implementation. This playbook does not configure the current runtime. See [Vercel snapshots](VERCEL_SNAPSHOTS.md) and do not start its retired workers or migrations.
+
 # Trader workspace
 
 `/app` opens `/app/stocks`. Stocks default to Apple; crypto defaults to Bitcoin. Search or choose an asset to replace the entire window. Exact catalog IDs separate stocks, coins and shared tickers. A CoinGecko selection is matched by both its name and symbol before any news or judgments are attached. Unmatched coins keep their quote and explicitly lack news coverage.

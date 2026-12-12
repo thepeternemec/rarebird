@@ -25,7 +25,7 @@ export function useAttentionFeed(asset?: "equity" | "crypto", revision = 0) {
         return Math.min(Date.parse(result.valid_until), ...result.ranking.map(row => Date.parse(row.expires_at)).filter(at => at > Date.now()));
       } catch { if (alive) { setData(null); setFailed(true); } }
       finally { if (alive) { setLoading(false); setNow(Date.now()); } }
-    }, { intervalMs: 60000 });
+    }, { intervalMs: 600_000 });
     setNow(Date.now());
     // This clock only hides expired findings; it does not fetch or infer.
     const clock = window.setInterval(() => setNow(Date.now()), 1000);
