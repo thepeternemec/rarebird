@@ -153,9 +153,9 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
       batch.push(job);
     }
     for (const batch of batches) {
-      const input = eventQuestions(batch, new Map(memory.reports.map(r => [r.id, original(r)])), new Map(), TYPESAFE_MODEL);
-      (input.state as any).recent_coverage = batch.filter(j => j.kind === "mapping").map(j => ({ beat_id: j.beat_id, reports: memory.reports.filter(r => r.id !== j.left_report_id && useful(r.scores[j.beat_id!]) && Date.parse(r.published_at) <= Date.parse(memory.reports.find(r => r.id === j.left_report_id)!.published_at)).slice(0, 4).map(original) }));
       try {
+        const input = eventQuestions(batch, new Map(memory.reports.map(r => [r.id, original(r)])), new Map(), TYPESAFE_MODEL);
+        (input.state as any).recent_coverage = batch.filter(j => j.kind === "mapping").map(j => ({ beat_id: j.beat_id, reports: memory.reports.filter(r => r.id !== j.left_report_id && useful(r.scores[j.beat_id!]) && Date.parse(r.published_at) <= Date.parse(memory.reports.find(r => r.id === j.left_report_id)!.published_at)).slice(0, 4).map(original) }));
         const output = await judge(input, batch.map(j => j.job_id));
         batch.forEach((job, i) => {
           const value = (n: number) => { const a = output.answers[`q${i}_${n}`]; if (!a || a.type !== "noul") throw new Error("invalid_judgment"); return a.noul; };

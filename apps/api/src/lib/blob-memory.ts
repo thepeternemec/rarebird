@@ -24,7 +24,7 @@ export class VercelObjectStore implements ObjectStore {
     if (path.startsWith("rarebird/v1/snapshots/") && process.env.VERCEL_ENV === "production") {
       try { cache = getCache({ namespace: "rarebird-immutable-snapshots-v1" }); } catch {}
       const entry = await cache?.get(path).catch(() => null);
-      if (entry && typeof entry === "object" && "text" in entry && typeof entry.text === "string" && "etag" in entry && typeof entry.etag === "string") return { text: entry.text, etag: entry.etag };
+      if (entry && typeof entry === "object" && "value" in entry && entry.value && typeof entry.value === "object" && "etag" in entry && typeof entry.etag === "string") return { text: JSON.stringify(entry.value), etag: entry.etag };
     }
     const result = await get(path, { access: "private", useCache: false, abortSignal: AbortSignal.timeout(8000) });
     if (!result || result.statusCode !== 200 || !result.stream) return null;
@@ -32,7 +32,9 @@ export class VercelObjectStore implements ObjectStore {
     const text = await new Response(result.stream).text();
     if (Buffer.byteLength(text) > MAX_SNAPSHOT_BYTES) throw new Error("snapshot_too_large");
     const row = { text, etag: result.blob.etag };
-    await cache?.set(path, row, { ttl: 3600 }).catch(() => {});
+    // Store the parsed value: caching a JSON string inside JSON expands escaped
+    // quotes and can push an otherwise bounded snapshot over the cache item limit.
+    await cache?.set(path, { value: JSON.parse(text), etag: row.etag }, { ttl: 3600 }).catch(() => {});
     return row;
   }
   async write(path: string, text: string, expected: string | null, days: number) {
