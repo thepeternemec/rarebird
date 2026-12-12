@@ -27,7 +27,7 @@ const links = [
     items: [
       { href: AGENT_SETUP_HREF, label: "Connect your agent" },
       { href: "/docs", label: "Documentation" },
-      { href: "/keys", label: "Get a key" },
+      { href: "/keys", label: "API access" },
       { href: "/llms", label: "llms.txt" },
     ],
   },
