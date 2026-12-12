@@ -10,6 +10,7 @@ import { mcpResponse } from "./lib/mcp.js";
 import { createDiscoveryShare } from "./lib/discovery-shares.js";
 export { readSharedDiscovery } from "./lib/discovery-shares.js";
 export { runRefresh } from "./lib/refresh.js";
+export { storageFailure } from "./lib/blob-memory.js";
 export type { ResearchStockQuotes, ResearchStockQuote, ResearchStockPrice } from "./lib/stock-research-quotes.js";
 
 export function createApi(reader: typeof readMemory = readMemory) {

@@ -120,8 +120,13 @@ export class MemoryLease {
     await this.repo.store.write(CONTROL, JSON.stringify({ ...current.value, attempts: [...attempts, { hash, id, jobs, at: now, questions, status: "pending" }] }), current.etag, 2);
   }
   async complete(id: string, status: "succeeded" | "failed") {
-    const current = await this.owned();
-    await this.repo.store.write(CONTROL, JSON.stringify({ ...current.value, attempts: current.value.attempts.map(a => a.id === id ? { ...a, status } : a) }), current.etag, 2);
+    try {
+      const current = await this.owned();
+      await this.repo.store.write(CONTROL, JSON.stringify({ ...current.value, attempts: current.value.attempts.map(a => a.id === id ? { ...a, status } : a) }), current.etag, 2);
+    } catch (error) {
+      console.warn("Snapshot receipt completion failed", storageFailure(error));
+      throw error;
+    }
   }
   async publish(memory: Memory) {
     const current = await this.owned(), parsed = MemorySchema.parse(fitMemory(memory, this.repo.clock())), text = JSON.stringify(parsed);
@@ -148,6 +153,15 @@ export class MemoryLease {
     if (current.value.snapshot && current.value.snapshot !== path) await this.repo.store.remove(current.value.snapshot).catch(() => {});
     return parsed;
   }
+}
+
+/** Fixed diagnostics only: never serialize source data, URLs, credentials or provider responses. */
+export function storageFailure(error: unknown): string {
+  if (error instanceof z.ZodError) return "invalid_control_shape:" + error.issues.map(i => i.path.join(".")).slice(0, 3).join(",");
+  if (blobConflict(error)) return "conditional_write_conflict";
+  if (error instanceof Error && ["lease_lost", "snapshot_too_large", "snapshot_unavailable", "invalid_snapshot_clock", "invalid_pipeline_budget"].includes(error.message)) return error.message;
+  const name = error instanceof Error ? error.constructor.name : "Unknown";
+  return /^[A-Za-z]{1,60}Error$/.test(name) ? name : "storage_error";
 }
 
 let cached: { until: number; task: Promise<Memory> } | undefined;
