@@ -1,7 +1,6 @@
 import { pageMetadata, SITE_TITLE, SITE_DESCRIPTION } from "@/lib/seo";
 import { ArrowRight, ArrowUpRight, Braces, ChartNoAxesCombined, Check, Cpu, GitFork, Newspaper, ShieldCheck } from "lucide-react";
 import { PublicPage, PageHero, PageButton, PageSection, SectionHeading, TerminalPanel, PageFAQ } from "@/components/site/public-page";
-import HomeAttentionPreview from "@/components/site/home-attention-preview";
 import HomeWorkflow from "@/components/site/home-workflow";
 import SiteFooter from "@/components/site/site-footer";
 import CopyButton from "@/components/site/copy-button";
@@ -27,7 +26,6 @@ export default function Home() {
       actions={<><PageButton href="/app/stocks">Explore stocks</PageButton><PageButton href="/app/crypto" variant="secondary">Explore crypto</PageButton></>}
       note={<span className="rb-home-live-note"><span aria-hidden="true" />Updated every 10 minutes · Free early access</span>} />
 
-    <HomeAttentionPreview />
 
     <section className="rb-home-foundation rb-home-width" aria-labelledby="home-process-title">
       <p id="home-process-title">From the feed to a reason to look closer.</p>
