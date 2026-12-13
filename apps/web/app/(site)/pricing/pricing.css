@@ -35,7 +35,7 @@
 
 /* Agent rates share the membership page's quiet, monochrome card language. */
 .rb-agent-pricing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.rb-agent-price-card { display: flex; flex-direction: column; min-width: 0; padding: 28px; border: 1px solid var(--rb-line); border-radius: 24px; background: var(--rb-surface); }
+.rb-agent-price-card { display: flex; flex-direction: column; min-width: 0; padding: 22px; border: 1px solid var(--rb-line); border-radius: 12px; background: var(--rb-surface); }
 .rb-agent-price-kind { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-height: 28px; color: var(--rb-muted); font: 11px/18px var(--font-mono); }
 .rb-agent-price-kind > svg { flex: none; color: var(--rb-ink); }
 .rb-agent-price-kind .rb-pricing-badge { margin-left: auto; font-size: 10px; }
@@ -47,7 +47,7 @@
 .rb-agent-price-card .rb-agent-price-example { margin-top: 8px; font: 12px/20px var(--font-mono); }
 .rb-agent-price-card > code { display: block; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--rb-line); color: var(--rb-secondary); font: 11px/18px var(--font-mono); overflow-wrap: anywhere; }
 .rb-agent-price-card > .rb-page-button { align-self: flex-start; margin-top: 12px; }
-.rb-agent-pricing-summary { display: grid; grid-template-columns: 1.2fr 1fr; gap: 48px; margin-top: 24px; padding: 28px; border: 1px solid var(--rb-line); border-radius: 24px; }
+.rb-agent-pricing-summary { display: grid; grid-template-columns: 1.2fr 1fr; gap: 40px; margin-top: 24px; padding: 22px; border: 1px solid var(--rb-line); border-radius: 12px; }
 .rb-agent-pricing-summary h3 { font-size: 20px; line-height: 28px; font-weight: 500; }
 .rb-agent-pricing-summary p { margin-top: 10px; color: var(--rb-muted); font-size: 13px; line-height: 22px; }
 .rb-agent-pricing-summary p strong { color: var(--rb-ink); }

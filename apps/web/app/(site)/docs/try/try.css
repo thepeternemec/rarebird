@@ -1,6 +1,6 @@
 /* The live form is the real shared research flow, inset into the reading surface. */
 .documentation-page .docs-research-workbench { padding: 8px; margin-bottom: 64px; }
-.docs-research-workbench > .research-question { margin: 0; padding: 28px; border: 0; border-radius: 24px; background: var(--rb-canvas); }
+.docs-research-workbench > .research-question { margin: 0; padding: 28px; border: 0; border-radius: 12px; background: var(--rb-canvas); }
 .docs-long-workflow + p { margin-top: 24px; }
 @media (max-width: 700px) {
   .documentation-page .docs-research-workbench { margin-bottom: 48px; }

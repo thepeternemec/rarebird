@@ -8,7 +8,7 @@
 
 .documentation-page .docs-client-setup { padding: 8px; }
 .docs-client-tabs { margin-bottom: 8px; }
-.docs-client-panel { min-width: 0; padding: 28px; border-radius: 24px; background: var(--rb-canvas); }
+.docs-client-panel { min-width: 0; padding: 28px; border-radius: 12px; background: var(--rb-canvas); }
 .docs-client-panel > h3 { margin: 0 0 24px; color: var(--rb-ink); font-size: 24px; line-height: 29px; }
 .docs-client-panel .docs-setup-list { margin: 0 0 24px; padding-left: 24px; list-style: decimal; }
 .docs-client-panel .docs-setup-list > li { display: list-item; margin-top: 0; margin-bottom: 20px; padding-left: 6px; font-size: 16px; line-height: 27px; }
@@ -38,7 +38,7 @@
 .docs-rest-base > span { color: var(--rb-muted); font: 400 12px/18px var(--font-mono); text-transform: uppercase; }
 .docs-rest-base > code { color: var(--rb-ink); font: 400 14px/22px var(--font-mono); overflow-wrap: anywhere; }
 .docs-example-tabs { margin-bottom: 8px; }
-.docs-developer-start > .rb-terminal { border-radius: 24px; }
+.docs-developer-start > .rb-terminal { border-radius: 12px; }
 .docs-example-next { padding: 24px; }
 .docs-example-next > p { margin: 0 0 12px; color: var(--rb-secondary); font-size: 14px; line-height: 23px; }
 

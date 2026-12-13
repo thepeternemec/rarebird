@@ -1,5 +1,7 @@
 /* Shared enterprise-style navigation. No page-specific palette or overrides. */
-.brand-lockup { display: inline-flex; align-items: center; gap: 10px; flex: none; }
+.brand-lockup { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.brand-wordmark-img { display: block; width: auto; height: 17px; }
+html[data-theme="light"] .brand-wordmark-img { filter: invert(1); }
 .brand-mark { display: block; flex: none; object-fit: contain; image-rendering: pixelated; }
 .brand-wordmark { display: block; max-width: 100%; height: auto; }
 .brand-wordmark-light { display: block; font: 400 23px/1 var(--font-sans); letter-spacing: -.065em; white-space: nowrap; }
@@ -14,12 +16,12 @@
   transition: background .15s, color .15s;
 }
 .rb-home-nav-links > a:hover, .rb-home-nav-group > button:hover, .rb-home-nav-group > button[aria-expanded="true"], .rb-home-nav-docs:hover { background: var(--rb-hover); color: var(--rb-ink); }
-.rb-home-nav-links > a[aria-current="page"], .rb-home-nav-docs[aria-current="page"] { color: var(--rb-ink); box-shadow: inset 0 -2px 0 var(--rb-ink); }
+.rb-home-nav-links > a[aria-current="page"], .rb-home-nav-docs[aria-current="page"] { color: var(--rb-ink); background-image: linear-gradient(var(--rb-ink), var(--rb-ink)); background-repeat: no-repeat; background-position: 50% calc(100% - 7px); background-size: 22px 2px; }
 .rb-home-nav-group > button > svg { transition: transform .2s var(--rb-ease); }
 .rb-home-nav-group > button[aria-expanded="true"] > svg { transform: rotate(180deg); }
 .rb-home-nav-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; }
 .rb-home-nav-actions > .theme-toggle { width: 40px; height: 40px; }
-.rb-home-nav-open { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 10px 16px; margin-left: 4px; border-radius: 8px; background: var(--rb-action); color: var(--rb-action-ink); font: 600 14px/1.25 var(--font-sans); letter-spacing: 0; text-transform: none; white-space: nowrap; transition: background .15s; }
+.rb-home-nav-open { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 8px 14px; margin-left: 4px; border-radius: 8px; background: var(--rb-action); color: var(--rb-action-ink); font: 600 13px/1.25 var(--font-sans); letter-spacing: 0; text-transform: none; white-space: nowrap; transition: background .15s; }
 .rb-home-nav-open:hover { background: var(--rb-action-hover); color: var(--rb-action-ink); }
 .rb-home-nav-open svg { transition: transform .2s var(--rb-ease); }
 .rb-home-nav-open:hover svg { transform: translate(2px, -2px); }
@@ -50,12 +52,13 @@
 }
 @media (max-width: 900px) {
   .rb-home-header { padding-inline: 12px; }
-  .rb-home-nav { min-height: 56px; padding: 4px 6px 4px 20px; gap: 6px; }
+  .rb-home-nav { min-height: 52px; padding: 4px 6px 4px 16px; gap: 6px; }
   .rb-home-nav-links, .rb-home-nav-docs { display: none; }
-  .rb-home-nav-actions { margin-left: auto; gap: 4px; }
-  .rb-home-nav-open { min-height: 44px; font-size: 12px; padding-inline: 14px; }
+  .rb-home-nav-actions { margin-left: auto; gap: 2px; }
+  .rb-home-nav-open { min-height: 34px; font-size: 12px; padding-inline: 12px; }
   .rb-home-nav .nav-menu-toggle { display: inline-flex; }
   .brand-wordmark-light { font-size: 22px; }
+  .brand-wordmark-img { height: 15px; }
 }
 @media (max-width: 390px) {
   .rb-home-nav { padding-left: 16px; gap: 0; }
