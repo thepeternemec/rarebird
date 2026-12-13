@@ -31,7 +31,7 @@ export default function BrandMark({ className, size = 64 }: {
   return <img className={["brand-mark", className].filter(Boolean).join(" ")} src="/brand/rarebird.png" width={size} height={size} alt="" aria-hidden="true" decoding="async" />;
 }
 
-/** The supplied RAREBIRD wordmark, white on transparent; inverted in light mode. */
+/** The supplied RAREBIRD wordmark, kept as vector; inverted in light mode. */
 export function BrandLockup() {
-  return <span className="brand-lockup"><img className="brand-wordmark-img" src="/brand/rarebird-wordmark.png" alt="Rarebird" width={146} height={18} decoding="async" /></span>;
+  return <span className="brand-lockup"><img className="brand-wordmark-img" src="/brand/rarebird-logo.svg" alt="Rarebird" width={157} height={18} decoding="async" /></span>;
 }

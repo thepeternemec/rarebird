@@ -144,7 +144,7 @@ test("shared branding pairs the supplied bird with the lightweight Rarebird name
   const module = { exports: {} };
   new Function("module", "exports", "require", outputText)(module, module.exports, createRequire(import.meta.url));
   const markup = renderToStaticMarkup(createElement(module.exports.BrandLockup));
-  assert.match(markup, /<img[^>]+src="\/brand\/rarebird-wordmark\.png"/);
+  assert.match(markup, /<img[^>]+src="\/brand\/rarebird-logo\.svg"/);
   assert.match(markup, /brand-wordmark-img/);
   assert.match(markup, /alt="Rarebird"/);
   assert.doesNotMatch(markup, /<svg|<path/);
