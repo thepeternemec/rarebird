@@ -1,5 +1,5 @@
 {
-  "landingOnly": false,
-  "launchMessage": "Coming early 2027.",
+  "landingOnly": true,
+  "launchMessage": "We are paused. Thank you for the early feedback.",
   "authEnabled": false
 }
