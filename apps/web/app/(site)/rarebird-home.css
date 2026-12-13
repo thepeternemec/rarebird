@@ -24,13 +24,7 @@
 .rb-home-status-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--rb-brand); }
 
 .rb-home-hero.rb-page-hero { padding-bottom: 0; }
-/* Ambient brand field behind the hero copy, animated with a slow drift so the
-   hero feels alive without pulling the text. */
-.rb-home-hero.rb-page-hero::after { position: absolute; inset: 0; content: ""; pointer-events: none;
-  background: radial-gradient(42% 42% at 18% 24%, var(--rb-brand) 0%, transparent 62%),
-    radial-gradient(34% 34% at 82% 18%, var(--rb-brand) 0%, transparent 60%),
-    radial-gradient(26% 26% at 58% 86%, var(--rb-brand) 0%, transparent 64%);
-  opacity: .13; filter: blur(2px); animation: rb-orb-drift 26s ease-in-out infinite alternate; }
+/* Kalshi-style surface: flat, no ambient gradients behind copy. */
 .rb-home-foundation { margin-top: 128px; }
 .rb-home-foundation > p { color: var(--rb-muted); font-size: 14px; line-height: 20px; text-align: center; }
 .rb-home-foundation-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: 32px; max-width: 1090px; margin: 36px auto 0; padding: 0; list-style: none; }
