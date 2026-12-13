@@ -32,7 +32,18 @@ const MOBILE_LINKS = [
 export default function HomeNavigation({ active, contentId = "home-title", insideApp = false }: { active?: string; contentId?: string; insideApp?: boolean }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const nav = useRef<HTMLElement>(null);
+  const closeTimer = useRef<number | null>(null);
   const id = useId();
+
+  const cancelClose = () => {
+    if (closeTimer.current !== null) { window.clearTimeout(closeTimer.current); closeTimer.current = null; }
+  };
+  const openGroup = (label: string) => { cancelClose(); setExpanded(label); };
+  const scheduleClose = () => {
+    cancelClose();
+    closeTimer.current = window.setTimeout(() => setExpanded(null), 140);
+  };
+  useEffect(() => cancelClose, []);
 
   useEffect(() => {
     if (!expanded) return;
@@ -59,7 +70,7 @@ export default function HomeNavigation({ active, contentId = "home-title", insid
     }}>
       <a className="rb-home-logo" href="/" aria-label="Rarebird home"><BrandLockup /></a>
       <div className="rb-home-nav-links">
-        {GROUPS.map(group => <div className="rb-home-nav-group" key={group.label}>
+        {GROUPS.map(group => <div className="rb-home-nav-group" key={group.label} onPointerEnter={() => openGroup(group.label)} onPointerLeave={scheduleClose}>
           <button type="button" aria-expanded={expanded === group.label} aria-controls={`${id}-${group.label}`} onClick={() => setExpanded(expanded === group.label ? null : group.label)}>{group.label}<PixelChevronDown /></button>
           <div className="rb-home-nav-popover" id={`${id}-${group.label}`} hidden={expanded !== group.label}>
             <div className="rb-home-nav-intro"><span className="rb-home-nav-kicker">{group.label}</span><strong>{group.eyebrow}</strong><p>{group.description}</p><a href="/#prediction-engine" onClick={() => setExpanded(null)}>Meet Rarebird <ArrowRight size={15} /></a></div>
