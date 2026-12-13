@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 
 export const SITE_ORIGIN = "https://www.rarebird.network";
-export const SITE_TITLE = "Rarebird | Autonomous Research for Prediction Markets";
-export const SITE_DESCRIPTION = "Rarebird is an agent built for prediction markets on Jev by TypeSafe AI: autonomous research infrastructure to discover empirical edge and validate it live, with real-world stakes.";
+export const SITE_TITLE = "Rarebird | Stock & Crypto Intelligence for AI Agents";
+export const SITE_DESCRIPTION = "Stock and crypto intelligence for AI agents. TypeSafe AI brings market activity and relevant news together, with scored evidence over MCP and REST.";
 
 /** Actual public pages only: exclude redirects, private account flows and API routes. */
 export const INDEXABLE_PATHS = [

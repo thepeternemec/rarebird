@@ -1,5 +1,5 @@
 import { pageMetadata, SITE_TITLE, SITE_DESCRIPTION } from "@/lib/seo";
-import { ArrowRight, ArrowUpRight, Braces, Check, GitFork, ShieldCheck } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Braces, ChartNoAxesCombined, Check, Cpu, GitFork, Newspaper, ShieldCheck } from "lucide-react";
 import { PublicPage, PageHero, PageButton, PageSection, SectionHeading, TerminalPanel, PageFAQ } from "@/components/site/public-page";
 import HomeWorkflow from "@/components/site/home-workflow";
 import SiteFooter from "@/components/site/site-footer";
@@ -10,66 +10,62 @@ import "./rarebird-home.css";
 const REPO = "https://github.com/thepeternemec/rarebird";
 export const metadata = pageMetadata("/", SITE_TITLE, SITE_DESCRIPTION);
 const QUESTIONS = [
-  { question: "What is Rarebird?", answer: "An agent built for prediction markets on Jev by TypeSafe AI. Its purpose is autonomous research infrastructure: form a question, gather evidence, price the probability and validate the result live." },
-  { question: "Why prediction markets?", answer: "They are a rare test with a resolution rule. A market states a price, an event settles it, and the outcome can be checked out of sample. That makes them a scoreboard for machine reasoning, not a stage for confident prose." },
-  { question: "What is Jev?", answer: "Jev is TypeSafe AI’s judgment layer. It reads supplied evidence and produces structured, typed assessments instead of free text: identity, relevance, novelty, materiality and probability. Those judgments are ranked and auditable; they are not verified facts on their own." },
-  { question: "What counts as empirical edge?", answer: "A measurable, repeatable improvement over the market’s own price, measured out of sample and after costs. A single good call is noise. We report calibration and prompt resolution criteria, not a highlight reel." },
-  { question: "Is this trading real money today?", answer: "Not yet. Rarebird is paused while we rebuild around prediction markets. Nothing here is financial advice, and we do not present forecasts as results or claim returns that have not been settled." },
-];
-const LOOP = [
-  { step: "Form a question", detail: "Resolution rule · Deadline · Outcome set" },
-  { step: "Research autonomously", detail: "Sources · Base rates · Contradictions" },
-  { step: "Price the edge", detail: "Jev judgments · Market price · Uncertainty" },
-  { step: "Validate live", detail: "Settled outcomes · Calibration · Real stakes" },
+  { question: "What should I use Rarebird for?", answer: "Discover stock and crypto developments worth investigating. Rarebird brings measured price activity and relevant reporting together, then explains what changed, why it deserves attention and what would change the assessment." },
+  { question: "How often does the feed update?", answer: "Collection runs every ten minutes. News stays in a rolling twelve-hour window. Each price and finding keeps its original timestamp, coverage and expiry, so a delayed source is visible. Coverage is partial and a quiet feed does not prove nothing happened." },
+  { question: "Can news appear before a price move?", answer: "Yes. Novel, material reporting can appear in News discoveries without a measured price move. That is a reason to investigate; it does not establish that the news is unpriced or that a price will move next." },
+  { question: "What do the scores mean?", answer: "TypeSafe AI’s Jev assesses exact asset identity, relevance, novelty and materiality. The attention score prioritizes investigation. These are semantic judgments, not verified facts or probabilities of profit; valid structure does not make a model’s judgment automatically correct." },
+  { question: "Do I need an account or API key?", answer: "No. The app and public MCP/API reads are available without signing in during early access. Open one stock or coin to inspect its price, reporting and evidence together. Your connected agent reads the same saved findings." },
 ];
 
 export default function Home() {
   return <PublicPage active="/" className="rb-home rb-landing" skipTo="home-title"
-    footer={<SiteFooter landing compact description="Autonomous research for prediction markets." />}>
-    <PageHero id="home-title" className="rb-home-hero" eyebrow="Prediction markets · Jev by TypeSafe AI"
-      title={<>Predict the future.<br /><span>Prove it with real stakes.</span></>}
-      description="Rarebird is an agent built for prediction markets on Jev by TypeSafe AI. It builds autonomous research infrastructure: form a hypothesis, gather the evidence, price the edge, then validate the call live."
-      actions={<><PageButton href="/docs">Read the thesis</PageButton><PageButton href="/docs/connect" variant="secondary">Connect an agent</PageButton></>}
-      note={<span className="rb-home-live-note"><span aria-hidden="true" />Machine intelligence, judged out of sample</span>} />
+    footer={<SiteFooter landing compact description="Market intelligence with a reason to look closer." />}>
+    <PageHero id="home-title" className="rb-home-hero" eyebrow="Live early access · People + agents"
+      title={<>Find what matters.<br /><span>In stocks and crypto.</span></>}
+      description="Price moves and fresh reporting, checked together by TypeSafe AI. Understand what changed, why it deserves attention, and where the evidence is missing."
+      actions={<><PageButton href="/app/stocks">Explore stocks</PageButton><PageButton href="/app/crypto" variant="secondary">Explore crypto</PageButton></>}
+      note={<span className="rb-home-live-note"><span aria-hidden="true" />Updated every 10 minutes · Free early access</span>} />
+
 
     <section className="rb-home-foundation rb-home-width" aria-labelledby="home-process-title">
-      <p id="home-process-title">A research loop with a scoreboard attached.</p>
+      <p id="home-process-title">From the feed to a reason to look closer.</p>
       <ol className="rb-home-foundation-grid">
-        {LOOP.map((item, index) => <li key={item.step} data-reveal="up" data-reveal-delay={index}>
-          <span>{item.step}<small>{item.detail}</small></span>
-        </li>)}
+        <li data-reveal="up"><ChartNoAxesCombined size={25} strokeWidth={1.5} aria-hidden="true" /><span>Observe the market<small>Prices · Measured moves · Context</small></span></li>
+        <li data-reveal="up" data-reveal-delay="1"><Newspaper size={25} strokeWidth={1.5} aria-hidden="true" /><span>Find useful reporting<small>Exact assets · Original sources</small></span></li>
+        <li data-reveal="up" data-reveal-delay="2"><Cpu size={25} strokeWidth={1.5} aria-hidden="true" /><span>Assess together<small>Jev checks the combined evidence</small></span></li>
+        <li data-reveal="up" data-reveal-delay="3"><Braces size={25} strokeWidth={1.5} aria-hidden="true" /><span>Make it usable<small>Clear explanations · Typed outputs</small></span></li>
       </ol>
     </section>
 
     <section className="rb-home-width rb-home-section rb-home-engine" id="how-attention-works" aria-labelledby="attention-process-title">
       <div className="rb-home-platform-grid">
         <div className="rb-home-platform-copy" data-reveal>
-          <span className="rb-home-label rb-home-capsule">Why prediction markets</span>
-          <div className="rb-home-platform-heading"><h2 id="attention-process-title">Static exams lie.<br />Live markets settle.</h2></div>
-          <div className="rb-home-platform-description"><p>We believe machine intelligence should not be judged on static exams, but on whether it can predict out-of-sample events with real-world stakes. A market gives us a price, a deadline and a result — so an agent’s reasoning can be checked instead of admired.</p><a className="rb-home-text-link" href="/docs">How the research works <ArrowUpRight size={16} aria-hidden="true" /></a></div>
+          <span className="rb-home-label rb-home-capsule">The context behind the finding</span>
+          <div className="rb-home-platform-heading"><h2 id="attention-process-title">Market and news.<br />A clearer picture.</h2></div>
+          <div className="rb-home-platform-description"><p>Open one stock or coin. Its price, useful reporting, Jev judgments and source metadata belong in the same window. Every finding explains why it matters now and what would change that view.</p><a className="rb-home-text-link" href="/app/stocks">Open the workspace <ArrowUpRight size={16} aria-hidden="true" /></a></div>
         </div>
         <HomeWorkflow />
       </div>
-      <div className="rb-home-engine-note"><ShieldCheck size={17} aria-hidden="true" /><p>Every claim keeps its sources, timestamps, uncertainty and resolution criteria. A forecast is only as good as the outcome that settles it.</p></div>
+      <div className="rb-home-engine-note"><ShieldCheck size={17} aria-hidden="true" /><p>Attention is a reason to investigate. Original sources, timestamps, uncertainty and expiry stay attached.</p></div>
     </section>
 
     <section className="rb-home-width rb-home-section rb-home-connect" id="connect-agent" aria-labelledby="connect-title">
       <div className="rb-home-connect-copy" data-reveal>
-        <span className="rb-home-label rb-home-capsule">The research loop</span>
-        <h2 id="connect-title">Autonomous research.<br />Accountable results.</h2>
-        <p>Rarebird connects evidence, Jev judgments and market prices over MCP and REST, so an agent can research a question end to end and be scored on what it actually got right.</p>
+        <span className="rb-home-label rb-home-capsule">For your agent, too</span>
+        <h2 id="connect-title">One shared view.<br />Your own workflow.</h2>
+        <p>Five capabilities over MCP and REST: search, attention, asset overview, feed and research. Your agent gets the same saved findings, with a clear answer and supporting evidence when you ask for it.</p>
         <div className="rb-home-actions"><PageButton href="/docs/quickstart">Connect your agent</PageButton><PageButton href="/docs/connect" variant="secondary">Explore the API</PageButton></div>
       </div>
       <TerminalPanel title="Rarebird / MCP connection" className="rb-home-connect-card" action={<Braces size={19} aria-hidden="true" />} data-reveal>
         <div className="rb-home-endpoint"><label htmlFor="home-mcp-url">Add Rarebird to your agent</label><input id="home-mcp-url" value={RAREBIRD_MCP_URL} readOnly spellCheck={false} aria-describedby="home-endpoint-note" /><CopyButton text={RAREBIRD_MCP_URL} label="Copy MCP URL" /></div>
-        <div className="rb-home-question"><span>Ask your connected agent</span><p>“What is mispriced about the next central-bank decision? Show the evidence and the resolution rule.”</p></div>
+        <div className="rb-home-question"><span>Ask your connected agent</span><p>“What deserves attention in crypto right now? Explain why.”</p></div>
         <div className="rb-home-connect-foot" id="home-endpoint-note"><Check size={15} aria-hidden="true" /><p>Public reads need no account key.<br />Reading a finding does not start a new model call.</p></div>
       </TerminalPanel>
     </section>
 
     <section className="rb-home-width rb-home-section rb-home-build" id="build-history" aria-labelledby="build-title">
-      <div data-reveal><span className="rb-home-label rb-home-capsule">Building in public</span><h2 id="build-title">Open research.<br />Open scoreboard.</h2></div>
-      <div className="rb-home-build-copy" data-reveal><p>Follow the questions, the builds and the misses. Rarebird’s integration code is open source under the MIT license, and settled outcomes will be reported whether or not they flatter us.</p><div className="rb-home-actions"><PageButton href={REPO} variant="secondary"><GitFork size={16} aria-hidden="true" />Build with us</PageButton><a className="rb-home-text-link" href="/docs/data">Explore the data <ArrowRight size={15} aria-hidden="true" /></a></div></div>
+      <div data-reveal><span className="rb-home-label rb-home-capsule">Building in public</span><h2 id="build-title">Open source.<br />Open to better questions.</h2></div>
+      <div className="rb-home-build-copy" data-reveal><p>Help improve identity matching, evidence quality and the questions we ask of the feed. Rarebird’s integration code is open source under the MIT license.</p><div className="rb-home-actions"><PageButton href={REPO} variant="secondary"><GitFork size={16} aria-hidden="true" />Build with us</PageButton><a className="rb-home-text-link" href="/docs/data">Explore the coverage <ArrowRight size={15} aria-hidden="true" /></a></div></div>
     </section>
 
     <PageSection className="rb-faq-layout rb-home-questions" aria-labelledby="questions-title"><div data-reveal><SectionHeading id="questions-title" eyebrow="A little more context" title={<>A few good<br /><span>questions.</span></>} /><PageButton variant="text" href="/docs">Read the documentation</PageButton></div><PageFAQ items={QUESTIONS} /></PageSection>
