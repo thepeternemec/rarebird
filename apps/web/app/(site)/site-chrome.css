@@ -5,8 +5,8 @@ html[data-theme="light"] .brand-wordmark-img { filter: invert(1); }
 .brand-mark { display: block; flex: none; object-fit: contain; image-rendering: pixelated; }
 .brand-wordmark { display: block; max-width: 100%; height: auto; }
 .brand-wordmark-light { display: block; font: 400 23px/1 var(--font-sans); letter-spacing: -.065em; white-space: nowrap; }
-.rb-home-header { position: fixed; z-index: 70; inset: calc(12px + env(safe-area-inset-top)) 0 auto; padding-inline: clamp(16px, 3.34vw, 48px); pointer-events: none; }
-.rb-home-nav { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; max-width: 1440px; min-height: 56px; margin-inline: auto; padding: 4px 6px 4px 24px; border: 1px solid var(--rb-line); border-radius: 10px; background: var(--rb-surface); color: var(--rb-ink); pointer-events: auto; }
+.rb-home-header { position: fixed; z-index: 1000; isolation: isolate; inset: calc(12px + env(safe-area-inset-top)) 0 auto; padding-inline: clamp(16px, 3.34vw, 48px); pointer-events: none; }
+.rb-home-nav { position: relative; z-index: 1; pointer-events: auto; display: flex; align-items: center; gap: 12px; width: 100%; max-width: 1440px; min-height: 56px; margin-inline: auto; padding: 4px 6px 4px 24px; border: 1px solid var(--rb-line); border-radius: 10px; background: var(--rb-surface); color: var(--rb-ink); pointer-events: auto; }
 .rb-home-logo { display: inline-flex; align-items: center; flex: none; min-height: 44px; margin-right: auto; color: var(--rb-ink); }
 .rb-home-nav-links { display: flex; align-items: center; justify-content: center; gap: 4px; }
 .rb-home-nav-links > a, .rb-home-nav-group > button, .rb-home-nav-docs {
@@ -19,7 +19,8 @@ html[data-theme="light"] .brand-wordmark-img { filter: invert(1); }
 .rb-home-nav-links > a[aria-current="page"], .rb-home-nav-docs[aria-current="page"] { color: var(--rb-ink); background-image: linear-gradient(var(--rb-ink), var(--rb-ink)); background-repeat: no-repeat; background-position: 50% calc(100% - 7px); background-size: 22px 2px; }
 .rb-home-nav-group > button > svg { transition: transform .2s var(--rb-ease); }
 .rb-home-nav-group > button[aria-expanded="true"] > svg { transform: rotate(180deg); }
-.rb-home-nav-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.rb-home-nav-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; pointer-events: auto; }
+.rb-home-nav a, .rb-home-nav button { position: relative; z-index: 2; cursor: pointer; }
 .rb-home-nav-actions > .theme-toggle { width: 40px; height: 40px; }
 .rb-home-nav-open { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 8px 14px; margin-left: 4px; border-radius: 8px; background: var(--rb-action); color: var(--rb-action-ink); font: 600 13px/1.25 var(--font-sans); letter-spacing: 0; text-transform: none; white-space: nowrap; transition: background .15s; }
 .rb-home-nav-open:hover { background: var(--rb-action-hover); color: var(--rb-action-ink); }
