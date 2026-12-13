@@ -96,7 +96,7 @@
   .rb-coin-overview { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
-  .rb-coin-price, .rb-coin-stat { padding: 18px; border-radius: 18px; }
+  .rb-coin-price, .rb-coin-stat { padding: 18px; border-radius: 10px; }
   .rb-coin-chart-large { height: 190px; }
   .rb-coin-stat dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px; }
   .rb-coin-source { margin-top: 18px; }

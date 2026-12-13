@@ -2,7 +2,7 @@
 .rb-share-trigger { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; border: 1px solid var(--rb-line); border-radius: 8px; padding: 6px 10px; background: var(--rb-surface); color: var(--rb-ink); cursor: pointer; font: 12px/18px var(--font-mono); }
 .rb-share-trigger:hover { background: var(--rb-wash); }
 .rb-share-compact .rb-share-trigger { min-height: 28px; padding: 0; border: 0; background: transparent; color: var(--rb-muted); font: 11px/17px var(--font-mono); }
-.rb-share-dialog { position: fixed; inset: 0; margin: auto; width: min(520px, calc(100vw - 28px)); max-height: calc(100dvh - 40px); overflow: auto; border: 1px solid var(--rb-line); border-radius: 20px; padding: 0; background: var(--rb-surface); color: var(--rb-ink); box-shadow: 0 30px 120px #0005; text-align: left; }
+.rb-share-dialog { position: fixed; inset: 0; margin: auto; width: min(520px, calc(100vw - 28px)); max-height: calc(100dvh - 40px); overflow: auto; border: 1px solid var(--rb-line); border-radius: 10px; padding: 0; background: var(--rb-surface); color: var(--rb-ink); box-shadow: 0 30px 120px #0005; text-align: left; }
 .rb-share-dialog::backdrop { background: #0009; backdrop-filter: blur(7px); }
 .rb-share-sheet { padding: 24px; }
 .rb-share-sheet > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

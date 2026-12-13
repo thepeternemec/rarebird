@@ -21,7 +21,7 @@
 .mt-command .rb-catalog-search { flex: 1; max-width: 680px; --catalog-height: 48px; --catalog-radius: 999px; --catalog-background: var(--mt-panel); --catalog-border: var(--mt-line); }
 .mt-command > .mt-button { min-height: 48px; }
 .mt-mobile-jumps { display: none; }
-.mt-health { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-bottom: 20px; padding: 18px 0; border: 1px solid var(--mt-line); border-radius: 24px; background: var(--mt-panel); }
+.mt-health { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-bottom: 20px; padding: 18px 0; border: 1px solid var(--mt-line); border-radius: 12px; background: var(--mt-panel); }
 .mt-health > div { display: flex; flex-direction: column; justify-content: center; gap: 6px; min-width: 0; padding: 0 22px; border-right: 1px solid var(--mt-line); }
 .mt-health > div:last-child { border: 0; }
 .mt-health > div > span { display: flex; align-items: center; gap: 7px; color: var(--mt-muted); font-size: 12px; line-height: 1.4; }
@@ -29,7 +29,7 @@
 .mt-health em { color: var(--mt-muted); font-size: 12px; font-weight: 400; font-style: normal; letter-spacing: 0; }
 .mt-health small { color: var(--mt-muted); font-size: 12px; line-height: 1.5; }
 .mt-price-ribbon { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 24px; }
-.mt-price-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; gap: 6px 8px; min-width: 0; padding: 16px; border: 1px solid var(--mt-line); border-radius: 20px; background: var(--mt-panel); transition: border-color .2s, transform .2s; }
+.mt-price-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; gap: 6px 8px; min-width: 0; padding: 16px; border: 1px solid var(--mt-line); border-radius: 10px; background: var(--mt-panel); transition: border-color .2s, transform .2s; }
 .mt-price-card:hover { border-color: var(--rb-brand); transform: translateY(-2px); }
 .mt-price-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; grid-column: 1 / -1; }
 .mt-price-card-top strong { font: 500 13px/1.3 var(--font-mono); }
@@ -90,11 +90,11 @@
 .mt-section-heading h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; line-height: 1.35; font-weight: 500; letter-spacing: -.02em; }
 .mt-section-heading > span { color: var(--mt-muted); font: 400 12px/1.4 var(--font-mono); }
 .mt-current-setups { margin-bottom: 28px; }
-.mt-no-setup { display: flex; align-items: flex-start; gap: 12px; padding: 18px; border: 1px solid var(--mt-line); border-radius: 18px; background: var(--rb-canvas); }
+.mt-no-setup { display: flex; align-items: flex-start; gap: 12px; padding: 18px; border: 1px solid var(--mt-line); border-radius: 10px; background: var(--rb-canvas); }
 .mt-no-setup > svg { flex: none; margin-top: 2px; color: var(--rb-brand); }
 .mt-no-setup strong { font-size: 14px; line-height: 1.5; font-weight: 500; }
 .mt-no-setup p { margin: 6px 0 0; color: var(--mt-muted); font-size: 13px; line-height: 1.65; }
-.mt-setup-card { display: block; width: 100%; margin-bottom: 10px; padding: 18px; border: 1px solid var(--mt-line); border-radius: 18px; background: var(--rb-canvas); color: var(--rb-ink); text-align: left; cursor: pointer; }
+.mt-setup-card { display: block; width: 100%; margin-bottom: 10px; padding: 18px; border: 1px solid var(--mt-line); border-radius: 10px; background: var(--rb-canvas); color: var(--rb-ink); text-align: left; cursor: pointer; }
 .mt-setup-card:hover { border-color: var(--rb-brand); }
 .mt-setup-card > span { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .mt-setup-card > span > strong { font: 500 14px var(--font-mono); }
@@ -118,7 +118,7 @@
 .mt-history-compact svg { height: 30px; color: var(--rb-ink); }
 .mt-no-history { display: block; padding-block: 20px; color: var(--mt-muted); font-size: 13px; }
 .mt-row-history .mt-no-history { padding: 0; text-align: center; }
-.mt-coverage-details { margin-top: 24px; border: 1px solid var(--mt-line); border-radius: 18px; }
+.mt-coverage-details { margin-top: 24px; border: 1px solid var(--mt-line); border-radius: 10px; }
 .mt-coverage-details > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 14px 16px; list-style: none; font-size: 13px; cursor: pointer; }
 .mt-coverage-details > summary::-webkit-details-marker { display: none; }
 .mt-coverage-details[open] > summary > svg { transform: rotate(180deg); }
@@ -136,7 +136,7 @@
 .mt-field-key.is-held { border: 1px solid var(--mt-line); background: var(--mt-wash); }
 .mt-investigation-hint { margin: 22px 0 0; color: var(--mt-muted); font-size: 13px; line-height: 1.7; }
 .mt-workbench-foot { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 20px; padding: 16px 2px 24px; color: var(--mt-muted); font: 400 12px/1.6 var(--font-mono); }
-:is(.mt-agent-pane, .mt-featured-quotes), .mt-record-drawer { margin-bottom: 16px; border: 1px solid var(--mt-line); border-radius: 24px; background: var(--mt-panel); scroll-margin-top: 108px; }
+:is(.mt-agent-pane, .mt-featured-quotes), .mt-record-drawer { margin-bottom: 16px; border: 1px solid var(--mt-line); border-radius: 12px; background: var(--mt-panel); scroll-margin-top: 108px; }
 :is(.mt-agent-pane, .mt-featured-quotes) > summary, .mt-record-drawer > summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 78px; padding: 20px 24px; list-style: none; cursor: pointer; font-size: 15px; font-weight: 500; }
 :is(.mt-agent-pane, .mt-featured-quotes) > summary::-webkit-details-marker, .mt-record-drawer > summary::-webkit-details-marker { display: none; }
 :is(.mt-agent-pane, .mt-featured-quotes) > summary > span, .mt-record-drawer > summary > span { display: flex; align-items: center; gap: 14px; }
@@ -206,7 +206,7 @@
   .mt-mobile-jumps a { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 10px; border-radius: 999px; color: var(--rb-brand); font-size: 12px; }
   .mt-mobile-jumps a:hover { background: var(--mt-wash); }
   /* Keep the source visible without spending the entire first screen on metadata. */
-  .mt-health { display: flex; gap: 0; padding-block: 14px; border-radius: 20px; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin; scrollbar-color: var(--mt-line) transparent; }
+  .mt-health { display: flex; gap: 0; padding-block: 14px; border-radius: 10px; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin; scrollbar-color: var(--mt-line) transparent; }
   .mt-health > div { flex: 0 0 224px; gap: 4px; padding-inline: 16px; }
   .mt-health strong { font-size: 17px; }
   .mt-health small { font-size: 12px; }
@@ -216,7 +216,7 @@
   .mt-price-card > .mt-price-move { grid-column: 1 / -1; }
   .mt-price-card:hover { transform: none; }
   .mt-workbench { display: flex; flex-direction: column; gap: 18px; }
-  .mt-workbench > * { width: 100%; border-radius: 24px; scroll-margin-top: 140px; }
+  .mt-workbench > * { width: 100%; border-radius: 12px; scroll-margin-top: 140px; }
   .mt-workbench[data-focused="true"] .mt-investigation { order: -1; }
   .mt-panel-heading { min-height: 58px; padding: 16px 18px; }
   .mt-list-controls { grid-template-columns: auto minmax(0, 1fr); padding: 14px 14px 8px; gap: 8px; }
@@ -237,7 +237,7 @@
   .mt-overview-chart .mt-section-heading > div > strong { font-size: 22px; }
   .mt-history svg { height: 165px; }
   .mt-workbench-foot { padding-bottom: 20px; font-size: 12px; }
-  :is(.mt-agent-pane, .mt-featured-quotes), .mt-record-drawer { border-radius: 20px; scroll-margin-top: 140px; }
+  :is(.mt-agent-pane, .mt-featured-quotes), .mt-record-drawer { border-radius: 10px; scroll-margin-top: 140px; }
   :is(.mt-agent-pane, .mt-featured-quotes) > summary, .mt-record-drawer > summary { min-height: 78px; padding: 18px; }
   :is(.mt-agent-pane, .mt-featured-quotes) > summary > span, .mt-record-drawer > summary > span { gap: 10px; }
   .mt-agent-content { grid-template-columns: 1fr; gap: 24px; padding: 20px 18px; }

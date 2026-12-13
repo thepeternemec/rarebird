@@ -22,11 +22,11 @@
 .rb-discovery-refresh:hover, .rb-discovery-more:hover { background: var(--rb-wash); border-color: var(--rb-brand); }
 .rb-discovery-more { width: 100%; margin-top: 6px; min-height: 44px; }
 .rb-discovery :is(a, button, summary):focus-visible { outline: 2px solid var(--rb-brand); outline-offset: 4px; }
-.rb-discovery-state { display: flex; align-items: flex-start; gap: 10px; padding: 18px; margin: 14px 0; border: 1px solid var(--rb-line); border-radius: 18px; background: var(--rb-canvas); color: var(--rb-muted); font-size: 14px; line-height: 1.7; }
+.rb-discovery-state { display: flex; align-items: flex-start; gap: 10px; padding: 18px; margin: 14px 0; border: 1px solid var(--rb-line); border-radius: 10px; background: var(--rb-canvas); color: var(--rb-muted); font-size: 14px; line-height: 1.7; }
 .rb-discovery-state p { margin: 0; }
 .rb-discovery-state-mark { flex: none; width: 7px; height: 7px; margin-top: 8px; border: 1px solid var(--rb-muted); border-radius: 50%; }
 .rb-discovery-list { display: grid; gap: 12px; padding: 0; margin: 18px 0; list-style: none; }
-.rb-discovery-list > li, .rb-signal-selected { min-width: 0; padding: 20px; border: 1px solid var(--rb-line); border-radius: 20px; background: var(--rb-canvas); }
+.rb-discovery-list > li, .rb-signal-selected { min-width: 0; padding: 20px; border: 1px solid var(--rb-line); border-radius: 10px; background: var(--rb-canvas); }
 .rb-discovery-tags, .rb-discovery-times { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 8px; }
 .rb-discovery-tags { color: var(--rb-muted); font-size: 12px; line-height: 1.6; }
 .rb-discovery-tags > a { display: inline-flex; align-items: center; min-height: 32px; padding: 6px 10px; border: 1px solid var(--rb-line); border-radius: 999px; color: var(--rb-brand); font: 400 12px/1.4 var(--font-mono); }
@@ -61,7 +61,7 @@
 .rb-signal-stock p { margin: 6px 0; color: var(--rb-muted); font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
 
 @media (max-width: 760px) {
-  .rb-discovery-list > li, .rb-signal-selected { padding: 17px; border-radius: 18px; }
+  .rb-discovery-list > li, .rb-signal-selected { padding: 17px; border-radius: 10px; }
   .rb-discovery-list h3 { font-size: 16px; line-height: 1.55; }
   .rb-discovery-state { padding: 16px; }
   .rb-discovery-refresh { min-height: 44px; }

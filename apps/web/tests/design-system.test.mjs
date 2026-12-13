@@ -39,14 +39,17 @@ function contrast(a, b) {
 }
 
 // Token checks complement (not replace) actual rendered contrast tests in e2e/.
-test("the reference palette, capsule radius and default charcoal canvas are preserved", () => {
-  for (const [key, value] of Object.entries({
-    "--n8n-pink-200": "#ffbcca", "--n8n-pink-300": "#ff91ac", "--n8n-pink-500": "#ef3a7a",
-    "--n8n-grey-50": "#fafafa", "--n8n-grey-900": "#212121", "--n8n-grey-950": "#161616",
-    "--n8n-radius-md": "32px", "--n8n-radius-full": "9999px",
-  })) assert.equal(dark[key], value);
-  assert.equal(resolve(dark, "--rb-canvas"), "#212121");
-  assert.equal(resolve(light, "--rb-canvas"), "#fafafa");
+test("the Kalshi palette, dense radius and near-black canvas are applied", () => {
+  assert.equal(resolve(dark, "--rb-canvas"), "#0a0c0f");
+  assert.equal(resolve(dark, "--rb-surface"), "#101418");
+  assert.equal(resolve(dark, "--rb-action"), "#28cc95");
+  assert.equal(resolve(dark, "--rb-brand"), "#28cc95");
+  assert.equal(resolve(light, "--rb-canvas"), "#ffffff");
+  assert.equal(resolve(light, "--rb-action"), "#00b67a");
+  assert.equal(dark["--rb-radius"], "12px");
+  assert.equal(dark["--rb-radius-small"], "8px");
+  assert.equal(dark["--n8n-radius-md"], "8px");
+  assert.equal(dark["--n8n-radius-full"], "9999px");
 });
 
 test("text, numbers and semantic data colours have AA contrast on all standard surfaces", () => {

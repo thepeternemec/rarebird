@@ -54,6 +54,6 @@
 @media (max-width: 760px) {
   .catalog-search-field { min-height: 50px; padding-inline: 16px; }
   .catalog-search-clear { width: 44px; min-height: 44px; margin-right: -10px; }
-  .catalog-search-menu { max-height: min(340px, 45dvh); border-radius: 20px; }
+  .catalog-search-menu { max-height: min(340px, 45dvh); border-radius: 10px; }
   .catalog-search-option { gap: 12px; }
 }

@@ -1,8 +1,8 @@
 /* Shared by the explicit research form and standalone ticker-brief results. */
-.research-question { min-width: 0; padding: 24px; margin: 24px 0; border: 1px solid var(--rb-line); border-radius: 24px; background: var(--rb-surface); color: var(--rb-ink); }
+.research-question { min-width: 0; padding: 24px; margin: 24px 0; border: 1px solid var(--rb-line); border-radius: 12px; background: var(--rb-surface); color: var(--rb-ink); }
 .research-question-heading { display: flex; align-items: center; gap: 9px; margin-bottom: 18px; color: var(--rb-brand); font: 400 12px/1.6 var(--font-mono); letter-spacing: .025em; }
 .research-question label { display: block; margin-bottom: 14px; color: var(--rb-ink); font-size: 15px; line-height: 1.6; }
-.research-question-input { display: flex; align-items: flex-end; gap: 12px; padding: 14px; border: 1px solid var(--rb-line); border-radius: 20px; background: var(--rb-canvas); }
+.research-question-input { display: flex; align-items: flex-end; gap: 12px; padding: 14px; border: 1px solid var(--rb-line); border-radius: 10px; background: var(--rb-canvas); }
 .research-question textarea { flex: 1; min-width: 0; min-height: 70px; resize: vertical; border: 0; background: transparent; color: var(--rb-ink); font: 400 16px/1.65 var(--font-sans); }
 .research-question textarea::placeholder { color: var(--rb-muted); opacity: 1; }
 .research-question-input:focus-within { outline: 2px solid var(--rb-brand); outline-offset: 3px; }

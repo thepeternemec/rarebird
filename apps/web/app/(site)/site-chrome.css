@@ -4,22 +4,22 @@
 .brand-wordmark { display: block; max-width: 100%; height: auto; }
 .brand-wordmark-light { display: block; font: 400 23px/1 var(--font-sans); letter-spacing: -.065em; white-space: nowrap; }
 .rb-home-header { position: fixed; z-index: 70; inset: calc(12px + env(safe-area-inset-top)) 0 auto; padding-inline: clamp(16px, 3.34vw, 48px); pointer-events: none; }
-.rb-home-nav { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; max-width: 1440px; min-height: 50px; margin-inline: auto; padding: 3px 4px 3px 28px; border: 0; border-radius: 9999px; background: var(--rb-wash); color: var(--rb-ink); pointer-events: auto; }
+.rb-home-nav { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; max-width: 1440px; min-height: 56px; margin-inline: auto; padding: 4px 6px 4px 24px; border: 1px solid var(--rb-line); border-radius: 10px; background: var(--rb-surface); color: var(--rb-ink); pointer-events: auto; }
 .rb-home-logo { display: inline-flex; align-items: center; flex: none; min-height: 44px; margin-right: auto; color: var(--rb-ink); }
 .rb-home-nav-links { display: flex; align-items: center; justify-content: center; gap: 4px; }
 .rb-home-nav-links > a, .rb-home-nav-group > button, .rb-home-nav-docs {
-  display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 10px 14px;
-  border: 0; border-radius: 9999px; background: transparent; color: var(--rb-ink);
-  font: 400 13px/1.3 var(--font-mono); letter-spacing: .02em; text-transform: uppercase; white-space: nowrap;
-  transition: background .18s, color .18s;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 12px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--rb-muted);
+  font: 500 14px/1.3 var(--font-sans); letter-spacing: 0; text-transform: none; white-space: nowrap;
+  transition: background .15s, color .15s;
 }
-.rb-home-nav-links > a:hover, .rb-home-nav-group > button:hover, .rb-home-nav-group > button[aria-expanded="true"], .rb-home-nav-docs:hover { background: var(--rb-hover); }
-.rb-home-nav-links > a[aria-current="page"], .rb-home-nav-docs[aria-current="page"] { color: var(--rb-brand); }
+.rb-home-nav-links > a:hover, .rb-home-nav-group > button:hover, .rb-home-nav-group > button[aria-expanded="true"], .rb-home-nav-docs:hover { background: var(--rb-hover); color: var(--rb-ink); }
+.rb-home-nav-links > a[aria-current="page"], .rb-home-nav-docs[aria-current="page"] { color: var(--rb-ink); box-shadow: inset 0 -2px 0 var(--rb-ink); }
 .rb-home-nav-group > button > svg { transition: transform .2s var(--rb-ease); }
 .rb-home-nav-group > button[aria-expanded="true"] > svg { transform: rotate(180deg); }
 .rb-home-nav-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; }
 .rb-home-nav-actions > .theme-toggle { width: 40px; height: 40px; }
-.rb-home-nav-open { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 42px; padding: 12px 16px; margin-left: 4px; border-radius: 9999px; background: var(--rb-action); color: var(--rb-action-ink); font: 400 14px/1.25 var(--font-mono); letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; transition: background .18s; }
+.rb-home-nav-open { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 10px 16px; margin-left: 4px; border-radius: 8px; background: var(--rb-action); color: var(--rb-action-ink); font: 600 14px/1.25 var(--font-sans); letter-spacing: 0; text-transform: none; white-space: nowrap; transition: background .15s; }
 .rb-home-nav-open:hover { background: var(--rb-action-hover); color: var(--rb-action-ink); }
 .rb-home-nav-open svg { transition: transform .2s var(--rb-ease); }
 .rb-home-nav-open:hover svg { transform: translate(2px, -2px); }
@@ -27,15 +27,15 @@
 .rb-home-skip:focus { transform: none; }
 
 /* The popup belongs to the whole header, not a small link-sized hover target. */
-.rb-home-nav-popover { position: absolute; inset: calc(100% + 10px) 0 auto; display: grid; grid-template-columns: minmax(220px, .7fr) minmax(0, 1.8fr); gap: 12px; padding: 12px; border: 1px solid var(--rb-line); border-radius: 24px; background: var(--rb-surface); box-shadow: var(--rb-shadow-overlay); animation: rb-nav-enter .18s var(--rb-ease); }
-.rb-home-nav-intro { display: flex; flex-direction: column; align-items: flex-start; padding: 28px; border-radius: 16px; background: var(--rb-wash); }
+.rb-home-nav-popover { position: absolute; inset: calc(100% + 10px) 0 auto; display: grid; grid-template-columns: minmax(220px, .7fr) minmax(0, 1.8fr); gap: 12px; padding: 12px; border: 1px solid var(--rb-line); border-radius: 12px; background: var(--rb-surface); box-shadow: var(--rb-shadow-overlay); animation: rb-nav-enter .18s var(--rb-ease); }
+.rb-home-nav-intro { display: flex; flex-direction: column; align-items: flex-start; padding: 24px; border-radius: 8px; background: var(--rb-wash); }
 .rb-home-nav-kicker { margin-bottom: 24px; color: var(--rb-muted); font: 400 12px/1.5 var(--font-mono); text-transform: uppercase; letter-spacing: .05em; }
 .rb-home-nav-intro strong { max-width: 18ch; color: var(--rb-ink); font-size: 27px; line-height: 1.15; font-weight: 500; letter-spacing: -.035em; }
 .rb-home-nav-intro p { margin: 16px 0 24px; color: var(--rb-muted); font-size: 14px; }
 .rb-home-nav-intro > a { display: inline-flex; align-items: center; gap: 12px; margin-top: auto; min-height: 44px; color: var(--rb-ink); font-size: 14px; }
 .rb-home-nav-intro > a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .rb-home-nav-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 8px; }
-.rb-home-nav-options > a { display: grid; grid-template-columns: 42px minmax(0, 1fr) 16px; gap: 14px; align-items: start; padding: 20px 14px; border-radius: 16px; }
+.rb-home-nav-options > a { display: grid; grid-template-columns: 42px minmax(0, 1fr) 16px; gap: 14px; align-items: start; padding: 18px 14px; border-radius: 8px; }
 .rb-home-nav-options > a:hover { background: var(--rb-wash); }
 .rb-home-nav-link-icon { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--rb-line); border-radius: 12px; background: var(--rb-surface); color: var(--rb-secondary); }
 .rb-home-nav-options strong { display: block; margin: 0 0 6px; color: var(--rb-ink); font-size: 16px; line-height: 1.3; font-weight: 500; }

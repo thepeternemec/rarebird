@@ -42,7 +42,7 @@
 @media (max-width: 1190px) {
   .docs-contents { position: static; grid-column: 2; grid-row: 1; padding: 0; }
   .docs-contents .docs-desktop-index, .docs-contents .docs-back-top { display: none; }
-  .docs-mobile-index { display: block; border-radius: 24px; background: var(--rb-canvas); }
+  .docs-mobile-index { display: block; border-radius: 12px; background: var(--rb-canvas); }
   .docs-mobile-index > summary { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 16px 20px; color: var(--rb-ink); font: 400 14px/20px var(--font-mono); text-transform: uppercase; list-style: none; cursor: pointer; }
   .docs-mobile-index > summary::-webkit-details-marker { display: none; }
   .docs-mobile-index > summary > svg { flex: none; }
@@ -55,8 +55,8 @@
   .docs-navigation { grid-row: 1 / span 2; }
 }
 @media (max-width: 850px) {
-  .docs-navigation { position: static; grid-column: 1; grid-row: 1; border-radius: 20px; }
-  .docs-nav-toggle { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; padding: 16px 20px; border: 0; border-radius: 20px; background: var(--rb-canvas); color: var(--rb-ink); font: inherit; text-align: left; cursor: pointer; }
+  .docs-navigation { position: static; grid-column: 1; grid-row: 1; border-radius: 10px; }
+  .docs-nav-toggle { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; padding: 16px 20px; border: 0; border-radius: 10px; background: var(--rb-canvas); color: var(--rb-ink); font: inherit; text-align: left; cursor: pointer; }
   .docs-nav-toggle > svg { flex: none; }
   .docs-nav-toggle > svg:last-child { margin-left: auto; transition: transform .18s ease; }
   .docs-nav-toggle > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -69,7 +69,7 @@
   .docs-nav-brand { display: none; }
   .docs-nav-groups { padding-top: 16px; }
   .docs-contents { grid-column: 1; grid-row: 2; }
-  .docs-mobile-index { border-radius: 20px; }
+  .docs-mobile-index { border-radius: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .docs-nav-link, .docs-contents nav > a, .docs-nav-toggle > svg:last-child, .docs-mobile-index > summary > svg:last-child { transition: none; }

@@ -7,7 +7,7 @@
 .rb-screen-head p { max-width: 62ch; margin: 0; color: var(--rb-muted); font-size: 15px; line-height: 1.7; }
 .rb-screen-connect { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 11px 17px; border: 1px solid var(--rb-action); border-radius: 999px; background: var(--rb-action); color: var(--rb-action-ink); font: 400 12px/1.5 var(--font-mono); white-space: nowrap; }
 .rb-screen-connect:hover { background: var(--accent-hover, var(--rb-action)); }
-.rb-screen-status { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 18px; border: 1px solid var(--rb-line); border-radius: 18px; background: var(--rb-surface); }
+.rb-screen-status { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 18px; border: 1px solid var(--rb-line); border-radius: 10px; background: var(--rb-surface); }
 .rb-screen-status > div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .rb-screen-status strong { font-size: 14px; font-weight: 500; }
 .rb-screen-status > div > span:last-child { color: var(--rb-muted); font-size: 12px; line-height: 1.6; }
@@ -15,7 +15,7 @@
 .rb-screen-dot.is-live { background: var(--rb-positive); }
 .rb-screen-status button { display: grid; place-items: center; flex: none; min-width: 44px; min-height: 44px; border: 1px solid var(--rb-line); border-radius: 50%; background: var(--rb-canvas); color: var(--rb-ink); cursor: pointer; }
 .rb-screen-explanation { margin: 14px 0 24px; color: var(--rb-muted); font-size: 14px; line-height: 1.7; }
-.rb-screen-universe { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; overflow: hidden; margin-bottom: 24px; border: 1px solid var(--rb-line); border-radius: 18px; background: var(--rb-line); }
+.rb-screen-universe { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; overflow: hidden; margin-bottom: 24px; border: 1px solid var(--rb-line); border-radius: 10px; background: var(--rb-line); }
 .rb-screen-universe > div { min-width: 0; padding: 20px; background: var(--rb-canvas); }
 .rb-screen-stock-name > a { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; color: var(--rb-ink); font: 500 14px/1.5 var(--font-mono); }
 .rb-screen-stock-name > span { display: block; margin-top: 5px; color: var(--rb-muted); font-size: 12px; line-height: 1.6; }
@@ -87,7 +87,7 @@
 .rb-screen-table-wrap small { display: block; margin-top: 5px; color: var(--rb-muted); font: 400 12px/1.6 var(--font-sans); }
 .rb-stock-screen :focus-visible, .rb-setup-record :focus-visible { outline: 2px solid var(--rb-brand); outline-offset: 4px; }
 .rb-screen-readiness { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-block: 24px; }
-.rb-screen-readiness > div { display: flex; flex-direction: column; min-width: 0; padding: 22px; border: 1px solid var(--rb-line); border-radius: 20px; background: var(--rb-surface); }
+.rb-screen-readiness > div { display: flex; flex-direction: column; min-width: 0; padding: 22px; border: 1px solid var(--rb-line); border-radius: 10px; background: var(--rb-surface); }
 .rb-screen-readiness-label { display: flex; align-items: center; gap: 9px; color: var(--rb-brand); }
 .rb-screen-readiness-label > svg { flex: none; }
 .rb-screen-readiness-label .rb-screen-eyebrow { color: inherit; }
@@ -103,7 +103,7 @@
 .rb-screen-alert-validity { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 20px; color: var(--rb-muted); font-size: 12px; line-height: 1.7; }
 .rb-screen-record-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 15px; border: 1px solid var(--rb-line); border-radius: 999px; background: var(--rb-surface); color: var(--rb-brand); font: 400 12px/1.5 var(--font-mono); cursor: pointer; }
 .rb-screen-record-button:hover { border-color: var(--rb-brand); }
-.rb-setup-record { padding: 22px; margin-top: 20px; border: 1px solid var(--rb-line); border-radius: 20px; background: var(--rb-canvas); }
+.rb-setup-record { padding: 22px; margin-top: 20px; border: 1px solid var(--rb-line); border-radius: 10px; background: var(--rb-canvas); }
 .mt-investigation-content > .rb-setup-record { margin-top: 0; }
 .rb-setup-record > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
 .rb-setup-record h2 { margin: 10px 0 0; font-size: 27px; line-height: 1.35; font-weight: 500; letter-spacing: -.03em; }

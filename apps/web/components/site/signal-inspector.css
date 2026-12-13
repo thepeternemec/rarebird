@@ -51,7 +51,7 @@
 .inspected-event-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; padding: 18px 0 0; border-top: 1px solid var(--rb-line); color: var(--rb-muted); font-size: 12px; line-height: 1.6; }
 .inspected-event-pagination > div { display: flex; gap: 8px; }
 .inspected-event-pagination button { min-width: 44px; padding: 10px; }
-.signal-decision { margin-bottom: 20px; padding: 20px; border: 1px solid var(--rb-line); border-left: 3px solid var(--rb-muted); border-radius: 18px; background: var(--rb-surface); }
+.signal-decision { margin-bottom: 20px; padding: 20px; border: 1px solid var(--rb-line); border-left: 3px solid var(--rb-muted); border-radius: 10px; background: var(--rb-surface); }
 .signal-decision[data-state="alert"] { border-left-color: var(--rb-brand); }
 .signal-decision > span { color: var(--rb-muted); font: 400 12px/1.6 var(--font-mono); }
 .signal-decision h3 { margin: 10px 0; font-size: 22px; }

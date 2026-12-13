@@ -1,4 +1,4 @@
-.agent-context { min-width: 0; margin: 0; padding: 22px; border: 1px solid var(--rb-line); border-radius: 20px; background: var(--rb-canvas); color: var(--rb-ink); }
+.agent-context { min-width: 0; margin: 0; padding: 22px; border: 1px solid var(--rb-line); border-radius: 10px; background: var(--rb-canvas); color: var(--rb-ink); }
 .agent-context-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 18px; }
 .agent-context-eyebrow { color: var(--rb-muted); font: 400 12px/1.6 var(--font-mono); letter-spacing: .025em; }
 .agent-context h2 { margin: 12px 0; color: var(--rb-ink); font-size: clamp(23px, 2.5vw, 29px); line-height: 1.25; font-weight: 500; letter-spacing: -.035em; }

@@ -53,7 +53,7 @@
 .rb-home-catalog-art > strong { color: var(--rb-brand); font-size: clamp(96px, 9vw, 132px); font-weight: 500; line-height: 1; letter-spacing: -.045em; }
 .rb-home-art-caption { font-size: 28px; line-height: 32px; letter-spacing: -.02em; }
 .rb-home-art-footnote { display: block; max-width: 370px; color: var(--rb-muted); font-size: 13px; line-height: 20px; }
-.rb-home-art-question { width: min(100%, 360px); padding: 24px; border: 1px solid var(--rb-line); border-radius: 24px; background: var(--rb-canvas); text-align: left; }
+.rb-home-art-question { width: min(100%, 360px); padding: 24px; border: 1px solid var(--rb-line); border-radius: 12px; background: var(--rb-canvas); text-align: left; }
 .rb-home-art-question > span { display: flex; align-items: center; gap: 7px; color: var(--rb-muted); font: 400 12px/18px var(--font-mono); text-transform: uppercase; }
 .rb-home-art-question > strong { display: block; margin-top: 20px; font-size: 26px; font-weight: 500; line-height: 30px; letter-spacing: -.02em; }
 .rb-home-art-question > small { display: flex; align-items: center; gap: 7px; margin-top: 18px; color: var(--rb-muted); font-size: 13px; line-height: 18px; }
@@ -90,8 +90,8 @@
 .rb-home-platform-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 32px; }
 .rb-home-platform-copy { min-width: 0; }
 .rb-home-platform-copy > .rb-home-label { margin-bottom: 16px; }
-.rb-home-platform-heading { padding: 38px 32px 42px; border: 1px solid color-mix(in srgb, var(--rb-line) 45%, transparent); border-radius: 32px; box-shadow: inset 2px 2px 5px rgb(0 0 0 / .16), inset -1px -1px 3px rgb(255 255 255 / .035); }
-.rb-home-platform-description { width: 100%; margin: 16px 0 0; padding: 30px 32px 26px; border-radius: 32px; background: var(--rb-wash); }
+.rb-home-platform-heading { padding: 38px 32px 42px; border: 1px solid color-mix(in srgb, var(--rb-line) 45%, transparent); border-radius: 12px; box-shadow: inset 2px 2px 5px rgb(0 0 0 / .16), inset -1px -1px 3px rgb(255 255 255 / .035); }
+.rb-home-platform-description { width: 100%; margin: 16px 0 0; padding: 30px 32px 26px; border-radius: 12px; background: var(--rb-wash); }
 .rb-home-platform-description > p { max-width: 52ch; font-size: 16px; line-height: 23px; }
 .rb-home-platform-description > a { margin-top: 12px; }
 .rb-home-engine-note { display: flex; align-items: flex-start; gap: 11px; max-width: 830px; margin: 28px auto 0; color: var(--rb-muted); }
@@ -102,8 +102,8 @@
 .rb-home-workflow-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 9px 16px; border: 0; border-radius: 999px; background: transparent; color: var(--rb-muted); font: 400 13px/18px var(--font-mono); text-transform: uppercase; transition: color .18s, background .18s; }
 .rb-home-workflow-tabs button[aria-selected="true"] { background: var(--rb-action); color: var(--rb-action-ink); }
 .rb-home-workflow-tabs button:hover:not([aria-selected="true"]) { background: var(--rb-wash); color: var(--rb-ink); }
-.rb-home-workflow [role="tabpanel"] { border-radius: 24px; }
-.rb-home-workflow-diagram { padding-top: 20px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--rb-line) 45%, transparent); border-radius: 24px; }
+.rb-home-workflow [role="tabpanel"] { border-radius: 12px; }
+.rb-home-workflow-diagram { padding-top: 20px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--rb-line) 45%, transparent); border-radius: 12px; }
 .rb-home-workflow-prompt { display: flex; align-items: flex-start; justify-content: center; gap: 9px; max-width: 470px; min-height: 40px; margin-inline: auto !important; padding-inline: 20px; color: var(--rb-muted); font-size: 14px; line-height: 20px; text-align: center; }
 .rb-home-workflow-prompt > svg { flex: none; margin-top: 2px; }
 .rb-home-workflow-canvas { position: relative; height: 356px; }
@@ -146,7 +146,7 @@
 .rb-home-workflow-inputs > div { display: flex; flex-direction: column; align-items: center; gap: 7px; text-align: center; }
 .rb-home-workflow-inputs > div > span { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--rb-line); border-radius: 50%; background: var(--rb-wash); }
 .rb-home-workflow-inputs small { max-width: 90px; padding: 0 3px; border-radius: 4px; background: var(--rb-canvas); color: var(--rb-muted); font-size: 13px; line-height: 18px; }
-.rb-home-workflow-detail { margin-top: 16px; padding: 18px 20px 10px; border: 1px solid var(--rb-line); border-radius: 20px; background: var(--rb-surface); }
+.rb-home-workflow-detail { margin-top: 16px; padding: 18px 20px 10px; border: 1px solid var(--rb-line); border-radius: 10px; background: var(--rb-surface); }
 .rb-home-workflow-detail > div { display: flex; align-items: baseline; gap: 13px; min-height: 100px; }
 .rb-home-step { display: inline-flex; align-items: center; flex: none; gap: 7px; font: 400 12px/20px var(--font-mono); }
 .rb-home-workflow-detail p { color: var(--rb-muted); font-size: 14px; line-height: 21px; }
@@ -249,7 +249,7 @@
   .rb-home-catalog-art > strong { font-size: clamp(72px, 24vw, 104px); }
   .rb-home-art-caption { font-size: 25px; line-height: 29px; }
   .rb-home-art-footnote { max-width: 300px; }
-  .rb-home-art-question { max-width: 330px; padding: 20px; border-radius: 20px; }
+  .rb-home-art-question { max-width: 330px; padding: 20px; border-radius: 10px; }
   .rb-home-art-question > span { font-size: 12px; line-height: 16px; }
   .rb-home-art-question > strong { margin-top: 16px; font-size: 24px; line-height: 27px; }
   .rb-home-art-question > small { margin-top: 14px; }
@@ -269,15 +269,15 @@
   .rb-home-engine { padding-top: 88px; padding-bottom: 0; }
   .rb-home-platform-copy { display: block; }
   .rb-home-platform-copy > .rb-home-label { margin-bottom: 16px; }
-  .rb-home-platform-heading { padding: 28px 24px 32px; border-radius: 24px; }
+  .rb-home-platform-heading { padding: 28px 24px 32px; border-radius: 12px; }
   .rb-home-platform-heading h2 { font-size: 36px; }
-  .rb-home-platform-description { width: 100%; margin-top: 16px; padding: 24px; border-radius: 24px; }
+  .rb-home-platform-description { width: 100%; margin-top: 16px; padding: 24px; border-radius: 12px; }
   .rb-home-platform-description > p { font-size: 15px; line-height: 22px; }
   .rb-home-workflow { margin-top: 32px; }
   .rb-home-workflow-tabs { width: 100%; max-width: 420px; gap: 3px; margin-bottom: 16px; }
   .rb-home-workflow-tabs button { flex: 1; min-height: 44px; padding-inline: 8px; font-size: 13px; }
   .rb-home-workflow-tabs button > svg { display: none; }
-  .rb-home-workflow-diagram { padding: 20px 16px; border-radius: 24px; }
+  .rb-home-workflow-diagram { padding: 20px 16px; border-radius: 12px; }
   .rb-home-workflow-prompt { min-height: 0; padding-inline: 0; }
   .rb-home-workflow-canvas { height: auto; margin-top: 24px; }
   .rb-home-wires { display: none; }

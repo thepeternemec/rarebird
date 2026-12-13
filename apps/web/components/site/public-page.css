@@ -48,12 +48,12 @@
 .rb-section-heading--center > p { margin-inline: auto; }
 
 /* The home feature tray: an 8px outer rail and recessed, rather than floating, cells. */
-.rb-card-tray { display: grid; align-items: stretch; gap: 8px; padding: 8px; border-radius: 32px; background: var(--rb-wash); }
+.rb-card-tray { display: grid; align-items: stretch; gap: 8px; padding: 8px; border-radius: 12px; background: var(--rb-wash); }
 .rb-card-tray--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .rb-card-tray--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .rb-card-tray--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.rb-card-tray > .rb-inset-panel { border: 0; border-radius: 24px; }
-.rb-feature-card { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; min-height: 300px; padding: 28px 24px 18px; border: 0; border-radius: 24px; background: var(--rb-wash); color: var(--rb-ink); box-shadow: var(--rb-inset-shadow); text-decoration: none; transition: transform .35s var(--rb-ease), box-shadow .35s var(--rb-ease); }
+.rb-card-tray > .rb-inset-panel { border: 0; border-radius: 12px; }
+.rb-feature-card { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; min-height: 300px; padding: 28px 24px 18px; border: 0; border-radius: 12px; background: var(--rb-wash); color: var(--rb-ink); box-shadow: var(--rb-inset-shadow); text-decoration: none; transition: transform .35s var(--rb-ease), box-shadow .35s var(--rb-ease); }
 .rb-feature-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; width: 100%; margin-bottom: 54px; }
 .rb-feature-card-top > span { color: var(--rb-muted); font: 400 12px/18px var(--font-mono); text-transform: uppercase; }
 .rb-feature-card-top > svg { flex: none; width: 46px; height: 46px; padding: 11px; border: 1px solid var(--rb-line); border-radius: 12px; background: var(--rb-surface); color: var(--rb-secondary); box-shadow: var(--rb-inset-shadow); transition: transform .35s var(--rb-ease), border-color .2s ease, color .2s ease; }
@@ -65,10 +65,10 @@ a.rb-feature-card:hover .rb-feature-card-action { text-decoration: underline; te
 a.rb-feature-card:hover .rb-feature-card-action > svg { transform: translate(2px, -2px); }
 a.rb-feature-card:hover { transform: translateY(-4px); box-shadow: var(--rb-inset-shadow), var(--rb-shadow-hover); }
 a.rb-feature-card:hover .rb-feature-card-top > svg { transform: translateY(-3px) rotate(-4deg); border-color: var(--rb-line-strong); color: var(--rb-ink); }
-.rb-inset-panel { min-width: 0; padding: 40px; border: 1px solid color-mix(in srgb, var(--rb-line) 45%, transparent); border-radius: 32px; background: var(--rb-wash); box-shadow: var(--rb-inset-shadow); }
+.rb-inset-panel { min-width: 0; padding: 40px; border: 1px solid color-mix(in srgb, var(--rb-line) 45%, transparent); border-radius: 12px; background: var(--rb-wash); box-shadow: var(--rb-inset-shadow); }
 
 /* Code stays selectable and scrolls locally; source examples are never artwork. */
-.rb-terminal { min-width: 0; overflow: hidden; border: 1px solid var(--rb-line); border-radius: 32px; background: var(--rb-surface); color: var(--rb-ink); }
+.rb-terminal { min-width: 0; overflow: hidden; border: 1px solid var(--rb-line); border-radius: 12px; background: var(--rb-surface); color: var(--rb-ink); }
 .rb-terminal-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; min-height: 62px; padding: 16px 24px; border-bottom: 1px solid var(--rb-line); color: var(--rb-muted); font: 400 12px/18px var(--font-mono); text-transform: uppercase; }
 .rb-terminal-dots { display: inline-flex; align-items: center; flex: none; gap: 5px; }
 .rb-terminal-dots > i { width: 6px; height: 6px; border-radius: 50%; background: var(--rb-muted); }
@@ -80,7 +80,7 @@ a.rb-feature-card:hover .rb-feature-card-top > svg { transform: translateY(-3px)
 .rb-terminal-body > p { color: var(--rb-muted); font-size: 14px; line-height: 21px; }
 
 /* The same connected nodes as the landing workflow, without fictional measurements. */
-.rb-workflow-ribbon { display: flex; align-items: stretch; justify-content: center; gap: 48px; margin: 0; padding: 48px 24px; border: 1px solid color-mix(in srgb, var(--rb-line) 45%, transparent); border-radius: 32px; list-style: none; }
+.rb-workflow-ribbon { display: flex; align-items: stretch; justify-content: center; gap: 48px; margin: 0; padding: 48px 24px; border: 1px solid color-mix(in srgb, var(--rb-line) 45%, transparent); border-radius: 12px; list-style: none; }
 .rb-workflow-ribbon > li { position: relative; display: flex; flex: 1 1 0; flex-direction: column; align-items: center; min-width: 0; gap: 20px; text-align: center; }
 .rb-workflow-ribbon > li:not(:last-child)::after { position: absolute; top: 28px; left: calc(50% + 31px); width: calc(100% - 14px); border-top: 1px dashed var(--rb-wire); content: ""; }
 .rb-workflow-node { position: relative; z-index: 1; display: grid; place-items: center; flex: none; width: 56px; height: 56px; border: 1px solid var(--rb-line); border-radius: 13px; background: var(--rb-wash); color: var(--rb-ink); font: 400 14px/1 var(--font-mono); }
@@ -157,17 +157,17 @@ a.rb-feature-card:hover .rb-feature-card-top > svg { transform: translateY(-3px)
   .rb-section-heading { margin-bottom: 32px; }
   .rb-section-heading h2 { font-size: 36px; line-height: 1; }
   .rb-section-heading > p { margin-top: 20px; }
-  .rb-card-tray { border-radius: 24px; }
+  .rb-card-tray { border-radius: 12px; }
   .rb-card-tray > .rb-inset-panel { border-radius: 16px; }
   .rb-card-tray--2, .rb-card-tray--4 { grid-template-columns: minmax(0, 1fr); }
   .rb-feature-card { min-height: 260px; padding: 26px 24px 18px; border-radius: 16px; }
   .rb-feature-card-top { margin-bottom: 36px; }
-  .rb-inset-panel { padding: 24px; border-radius: 24px; }
-  .rb-terminal { border-radius: 24px; }
+  .rb-inset-panel { padding: 24px; border-radius: 12px; }
+  .rb-terminal { border-radius: 12px; }
   .rb-terminal-bar { gap: 10px; padding: 14px 20px; }
   .rb-terminal-body { padding: 20px; }
   .rb-terminal-body pre { font-size: 12px; }
-  .rb-workflow-ribbon { flex-direction: column; gap: 36px; padding: 28px 24px; border-radius: 24px; }
+  .rb-workflow-ribbon { flex-direction: column; gap: 36px; padding: 28px 24px; border-radius: 12px; }
   .rb-workflow-ribbon > li { flex-direction: row; align-items: flex-start; gap: 20px; text-align: left; }
   .rb-workflow-ribbon > li:not(:last-child)::after { top: 60px; left: 28px; width: 0; height: calc(100% - 28px); border: 0; border-left: 1px dashed var(--rb-wire); }
   .rb-workflow-ribbon p { margin-left: 0; margin-right: 0; }

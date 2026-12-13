@@ -6,7 +6,7 @@
 .investment-field :focus-visible, .investment-share:focus-visible { outline: 2px solid var(--rb-brand); outline-offset: 4px; }
 .investment-lookup > div:empty { display: none; }
 .investment-progress { margin: 0; padding: 16px; border: 1px solid var(--rb-line); border-radius: 16px; background: var(--rb-canvas); color: var(--rb-muted); font-size: 14px; line-height: 1.75; }
-.investment-report { min-width: 0; padding: 22px; border: 1px solid var(--rb-line); border-radius: 20px; background: var(--rb-canvas); }
+.investment-report { min-width: 0; padding: 22px; border: 1px solid var(--rb-line); border-radius: 10px; background: var(--rb-canvas); }
 .investment-report-heading { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 14px 20px; }
 .investment-eyebrow, .investment-stamp { color: var(--rb-muted); font: 400 12px/1.6 var(--font-mono); }
 .investment-eyebrow { margin: 0 0 8px; }
