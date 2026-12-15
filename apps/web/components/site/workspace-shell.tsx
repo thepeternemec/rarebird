@@ -17,6 +17,7 @@ export default function WorkspaceShell({ active, title, description, children, t
     <HomeNavigation active={active} contentId="workspace-content" insideApp={active !== "/tokens"} />
     <div className={terminal ? "rb-app rb-app-terminal" : "rb-app"}>
       <main className="rb-app-main" id="workspace-content" tabIndex={-1}>
+        {active.startsWith("/app") && <p className="rb-app-sample-note">Sample data from 15.12.2026</p>}
         <nav className="rb-app-nav" aria-label="Rarebird workspace">
           {WORKSPACE_LINKS.map(link => <Link key={link.href} href={link.href} aria-current={active === link.href ? "page" : undefined}>{link.label}</Link>)}
         </nav>
