@@ -16,8 +16,8 @@ export default function PausedPage() {
     <section className="rb-paused-content" aria-labelledby="paused-title">
       <span className="rb-paused-label"><span aria-hidden="true">Ⅱ</span> App · API · MCP</span>
       <h1 id="paused-title" tabIndex={-1}>{deploymentMode.launchMessage}</h1>
-      <p>We’re building the next version of Rarebird.<br />Follow our updates for the launch.</p>
-      <div className="rb-paused-actions"><PageButton href="/" arrow={false}>Back to Rarebird</PageButton><PageButton href="https://x.com/rarebird___" variant="secondary">Follow updates</PageButton></div>
+      <p>We’re building the next version of Rarebird.</p>
+      <div className="rb-paused-actions"><PageButton href="/" arrow={false}>Back to Rarebird</PageButton></div>
     </section>
   </PublicPage>;
 }
