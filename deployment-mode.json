@@ -1,5 +1,5 @@
 {
-  "landingOnly": true,
-  "launchMessage": "We are paused. Thank you for the early feedback.",
+  "landingOnly": false,
+  "launchMessage": "Live early access · People + agents",
   "authEnabled": false
 }
