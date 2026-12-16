@@ -1,0 +1,31 @@
+/* Prediction-markets view: dense, flat, Kalshi-like cards on the shared theme. */
+.pm-view { display: flex; flex-direction: column; gap: 20px; }
+.pm-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
+.pm-head h2 { margin: 8px 0 6px; }
+.pm-head p { max-width: 640px; color: var(--rb-muted); font-size: 14px; line-height: 1.55; }
+.pm-eyebrow { color: var(--rb-muted); font: 500 12px/1.5 var(--font-sans); letter-spacing: .06em; text-transform: uppercase; }
+.pm-status { flex: none; padding: 6px 12px; border: 1px solid var(--rb-line); border-radius: 999px; color: var(--rb-muted); font: 500 12px/1.5 var(--font-sans); white-space: nowrap; }
+.pm-empty { color: var(--rb-muted); font-size: 14px; }
+.pm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.pm-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 18px; border: 1px solid var(--rb-line); border-radius: 12px; background: var(--rb-surface); }
+.pm-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pm-cat { padding: 3px 8px; border: 1px solid var(--rb-line); border-radius: 999px; color: var(--rb-secondary); font: 500 11px/1.5 var(--font-sans); }
+.pm-vol { color: var(--rb-muted); font: 500 11px/1.5 var(--font-sans); font-variant-numeric: tabular-nums; }
+.pm-question { margin: 0; font-size: 16px; line-height: 1.35; font-weight: 600; }
+.pm-outcomes { display: flex; flex-direction: column; gap: 7px; }
+.pm-outcome { display: grid; grid-template-columns: 92px minmax(0, 1fr) 40px; align-items: center; gap: 10px; }
+.pm-outcome-name { color: var(--rb-secondary); font-size: 13px; line-height: 1.3; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pm-outcome-bar { position: relative; height: 8px; border-radius: 999px; background: var(--rb-wash); overflow: hidden; }
+.pm-outcome-bar i { display: block; height: 100%; border-radius: 999px; background: var(--rb-positive); }
+.pm-outcome[data-top] .pm-outcome-bar i { background: var(--rb-action); }
+.pm-outcome-price { text-align: right; color: var(--rb-ink); font: 600 13px/1.3 var(--font-sans); font-variant-numeric: tabular-nums; }
+.pm-guidance { margin-top: 2px; padding: 12px; border: 1px solid var(--rb-line); border-radius: 8px; background: var(--rb-wash); }
+.pm-guidance-label { display: block; margin-bottom: 6px; color: var(--rb-muted); font: 500 11px/1.5 var(--font-sans); letter-spacing: .04em; text-transform: uppercase; }
+.pm-guidance p { margin: 0 0 8px; color: var(--rb-ink); font-size: 13px; line-height: 1.5; }
+.pm-guidance-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; color: var(--rb-muted); font-size: 12px; }
+.pm-guidance-meta a { display: inline-flex; align-items: center; gap: 5px; color: var(--rb-brand); }
+.pm-guidance small { display: block; margin-top: 8px; color: var(--rb-faint); font-size: 11px; line-height: 1.5; }
+.pm-no-news { margin: 0; color: var(--rb-faint); font-size: 12px; }
+.pm-card-foot { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--rb-line); color: var(--rb-muted); font-size: 12px; }
+.pm-disclaimer { color: var(--rb-faint); font-size: 12px; line-height: 1.6; }
+@media (max-width: 640px) { .pm-head { flex-direction: column; align-items: flex-start; gap: 10px; } .pm-status { white-space: normal; } .pm-grid { grid-template-columns: minmax(0, 1fr); } }

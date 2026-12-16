@@ -1,0 +1,55 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { ExternalLink } from "lucide-react";
+import "./markets-view.css";
+
+type Outcome = { name: string; price: number };
+type Market = { id: string; question: string; slug: string; category: string | null; end_date: string | null; resolution_source: string | null; volume_24h: number | null; liquidity: number | null; description: string | null; outcomes: Outcome[] };
+type NewsDiscovery = { beat_id: string; ticker: string; label: string; asset: string; report: { title: string; url: string; source: string; published_at: string; materiality: number } };
+
+const money = (value: number | null | undefined) => value == null || !Number.isFinite(value) ? "—" : new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
+const when = (iso: string | null | undefined) => { if (!iso) return "—"; const ms = Date.now() - Date.parse(iso); if (!Number.isFinite(ms) || ms < 0) return "—"; const min = Math.round(ms / 60000); return min < 1 ? "just now" : min < 60 ? `${min}m ago` : `${Math.round(min / 60)}h ago`; };
+const tokens = (text: string) => new Set(text.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(word => word.length > 2 && !["the","and","for","will","this","that","with","from","what","when","after","before"].includes(word)));
+function matchScore(market: Market, news: NewsDiscovery): number {
+  const q = tokens(market.question), t = tokens(news.report.title);
+  let shared = 0; for (const word of t) if (q.has(word)) shared++;
+  return shared;
+}
+
+export default function MarketsView() {
+  const [markets, setMarkets] = useState<Market[] | null>(null);
+  const [news, setNews] = useState<NewsDiscovery[]>([]);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/markets").then(r => r.json()).then(body => { if (alive) setMarkets(body.markets ?? null); }).catch(() => { if (alive) setFailed(true); });
+    fetch("/api/public/snapshots/attention?limit=20").then(r => r.json()).then(body => { if (alive) setNews(body.news_discoveries ?? []); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const rows = useMemo(() => markets?.map(market => {
+    const best = news.map(n => ({ n, s: matchScore(market, n) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s)[0];
+    return { market, news: best?.s ? best.n : null };
+  }).sort((a, b) => (b.market.volume_24h ?? 0) - (a.market.volume_24h ?? 0)) ?? [], [markets, news]);
+  const sorted = rows;
+  const withNews = rows.filter(row => row.news).length;
+
+  return <section className="pm-view" aria-labelledby="pm-title">
+    <header className="pm-head">
+      <div><span className="pm-eyebrow">Prediction markets</span><h2 id="pm-title">Polymarket, with the news attached.</h2><p>Live public markets matched against Rarebird's saved reporting. Guidance is a point-in-time heuristic, not a calibrated forecast.</p></div>
+      <span className="pm-status" role="status">{markets === null ? (failed ? "Market feed unavailable" : "Reading markets…") : `${sorted.length} markets · ${withNews} with related news`}</span>
+    </header>
+    {failed ? <p className="pm-empty">The Polymarket feed could not be read. It is a free public feed; try again in a moment.</p>
+      : markets === null ? <p className="pm-empty">Loading live Polymarket markets…</p>
+      : <ol className="pm-grid">
+        {sorted.map(({ market, news: match }) => <li key={market.id} className="pm-card">
+          <header className="pm-card-head"><span className="pm-cat">{market.category ?? "Market"}</span><span className="pm-vol">{money(market.volume_24h)} 24h vol</span></header>
+          <h3 className="pm-question">{market.question}</h3>
+          <div className="pm-outcomes">{market.outcomes.map((outcome, index) => <div key={outcome.name} className="pm-outcome" data-top={index === 0 ? "true" : undefined}><span className="pm-outcome-name">{outcome.name}</span><span className="pm-outcome-bar"><i style={{ width: `${Math.max(2, Math.min(100, outcome.price * 100))}%` }} /></span><span className="pm-outcome-price">{Math.round(outcome.price * 100)}%</span></div>)}</div>
+          {match ? <div className="pm-guidance"><span className="pm-guidance-label">Related news · {match.report.source}</span><p>{match.report.title}</p><div className="pm-guidance-meta"><a href={match.report.url} target="_blank" rel="noreferrer">Open source <ExternalLink size={13} aria-hidden="true" /></a><span>Published {when(match.report.published_at)}</span><span>Materiality {(match.report.materiality * 100).toFixed(0)}%</span></div><small>Whether this market has already moved cannot be confirmed from a single price; Rarebird tracks timestamped moves over time for calibration.</small></div> : <p className="pm-no-news">No saved reporting matched this question yet.</p>}
+          <footer className="pm-card-foot"><span>Closes {market.end_date ? new Date(market.end_date).toLocaleDateString() : "—"}</span>{market.resolution_source && <span>Resolves via {market.resolution_source.replace(/^https?:\/\//, "").split("/")[0]}</span>}</footer>
+        </li>)}
+      </ol>}
+    <p className="pm-disclaimer">Data: Polymarket gamma public feed. Prices are point-in-time and may be minutes stale. Rarebird does not place trades; this view helps a user investigate, not bet.</p>
+  </section>;
+}

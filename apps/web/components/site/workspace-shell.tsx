@@ -7,7 +7,7 @@ import { WORKSPACE_LINKS } from "@/lib/navigation";
 import "./workspace-shell.css";
 
 export default function WorkspaceShell({ active, title, description, children, terminal = false }: {
-  active: "/app" | "/app/stocks" | "/app/crypto" | "/app/engine" | "/tokens";
+  active: "/app" | "/app/stocks" | "/app/crypto" | "/app/engine" | "/app/markets" | "/tokens";
   title?: string;
   description?: string;
   children: ReactNode;

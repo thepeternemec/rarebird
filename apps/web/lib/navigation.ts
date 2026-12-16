@@ -2,6 +2,7 @@
 export const EVENTS_HREF = "/app";
 export const STOCKS_HREF = "/app/stocks";
 export const CRYPTO_HREF = "/app/crypto";
+export const MARKETS_HREF = "/app/markets";
 // Compatibility names used by existing entry points. Both open the unified app.
 export const SCREENER_HREF = STOCKS_HREF;
 export const RESEARCH_HREF = STOCKS_HREF;
@@ -10,6 +11,7 @@ export const AGENT_SETUP_HREF = "/docs/quickstart";
 export const WORKSPACE_LINKS = [
   { href: STOCKS_HREF, label: "Stocks", description: "Stock prices, reporting, TypeSafe judgments and metadata in one trader window" },
   { href: CRYPTO_HREF, label: "Crypto", description: "Crypto prices, reporting, TypeSafe judgments and metadata in one trader window" },
+  { href: MARKETS_HREF, label: "Markets", description: "Live Polymarket markets matched with saved news and guidance" },
 ] as const;
 
 export const SITE_LINKS = [
