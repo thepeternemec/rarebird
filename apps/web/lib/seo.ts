@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 
 export const SITE_ORIGIN = "https://www.rarebird.network";
-export const SITE_TITLE = "Rarebird | Stock & Crypto Intelligence for AI Agents";
-export const SITE_DESCRIPTION = "Stock and crypto intelligence for AI agents. TypeSafe AI brings market activity and relevant news together, with scored evidence over MCP and REST.";
+export const SITE_TITLE = "Rarebird | TypeSafe AI Research for Prediction Markets";
+export const SITE_DESCRIPTION = "Rarebird runs TypeSafe AI technology to find empirical edge in prediction markets: fast multilingual crawlers, source credibility, event-to-market mapping and timestamped probability with calibration.";
 
 /** Actual public pages only: exclude redirects, private account flows and API routes. */
 export const INDEXABLE_PATHS = [
