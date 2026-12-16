@@ -36,6 +36,11 @@ export async function GET() {
       resolution_source: market.resolutionSource ?? null,
       volume_24h: num(market.volume24hr ?? market.volume),
       liquidity: num(market.liquidity),
+      best_bid: num(market.bestBid),
+      best_ask: num(market.bestAsk),
+      last_price: num(market.lastTradePrice),
+      price_change_1d: num(market.oneDayPriceChange),
+      price_change_1w: num(market.oneWeekPriceChange),
       description: typeof market.description === "string" ? market.description.slice(0, 600) : null,
       outcomes: parseOutcomes(market),
     })).filter(market => market.id && market.question && market.outcomes.length >= 2);

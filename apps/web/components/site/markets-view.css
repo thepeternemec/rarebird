@@ -19,6 +19,9 @@
 .pm-outcome-bar i { display: block; height: 100%; border-radius: 999px; background: var(--rb-positive); }
 .pm-outcome[data-top] .pm-outcome-bar i { background: var(--rb-action); }
 .pm-outcome-price { text-align: right; color: var(--rb-ink); font: 600 13px/1.3 var(--font-sans); font-variant-numeric: tabular-nums; }
+.pm-range { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--rb-muted); font: 500 11px/1.5 var(--font-sans); font-variant-numeric: tabular-nums; }
+.pm-move[data-move="up"] { color: var(--rb-positive); }
+.pm-move[data-move="down"] { color: var(--rb-negative); }
 .pm-guidance { margin-top: 2px; padding: 12px; border: 1px solid var(--rb-line); border-radius: 8px; background: var(--rb-wash); }
 .pm-guidance-label { display: block; margin-bottom: 6px; color: var(--rb-muted); font: 500 11px/1.5 var(--font-sans); letter-spacing: .04em; text-transform: uppercase; }
 .pm-guidance p { margin: 0 0 8px; color: var(--rb-ink); font-size: 13px; line-height: 1.5; }
