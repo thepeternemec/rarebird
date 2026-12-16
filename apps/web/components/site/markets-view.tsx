@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, ExternalLink, Search } from "lucide-react";
 import "./markets-view.css";
 
@@ -44,6 +44,11 @@ export default function MarketsView() {
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<"all" | "news">("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const detailRef = useRef<HTMLElement | null>(null);
+  const select = (id: string) => {
+    setSelectedId(id);
+    requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
   const [marketsMeta, setMarketsMeta] = useState<FeedMeta>({});
   const [newsMeta, setNewsMeta] = useState<FeedMeta>({});
   const [snapshotMeta, setSnapshotMeta] = useState<FeedMeta>({});
@@ -115,7 +120,7 @@ export default function MarketsView() {
           {filtered.map(({ market, news: matchNews }) => {
             const top = topOutcome(market);
             return <li key={market.id}>
-              <button type="button" className="pm-row" aria-pressed={selected?.market.id === market.id} onClick={() => setSelectedId(market.id)}>
+              <button type="button" className="pm-row" aria-pressed={selected?.market.id === market.id} onClick={() => select(market.id)}>
                 <span className="pm-row-main"><span className="pm-row-q">{market.question}</span><span className="pm-row-meta">{market.category ?? "Market"} · {money(market.volume_24h)} vol</span></span>
                 <span className="pm-row-side"><span className="pm-row-pct">{pct(top?.price)}</span><span className="pm-row-move" data-up={market.price_change_1d != null && market.price_change_1d > 0 ? "true" : undefined} data-down={market.price_change_1d != null && market.price_change_1d < 0 ? "true" : undefined}>{move(market.price_change_1d)}</span>{matchNews && <span className="pm-row-news" title="Related news" aria-label="Related news" />}</span>
               </button>
@@ -123,7 +128,7 @@ export default function MarketsView() {
           })}
         </ol>
 
-        <aside className="pm-detail" aria-label="Selected market detail">
+        <aside className="pm-detail" aria-label="Selected market detail" ref={detailRef}>
           {selected && m ? <>
             <header className="pm-detail-head"><span className="pm-cat">{m.category ?? "Market"}</span><a className="pm-open" href={`https://polymarket.com/market/${m.slug}`} target="_blank" rel="noreferrer">Open on Polymarket <ArrowUpRight size={14} aria-hidden="true" /></a></header>
             <h2 className="pm-detail-q">{m.question}</h2>

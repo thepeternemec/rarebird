@@ -93,3 +93,4 @@
 .pm-company-tag { color: var(--rb-muted); font: 500 11px/1.4 var(--font-sans); text-transform: uppercase; letter-spacing: .03em; }
 .pm-company-title { color: var(--rb-ink); font: 600 13px/1.4 var(--font-sans); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .pm-company-meta { color: var(--rb-faint); font: 500 11px/1.4 var(--font-sans); }
+.pm-detail { scroll-margin-top: 96px; }
