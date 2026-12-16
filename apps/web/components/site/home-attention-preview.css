@@ -53,6 +53,10 @@
 .ha-empty { margin-top: 18px; padding: 20px; border: 1px solid var(--rb-line); border-radius: 15px; background: var(--rb-surface); }
 .ha-empty p { color: var(--rb-muted); font-size: 13px; line-height: 21px; }
 .ha-empty > a { margin-top: 8px; }
+.ha-run-start { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; margin-top: 12px; padding: 10px 16px; border: 1px solid transparent; border-radius: 8px; background: var(--rb-action); color: var(--rb-action-ink); font: 600 14px/1.25 var(--font-sans); cursor: pointer; }
+.ha-run-start:hover { background: var(--rb-action-hover); }
+.ha-run-start:disabled { opacity: .6; cursor: default; }
+.ha-run-note { margin-top: 10px !important; color: var(--rb-muted); font-size: 12px; line-height: 18px; }
 .ha-marquee[data-paused="true"] .ha-track { animation-play-state: paused; }
 /* Focus exposes the original static list, so keyboard users never chase moving links. */
 .ha-marquee:has(:focus-visible) { overflow-x: auto; }

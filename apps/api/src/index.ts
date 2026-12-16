@@ -13,6 +13,7 @@ export type { SnapshotStatus } from "./lib/status.js";
 export { readSharedDiscovery } from "./lib/discovery-shares.js";
 export { runRefresh } from "./lib/refresh.js";
 export { storageFailure } from "./lib/blob-memory.js";
+export { startDemoRun, demoRunStatus } from "./lib/demo-run.js";
 export type { ResearchStockQuotes, ResearchStockQuote, ResearchStockPrice } from "./lib/stock-research-quotes.js";
 
 export function createApi(reader: typeof readMemory = readMemory) {
