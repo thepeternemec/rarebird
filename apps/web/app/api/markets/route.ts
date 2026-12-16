@@ -20,6 +20,7 @@ function num(value: unknown): number | null {
   if (typeof value === "string" && value !== "" && Number.isFinite(Number(value))) return Number(value);
   return null;
 }
+function bool(value: unknown): boolean | null { return typeof value === "boolean" ? value : null; }
 
 export async function GET() {
   try {
@@ -32,19 +33,44 @@ export async function GET() {
       question: String(market.question ?? ""),
       slug: String(market.slug ?? ""),
       category: market.groupItemTitle ?? market.category ?? null,
+      start_date: market.startDate ?? null,
       end_date: market.endDate ?? null,
       resolution_source: market.resolutionSource ?? null,
       volume_24h: num(market.volume24hr ?? market.volume),
+      volume: num(market.volume),
+      volume_1w: num(market.volume1wk),
+      volume_1mo: num(market.volume1mo),
       liquidity: num(market.liquidity),
+      spread: num(market.spread),
       best_bid: num(market.bestBid),
       best_ask: num(market.bestAsk),
       last_price: num(market.lastTradePrice),
       price_change_1d: num(market.oneDayPriceChange),
       price_change_1w: num(market.oneWeekPriceChange),
-      description: typeof market.description === "string" ? market.description.slice(0, 600) : null,
+      price_change_1mo: num(market.oneMonthPriceChange),
+      price_change_1y: num(market.oneYearPriceChange),
+      active: bool(market.active),
+      closed: bool(market.closed),
+      archived: bool(market.archived),
+      accepting_orders: bool(market.acceptingOrders),
+      neg_risk: bool(market.negRisk),
+      condition_id: market.conditionId ?? null,
+      question_id: market.questionID ?? null,
+      clob_token_ids: parseJsonArray(market.clobTokenIds),
+      description: typeof market.description === "string" ? market.description : null,
       outcomes: parseOutcomes(market),
+      raw_outcomes: market.outcomes ?? null,
+      raw_outcome_prices: market.outcomePrices ?? null,
+      created_at: market.createdAt ?? null,
+      updated_at: market.updatedAt ?? null,
     })).filter(market => market.id && market.question && market.outcomes.length >= 2);
-    return NextResponse.json({ generated_at: new Date().toISOString(), source: "Polymarket gamma public feed", count: markets.length, markets });
+    return NextResponse.json({
+      generated_at: new Date().toISOString(),
+      source: "Polymarket gamma public feed",
+      source_url: url,
+      count: markets.length,
+      markets,
+    });
   } catch {
     return NextResponse.json({ error: "polymarket_unavailable" }, { status: 502 });
   }
