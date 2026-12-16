@@ -94,3 +94,12 @@
 .pm-company-title { color: var(--rb-ink); font: 600 13px/1.4 var(--font-sans); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .pm-company-meta { color: var(--rb-faint); font: 500 11px/1.4 var(--font-sans); }
 .pm-detail { scroll-margin-top: 96px; }
+
+/* Inline dropdown detail under the clicked event, like Polymarket */
+.pm-list-wrap { display: block; }
+.pm-list { max-height: none; overflow: visible; }
+.pm-item-open .pm-row { border-bottom-left-radius: 0; border-bottom-right-radius: 0; background: var(--rb-wash); }
+.pm-item-open .pm-detail { margin-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; border-top-width: 0; }
+.pm-row[aria-expanded="true"] .pm-row-q { color: var(--rb-ink); }
+.pm-row[aria-expanded="true"]::after { content: ""; }
+.pm-detail { position: static !important; top: auto !important; }
