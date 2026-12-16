@@ -9,9 +9,7 @@ export const RESEARCH_HREF = STOCKS_HREF;
 export const AGENT_SETUP_HREF = "/docs/quickstart";
 
 export const WORKSPACE_LINKS = [
-  { href: STOCKS_HREF, label: "Stocks", description: "Stock prices, reporting, TypeSafe judgments and metadata in one trader window" },
-  { href: CRYPTO_HREF, label: "Crypto", description: "Crypto prices, reporting, TypeSafe judgments and metadata in one trader window" },
-  { href: MARKETS_HREF, label: "Markets", description: "Live Polymarket markets matched with saved news and guidance" },
+  { href: MARKETS_HREF, label: "Market attention", description: "Prediction markets and company attention in one workspace" },
 ] as const;
 
 export const SITE_LINKS = [

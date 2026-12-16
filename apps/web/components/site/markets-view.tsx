@@ -18,6 +18,8 @@ type Market = {
 };
 type NewsItem = { title: string; url: string; source: string; published_at: string; materiality: number | null; feed: "Google News RSS" | "Rarebird snapshot" };
 type FeedMeta = { source?: string; source_url?: string; generated_at?: string; valid_until?: string; count?: number };
+type CompanyNews = { beat_id: string; ticker: string; label: string; asset: string; report: { title: string; url: string; source: string; published_at: string }; known_at?: string; expires_at?: string };
+type AssessmentRow = { id: string; beat_id: string; ticker: string; label: string; asset: string; attention_score: number; what_changed: string; why_now?: string; finding: string };
 
 const money = (value: number | null | undefined) => value == null || !Number.isFinite(value) ? "—" : new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
 const pct = (value: number | null | undefined) => value == null || !Number.isFinite(value) ? "—" : `${Math.round(value * 100)}%`;
@@ -45,6 +47,8 @@ export default function MarketsView() {
   const [marketsMeta, setMarketsMeta] = useState<FeedMeta>({});
   const [newsMeta, setNewsMeta] = useState<FeedMeta>({});
   const [snapshotMeta, setSnapshotMeta] = useState<FeedMeta>({});
+  const [companies, setCompanies] = useState<CompanyNews[]>([]);
+  const [assessments, setAssessments] = useState<AssessmentRow[]>([]);
 
   useEffect(() => {
     let alive = true;
@@ -58,6 +62,8 @@ export default function MarketsView() {
       const rows: NewsItem[] = (body.news_discoveries ?? []).map((n: { report: { title: string; url: string; source: string; published_at: string; materiality: number } }) => ({ title: n.report.title, url: n.report.url, source: n.report.source, published_at: n.report.published_at, materiality: n.report.materiality, feed: "Rarebird snapshot" }));
       setSaved(rows);
       setSnapshotMeta({ generated_at: body.generated_at, valid_until: body.valid_until });
+      setCompanies(body.news_discoveries ?? []);
+      setAssessments(body.ranking ?? []);
     }).catch(() => {});
     fetch("/api/markets/news").then(r => r.json()).then(body => {
       if (!alive) return;
@@ -87,7 +93,7 @@ export default function MarketsView() {
 
   return <section className="pm-app" aria-labelledby="pm-title">
     <header className="pm-app-head">
-      <div><span className="pm-eyebrow">Prediction markets</span><h1 id="pm-title">Markets, in one line.</h1><p>Live Polymarket odds, matched to the news that moves them.</p></div>
+      <div><span className="pm-eyebrow">Market attention</span><h1 id="pm-title">Prediction markets and companies, in one view.</h1><p>Live Polymarket odds and company news, both with the data and provenance attached.</p></div>
       <span className="pm-status" role="status">{markets === null ? (failed ? "Feed unavailable" : "Reading markets…") : `${rows.length} markets · ${withNews} with news`}</span>
     </header>
 
@@ -99,7 +105,10 @@ export default function MarketsView() {
       </div>
     </div>
 
-    {failed ? <p className="pm-empty">The Polymarket feed could not be read. It is a free public feed; try again in a moment.</p>
+    {failed || (markets && markets.length === 0) ? <section className="pm-fallback" aria-label="Company attention">
+      <div className="pm-fallback-head"><span className="pm-eyebrow">Polymarket feed unavailable</span><p>Showing company attention instead — the same stocks and crypto news, with no prediction markets attached.</p></div>
+      {companies.length || assessments.length ? <CompanyAttention companies={companies} assessments={assessments} /> : <p className="pm-empty">No company attention is available right now either.</p>}
+    </section>
       : markets === null ? <p className="pm-empty">Loading live Polymarket markets…</p>
       : <div className="pm-layout">
         <ol className="pm-list" aria-label="Markets">
@@ -166,6 +175,25 @@ export default function MarketsView() {
           </> : <p className="pm-empty">Select a market to see its odds, news and resolution rule.</p>}
         </aside>
       </div>}
+    {markets && markets.length > 0 && (companies.length || assessments.length) ? <section className="pm-companies" aria-label="Company attention">
+      <div className="pm-fallback-head"><span className="pm-eyebrow">Company attention</span><p>Stocks and crypto news and assessments from the same feed — one line each.</p></div>
+      <CompanyAttention companies={companies} assessments={assessments} />
+    </section> : null}
     <p className="pm-disclaimer">Data: Polymarket gamma public feed and Google News RSS search. Prices are point-in-time. Rarebird does not place trades and this is not betting advice.</p>
   </section>;
+}
+
+function CompanyAttention({ companies, assessments }: { companies: CompanyNews[]; assessments: AssessmentRow[] }) {
+  return <div className="pm-company-grid">
+    {companies.map(item => <a key={`${item.beat_id}:${item.report.title}`} className="pm-company" href={item.report.url} target="_blank" rel="noreferrer">
+      <span className="pm-company-tag">{item.ticker} · {item.asset}</span>
+      <span className="pm-company-title">{item.report.title}</span>
+      <span className="pm-company-meta">{item.report.source} · {when(item.report.published_at)}</span>
+    </a>)}
+    {assessments.map(row => <a key={row.id} className="pm-company" href={`${row.asset === "crypto" ? "/app/crypto" : "/app/stocks"}?beat=${encodeURIComponent(row.beat_id)}`}>
+      <span className="pm-company-tag">{row.ticker} · {row.asset} · {row.finding.replaceAll("_", " ")}</span>
+      <span className="pm-company-title">{row.what_changed}</span>
+      <span className="pm-company-meta">attention {row.attention_score.toFixed(1)} /100</span>
+    </a>)}
+  </div>;
 }

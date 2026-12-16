@@ -83,3 +83,13 @@
 .pm-raw summary { cursor: pointer; color: var(--rb-muted); font: 500 12px/1.5 var(--font-sans); }
 .pm-raw pre { margin: 8px 0 0; padding: 12px; max-height: 220px; overflow: auto; border: 1px solid var(--rb-line); border-radius: 8px; background: var(--rb-wash); color: var(--rb-secondary); font: 11px/1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .pm-meta-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* One-view market attention: fallback + company news */
+.pm-fallback, .pm-companies { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--rb-line); border-radius: 12px; background: var(--rb-surface); }
+.pm-fallback-head p { margin: 4px 0 0; color: var(--rb-muted); font-size: 13px; line-height: 1.5; }
+.pm-company-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.pm-company { display: flex; flex-direction: column; gap: 5px; padding: 12px 14px; border: 1px solid var(--rb-line); border-radius: 10px; background: var(--rb-wash); text-decoration: none; color: inherit; transition: border-color .15s, background .15s; }
+.pm-company:hover { border-color: var(--rb-brand); background: var(--rb-surface); }
+.pm-company-tag { color: var(--rb-muted); font: 500 11px/1.4 var(--font-sans); text-transform: uppercase; letter-spacing: .03em; }
+.pm-company-title { color: var(--rb-ink); font: 600 13px/1.4 var(--font-sans); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pm-company-meta { color: var(--rb-faint); font: 500 11px/1.4 var(--font-sans); }
