@@ -6,5 +6,5 @@ export const metadata = { title: "Market workspace | Rarebird", description: "St
 export default async function AppPage({ searchParams }: { searchParams: Promise<WorkspaceQuery> }) {
   const query = await searchParams;
   if (typeof query.topic === "string" && /^b_[0-9a-f]{12}$/.test(query.topic)) redirect(workspaceAssetHref(query.topic));
-  redirect(legacyResearchHref(query) ?? "/app/stocks");
+  redirect(legacyResearchHref(query) ?? "/app/markets");
 }
