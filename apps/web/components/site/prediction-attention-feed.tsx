@@ -29,7 +29,7 @@ export function PredictionAttentionFeed({ stories, feedState, marketState, onOpe
   const candidateCount = new Set(stories.flatMap(story => story.contracts.map(contract => contract.id))).size;
   return <section className="prediction-attention" aria-label="Market attention">
     <header className="tw-section-title"><h2>Market attention</h2><span>{feedState === "loading" ? "Reading saved feed…" : feedState === "error" ? "Feed unavailable" : `${stories.length} stories · ${candidateCount} candidate contracts`}</span></header>
-    <p>Collected stories first. Saved attention describes the linked asset; candidate contracts are topic matches, not checked resolution matches.</p>
+    <p>Stories with candidate contracts first. Saved attention describes the linked asset; candidate contracts are topic matches, not checked resolution matches.</p>
     {stories.length ? <ul className="prediction-attention-cards" aria-label="Collected stories and candidate contracts" tabIndex={0}>
       {stories.map(story => {
         const contractButton = (contract: PredictionAttentionStory["contracts"][number]) => <li key={contract.id}><button type="button" onClick={() => onOpen(contract.id, story.report_id)} aria-label={`Open candidate contract: ${contract.question}`}><span>{contract.question}</span><ArrowDown size={14} aria-hidden="true" /></button></li>;

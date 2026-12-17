@@ -50,7 +50,9 @@ export function predictionAttentionStories(
         && !card.contracts.some(contract => contract.id === market.id)) card.contracts.push(market);
     }
   }
-  return [...cards.values()];
+  // Put openable market candidates within reach, without inventing a fit score
+  // or changing the saved feed order within either group.
+  return [...cards.values()].sort((a, b) => Number(b.contracts.length > 0) - Number(a.contracts.length > 0));
 }
 
 const WINDOW_MS = 12 * 60 * 60 * 1000;

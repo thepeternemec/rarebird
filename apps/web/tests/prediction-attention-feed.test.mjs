@@ -66,6 +66,18 @@ test("reports without contract overlap remain visible and grouping has no arbitr
   assert.deepEqual(predictionAttentionStories([], []), []);
 });
 
+test("openable candidate stories come first without re-ranking saved attention within either group", () => {
+  const evidence = collectedPredictionEvidence(feed({ news_discoveries: [
+    discovery("unmatched-high", { priority: 99 }), discovery("candidate-high", { priority: 80 }),
+    discovery("unmatched-low", { priority: 70 }), discovery("candidate-low", { priority: 40 }),
+  ] }), now);
+  const before = structuredClone(evidence);
+  const candidates = evidence.filter(row => row.report_id.startsWith("candidate-"));
+  const cards = predictionAttentionStories([{ market: market(), stories: candidates }], evidence);
+  assert.deepEqual(cards.map(card => card.report_id), ["candidate-high", "candidate-low", "unmatched-high", "unmatched-low"]);
+  assert.deepEqual(evidence, before, "candidate availability is not a new attention or contract-fit score");
+});
+
 test("a rejected or stale candidate copy cannot acquire a contract through a shared report id", () => {
   const [accepted] = collectedPredictionEvidence(feed(), now);
   const invalidCopies = [{ ...accepted, beat_id: "b_other" }, { ...accepted, expires_at: iso(-1) }];
