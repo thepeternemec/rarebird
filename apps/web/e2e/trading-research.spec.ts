@@ -9,6 +9,8 @@ test("market browsing is free of inference; explicit analysis is reused", async 
   await page.goto("/app/markets");
   await expect(page.getByRole("navigation", { name: "Rarebird workspace" }).getByRole("link")).toHaveCount(3);
   await expect(page.getByRole("heading", { name: "Prediction markets", exact: true })).toBeVisible();
+  const heading = await page.getByRole("heading", { name: "Prediction markets", exact: true }).boundingBox();
+  expect(heading!.y).toBeLessThan(220);
   const market = page.getByRole("button", { name: /Will Bitcoin reach/ });
   await market.click();
   await expect(page.getByRole("heading", { name: "The resolution rule" })).toBeVisible();
