@@ -1,329 +1,247 @@
-/* Landing-only narrative and interactive workflow composition.
-   Heroes, buttons, feature trays, terminals and FAQ use the shared public-page components. */
-.rb-home { overflow: clip; background: var(--rb-canvas); color: var(--rb-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
-.rb-home *, .rb-home *::before, .rb-home *::after { box-sizing: border-box; }
-.rb-home :where(h1, h2, h3, p) { margin: 0; }
-.rb-home :is(a, button, summary, input):focus-visible { outline: 2px solid var(--rb-brand); outline-offset: 5px; }
-.rb-home button { font-family: inherit; cursor: pointer; }
-.rb-home [id] { scroll-margin-top: 106px; }
-.rb-home-width { width: min(calc(100% - 96px), 1190px); margin-inline: auto; }
-.rb-home-section { padding-block: 112px; }
-.rb-home h1, .rb-home h2 { font-weight: 500; line-height: 1; letter-spacing: -.01em; text-wrap: balance; }
-.rb-home h2 { font-size: 48px; }
-.rb-home h2 > span { color: var(--rb-muted); }
-.rb-home h3 { font-weight: 500; letter-spacing: -.015em; }
-.rb-home-label { display: block; font: 400 12px/18px var(--font-mono); letter-spacing: .02em; text-transform: uppercase; }
-.rb-home-capsule { position: relative; display: inline-flex; align-items: center; min-height: 26px; padding: 4px 12px; border-radius: 999px; background: var(--rb-line); color: var(--rb-ink); }
-.rb-home-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
-.rb-home-text-link { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; font-size: 14px; font-weight: 500; line-height: 20px; }
-.rb-home-text-link > svg { flex: none; transition: transform .18s ease; }
-.rb-home-text-link:hover { text-decoration: underline; text-underline-offset: 5px; }
-.rb-home-text-link:hover > svg { transform: translate(2px, -1px); }
-.rb-home-lede { max-width: 640px; margin-inline: auto; color: var(--rb-muted); font-size: 16px; line-height: 20px; }
-.rb-home-announcement { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 30px; padding: 5px 12px; border: 1px solid var(--rb-line); border-radius: 999px; background: var(--rb-surface); font: 400 12px/18px var(--font-mono); }
-.rb-home-status-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--rb-brand); }
-
-.rb-home-hero.rb-page-hero { padding-bottom: 0; }
-/* Kalshi-style surface: flat, no ambient gradients behind copy. */
-.rb-home-foundation { margin-top: 128px; }
-.rb-home-foundation > p { color: var(--rb-muted); font-size: 14px; line-height: 20px; text-align: center; }
-.rb-home-foundation-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: 32px; max-width: 1090px; margin: 36px auto 0; padding: 0; list-style: none; }
-.rb-home-foundation-grid > li { display: flex; align-items: center; justify-content: center; gap: 13px; }
-.rb-home-foundation-grid svg { flex: none; }
-.rb-home-foundation-grid span { font-size: 17px; font-weight: 500; line-height: 22px; letter-spacing: -.015em; }
-.rb-home-foundation-grid small { display: block; margin-top: 5px; color: var(--rb-muted); font-size: 13px; font-weight: 400; line-height: 18px; letter-spacing: 0; }
-
-/* Three generous narratives share a sticky illustration on larger screens. */
-.rb-home-problem { padding-top: 164px; }
-.rb-home-section-heading { text-align: center; }
-.rb-home-section-heading h2 { margin-top: 24px; }
-.rb-home-section-heading > p { max-width: 680px; margin: 24px auto 0; color: var(--rb-muted); font-size: 16px; line-height: 24px; text-wrap: pretty; }
-.rb-home-story-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 48px; margin-top: 112px; }
-.rb-home-story-sticky { position: sticky; top: max(112px, calc(50vh - 250px)); align-self: start; }
-.rb-home-story-stage { height: 500px; }
-.rb-home-story-art { display: flex; height: 100%; flex-direction: column; align-items: center; justify-content: center; padding: 32px; text-align: center; }
-.rb-home-art-kicker { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: 400 12px/18px var(--font-mono); text-transform: uppercase; }
-.rb-home-catalog-art { gap: 24px; }
-.rb-home-catalog-art > strong { color: var(--rb-brand); font-size: clamp(96px, 9vw, 132px); font-weight: 500; line-height: 1; letter-spacing: -.045em; }
-.rb-home-art-caption { font-size: 28px; line-height: 32px; letter-spacing: -.02em; }
-.rb-home-art-footnote { display: block; max-width: 370px; color: var(--rb-muted); font-size: 13px; line-height: 20px; }
-.rb-home-art-question { width: min(100%, 360px); padding: 24px; border: 1px solid var(--rb-line); border-radius: 12px; background: var(--rb-canvas); text-align: left; }
-.rb-home-art-question > span { display: flex; align-items: center; gap: 7px; color: var(--rb-muted); font: 400 12px/18px var(--font-mono); text-transform: uppercase; }
-.rb-home-art-question > strong { display: block; margin-top: 20px; font-size: 26px; font-weight: 500; line-height: 30px; letter-spacing: -.02em; }
-.rb-home-art-question > small { display: flex; align-items: center; gap: 7px; margin-top: 18px; color: var(--rb-muted); font-size: 13px; line-height: 18px; }
-.rb-home-question-branches { width: 100%; max-width: 420px; height: 72px; flex: none; stroke: var(--rb-line); stroke-width: 1.5; }
-.rb-home-art-outcomes { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: 100%; max-width: 420px; }
-.rb-home-art-outcomes > div { padding: 16px; border: 1px solid var(--rb-line); border-radius: 16px; background: var(--rb-surface); }
-.rb-home-art-outcomes span { color: var(--rb-brand); font: 400 14px/20px var(--font-mono); }
-.rb-home-art-outcomes p { margin-top: 8px; font-size: 14px; line-height: 20px; }
-.rb-home-question-art > .rb-home-art-footnote { margin-top: 20px; }
-.rb-home-uncertainty-art > .rb-home-art-kicker { margin-bottom: 28px; }
-.rb-home-art-check { display: flex; align-items: center; gap: 12px; width: min(100%, 310px); margin-top: 10px; padding: 14px 16px; border: 1px solid var(--rb-line); border-radius: 14px; background: var(--rb-canvas); font-size: 14px; line-height: 20px; text-align: left; }
-.rb-home-art-check > svg { flex: none; }
-.rb-home-art-check > svg:last-child { margin-left: auto; color: var(--rb-positive); }
-.rb-home-art-hold { display: flex; align-items: center; justify-content: center; gap: 10px; width: min(100%, 310px); margin-top: 10px; padding: 14px; border: 1px solid var(--rb-line); border-radius: 14px; background: var(--rb-warning-soft); color: var(--rb-warning); font-size: 14px; line-height: 20px; }
-.rb-home-art-hold-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.rb-home-hold-line { width: 40px; height: 45px; flex: none; stroke: var(--rb-line); stroke-width: 1.5; }
-.rb-home-hold-line circle { fill: var(--rb-warning); stroke: none; }
-.rb-home-uncertainty-art > strong { margin-top: 12px; color: var(--rb-brand); font-size: 48px; font-weight: 500; line-height: 1; letter-spacing: -.03em; }
-.rb-home-uncertainty-art > .rb-home-art-footnote { margin-top: 20px; }
-.rb-home-story-progress { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 20px; }
-.rb-home-story-progress > a { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 2px; border-bottom: 1px solid transparent; color: var(--rb-muted); font: 400 12px/18px var(--font-mono); }
-.rb-home-story-progress > a[aria-current="step"] { border-bottom-color: var(--rb-brand); color: var(--rb-ink); }
-.rb-home-story-progress > a:hover { color: var(--rb-brand); }
-.rb-home-story-step { display: flex; align-items: center; min-height: 520px; }
-.rb-home-story-inline-art { display: none; }
-.rb-home-story-copy { width: 100%; max-width: 507px; }
-.rb-home-story-number { display: block; margin-bottom: 22px; color: var(--rb-muted); font: 400 12px/18px var(--font-mono); text-transform: uppercase; }
-.rb-home-story-copy h3 { font-size: 32px; line-height: 36px; }
-.rb-home-story-copy > p { margin-top: 18px; color: var(--rb-muted); font-size: 16px; line-height: 24px; text-wrap: pretty; }
-.rb-home-story-copy > a { margin-top: 16px; }
-
-/* Inset headline, a copy card that shares the column measure, and a real explorable workflow. */
-.rb-home-engine { padding-top: 128px; padding-bottom: 0; }
-.rb-home-platform-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 32px; }
-.rb-home-platform-copy { min-width: 0; }
-.rb-home-platform-copy > .rb-home-label { margin-bottom: 16px; }
-.rb-home-platform-heading { padding: 38px 32px 42px; border: 1px solid color-mix(in srgb, var(--rb-line) 45%, transparent); border-radius: 12px; box-shadow: inset 2px 2px 5px rgb(0 0 0 / .16), inset -1px -1px 3px rgb(255 255 255 / .035); }
-.rb-home-platform-description { width: 100%; margin: 16px 0 0; padding: 30px 32px 26px; border-radius: 12px; background: var(--rb-wash); }
-.rb-home-platform-description > p { max-width: 52ch; font-size: 16px; line-height: 23px; }
-.rb-home-platform-description > a { margin-top: 12px; }
-.rb-home-engine-note { display: flex; align-items: flex-start; gap: 11px; max-width: 830px; margin: 28px auto 0; color: var(--rb-muted); }
-.rb-home-engine-note > svg { flex: none; margin-top: 2px; }
-.rb-home-engine-note p { font-size: 14px; line-height: 21px; }
-.rb-home-workflow { min-width: 0; }
-.rb-home-workflow-tabs { display: flex; justify-content: center; gap: 4px; width: fit-content; max-width: 100%; margin: 0 auto 16px; padding: 4px; border: 1px solid var(--rb-line); border-radius: 999px; background: var(--rb-canvas); }
-.rb-home-workflow-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 9px 16px; border: 0; border-radius: 999px; background: transparent; color: var(--rb-muted); font: 400 13px/18px var(--font-mono); text-transform: uppercase; transition: color .18s, background .18s; }
-.rb-home-workflow-tabs button[aria-selected="true"] { background: var(--rb-action); color: var(--rb-action-ink); }
-.rb-home-workflow-tabs button:hover:not([aria-selected="true"]) { background: var(--rb-wash); color: var(--rb-ink); }
-.rb-home-workflow [role="tabpanel"] { border-radius: 12px; }
-.rb-home-workflow-diagram { padding-top: 20px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--rb-line) 45%, transparent); border-radius: 12px; }
-.rb-home-workflow-prompt { display: flex; align-items: flex-start; justify-content: center; gap: 9px; max-width: 470px; min-height: 40px; margin-inline: auto !important; padding-inline: 20px; color: var(--rb-muted); font-size: 14px; line-height: 20px; text-align: center; }
-.rb-home-workflow-prompt > svg { flex: none; margin-top: 2px; }
-.rb-home-workflow-canvas { position: relative; height: 356px; }
-.rb-home-wires { position: absolute; inset: 0; width: 100%; height: 100%; stroke: var(--rb-line); stroke-width: 1.5; }
-.rb-home-wire-input { stroke-dasharray: 3 4; }
-.rb-home .rb-home-flow-trace { stroke: var(--rb-brand); stroke-dasharray: 22 580; stroke-linecap: round; stroke-width: 1.6; animation: rb-home-flow 9s linear infinite; }
-.rb-home .rb-home-pulse { fill: var(--rb-brand); r: 3; opacity: 0; offset-path: path("M54 124C96 124 108 44 156 44S252 124 300 124H552"); }
-.rb-home .rb-home-pulse-1 { animation: rb-home-pulse-travel 5s linear infinite; }
-.rb-home .rb-home-pulse-2 { animation: rb-home-pulse-travel 5s linear infinite; animation-delay: -2.5s; }
-@keyframes rb-home-pulse-travel {
-  0% { offset-distance: 0%; opacity: 0; }
-  8% { opacity: 1; }
-  88% { opacity: 1; }
-  100% { offset-distance: 100%; opacity: 0; }
+/* Keep the landing palette and the treatment of the shared header local to /. */
+.flight {
+  --rb-canvas: #080809;
+  --rb-ink: #f8f6f7;
+  --rb-muted: #aaa7ac;
+  --rb-line: #29282c;
+  --rb-surface: #111113;
+  --rb-wash: #19181b;
+  --rb-hover: #232126;
+  --rb-brand: #ffafca;
+  --rb-action: var(--rb-brand);
+  --rb-action-hover: #ffc6d9;
+  --rb-action-ink: #1b1015;
+  --rb-focus: var(--rb-brand);
+  --flight-width: min(86%, 1240px);
+  --flight-title: clamp(42px, 4vw, 58px);
+  background: var(--rb-canvas);
+  color: var(--rb-ink);
 }
-.rb-home-nodes { margin: 0; padding: 0; list-style: none; }
-.rb-home-node { position: absolute; top: 96px; width: 92px; transform: translateX(-50%); }
-.rb-home-node-0 { left: 9%; }
-.rb-home-node-1 { top: 16px; left: 26%; }
-.rb-home-node-2 { left: 50%; width: 158px; }
-.rb-home-node-3 { left: 73%; }
-.rb-home-node-4 { left: 92%; }
-.rb-home-node button { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--rb-ink); }
-.rb-home-node-icon { position: relative; display: flex; align-items: center; justify-content: center; flex: none; gap: 10px; width: 56px; height: 56px; border: 1px solid var(--rb-line); border-radius: 13px; background: var(--rb-wash); transition: transform .18s ease, background .18s ease, box-shadow .18s ease; }
-.rb-home-node-icon::before, .rb-home-node-icon::after { position: absolute; top: calc(50% - 3px); width: 6px; height: 6px; border-radius: 50%; background: var(--rb-line); content: ""; }
-.rb-home-node-icon::before { left: -4px; }
-.rb-home-node-icon::after { right: -4px; }
-.rb-home-node-2 .rb-home-node-icon { width: 158px; gap: 12px; }
-.rb-home-node button:hover .rb-home-node-icon { transform: translateY(-3px); background: var(--rb-surface); }
-.rb-home-node button[aria-pressed="true"] .rb-home-node-icon { border-color: var(--rb-action); background: var(--rb-action); color: var(--rb-action-ink); box-shadow: 0 0 0 4px color-mix(in srgb, var(--rb-action) 15%, transparent); }
-.rb-home-node button[aria-pressed="true"] .rb-home-node-icon svg { animation: rb-node-beat 2.4s ease-in-out infinite; }
-@keyframes rb-node-beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
-.rb-home-engine-name { display: flex; align-items: center; min-width: 0; overflow: hidden; }
-.rb-home-engine-name b { overflow: hidden; text-overflow: ellipsis; font-size: 17px; font-weight: 500; line-height: 20px; letter-spacing: -.025em; white-space: nowrap; }
-.rb-home-node-title { max-width: 92px; padding: 1px 3px; border-radius: 4px; background: var(--rb-canvas); font-size: 13px; line-height: 18px; text-align: center; }
-/* The hub keeps naming the engine on the narrow list layout, where the diagram label is hidden. */
-.rb-home-engine-mobile { display: none; }
-.rb-home-node button[aria-pressed="true"] .rb-home-node-title { color: var(--rb-brand); }
-.rb-home-workflow-inputs { position: absolute; top: 240px; right: 27.5%; left: 27.5%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
-.rb-home-workflow-inputs > div { display: flex; flex-direction: column; align-items: center; gap: 7px; text-align: center; }
-.rb-home-workflow-inputs > div > span { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--rb-line); border-radius: 50%; background: var(--rb-wash); }
-.rb-home-workflow-inputs small { max-width: 90px; padding: 0 3px; border-radius: 4px; background: var(--rb-canvas); color: var(--rb-muted); font-size: 13px; line-height: 18px; }
-.rb-home-workflow-detail { margin-top: 16px; padding: 18px 20px 10px; border: 1px solid var(--rb-line); border-radius: 10px; background: var(--rb-surface); }
-.rb-home-workflow-detail > div { display: flex; align-items: baseline; gap: 13px; min-height: 100px; }
-.rb-home-step { display: inline-flex; align-items: center; flex: none; gap: 7px; font: 400 12px/20px var(--font-mono); }
-.rb-home-workflow-detail p { color: var(--rb-muted); font-size: 14px; line-height: 21px; }
-.rb-home-workflow-detail strong { color: var(--rb-ink); font-weight: 500; }
-.rb-home-workflow-detail > a { margin-left: 45px; }
-.rb-home-demo-note { max-width: 480px; margin: 12px auto 0 !important; color: var(--rb-muted); font-size: 13px; line-height: 20px; text-align: center; }
+[data-theme="light"] .flight {
+  --rb-canvas: #fcfbfb;
+  --rb-ink: #181519;
+  --rb-muted: #5b565d;
+  --rb-line: #e2dce0;
+  --rb-surface: white;
+  --rb-wash: #f3eff1;
+  --rb-hover: #efe7ec;
+  --rb-brand: #ab2456;
+  --rb-action: #ffb1ca;
+  --rb-action-hover: #ff9fbe;
+}
+.flight-width, .flight .rb-home-nav { width: var(--flight-width); margin-inline: auto; }
+.flight .rb-home-header {
+  position: relative; inset: auto; padding: env(safe-area-inset-top) 0 0;
+  background: var(--rb-canvas); border-bottom: 1px solid var(--rb-line);
+}
+.flight .rb-home-nav { min-height: 84px; background: none; border: 0; padding: 0; }
+.flight .rb-home-logo { gap: 12px; }
+.flight .rb-home-logo::before {
+  content: ""; width: 34px; aspect-ratio: 1; background: url("/brand/rarebird.png") center / cover;
+}
+.flight .brand-wordmark-img { height: 15px; }
+.flight .rb-home-nav-open {
+  min-height: 40px; margin-left: 14px; padding-inline: 18px;
+  background: var(--rb-ink); color: var(--rb-canvas); border-radius: 100px;
+}
+.flight .rb-home-nav-open:hover { background: var(--rb-action); color: var(--rb-action-ink); }
+.flight .rb-home-nav-links { gap: 12px; }
+.flight .rb-home-nav-actions { gap: 6px; }
+.flight .rb-public [id] { scroll-margin-top: 12px; }
 
-/* Shared feature cells retain the landing’s generous four-column composition. */
-.rb-home-feature-tray > .rb-feature-card { min-height: 366px; }
-.rb-home-feature-tray { margin-top: 112px; }
-
-/* The shared terminal contains a selectable URL and a useful first question. */
-.rb-home-connect-card .rb-terminal-body { padding: 0; }
-.rb-home-endpoint .copy-btn { margin-top: 8px; }
-.rb-home-connect { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); align-items: center; gap: 64px; }
-.rb-home-connect h2 { margin-top: 24px; }
-.rb-home-connect-copy > p { max-width: 46ch; margin-top: 24px; color: var(--rb-muted); font-size: 16px; line-height: 24px; }
-/* The buttons sit inside .rb-home-actions, so the old rule on .rb-page-button never
-   matched and the row butted against the paragraph. */
-.rb-home-connect-copy > .rb-home-actions { margin-top: 28px; }
-.rb-home-connect-copy > .rb-home-text-link { display: flex; width: fit-content; margin-top: 18px; }
-.rb-home-endpoint { margin: 24px; padding: 20px; border: 1px solid var(--rb-line); border-radius: 16px; background: var(--rb-canvas); }
-.rb-home-endpoint > label { display: block; color: var(--rb-muted); font-size: 13px; line-height: 20px; }
-.rb-home-endpoint > input { display: block; width: 100%; min-height: 44px; margin-top: 8px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--rb-ink); font: 400 13px/22px var(--font-mono); }
-.rb-home-question { padding: 2px 24px 28px; }
-.rb-home-question > span { color: var(--rb-muted); font: 400 12px/18px var(--font-mono); text-transform: uppercase; }
-.rb-home-question > p { margin-top: 14px; font-size: 21px; line-height: 29px; letter-spacing: -.02em; }
-.rb-home-connect-foot { display: flex; align-items: flex-start; gap: 10px; padding: 18px 24px; border-top: 1px solid var(--rb-line); color: var(--rb-muted); }
-.rb-home-connect-foot > svg { flex: none; margin-top: 3px; }
-.rb-home-connect-foot > p { font-size: 13px; line-height: 20px; }
-.rb-home-build { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; border-top: 1px solid var(--rb-line); }
-.rb-home-build h2 { margin-top: 24px; }
-.rb-home-build-copy { padding-top: 50px; }
-.rb-home-build-copy > p { max-width: 510px; color: var(--rb-muted); font-size: 16px; line-height: 24px; }
-.rb-home-build-copy > p + p { margin-top: 16px; }
-.rb-home-build-copy > .rb-home-actions { margin-top: 24px; }
-
-/* Only the landing’s closing spacing differs from the shared native FAQ. */
-.rb-home-questions { padding-bottom: 128px; }
-
-@keyframes rb-home-flow { from { stroke-dashoffset: 602; } to { stroke-dashoffset: 0; } }
-
-@media (max-width: 1100px) {
-  .rb-home-width { width: calc(100% - 64px); }
-  .rb-home-foundation-grid { gap: 20px; }
-  .rb-home-foundation-grid > li { gap: 10px; }
-  .rb-home-foundation-grid span { font-size: 15px; }
-  .rb-home-story-grid { gap: 40px; }
-  .rb-home-story-art { padding: 24px; }
-  .rb-home-story-copy h3 { font-size: 30px; line-height: 34px; }
-  .rb-home-story-progress { gap: 10px; }
-  .rb-home-story-progress > a { gap: 5px; font-size: 12px; }
-  .rb-home-platform-heading { padding-block: 34px; }
-  .rb-home-platform-heading h2 { font-size: 44px; }
-  .rb-home-platform-description { padding: 24px; }
-  .rb-home-node { width: 88px; }
-  .rb-home-node-2 { width: 132px; }
-  .rb-home-node-2 .rb-home-node-icon { width: 132px; gap: 10px; }
-  .rb-home-engine-name b { font-size: 15px; line-height: 20px; }
-  .rb-home-node-title { max-width: 88px; }
-  .rb-home-connect, .rb-home-build, .rb-home-questions { gap: 40px; }
+.flight-hero { position: relative; display: flex; align-items: center; padding-block: clamp(68px, 6.3vw, 96px); }
+.flight-copy { position: relative; z-index: 1; }
+.flight-kicker {
+  display: flex; align-items: center; gap: 10px; font: 500 12px/1.5 var(--font-mono);
+  text-transform: uppercase; letter-spacing: .1em; color: var(--rb-brand);
+}
+.flight-copy h1 {
+  margin: 24px 0; font-size: clamp(54px, 6.05vw, 88px); font-weight: 500;
+  line-height: 1.035; letter-spacing: -.055em; text-wrap: initial;
+}
+.flight-copy h1 span { color: var(--rb-brand); }
+.flight-copy p {
+  max-width: min(40vw, 500px); font-size: clamp(17px, 1.38vw, 20px);
+  line-height: 1.55; letter-spacing: -.02em; color: var(--rb-muted);
+}
+.flight-actions { display: flex; gap: 14px; margin-top: 36px; }
+.flight-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 16px;
+  color: var(--rb-action-ink); background: var(--rb-action); min-height: 52px;
+  padding: 12px 23px; border-radius: 100px; font-size: 15px; font-weight: 560; letter-spacing: -.015em;
+  transition: background .2s, border-color .2s;
+}
+.flight-button:hover { background: var(--rb-action-hover); }
+.flight-outline { color: var(--rb-ink); background: transparent; border: 1px solid color-mix(in srgb, var(--rb-ink) 24%, transparent); }
+.flight-outline:hover { background: var(--rb-wash); border-color: var(--rb-muted); }
+.flight-art {
+  position: absolute; width: 60%; right: -5.75%; top: 50%; transform: translateY(-50%);
+  pointer-events: none; user-select: none; mix-blend-mode: screen;
+}
+.flight-art::before {
+  content: ""; position: absolute; inset: -10%;
+  background:
+    radial-gradient(ellipse at 63% 55%, rgb(255 104 167 / .09), transparent 55%),
+    radial-gradient(circle, color-mix(in srgb, var(--rb-ink) 20%, transparent) .8px, transparent 1px) center / 20px 20px;
+  mask-image: radial-gradient(ellipse, black, transparent 70%);
+}
+.flight-art img { display: block; width: 100%; mask-image: linear-gradient(transparent, black 2%); }
+[data-theme="light"] .flight-art { mix-blend-mode: multiply; }
+[data-theme="light"] .flight-art img { filter: invert(1) hue-rotate(180deg); }
+.flight-art i {
+  position: absolute; width: 11px; height: 11px; opacity: .6; color: var(--rb-brand);
+  background: linear-gradient(currentColor 0 0) 50% 50% / 100% 1px, linear-gradient(currentColor 0 0) 50% 50% / 1px 100%;
+  background-repeat: no-repeat;
+}
+.flight-art i:nth-of-type(1) { top: 19%; left: 10%; }
+.flight-art i:nth-of-type(2) { top: 9%; right: 6%; animation-delay: .6s; }
+.flight-art i:nth-of-type(3) { bottom: 17%; right: 14%; animation-delay: 1.2s; }
+.flight-art i:nth-of-type(4) { bottom: 5%; left: 47%; animation-delay: 1.6s; }
+@media (prefers-reduced-motion: no-preference) {
+  .flight-art i { animation: flight-blink 2.8s ease-in-out 2; }
+  @keyframes flight-blink { 50% { opacity: .15; } }
 }
 
-@media (max-width: 1000px) {
-  .rb-home-platform-grid { grid-template-columns: minmax(0, 1fr); }
-  .rb-home-platform-copy { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: stretch; gap: 16px; }
-  .rb-home-platform-copy > .rb-home-label { justify-self: start; grid-column: 1 / -1; margin-bottom: 0; }
-  .rb-home-platform-heading h2 { font-size: 44px; }
-  .rb-home-platform-description { align-self: end; width: auto; margin: 0; }
-  .rb-home-workflow { width: 100%; max-width: 760px; margin: 40px auto 0; }
-  .rb-home-workflow-detail > div { min-height: 64px; }
-  .rb-home-connect { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .rb-home-endpoint { margin: 20px; padding: 16px; }
-  .rb-home-question { padding-inline: 20px; }
-  .rb-home-question > p { font-size: 19px; line-height: 27px; }
-  .rb-home-connect-foot { padding-inline: 20px; }
+.flight-heading { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
+.flight-heading h2 { display: flex; align-items: center; gap: 11px; font-size: 24px; font-weight: 500; letter-spacing: -.045em; }
+.flight-heading h2 svg { color: var(--rb-brand); }
+.flight-heading > span { font: 400 11px/1.5 var(--font-mono); color: var(--rb-muted); border: 1px solid var(--rb-line); border-radius: 6px; padding: 3px 8px; }
+.flight-heading a, .flight-text { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; }
+.flight-heading a:hover, .flight-text:hover, .flight-footer a:hover { color: var(--rb-brand); }
+.flight-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; align-items: start; }
+.flight-signal {
+  --accent: #75e4c2; padding: 0 clamp(18px, 1.9vw, 28px); border-radius: 18px;
+  border: 1px solid var(--rb-line); background: var(--rb-surface); transition: border-color .2s;
 }
-
-@media (max-width: 760px) {
-  .rb-home-width { width: calc(100% - 48px); }
-  .rb-home-section { padding-block: 72px; }
-  .rb-home h2 { font-size: 36px; line-height: 1; }
-  .rb-home [id] { scroll-margin-top: 88px; }
-  .rb-home-desktop-break { display: none; }
-  .rb-home-foundation { margin-top: 84px; }
-  .rb-home-foundation > p { max-width: 290px; margin-inline: auto; text-wrap: balance; }
-  .rb-home-foundation-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
-  .rb-home-foundation-grid > li { flex-direction: column; gap: 12px; text-align: center; }
-  .rb-home-foundation-grid span { font-size: 13px; line-height: 18px; }
-  .rb-home-foundation-grid small { display: none; }
-  .rb-home-problem { padding-top: 64px; }
-  .rb-home-section-heading > p { margin-top: 24px; font-size: 15px; line-height: 22px; }
-  .rb-home-story-grid { display: block; margin-top: 56px; }
-  .rb-home-story-sticky { display: none; }
-  .rb-home-story-step { display: block; min-height: 0; }
-  .rb-home-story-step + .rb-home-story-step { margin-top: 64px; }
-  .rb-home-story-inline-art { display: block; height: 370px; }
-  .rb-home-story-art { padding: 24px 16px; }
-  .rb-home-catalog-art { gap: 20px; }
-  .rb-home-catalog-art > strong { font-size: clamp(72px, 24vw, 104px); }
-  .rb-home-art-caption { font-size: 25px; line-height: 29px; }
-  .rb-home-art-footnote { max-width: 300px; }
-  .rb-home-art-question { max-width: 330px; padding: 20px; border-radius: 10px; }
-  .rb-home-art-question > span { font-size: 12px; line-height: 16px; }
-  .rb-home-art-question > strong { margin-top: 16px; font-size: 24px; line-height: 27px; }
-  .rb-home-art-question > small { margin-top: 14px; }
-  .rb-home-question-branches { height: 56px; }
-  .rb-home-art-outcomes { max-width: 360px; gap: 12px; }
-  .rb-home-art-outcomes > div { padding: 12px; border-radius: 12px; }
-  .rb-home-art-outcomes p { font-size: 13px; line-height: 18px; }
-  .rb-home-question-art > .rb-home-art-footnote { margin-top: 16px; }
-  .rb-home-uncertainty-art > .rb-home-art-kicker { margin-bottom: 16px; }
-  .rb-home-uncertainty-art > strong { font-size: 42px; }
-  .rb-home-story-copy { max-width: none; margin-top: 32px; }
-  .rb-home-story-number { margin-bottom: 16px; }
-  .rb-home-story-copy h3 { font-size: 28px; line-height: 32px; }
-  .rb-home-story-copy h3 br { display: none; }
-  .rb-home-story-copy > p { margin-top: 16px; font-size: 15px; line-height: 23px; }
-  .rb-home-story-copy > a { margin-top: 12px; }
-  .rb-home-engine { padding-top: 88px; padding-bottom: 0; }
-  .rb-home-platform-copy { display: block; }
-  .rb-home-platform-copy > .rb-home-label { margin-bottom: 16px; }
-  .rb-home-platform-heading { padding: 28px 24px 32px; border-radius: 12px; }
-  .rb-home-platform-heading h2 { font-size: 36px; }
-  .rb-home-platform-description { width: 100%; margin-top: 16px; padding: 24px; border-radius: 12px; }
-  .rb-home-platform-description > p { font-size: 15px; line-height: 22px; }
-  .rb-home-workflow { margin-top: 32px; }
-  .rb-home-workflow-tabs { width: 100%; max-width: 420px; gap: 3px; margin-bottom: 16px; }
-  .rb-home-workflow-tabs button { flex: 1; min-height: 44px; padding-inline: 8px; font-size: 13px; }
-  .rb-home-workflow-tabs button > svg { display: none; }
-  .rb-home-workflow-diagram { padding: 20px 16px; border-radius: 12px; }
-  .rb-home-workflow-prompt { min-height: 0; padding-inline: 0; }
-  .rb-home-workflow-canvas { height: auto; margin-top: 24px; }
-  .rb-home-wires { display: none; }
-  .rb-home-nodes { display: grid; gap: 12px; }
-  .rb-home-node, .rb-home-node-2 { position: relative; inset: auto; width: 100%; transform: none; }
-  .rb-home-node:not(:last-child)::after { position: absolute; bottom: -12px; left: 35px; width: 1px; height: 12px; background: var(--rb-line); content: ""; }
-  .rb-home-node button { flex-direction: row; gap: 14px; min-height: 72px; padding: 8px; border: 1px solid var(--rb-line); border-radius: 16px; background: var(--rb-canvas); text-align: left; }
-  .rb-home-node-icon, .rb-home-node-2 .rb-home-node-icon { width: 54px; height: 54px; border-radius: 12px; }
-  .rb-home-node-icon::before, .rb-home-node-icon::after, .rb-home-engine-name { display: none; }
-  .rb-home-node-title { max-width: none; padding: 0; background: transparent; font-size: 14px; line-height: 20px; text-align: left; }
-  .rb-home-engine-mobile { display: block; margin-top: 2px; color: var(--rb-muted); font: 400 11px/16px var(--font-mono); letter-spacing: .02em; text-transform: uppercase; }
-  .rb-home-node button[aria-pressed="true"] { border-color: var(--rb-brand); }
-  .rb-home-workflow-inputs { position: static; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--rb-line); }
-  .rb-home-workflow-inputs small { max-width: none; font-size: 13px; }
-  .rb-home-workflow-detail { padding: 18px 16px 10px; }
-  .rb-home-workflow-detail > div { min-height: 146px; gap: 10px; }
-  .rb-home-workflow-detail > a { margin-left: 42px; }
-  .rb-home-demo-note { padding-inline: 8px; }
-  .rb-home-engine-note { margin-top: 24px; }
-  .rb-home-feature-tray { margin-top: 64px; }
-  .rb-home-connect, .rb-home-build, .rb-home-questions { grid-template-columns: minmax(0, 1fr); gap: 32px; }
-  .rb-home-connect-copy > p { max-width: 520px; font-size: 15px; line-height: 23px; }
-  .rb-home-endpoint { margin: 20px; padding: 16px; }
-  .rb-home-question > p { font-size: 20px; line-height: 28px; }
-  .rb-home-build-copy { padding-top: 0; }
-  .rb-home-build-copy > p { font-size: 15px; line-height: 23px; }
-  .rb-home-build-copy > .rb-home-actions { align-items: flex-start; gap: 12px; }
-  .rb-home-questions { padding-bottom: 80px; }
+.flight-signal:nth-child(2) { --accent: #ff969f; }
+.flight-signal:nth-child(3) { --accent: #b7b4c6; }
+[data-theme="light"] .flight-signal { --accent: #086c56; }
+[data-theme="light"] .flight-signal:nth-child(2) { --accent: #ad2738; }
+[data-theme="light"] .flight-signal:nth-child(3) { --accent: #635f77; }
+.flight-signal:hover, .flight-signal[open] { border-color: color-mix(in srgb, var(--rb-ink) 30%, transparent); }
+.flight-signal summary { list-style: none; padding-top: 24px; }
+.flight-signal summary::-webkit-details-marker { display: none; }
+.flight-asset, .flight-asset span, .flight-odds, .flight-reason { display: flex; align-items: center; }
+.flight-asset { font-weight: 530; gap: 10px; letter-spacing: -.025em; }
+.flight-asset span {
+  margin-left: auto; gap: 4px; background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent); font: 500 12px/1.5 var(--font-sans); padding: 4px 9px; border-radius: 6px; letter-spacing: 0;
 }
+.flight-question { display: block; margin-top: 24px; min-height: 2.6em; font-size: clamp(19px, 1.67vw, 24px); font-weight: 480; line-height: 1.3; letter-spacing: -.035em; text-wrap: balance; }
+.flight-odds { justify-content: space-between; margin-block: 22px; gap: 8px; }
+.flight-odds strong { font-size: 19px; font-weight: 540; letter-spacing: -.035em; }
+.flight-odds small { display: block; color: var(--rb-muted); font: 400 12px/1.6 var(--font-mono); }
+.flight-odds svg { width: 48%; max-width: 162px; color: var(--accent); }
+.flight-reason { justify-content: space-between; border-top: 1px solid var(--rb-line); min-height: 55px; font-size: 14px; color: var(--rb-muted); }
+.flight-signal:is([open],:hover) .flight-reason { color: var(--rb-ink); }
+.flight-signal[open] .flight-reason svg { transform: rotate(180deg); }
+.flight-signal dl { padding-bottom: 24px; }
+.flight-signal dt { font-size: 13px; font-weight: 520; margin-bottom: 4px; }
+.flight-signal dd { color: var(--rb-muted); font-size: 14px; }
+.flight-signal dd + dt { margin-top: 16px; }
 
-@media (max-width: 360px) {
-  .rb-home-endpoint { margin: 16px; padding: 12px; }
-  .rb-home-question { padding-inline: 16px; }
-  .rb-home-connect-foot { padding-inline: 16px; }
-  .rb-home-art-question { padding: 16px; }
-  .rb-home-art-question > strong { font-size: 22px; line-height: 25px; }
-  .rb-home-art-kicker { font-size: 12px; }
-  .rb-home-story-art { padding-inline: 8px; }
-  .rb-home-art-hold { gap: 7px; padding-inline: 10px; }
+.flight-method, .flight-faq {
+  display: grid; grid-template-columns: 41% 1fr; gap: 7%; border-top: 1px solid var(--rb-line);
+  padding-block: clamp(70px, 7vw, 104px);
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .rb-home *, .rb-home *::before, .rb-home *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+.flight-method { margin-top: clamp(76px, 8vw, 120px); }
+.flight-method h2, .flight-faq h2, .flight-end h2 {
+  font-size: var(--flight-title); font-weight: 500; line-height: 1.07; letter-spacing: -.055em;
 }
+.flight-method h2 { margin: 22px 0; }
+.flight-text { margin: 0; color: var(--rb-muted); }
+.flight-method li { display: flex; gap: 22px; }
+.flight-method li + li { margin-top: 36px; }
+.flight-method li > svg { margin-top: 5px; color: var(--rb-brand); }
+.flight-method h3 { font-weight: 520; font-size: 21px; letter-spacing: -.035em; margin: 0 0 6px; }
+.flight-method li p, .flight-research { font-size: 16px; line-height: 1.65; color: var(--rb-muted); }
+.flight-method .flight-research { font-size: 14px; padding: 22px 0 0; border-top: 1px solid var(--rb-line); margin: 32px 0 0 46px; }
+.flight-research span { display: block; font-weight: 550; color: var(--rb-ink); margin-bottom: 5px; }
+.flight-faq h2 { font-size: clamp(32px, 3.2vw, 48px); }
+.flight-faq .rb-page-faq summary { font-size: 17px; font-weight: 480; letter-spacing: -.02em; }
+.flight-faq .rb-page-faq details:first-child summary { padding-top: 0; min-height: 50px; }
+.flight-faq .rb-page-faq-answer { font-size: 16px; line-height: 1.6; }
+.flight-end { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 30px; align-items: center; padding-block: 74px; border-top: 1px solid var(--rb-line); }
+.flight-footer { background: var(--rb-surface); border-top: 1px solid var(--rb-line); color: var(--rb-muted); }
+.flight-footer-main, .flight-footer-base, .flight-footer nav, .flight-footer a { display: flex; align-items: center; flex-wrap: wrap; }
+.flight-footer-main, .flight-footer-base { justify-content: space-between; gap: 24px; padding-block: 36px; font-size: 14px; }
+.flight-footer-base { border-top: 1px solid var(--rb-line); font-size: 13px; padding-block: 22px; }
+.flight-footer nav { gap: 0 22px; }
+.flight-footer a { gap: 5px; min-height: 44px; }
+.flight-footer a svg { width: 14px; height: 14px; }
 
-/* Relaunch: keep the ambient dot motion and give the live feed more room. */
-.rb-home-live-note { display: inline-flex; align-items: center; gap: 9px; }
-.rb-home-live-note > span { width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: rb-live-dot 3s ease-in-out infinite; }
-.rb-home-foundation { margin-top: 88px; }
-.rb-home-section { padding-block: 88px; }
-.rb-home-engine { padding-bottom: 0; }
-.rb-home-build { border-top: 1px solid var(--rb-line); padding-top: 64px; }
-@keyframes rb-live-dot { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
-@media (max-width: 760px) { .rb-home-foundation { margin-top: 56px; } .rb-home-section { padding-block: 64px; } .rb-home-engine { padding-bottom: 0; } }
-@media (prefers-reduced-motion: reduce) { .rb-home-live-note > span { animation: none; } }
+@media (max-width: 1080px) {
+  .flight { --flight-width: 91%; }
+  .flight .rb-home-nav-links { gap: 2px; }
+  .flight-copy h1 { font-size: 6.3vw; }
+  .flight-copy p { max-width: 43vw; }
+  .flight-grid { gap: 12px; }
+}
+@media (max-width: 900px) {
+  .flight .rb-home-nav { min-height: 68px; }
+  .flight .rb-home-nav-actions { gap: 0; }
+  .flight .rb-home-nav-open { margin-left: 6px; }
+  .flight-hero { padding-block: 68px; }
+  .flight-copy p { max-width: 46vw; font-size: 16px; }
+  .flight-actions { gap: 10px; margin-top: 28px; }
+  .flight-button { min-height: 48px; gap: 10px; padding-inline: 16px; font-size: 14px; }
+  .flight-asset { font-size: 14px; gap: 7px; }
+  .flight-asset > svg { width: 24px; }
+  .flight-asset span { font-size: 11px; padding-inline: 6px; }
+  .flight-signal { padding-inline: 14px; }
+  .flight-question { font-size: 17px; }
+  .flight-method, .flight-faq { grid-template-columns: 36% 1fr; }
+  .flight-footer-main { flex-direction: column; align-items: flex-start; gap: 8px; }
+}
+@media (max-width: 740px) {
+  .flight { --flight-width: calc(100% - 40px); }
+  .flight .rb-home-nav { gap: 4px; }
+  .flight .rb-home-logo { gap: 8px; }
+  .flight .rb-home-logo::before { width: 27px; }
+  .flight .brand-wordmark-img { height: 12px; }
+  .flight .rb-home-nav-open { font-size: 13px; min-height: 36px; padding-inline: 13px; }
+  .flight .rb-home-nav-actions > .theme-toggle { display: none; }
+  .flight-hero { flex-direction: column; padding: 44px 0 18px; }
+  .flight-copy { text-align: center; }
+  .flight-kicker, .flight-actions { justify-content: center; }
+  .flight-kicker { font-size: 11px; gap: 8px; }
+  .flight-copy h1 { margin: 20px 0; font-size: min(11.9vw,68px); line-height: 1.04; }
+  .flight-copy p { max-width: 420px; margin-inline: auto; line-height: 1.55; text-wrap: balance; }
+  .flight-art { position: relative; top: auto; right: auto; width: min(108%, 500px); transform: none; margin-top: 22px; }
+  .flight-heading { gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .flight-heading h2 { font-size: 20px; gap: 8px; }
+  .flight-heading h2 svg { width: 20px; }
+  .flight-heading a { font-size: 13px; gap: 5px; }
+  .flight-heading > span { padding: 2px 6px; font-size: 10px; }
+  .flight-grid { grid-template-columns: 1fr; }
+  .flight-signal { padding-inline: 20px; }
+  .flight-signal summary { padding-top: 18px; }
+  .flight-asset { font-size: 16px; gap: 10px; }
+  .flight-asset > svg { width: 30px; }
+  .flight-asset span { font-size: 12px; padding-inline: 10px; }
+  .flight-question { margin-top: 18px; font-size: 21px; min-height: 0; }
+  .flight-odds { margin-block: 16px; }
+  .flight-method, .flight-faq { grid-template-columns: 1fr; gap: 32px; padding-block: 54px; }
+  .flight-method { margin-top: 56px; }
+  .flight-method .flight-kicker { justify-content: flex-start; }
+  .flight-method h2 { margin: 14px 0 8px; }
+  .flight-method h2 br { display: none; }
+  .flight-method li { gap: 14px; }
+  .flight-method .flight-research { margin-left: 0; }
+  .flight-method li p, .flight-faq .rb-page-faq-answer { font-size: 15px; }
+  .flight-end { padding-block: 52px; gap: 22px; }
+  .flight-footer-base { gap: 8px; }
+}
+@media (max-width: 404px) {
+  .flight { --flight-width: calc(100% - 32px); }
+  .flight-heading h2 svg { display: none; }
+  .flight-heading h2 { font-size: 18px; }
+  .flight-heading { gap: 6px; }
+  .flight-heading a { font-size: 12px; gap: 3px; }
+  .flight-button { padding-inline: 12px; font-size: 13px; gap: 6px; }
+  .flight .rb-home-nav-open { padding-inline: 10px; }
+}
+@media (max-width: 345px) {
+  .flight-heading > span { border: 0; padding: 0; }
+  .flight-heading a svg { width: 12px; }
+}

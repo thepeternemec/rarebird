@@ -1,73 +1,109 @@
-import { pageMetadata, SITE_TITLE, SITE_DESCRIPTION } from "@/lib/seo";
-import { ArrowRight, ArrowUpRight, Braces, ChartNoAxesCombined, Check, Cpu, GitFork, Newspaper, ShieldCheck } from "lucide-react";
-import { PublicPage, PageHero, PageButton, PageSection, SectionHeading, TerminalPanel, PageFAQ } from "@/components/site/public-page";
-import HomeWorkflow from "@/components/site/home-workflow";
-import SiteFooter from "@/components/site/site-footer";
-import CopyButton from "@/components/site/copy-button";
-import { RAREBIRD_MCP_URL } from "@/components/site/connection-details";
+import { ArrowDown, ArrowUpRight, AudioLines, CodeXml, Radio, ScanSearch, Waypoints } from "lucide-react";
+import { PublicPage, PageFAQ } from "@/components/site/public-page";
+import { BrandLockup } from "@/components/site/brand-mark";
+import { MARKETS_HREF } from "@/lib/navigation";
+import { pageMetadata } from "@/lib/seo";
+import SignalExamples from "./signal-examples";
 import "./rarebird-home.css";
 
-const REPO = "https://github.com/thepeternemec/rarebird";
-export const metadata = pageMetadata("/", SITE_TITLE, SITE_DESCRIPTION);
-const QUESTIONS = [
-  { question: "What does Rarebird run on?", answer: "TypeSafe AI technology. Jev reads supplied evidence and returns structured, typed judgments — identity, relevance, novelty and materiality — instead of free text. The research layer around it is what we build." },
-  { question: "What is the moat, then?", answer: "Not the model — everyone can call a frontier model. The moat is infrastructure: crawler coverage and speed, especially non-English and local sources; deduplication and source-credibility scoring; linking an event to the exact Polymarket question and its resolution rules; timestamped probability changes with calibration over time; and knowing when a market has not reacted yet." },
-  { question: "Where do you start?", answer: "Slow, news-driven markets: geopolitics, AI and tech announcements, company events, culture and regional politics. We skip Fed decisions, major elections and live sports at first — those are dominated by market makers and execution bots, where profitable bots win through timing and entry price, not superior forecasting." },
-  { question: "How do you measure success?", answer: "For 30 days we paper-trade only. Each signal records the market price before it fires, then at 5 minutes, 1 hour and 24 hours, with a probability range, confidence, source links and the resolution rule. We measure profit after spread, fees and realistic slippage — not prediction accuracy. If we can't beat the market price after costs across roughly 100 signals, we kill it." },
-  { question: "Do I need an account or API key?", answer: "No. The app and public MCP/API reads are available without signing in during early access. Reading a finding does not start a model call, and nothing here is live trading advice." },
+const home = pageMetadata("/", "Rarebird | AI Signals for Prediction Markets",
+  "Rarebird matches breaking news to Polymarket questions. See how TypeSafe AI weighs the evidence against the rules and whether the odds have moved.");
+const share = { url: "/brand/prediction-signals.jpg", width: 1200, height: 630, alt: "Rarebird prediction market signals. Has the market priced it in?" };
+export const metadata = {
+  ...home,
+  openGraph: { ...home.openGraph, images: [share] },
+  twitter: { ...home.twitter, images: [share] },
+};
+
+const questions = [
+  { question: "What does a signal tell me?", answer: "A signal pairs a news story with a specific market. It shows which outcome the news may favor, how strong the evidence is and whether the price appears to reflect it. Always check the source and the market’s closing time." },
+  { question: "Is a high relevance score a high chance of winning?", answer: "No. A headline can be highly relevant and still point either way. Relevance measures how closely the story bears on the question. The YES price shows what traders are currently paying." },
+  { question: "Does Rarebird place trades?", answer: "No. Rarebird is a research tool. You can inspect the evidence and open the contract on Polymarket. Odds can move before you act, and you can lose your stake." },
+  { question: "Do I need an account?", answer: "You can explore the market feed for free during early access. No sign-in or wallet connection is required. AI analysis is subject to daily limits." },
 ];
 
+function OpenSignals() {
+  return <a className="flight-button" href={MARKETS_HREF}>Explore signals <ArrowUpRight size={19} aria-hidden="true" /></a>;
+}
+
+function Footer() {
+  return <footer className="flight-footer">
+    <div className="flight-width">
+      <div className="flight-footer-main">
+        <a href="/" aria-label="Rarebird home"><BrandLockup /></a>
+        <nav aria-label="Product links">
+          <a href={MARKETS_HREF}>Markets</a><a href="/docs">Docs</a><a href="/docs/quickstart" id="connect-agent">Connect an agent</a>
+          <a href="/status">Status</a><a href="mailto:hello@rarebird.network">Contact</a>
+        </nav>
+        <nav aria-label="Community">
+          <a href="https://x.com/rarebird___">X <ArrowUpRight /></a>
+          <a href="https://t.me/rarebirdnetwork">Telegram <ArrowUpRight /></a>
+          <a href="https://github.com/thepeternemec/rarebird">GitHub <ArrowUpRight /></a>
+        </nav>
+      </div>
+      <div className="flight-footer-base">
+        <p>© Rarebird · For research only. Trading involves risk.</p>
+        <nav aria-label="Legal"><a href="/legal/terms">Terms</a><a href="/legal/privacy">Privacy</a><a href="/legal/cookies">Cookies</a></nav>
+      </div>
+    </div>
+  </footer>;
+}
+
 export default function Home() {
-  return <PublicPage active="/" className="rb-home rb-landing" skipTo="home-title"
-    footer={<SiteFooter landing compact description="Research infrastructure for prediction markets." />}>
-    <PageHero id="home-title" className="rb-home-hero" eyebrow="TypeSafe AI · Prediction markets"
-      title={<>Price the news.<br /><span>Before the market reacts.</span></>}
-      description="Rarebird runs on TypeSafe AI technology. We build the research infrastructure to catch a development, map it to its market and its resolution rules, and price it — then measure whether we beat the market, after costs."
-      actions={<><PageButton href="/docs">Read the thesis</PageButton><PageButton href="/app/stocks" variant="secondary">Open the workspace</PageButton></>}
-      note={<span className="rb-home-live-note"><span aria-hidden="true" />Paper-trading prediction markets · Free early access</span>} />
-
-
-    <section className="rb-home-foundation rb-home-width" aria-labelledby="home-process-title">
-      <p id="home-process-title">The moat isn't the model. It's the pipeline.</p>
-      <ol className="rb-home-foundation-grid">
-        <li data-reveal="up"><Newspaper size={25} strokeWidth={1.5} aria-hidden="true" /><span>Ingest everywhere<small>Crawlers · Speed · Local sources</small></span></li>
-        <li data-reveal="up" data-reveal-delay="1"><ShieldCheck size={25} strokeWidth={1.5} aria-hidden="true" /><span>Trust the source<small>Dedup · Credibility scoring</small></span></li>
-        <li data-reveal="up" data-reveal-delay="2"><Cpu size={25} strokeWidth={1.5} aria-hidden="true" /><span>Map to the market<small>Event → question · Resolution rules</small></span></li>
-        <li data-reveal="up" data-reveal-delay="3"><ChartNoAxesCombined size={25} strokeWidth={1.5} aria-hidden="true" /><span>Price over time<small>Timestamped moves · Calibration</small></span></li>
-      </ol>
-    </section>
-
-    <section className="rb-home-width rb-home-section rb-home-engine" id="how-attention-works" aria-labelledby="attention-process-title">
-      <div className="rb-home-platform-grid">
-        <div className="rb-home-platform-copy" data-reveal>
-          <span className="rb-home-label rb-home-capsule">The infrastructure moat</span>
-          <div className="rb-home-platform-heading"><h2 id="attention-process-title">Frontier models aren't the edge.<br />Coverage and timing are.</h2></div>
-          <div className="rb-home-platform-description"><p>Everyone can call a frontier model. Rarebird builds the hard parts: fast, multilingual crawlers; deduplication and source credibility; mapping an event to the exact Polymarket question and its resolution rules; timestamped probability moves with calibration over time — and knowing when a market hasn't reacted yet.</p><a className="rb-home-text-link" href="/docs">How the research works <ArrowUpRight size={16} aria-hidden="true" /></a></div>
+  return <div className="flight">
+    <PublicPage active="/" className="flight-main" skipTo="home-title" footer={<Footer />}>
+      <section className="flight-hero flight-width" aria-labelledby="home-title" data-page-hero>
+        <div className="flight-copy">
+          <div className="flight-kicker"><AudioLines size={19} aria-hidden="true" />Prediction market signals</div>
+          <h1 id="home-title" tabIndex={-1}>Has the market<br /> <span>priced it in?</span></h1>
+          <p>Rarebird matches breaking news to Polymarket questions. TypeSafe AI checks what changed and whether the odds caught up.</p>
+          <div className="flight-actions">
+            <OpenSignals />
+            <a className="flight-button flight-outline" href="#signals">See examples <ArrowDown size={17} aria-hidden="true" /></a>
+          </div>
         </div>
-        <HomeWorkflow />
-      </div>
-      <div className="rb-home-engine-note"><ShieldCheck size={17} aria-hidden="true" /><p>We skip Fed decisions, major elections and live sports at first. We start where timing and entry price still win: geopolitics, AI and tech, company events, culture and regional politics.</p></div>
-    </section>
+        <div className="flight-art" aria-hidden="true">
+          <picture>
+            <source media="(max-width: 720px)" srcSet="/brand/signal-flight-small.webp" />
+            <img src="/brand/signal-flight.webp" width="1440" height="960" alt="" fetchPriority="high" />
+          </picture>
+          <i /><i /><i /><i />
+        </div>
+      </section>
 
-    <section className="rb-home-width rb-home-section rb-home-connect" id="connect-agent" aria-labelledby="connect-title">
-      <div className="rb-home-connect-copy" data-reveal>
-        <span className="rb-home-label rb-home-capsule">How we measure</span>
-        <h2 id="connect-title">Paper-trade first.<br />Beat the price, after costs.</h2>
-        <p>For 30 days we paper-trade only: map each event to its markets, record the price before our signal, then at 5 minutes, 1 hour and 24 hours. We output a probability range, confidence, source links and the resolution rule — then measure profit after spread, fees and realistic slippage.</p>
-        <div className="rb-home-actions"><PageButton href="/docs/quickstart">Connect your agent</PageButton><PageButton href="/docs/connect" variant="secondary">Explore the API</PageButton></div>
-      </div>
-      <TerminalPanel title="Rarebird / MCP connection" className="rb-home-connect-card" action={<Braces size={19} aria-hidden="true" />} data-reveal>
-        <div className="rb-home-endpoint"><label htmlFor="home-mcp-url">Add Rarebird to your agent</label><input id="home-mcp-url" value={RAREBIRD_MCP_URL} readOnly spellCheck={false} aria-describedby="home-endpoint-note" /><CopyButton text={RAREBIRD_MCP_URL} label="Copy MCP URL" /></div>
-        <div className="rb-home-question"><span>Ask your connected agent</span><p>“What just moved, what is the relevant market, and has it priced this yet?”</p></div>
-        <div className="rb-home-connect-foot" id="home-endpoint-note"><Check size={15} aria-hidden="true" /><p>Public reads need no account key.<br />Reading a finding does not start a new model call.</p></div>
-      </TerminalPanel>
-    </section>
+      <section id="signals" className="flight-width flight-examples" aria-labelledby="signals-title">
+        <header className="flight-heading">
+          <h2 id="signals-title"><Radio aria-hidden="true" />Signal preview</h2>
+          <span>Example data</span>
+          <a href={MARKETS_HREF}>All markets <ArrowUpRight size={16} aria-hidden="true" /></a>
+        </header>
+        <SignalExamples />
+      </section>
 
-    <section className="rb-home-width rb-home-section rb-home-build" id="build-history" aria-labelledby="build-title">
-      <div data-reveal><span className="rb-home-label rb-home-capsule">The bar</span><h2 id="build-title">Kill it if it can't<br />beat the market.</h2></div>
-      <div className="rb-home-build-copy" data-reveal><p>If we can't beat the market price after costs across roughly 100 signals, we stop. That discipline is the product. Rarebird's integration code is open source under the MIT license.</p><div className="rb-home-actions"><PageButton href={REPO} variant="secondary"><GitFork size={16} aria-hidden="true" />Build with us</PageButton><a className="rb-home-text-link" href="/docs/data">Explore the coverage <ArrowRight size={15} aria-hidden="true" /></a></div></div>
-    </section>
+      <section className="flight-width flight-method" id="prediction-engine" aria-labelledby="attention-process-title">
+        <div id="how-attention-works">
+          <div className="flight-kicker">How it works</div>
+          <h2 id="attention-process-title">From headline<br /> to signal.</h2>
+          <a className="flight-text" href="https://github.com/thepeternemec/rarebird/blob/main/apps/api/src/lib/markets-judge.ts"><CodeXml size={17} aria-hidden="true" />View the scoring logic <ArrowUpRight size={16} aria-hidden="true" /></a>
+        </div>
+        <div>
+          <ol>
+            <li><ScanSearch /><div><h3>Match the story to the rules</h3><p>A token listing announcement can come days before trading starts. Check which event counts and when the market closes.</p></div></li>
+            <li><Waypoints /><div><h3>Weigh the evidence</h3><p>Jev from TypeSafe AI checks how much the story changes the case for YES or NO. It can also flag an unclear direction when the evidence is thin.</p></div></li>
+            <li><AudioLines /><div><h3>Check the market reaction</h3><p>Compare the news with the odds, trading volume and 24-hour price move. If the market has already reacted, the headline may tell you very little about the next move.</p></div></li>
+          </ol>
+          <p className="flight-research"><span>GPT-6.3 Astra · Planned</span> Our next research question is whether a second model can catch conflicting reports and ambiguous resolution rules.</p>
+        </div>
+      </section>
 
-    <PageSection className="rb-faq-layout rb-home-questions" aria-labelledby="questions-title"><div data-reveal><SectionHeading id="questions-title" eyebrow="A little more context" title={<>A few good<br /><span>questions.</span></>} /><PageButton variant="text" href="/docs">Read the documentation</PageButton></div><PageFAQ items={QUESTIONS} /></PageSection>
-  </PublicPage>;
+      <section className="flight-width flight-faq" aria-labelledby="questions-title">
+        <h2 id="questions-title">Common questions</h2>
+        <PageFAQ items={questions} />
+      </section>
+      <section className="flight-end flight-width" aria-labelledby="explore-title">
+        <h2 id="explore-title">What changed today?</h2>
+        <OpenSignals />
+      </section>
+    </PublicPage>
+  </div>;
 }

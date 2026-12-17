@@ -1,5 +1,4 @@
 import { test, expect } from "./fixtures";
-import { attentionFixture } from "./attention-fixtures";
 import { expectNoHorizontalOverflow, expectReadable, expectWithinViewportX } from "./assertions";
 
 test("docs sidebar changes pages without reloading or returning to the hero", async ({ page }) => {
@@ -29,54 +28,16 @@ test("docs sidebar changes pages without reloading or returning to the hero", as
 });
 
 // These tests exercise existing interactions with no models, notifications or paid POSTs.
-test("landing leads with live attention and evidence instead of chat", async ({ page, api }) => {
-  const fixture = attentionFixture();
-  fixture.ranking.push({ ...attentionFixture("crypto").ranking[0]!, id: "TEST_ONLY_crypto" });
-  await page.route("**/api/{v2,public/snapshots}/attention?**", route => route.fulfill({ json: fixture }));
+test("landing opens the signal preview and explains the limits of a score", async ({ page }) => {
   await page.goto("/");
   const hero = page.locator("[data-page-hero]");
-  await expect(hero.getByRole("heading", { level: 1 })).toContainText("Find what matters.");
-  await expect(hero.getByRole("heading", { level: 1 })).toContainText("In stocks and crypto.");
-  await expect(hero).toContainText("Live early access · People + agents");
-  await expect(page.locator("#attention-process-title")).toContainText("Market and news.");
-  await expect(page.locator("#attention-process-title")).toContainText("A clearer picture.");
-  await expect(hero).toContainText("Updated every 10 minutes");
-  await expect(hero.getByRole("link", { name: "Explore stocks", exact: true })).toHaveAttribute("href", "/app/stocks");
-  await expect(hero.getByRole("link", { name: "Explore crypto", exact: true })).toHaveAttribute("href", "/app/crypto");
-  const preview = page.getByRole("region", { name: "Market attention. In motion.", exact: true });
-  await expect(preview).toContainText("TEST ONLY measured move");
-  await expect(preview).not.toContainText("TEST ONLY fresh market");
-  await expect(preview).not.toContainText("TEST ONLY a corrected report");
-  await expect(preview.getByRole("link", { name: /TEST ONLY publisher/ }).first()).toHaveAttribute("href", "https://example.test/report");
-  await expect(preview).toContainText("Partial coverage");
-  await expect(preview).toContainText("Expires");
-  await expect(preview.locator('[data-assessment-id="TEST_ONLY_assessment"]:not([aria-hidden="true"] *)')).toBeVisible();
-  await expect(preview.locator('h3 a[href="/app/crypto?beat=b_06c91290de1c#asset-window"]:not([aria-hidden="true"] *)')).toHaveCount(1);
-  await expect(page.getByRole("region", { name: "Ask Rarebird", exact: true })).toHaveCount(0);
-  await expect(page.locator(".research-question-form")).toHaveCount(0);
-  const question = page.locator("summary").filter({ hasText: "What should I use Rarebird for?" });
-  await question.focus(); await page.keyboard.press("Enter");
-  const answer = question.locator("..").locator(".rb-page-faq-answer");
-  await expect(answer).toContainText("Discover stock and crypto developments worth investigating.");
-  await expect(answer).not.toContainText("ASK RAREBIRD");
-
-  await expect(page).toHaveTitle("Rarebird | Stock & Crypto Intelligence for AI Agents");
-  expect(api.blockedWrites).toEqual([]); expect(api.evaluations).toBe(0);
+  await expect(hero.getByRole("link", { name: "Explore signals" })).toHaveAttribute("href", "/app/markets");
+  await hero.getByRole("link", { name: "See examples" }).click();
+  await expect(page.getByRole("region", { name: "Signal preview" })).toBeInViewport();
+  const question = page.locator("summary").filter({ hasText: "chance of winning" });
+  await question.press("Enter");
+  await expect(page.getByText(/Relevance measures/)).toBeVisible();
   await expectNoHorizontalOverflow(page);
-});
-
-test("landing never displays expired or failed attention as current", async ({ page, api }) => {
-  const fixture = attentionFixture(); fixture.ranking[0]!.expires_at = "2026-11-30T14:59:59Z";
-  await page.route("**/api/{v2,public/snapshots}/attention?**", route => route.fulfill({ json: fixture }));
-  await page.goto("/");
-  const preview = page.getByRole("region", { name: "Market attention. In motion.", exact: true });
-  await expect(preview.locator("[data-assessment-id]")).toHaveCount(0);
-  await expect(preview).toContainText("not a quiet-market claim");
-  await page.route("**/api/{v2,public/snapshots}/attention?**", route => route.fulfill({ status: 503, json: { error: "TEST ONLY outage" } }));
-  await page.reload();
-  await expect(preview).toContainText("Preview unavailable");
-  await expect(preview.locator("[data-assessment-id]")).toHaveCount(0);
-  expect(api.evaluations).toBe(0); expect(api.blockedWrites).toEqual([]);
 });
 
 test("the chosen theme changes rendered surfaces and persists across reload and navigation", async ({ page }, testInfo) => {
@@ -179,51 +140,6 @@ test(`mobile navigation is a real keyboard-trapped dialog with Escape, scroll lo
 });
 
 }
-
-test("workflow roving tabs, wrapping arrows, Home/End and step buttons work without submitting requests", async ({ page }) => {
-  await page.goto("/");
-  const tabs = page.getByRole("tablist", { name: "Example workflows", exact: true });
-  const predict = tabs.getByRole("tab", { name: "Market screening", exact: true });
-  const research = tabs.getByRole("tab", { name: "Market research", exact: true });
-  const connect = tabs.getByRole("tab", { name: "Agent workflow", exact: true });
-  const panel = page.getByRole("tabpanel");
-  await expect(predict).toHaveAttribute("aria-selected", "true");
-  await expect(panel.getByRole("button", { name: "Step 3 of 5: Score attention — the TypeSafe AI engine hub", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await predict.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(research).toBeFocused();
-  await expect(research).toHaveAttribute("aria-selected", "true");
-  await expect(research).toHaveAttribute("tabindex", "0");
-  await expect(predict).toHaveAttribute("tabindex", "-1");
-  await expect(panel).toHaveAttribute("aria-labelledby", await research.getAttribute("id") as string);
-  await expect(panel.getByRole("button", { name: "Step 3 of 5: Read assessments — the TypeSafe AI engine hub", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await research.press("End");
-  await expect(connect).toBeFocused();
-  await expect(connect).toHaveAttribute("aria-selected", "true");
-  await expect(panel).toContainText("rarebird_attention");
-  await expect(panel).toContainText("GET /api/v3/attention");
-  const step = panel.getByRole("button", { name: "Step 1 of 5: Connect your agent", exact: true });
-  await step.focus();
-  await page.keyboard.press("Space");
-  await expect(step).toHaveAttribute("aria-pressed", "true");
-  await expect(panel.locator("[aria-live='polite']")).toContainText("Connect the remote MCP server");
-  await connect.focus();
-  await page.keyboard.press("Home");
-  await expect(predict).toBeFocused();
-  await expect(predict).toHaveAttribute("aria-selected", "true");
-  await expect(panel.getByRole("button", { name: "Step 3 of 5: Score attention — the TypeSafe AI engine hub", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await predict.press("ArrowLeft");
-  await expect(connect).toBeFocused();
-  await connect.press("ArrowRight");
-  await expect(predict).toBeFocused();
-  await research.focus();
-  await page.keyboard.press("Space");
-  await expect(research).toHaveAttribute("aria-selected", "true");
-  await expect(panel.getByRole("link", { name: "Explore the markets", exact: true })).toHaveAttribute("href", "/app/stocks");
-  await expect(panel).toContainText("Illustrative workflow, not live market data");
-  await expectWithinViewportX(panel);
-  await expectNoHorizontalOverflow(page);
-});
 
 test("planned per-request pricing is readable and cannot start checkout", async ({ page }) => {
   await page.goto("/pricing");
