@@ -1,4 +1,4 @@
-import { ArrowUpRight, AudioLines, CodeXml, ScanSearch, Waypoints } from "lucide-react";
+import { ArrowDown, ArrowUpRight, AudioLines, CodeXml, ScanSearch, Waypoints } from "lucide-react";
 import { PublicPage, PageFAQ } from "@/components/site/public-page";
 import { BrandLockup } from "@/components/site/brand-mark";
 import { MARKETS_HREF } from "@/lib/navigation";
@@ -8,8 +8,8 @@ import HomeAssetAttention from "@/components/site/home-asset-attention";
 import { HeroDots } from "@/components/site/hero-dots";
 import "./rarebird-home.css";
 
-const home = pageMetadata("/", "Rarebird | Crypto, Stocks & Prediction Markets",
-  "Track crypto moves, stock news and Polymarket odds. Rarebird uses TypeSafe AI to match headlines to the assets they cover.");
+const home = pageMetadata("/", "Rarebird | Prediction Markets, Crypto & Stocks",
+  "Track Polymarket odds, check the evidence with TypeSafe AI and follow crypto and stocks. Preview Rarebird’s plans for Hyperliquid perpetuals and HIP-4 markets.");
 const share = { url: "/brand/markets.jpg", width: 1200, height: 630, alt: "Rarebird — Crypto, stocks and prediction markets" };
 export const metadata = {
   ...home,
@@ -56,11 +56,20 @@ export default function Home() {
     <PublicPage active="/" strip={false} className="flight-main" skipTo="home-title" footer={<Footer />}>
       <section className="flight-hero" aria-labelledby="home-title" data-page-hero>
         <HeroDots />
-        <h1 id="home-title" tabIndex={-1}>What’s moving<br />the markets?</h1>
-        <p>Polymarket prices. Stock and crypto attention. The evidence worth a closer look.</p>
-        <div className="flight-actions">
-          <a className="flight-button" href={MARKETS_HREF}>Explore prediction markets <ArrowUpRight size={16} aria-hidden="true" /></a>
-          <a className="flight-button flight-outline" href="/app/crypto">Explore crypto</a>
+        <div className="flight-width flight-intro">
+          <h1 id="home-title" tabIndex={-1}>The story behind<br /><span>the odds.</span></h1>
+          <p>Track Polymarket prices and use TypeSafe AI to see which headlines strengthen the case for Yes or No.</p>
+          <div className="flight-actions">
+            <a className="flight-button" href={MARKETS_HREF}>Explore prediction markets <ArrowUpRight size={22} aria-hidden="true" /></a>
+            <a className="flight-text" href="/app/crypto">Explore crypto <ArrowUpRight size={16} aria-hidden="true" /></a>
+          </div>
+          <a className="flight-next" href="#hyperliquid">
+            <svg viewBox="0 0 80 64" aria-hidden="true" fill="none" stroke="currentColor">
+              {Array.from({ length: 10 }, (_, i) => <path key={i} d={`M-5 ${22+i*4} H14 V${15+i*4} H32 V${25+i*4} H50 V${7+i*4} H66 V${i*4} H85`} />)}
+            </svg>
+            <span><small>Coming next</small>Hyperliquid perps &amp; HIP-4</span>
+            <ArrowDown size={20} aria-hidden="true" />
+          </a>
         </div>
       </section>
       <nav className="home-market-nav flight-width" aria-label="Landing feeds">
@@ -68,23 +77,41 @@ export default function Home() {
         <a href="#stock-attention"><span>02</span><span>Stock attention</span><ArrowUpRight size={15} aria-hidden="true" /></a>
         <a href="#crypto-attention"><span>03</span><span>Crypto attention</span><ArrowUpRight size={15} aria-hidden="true" /></a>
       </nav>
+      <noscript className="flight-width">
+        Enable JavaScript for the market feeds or <a href="https://polymarket.com">browse Polymarket directly</a>.
+      </noscript>
       <HomePolymarketFeed />
-      <HomeAssetAttention />
+
+      <section id="hyperliquid" className="flight-width flight-depth" aria-labelledby="hyperliquid-title">
+        <header>
+          <div className="flight-kicker">Hyperliquid · Planned integration</div>
+          <h2 id="hyperliquid-title">What would 100 shares actually cost?</h2>
+          <p>The best ask may cover only a few shares. We’re planning to show you how far an order would reach into the HIP-4 book and estimate the average price before fees.</p>
+          <a className="flight-text" href="https://github.com/thepeternemec/rarebird/blob/main/docs/HYPERLIQUID.md">Read the integration plan <ArrowUpRight size={17} aria-hidden="true" /></a>
+        </header>
+        <dl>
+          <div><dt>Hyperliquid perps</dt><dd>Follow the mark price, funding and open interest for BTC, ETH, SOL and HYPE.</dd></div>
+          <div><dt>HIP-4 prediction markets</dt><dd>See how close the asset is to the contract threshold, then check the spread and shares available at each price.</dd></div>
+          <div><dt>Alongside Polymarket</dt><dd>Compare odds only when both contracts settle the same way. Touching a price and closing above it are different bets.</dd></div>
+        </dl>
+      </section>
 
       <section className="flight-width flight-method" id="prediction-engine" aria-labelledby="attention-process-title">
         <div id="how-attention-works">
-          <div className="flight-kicker">How it works</div>
-          <h2 id="attention-process-title">From headline<br /> to signal.</h2>
+          <div className="flight-kicker">TypeSafe AI · How it works</div>
+          <h2 id="attention-process-title">Does the news<br /> change the bet?</h2>
           <a className="flight-text" href="https://github.com/thepeternemec/rarebird/blob/main/apps/api/src/lib/markets-judge.ts"><CodeXml size={17} aria-hidden="true" />View the scoring logic <ArrowUpRight size={16} aria-hidden="true" /></a>
         </div>
         <div>
           <ol>
-            <li><ScanSearch /><div><h3>Match the story to the rules</h3><p>A token listing announcement can come days before trading starts. Check which event counts and when the market closes.</p></div></li>
-            <li><Waypoints /><div><h3>Weigh the evidence</h3><p>Jev from TypeSafe AI checks how much the story changes the case for YES or NO. It can also flag an unclear direction when the evidence is thin.</p></div></li>
-            <li><AudioLines /><div><h3>Check the market reaction</h3><p>Compare the news with the odds, trading volume and 24-hour price move. If the market has already reacted, the headline may tell you very little about the next move.</p></div></li>
+            <li><ScanSearch /><div><h3>Match the story to the rules</h3><p>An exchange just announced a token listing. Does the market require an announcement, or does trading have to start before the deadline?</p></div></li>
+            <li><Waypoints /><div><h3>Weigh the evidence</h3><p>Request an analysis in the Polymarket workspace. Jev from TypeSafe AI checks the reporting against the question and can flag an unclear result.</p></div></li>
+            <li><AudioLines /><div><h3>Check the market reaction</h3><p>Compare the timing of the story with the odds, volume and 24-hour change. The market may have already priced in the news.</p></div></li>
           </ol>
         </div>
       </section>
+
+      <HomeAssetAttention />
 
       <section className="flight-width flight-faq" aria-labelledby="questions-title">
         <h2 id="questions-title">Common questions</h2>

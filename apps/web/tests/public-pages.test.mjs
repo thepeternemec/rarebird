@@ -79,7 +79,10 @@ test("the homepage renders genuine Polymarket, stock and crypto loading states a
   assert.match(markup, /Shared 5-minute cache, not streaming quotes/);
   assert.match(markup, /aria-label="Refresh Polymarket feed"/);
   assert.match(markup, /id="asset-attention"/);
-  assert.match(markup, /The move\. The story\. The context\./);
+  assert.match(markup, /Stocks and crypto in focus/);
+  assert.match(markup, /href="#hyperliquid"[^>]*>[\s\S]*Coming next[\s\S]*Hyperliquid perps/);
+  assert.match(markup, /id="hyperliquid"[\s\S]*Planned integration[\s\S]*HYPERLIQUID\.md/);
+  assert.match(markup, /TypeSafe AI[\s\S]*HIP-4 prediction markets/);
   for (const [asset, label] of [["equity", "Stock"], ["crypto", "Crypto"]]) {
     assert.match(markup, new RegExp(`data-asset="${asset}" data-state="loading"`));
     assert.match(markup, new RegExp(`<h3 id="${asset}-attention-title">${label} attention</h3>`));

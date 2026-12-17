@@ -42,7 +42,7 @@ export default function HomePolymarketFeed() {
   const status = loading ? "Reading Polymarket…" : failed ? "Feed unavailable" : stale ? "Snapshot may be out of date" : "Snapshot loaded";
   return <section id="signals" className="flight-width pm-home" aria-labelledby="signals-title" aria-busy={loading} data-state={loading ? "loading" : failed ? "error" : stale ? "stale" : "ready"}>
     <header className="pm-home-heading">
-      <div><div className="flight-kicker">The prediction feed</div><h2 id="signals-title">Questions worth watching.</h2><p>Real markets. Real outcome prices. Straight from Polymarket.</p></div>
+      <div><div className="flight-kicker">Polymarket feed</div><h2 id="signals-title">Questions worth watching.</h2><p>Open a question on Polymarket to check the latest price and settlement rules.</p></div>
       <a href="/app/markets">Explore markets <ArrowUpRight size={16} aria-hidden="true" /></a>
     </header>
     <div className="pm-home-toolbar">

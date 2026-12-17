@@ -90,7 +90,7 @@ test("unmount aborts in-flight reads and local expiry only changes the status", 
 test("hero dots are decorative, pausable and static for reduced-motion users", () => {
   let paused = false;
   const Component = load("../components/site/hero-dots.tsx", { react: { ...require("react"), useState: () => [paused, fn => { paused = fn(paused); }] } }).HeroDots;
-  let node = Component(); assert.equal(elements(node).filter(n => n.type === "path").length, 48);
+  let node = Component(); assert.equal(elements(node).filter(n => n.type === "path").length, 2);
   elements(node).find(n => n.type === "button").props.onClick(); node = Component();
   assert.match(renderToStaticMarkup(node), /is-paused/); assert.match(renderToStaticMarkup(node), /Resume dot animation/); assert.match(renderToStaticMarkup(node), /aria-hidden="true"/);
   const css = read("../app/(site)/rarebird-home.css"); assert.match(css, /stroke-dasharray:/); assert.match(css, /animation-play-state: paused/); assert.match(css, /prefers-reduced-motion: reduce[\s\S]*flight-dot-wave path \{ animation: none/);

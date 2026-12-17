@@ -48,7 +48,7 @@ function AssetFeed({ asset }: { asset: "equity" | "crypto" }) {
 
 export default function HomeAssetAttention() {
   return <section className="flight-width home-asset-attention" id="asset-attention" aria-labelledby="asset-attention-title">
-    <header className="home-attention-heading"><div><span className="flight-kicker">Beyond the odds</span><h2 id="asset-attention-title">The move. The story. The context.</h2><p>Stock and crypto attention, built from saved market observations and source-linked reporting.</p></div><span className="home-attention-method"><span aria-hidden="true">✳</span>Saved TypeSafe AI findings</span></header>
+    <header className="home-attention-heading"><div><span className="flight-kicker">Beyond the odds</span><h2 id="asset-attention-title">Stocks and crypto in focus.</h2><p>Follow unusual price moves and read the reporting behind each finding.</p></div><span className="home-attention-method"><span aria-hidden="true">✳</span>Saved TypeSafe AI findings</span></header>
     <div className="home-attention-panels"><AssetFeed asset="equity" /><AssetFeed asset="crypto" /></div>
     <p className="home-attention-disclaimer">Attention is a research priority, not a probability or price forecast. A nearby headline does not establish what caused a move. <span>Read-only snapshots · Refresh does not run analysis.</span></p>
   </section>;
