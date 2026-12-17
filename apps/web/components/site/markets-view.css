@@ -103,3 +103,11 @@
 .pm-row[aria-expanded="true"] .pm-row-q { color: var(--rb-ink); }
 .pm-row[aria-expanded="true"]::after { content: ""; }
 .pm-detail { position: static !important; top: auto !important; }
+.pm-judge { padding: 12px; border: 1px solid var(--rb-brand-line); border-radius: 8px; background: color-mix(in srgb, var(--rb-brand) 6%, var(--rb-surface)); }
+.pm-judge-summary { margin: 0 0 8px; color: var(--rb-ink); font-size: 13px; line-height: 1.5; }
+.pm-judge-headlines { margin: 0 0 8px; padding: 0; list-style: none; display: grid; gap: 4px; }
+.pm-judge-headlines li { display: flex; justify-content: space-between; gap: 12px; color: var(--rb-secondary); font-size: 12px; line-height: 1.4; }
+.pm-judge-headlines li span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.pm-judge-headlines li span:last-child { flex: none; color: var(--rb-muted); font-variant-numeric: tabular-nums; }
+.pm-judge-meta { margin: 0; color: var(--rb-faint); font: 11px/1.4 var(--font-mono); overflow-wrap: anywhere; }
+.pm-judge-wait { margin: 0; color: var(--rb-muted); font-size: 12px; }

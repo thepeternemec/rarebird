@@ -14,6 +14,11 @@ export { readSharedDiscovery } from "./lib/discovery-shares.js";
 export { runRefresh } from "./lib/refresh.js";
 export { storageFailure } from "./lib/blob-memory.js";
 export { startDemoRun, demoRunStatus } from "./lib/demo-run.js";
+export { evaluateTypeSafeTyped, TYPESAFE_MODEL } from "./lib/typesafe.js";
+export type { TypeSafeTypedInput, TypeSafeTypedResult } from "./lib/typesafe.js";
+export type { TypeSafeUsageLedger, TypeSafeUsageScope } from "./lib/typesafe-usage.js";
+export { VercelObjectStore } from "./lib/blob-memory.js";
+export { judgeMarketNews, type MarketJudgeInput } from "./lib/markets-judge.js";
 export type { ResearchStockQuotes, ResearchStockQuote, ResearchStockPrice } from "./lib/stock-research-quotes.js";
 
 export function createApi(reader: typeof readMemory = readMemory) {

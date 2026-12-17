@@ -123,7 +123,7 @@ export default function MarketsView() {
                 <span className="pm-row-main"><span className="pm-row-q">{market.question}</span><span className="pm-row-meta">{market.category ?? "Market"} · {money(market.volume_24h)} vol</span></span>
                 <span className="pm-row-side"><span className="pm-row-pct">{pct(top?.price)}</span><span className="pm-row-move" data-up={market.price_change_1d != null && market.price_change_1d > 0 ? "true" : undefined} data-down={market.price_change_1d != null && market.price_change_1d < 0 ? "true" : undefined}>{move(market.price_change_1d)}</span>{entry.news && <span className="pm-row-news" title="Related news" aria-label="Related news" />}</span>
               </button>
-              {open && <EventDetail entry={entry} marketsMeta={marketsMeta} newsMeta={newsMeta} snapshotMeta={snapshotMeta} />}
+              {open && <EventDetail entry={entry} headlines={news.slice(0, 6)} marketsMeta={marketsMeta} newsMeta={newsMeta} snapshotMeta={snapshotMeta} />}
             </li>;
           })}
         </ol>
@@ -152,11 +152,23 @@ function CompanyAttention({ companies, assessments }: { companies: CompanyNews[]
 }
 
 
-function EventDetail({ entry, marketsMeta, newsMeta, snapshotMeta }: {
+type JudgeResult = { model: string; request_hash: string; request_id: string | null; cached: boolean; summary: string; results: { materiality: { index: number; label: string } | null; direction: { value: string } | null; confidence: { index: number; label: string } | null; unpriced_probability: number; headlines: { title: string; source: string; published_at: string; relevance: number }[]; relevant: { title: string }[] } };
+
+function EventDetail({ entry, headlines, marketsMeta, newsMeta, snapshotMeta }: {
   entry: { market: Market; news: NewsItem | null; match: { score: number; shared: string[] } | null };
-  marketsMeta: FeedMeta; newsMeta: FeedMeta; snapshotMeta: FeedMeta;
+  headlines: NewsItem[]; marketsMeta: FeedMeta; newsMeta: FeedMeta; snapshotMeta: FeedMeta;
 }) {
   const m = entry.market, selected = entry;
+  const [judge, setJudge] = useState<JudgeResult | null>(null);
+  const [judgeError, setJudgeError] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/markets/judge", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
+      market: { id: m.id, question: m.question, description: m.description, outcomes: m.outcomes.map(o => ({ name: o.name, price: o.price })), price_change_1d: m.price_change_1d, best_bid: m.best_bid, best_ask: m.best_ask, volume_24h: m.volume_24h, end_date: m.end_date },
+      headlines: headlines.map(h => ({ title: h.title, source: h.source, published_at: h.published_at, url: h.url })),
+    }) }).then(async r => ({ ok: r.ok, body: await r.json() })).then(({ ok, body }) => { if (!alive) return; if (ok) setJudge(body as JudgeResult); else setJudgeError(String(body?.error ?? "unavailable")); }).catch(() => { if (alive) setJudgeError("unavailable"); });
+    return () => { alive = false; };
+  }, [m.id]);
   return <div className="pm-detail" aria-label="Selected market detail">
     <header className="pm-detail-head"><span className="pm-cat">{m.category ?? "Market"}</span><a className="pm-open" href={`https://polymarket.com/market/${m.slug}`} target="_blank" rel="noreferrer">Open on Polymarket <ArrowUpRight size={14} aria-hidden="true" /></a></header>
     <h2 className="pm-detail-q">{m.question}</h2>
@@ -199,6 +211,14 @@ function EventDetail({ entry, marketsMeta, newsMeta, snapshotMeta }: {
         <div><dt>News item used</dt><dd>{selected.news ? `${selected.news.feed} · ${selected.news.source} · published ${selected.news.published_at}` : "—"}</dd></div>
       </dl>
       <details className="pm-raw"><summary>Raw Polymarket payload</summary><pre>{JSON.stringify(m, null, 2)}</pre></details>
+    </section>
+    <section className="pm-judge" aria-label="TypeSafe AI analysis">
+      <span className="pm-guidance-label">TypeSafe AI · story fit &amp; bigger picture</span>
+      {judge ? <>
+        <p className="pm-judge-summary">{judge.summary}</p>
+        <ul className="pm-judge-headlines">{judge.results.headlines.map(h => <li key={h.title}><span>{h.title}</span><span>{Math.round(h.relevance * 100)}% relevant</span></li>)}</ul>
+        <p className="pm-judge-meta">{judge.model} · {judge.cached ? "cached" : "fresh"} · request {judge.request_hash.slice(0, 12)}</p>
+      </> : <p className="pm-judge-wait">{judgeError === "daily_cap_reached" ? "Daily TypeSafe analysis cap reached. Try again tomorrow." : judgeError === "typesafe_not_configured" ? "TypeSafe is not configured on this deployment." : judgeError ? "TypeSafe analysis is unavailable right now." : "TypeSafe is reading the news against this market…"}</p>}
     </section>
     <section className="pm-rule"><h3>Resolution rule</h3><p>{m.description ?? "Resolution text is not available from the feed."}</p></section>
     {m.resolution_source && <p className="pm-source">Resolves via {m.resolution_source}</p>}
