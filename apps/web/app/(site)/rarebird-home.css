@@ -1,16 +1,16 @@
 /* Keep the landing palette and the treatment of the shared header local to /. */
 .flight {
-  --rb-canvas: #080809;
-  --rb-ink: #f8f6f7;
-  --rb-muted: #aaa7ac;
-  --rb-line: #29282c;
-  --rb-surface: #111113;
-  --rb-wash: #19181b;
-  --rb-hover: #232126;
-  --rb-brand: #ffafca;
-  --rb-action: var(--rb-brand);
-  --rb-action-hover: #ffc6d9;
-  --rb-action-ink: #1b1015;
+  --rb-canvas: #212121;
+  --rb-ink: #fafafa;
+  --rb-muted: #b8b8b8;
+  --rb-line: #404040;
+  --rb-surface: #191919;
+  --rb-wash: #2a2a2a;
+  --rb-hover: #363636;
+  --rb-brand: #d6d6d6;
+  --rb-action: var(--rb-ink);
+  --rb-action-hover: var(--rb-brand);
+  --rb-action-ink: var(--rb-canvas);
   --rb-focus: var(--rb-brand);
   --flight-width: min(86%, 1240px);
   --flight-title: clamp(42px, 4vw, 58px);
@@ -18,16 +18,14 @@
   color: var(--rb-ink);
 }
 [data-theme="light"] .flight {
-  --rb-canvas: #fcfbfb;
-  --rb-ink: #181519;
-  --rb-muted: #5b565d;
-  --rb-line: #e2dce0;
+  --rb-canvas: #fafafa;
+  --rb-ink: #212121;
+  --rb-muted: #595959;
+  --rb-line: #ddd;
   --rb-surface: white;
-  --rb-wash: #f3eff1;
-  --rb-hover: #efe7ec;
-  --rb-brand: #ab2456;
-  --rb-action: #ffb1ca;
-  --rb-action-hover: #ff9fbe;
+  --rb-wash: #f2f2f2;
+  --rb-hover: #e8e8e8;
+  --rb-brand: #505050;
 }
 .flight-width, .flight .rb-home-nav { width: var(--flight-width); margin-inline: auto; }
 .flight .rb-home-header {
@@ -35,16 +33,19 @@
   background: var(--rb-canvas); border-bottom: 1px solid var(--rb-line);
 }
 .flight .rb-home-nav { min-height: 84px; background: none; border: 0; padding: 0; }
-.flight .rb-home-logo { gap: 12px; }
-.flight .rb-home-logo::before {
-  content: ""; width: 34px; aspect-ratio: 1; background: url("/brand/rarebird.png") center / cover;
+.flight .brand-lockup { gap: 13px; }
+.flight .brand-lockup::before {
+  content: ""; width: 43px; aspect-ratio: 726.3 / 576; background: var(--rb-brand);
+  mask: url("/brand/rarebird-r.svg") center / contain no-repeat;
 }
-.flight .brand-wordmark-img { height: 15px; }
+.flight .brand-wordmark-img { height: 15px; filter: grayscale(1); opacity: .88; }
+[data-theme="light"] .flight .brand-lockup::before { background: var(--rb-ink); }
+[data-theme="light"] .flight .brand-wordmark-img { filter: grayscale(1) invert(1); }
 .flight .rb-home-nav-open {
   min-height: 40px; margin-left: 14px; padding-inline: 18px;
   background: var(--rb-ink); color: var(--rb-canvas); border-radius: 100px;
 }
-.flight .rb-home-nav-open:hover { background: var(--rb-action); color: var(--rb-action-ink); }
+.flight .rb-home-nav-open:hover { background: var(--rb-action-hover); }
 .flight .rb-home-nav-links { gap: 12px; }
 .flight .rb-home-nav-actions { gap: 6px; }
 .flight .rb-public [id] { scroll-margin-top: 12px; }
@@ -81,13 +82,13 @@
 .flight-art::before {
   content: ""; position: absolute; inset: -10%;
   background:
-    radial-gradient(ellipse at 63% 55%, rgb(255 104 167 / .09), transparent 55%),
+    radial-gradient(ellipse at 63% 55%, color-mix(in srgb, var(--rb-ink) 7%, transparent), transparent 55%),
     radial-gradient(circle, color-mix(in srgb, var(--rb-ink) 20%, transparent) .8px, transparent 1px) center / 20px 20px;
   mask-image: radial-gradient(ellipse, black, transparent 70%);
 }
-.flight-art img { display: block; width: 100%; mask-image: linear-gradient(transparent, black 2%); }
+.flight-art img { display: block; width: 100%; filter: grayscale(1) brightness(1.3); mask-image: linear-gradient(transparent, black 2%); }
 [data-theme="light"] .flight-art { mix-blend-mode: multiply; }
-[data-theme="light"] .flight-art img { filter: invert(1) hue-rotate(180deg); }
+[data-theme="light"] .flight-art img { filter: grayscale(1) brightness(1.3) invert(1); }
 .flight-art i {
   position: absolute; width: 11px; height: 11px; opacity: .6; color: var(--rb-brand);
   background: linear-gradient(currentColor 0 0) 50% 50% / 100% 1px, linear-gradient(currentColor 0 0) 50% 50% / 1px 100%;
@@ -196,8 +197,8 @@
 @media (max-width: 740px) {
   .flight { --flight-width: calc(100% - 40px); }
   .flight .rb-home-nav { gap: 4px; }
-  .flight .rb-home-logo { gap: 8px; }
-  .flight .rb-home-logo::before { width: 27px; }
+  .flight .brand-lockup { gap: 9px; }
+  .flight .brand-lockup::before { width: 33px; }
   .flight .brand-wordmark-img { height: 12px; }
   .flight .rb-home-nav-open { font-size: 13px; min-height: 36px; padding-inline: 13px; }
   .flight .rb-home-nav-actions > .theme-toggle { display: none; }

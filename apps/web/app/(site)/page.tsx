@@ -11,6 +11,7 @@ const home = pageMetadata("/", "Rarebird | AI Signals for Prediction Markets",
 const share = { url: "/brand/prediction-signals.jpg", width: 1200, height: 630, alt: "Rarebird prediction market signals. Has the market priced it in?" };
 export const metadata = {
   ...home,
+  icons: { icon: { url: "/brand/rarebird-r.svg", type: "image/svg+xml", sizes: "any" } },
   openGraph: { ...home.openGraph, images: [share] },
   twitter: { ...home.twitter, images: [share] },
 };
