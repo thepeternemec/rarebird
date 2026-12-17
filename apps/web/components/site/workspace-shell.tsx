@@ -18,7 +18,7 @@ export default function WorkspaceShell({ active, title, description, children, t
     <div className={terminal ? "rb-app rb-app-terminal" : "rb-app"}>
       <main className="rb-app-main" id="workspace-content" tabIndex={-1}>
         <nav className="rb-app-nav" aria-label="Rarebird workspace">
-          {WORKSPACE_LINKS.map(link => <Link key={link.href} href={link.href} aria-current={active === link.href ? "page" : undefined}>{link.label}</Link>)}
+          {WORKSPACE_LINKS.map(link => <Link key={link.href} href={link.href} prefetch={false} aria-current={active === link.href ? "page" : undefined}>{link.label}</Link>)}
         </nav>
         {title && <header className="rb-app-heading">
           <h1>{title}</h1>

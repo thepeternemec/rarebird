@@ -82,7 +82,7 @@ test("main app and old topic links open the exact stock or crypto window", async
   const page = load("app/(site)/app/page.tsx", {
     "next/navigation": { redirect: href => { throw new Error("redirect:" + href); } },
   });
-  await assert.rejects(page.default({ searchParams: Promise.resolve({}) }), /redirect:\/app\/stocks$/);
+  await assert.rejects(page.default({ searchParams: Promise.resolve({}) }), /redirect:\/app\/markets$/);
   await assert.rejects(page.default({ searchParams: Promise.resolve({ topic: "b_bb964843350e" }) }), /redirect:\/app\/stocks\?beat=b_bb964843350e/);
   await assert.rejects(page.default({ searchParams: Promise.resolve({ topic: "b_06c91290de1c" }) }), /redirect:\/app\/crypto\?beat=b_06c91290de1c/);
   await assert.rejects(page.default({ searchParams: Promise.resolve({ market: "crypto", q: "BTC" }) }), /redirect:\/app\/crypto\?market=crypto&q=BTC/);
@@ -92,7 +92,8 @@ test("main app and old topic links open the exact stock or crypto window", async
 test("desktop, mobile and footer destinations are distinct current pages", () => {
   assert.equal(navigation.SCREENER_HREF, "/app/stocks");
   assert.equal(navigation.RESEARCH_HREF, "/app/stocks");
-  assert.deepEqual(navigation.WORKSPACE_LINKS.map(link => link.label), ["Stocks", "Crypto"]);
+  assert.deepEqual(navigation.WORKSPACE_LINKS.map(link => link.label), ["Stocks", "Crypto", "Prediction markets"]);
+  assert.deepEqual(navigation.WORKSPACE_LINKS.map(link => link.href), ["/app/stocks", "/app/crypto", "/app/markets"]);
   const hrefs = navigation.NAVIGATION_LINKS.map(link => link.href);
   assert.equal(new Set(hrefs).size, hrefs.length);
   assert.ok(hrefs.includes("/docs/quickstart"));
