@@ -47,6 +47,8 @@
   .rb-app { padding: calc(96px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left)); }
   .rb-app-main, .rb-app-evidence { scroll-margin-top: 96px; }
   .rb-app-nav { margin-bottom: 16px; }
+  .rb-app-nav { display: flex; width: 100%; }
+  .rb-app-nav > a { flex: 1 1 auto; min-width: 0; padding-inline: 10px; font-size: 12px; }
   .rb-app-evidence > summary { padding: 15px 16px; }
   .rb-app-evidence > div { padding: 0 16px 16px; }
 }

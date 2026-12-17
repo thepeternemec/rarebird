@@ -9,11 +9,13 @@ export const RESEARCH_HREF = STOCKS_HREF;
 export const AGENT_SETUP_HREF = "/docs/quickstart";
 
 export const WORKSPACE_LINKS = [
-  { href: MARKETS_HREF, label: "Market attention", description: "Prediction markets and company attention in one workspace" },
+  { href: STOCKS_HREF, label: "Stocks", description: "Stock signals, emerging events and source-linked news" },
+  { href: CRYPTO_HREF, label: "Crypto", description: "Crypto signals, market response and source-linked news" },
+  { href: MARKETS_HREF, label: "Prediction markets", description: "News evidence matched to Polymarket questions and resolution rules" },
 ] as const;
 
 export const SITE_LINKS = [
-  { href: EVENTS_HREF, label: "Open app", description: "Search a stock or coin and see its market data and intelligence together" },
+  { href: EVENTS_HREF, label: "Open app", description: "Explore stock, crypto and prediction market signals" },
   { href: "/for-agents", label: "For agents", description: "Understand the MCP and REST integration" },
   { href: "/docs", label: "Docs", description: "Connection guides, tools and API examples" },
   { href: "/pricing", label: "Pricing", description: "Early access and planned membership" },
