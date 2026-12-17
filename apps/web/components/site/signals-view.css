@@ -10,6 +10,9 @@
 .prediction-attention-cards { align-items: flex-start; }
 .prediction-terminal .prediction-attention-cards > li { flex: 0 0 calc((100cqw - 28px) / 3); width: calc((100cqw - 28px) / 3); min-width: 0; scroll-snap-align: start; }
 .prediction-attention .ha-controls { color: var(--rb-muted); font: 10px/1.6 var(--font-mono); }
+.prediction-feed-coverage { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
+.prediction-feed-coverage button { min-height: 36px; padding: 6px 10px; border: 1px solid var(--rb-line); border-radius: 4px; background: transparent; color: var(--rb-muted); font-size: 11px; }
+.prediction-feed-coverage button[aria-pressed="true"] { color: var(--rb-brand); border-color: var(--rb-brand); }
 .prediction-terminal .prediction-attention-card { height: auto; min-height: 420px; border-radius: 12px; }
 .prediction-attention-card .prediction-story-meta { color: var(--rb-muted); font-size: 10px; line-height: 1.6; margin: 0 0 10px; }
 .prediction-terminal .prediction-attention-card h3 { font-size: 15px; line-height: 1.5; margin: 0; }
@@ -27,8 +30,11 @@
 .prediction-contract-heading strong { font-weight: 500; }
 .prediction-contract-heading > span { color: var(--rb-muted); }
 .prediction-story-contracts { padding: 0; margin: 4px 0 0; list-style: none; }
-.prediction-story-contracts button { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 10px 0; background: transparent; border: 0; border-bottom: 1px solid var(--rb-line); color: var(--rb-ink); text-align: left; font: 11px/1.6 var(--font-sans); }
+.prediction-story-contracts > li { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--rb-line); }
+.prediction-story-contracts button { display: flex; flex: 1; min-width: 0; align-items: center; width: 100%; min-height: 44px; padding: 10px 0; background: transparent; border: 0; color: var(--rb-ink); text-align: left; font: 11px/1.6 var(--font-sans); }
 .prediction-story-contracts button > span { min-width: 0; overflow-wrap: anywhere; }
+.prediction-story-contracts button small { display: block; margin-top: 4px; color: var(--rb-muted); font-size: 9px; }
+.prediction-story-contracts > li > a { display: inline-flex; flex: none; align-items: center; gap: 3px; min-height: 44px; color: var(--rb-brand); font-size: 10px; }
 .prediction-story-contracts button:hover { color: var(--rb-brand); }
 .prediction-attention-card :is(button,a,summary):focus-visible, .prediction-attention-cards:focus-visible { outline: 2px solid var(--rb-brand); outline-offset: 2px; }
 .prediction-no-contracts { color: var(--rb-muted); font-size: 11px; line-height: 1.7; margin-top: 10px; }

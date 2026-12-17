@@ -2,9 +2,20 @@ import type { AttentionAssessmentFeedResponse } from "@rarebird/contracts";
 
 export type PredictionMarket = {
   id: string; question: string; slug: string; category: string | null; end_date: string | null; resolution_source: string | null;
+  event_slug?: string | null;
   volume_24h: number | null; liquidity: number | null; best_bid: number | null; best_ask: number | null;
   price_change_1d: number | null; description: string | null; outcomes: { name: string; price: number }[];
 };
+
+/** Gamma market slugs can differ from their parent event. Use the exact
+ * submarket path when supplied, otherwise Polymarket's market-slug resolver. */
+export function predictionMarketHref(market: Pick<PredictionMarket, "slug" | "event_slug">): string | null {
+  const slug = market.slug?.trim();
+  if (!slug) return null;
+  const event = market.event_slug?.trim();
+  return event ? `https://polymarket.com/event/${encodeURIComponent(event)}/${encodeURIComponent(slug)}`
+    : `https://polymarket.com/market/${encodeURIComponent(slug)}`;
+}
 
 export type PredictionEvidence = {
   report_id: string; title: string; url: string; source: string; published_at: string; expires_at: string;

@@ -12,7 +12,7 @@ function savedFeed(expired = false) {
       identity: .99, relevance: .9, novelty: .8, materiality: .7, product: .6, recency_weight: 1, contribution: .6, cluster_reports: 1, model: "stored-asset-model", request_hash: `stored-${item.id}-hash`, scored_at: published,
     } })), coverage: { candidate_assets: 1, evaluated_assets: 0, market_assets: 1, news_assets: 1, excluded_assets: 0, truncated: false, worker_status: "ready", worker_last_success_at: published }, limitations: [] };
 }
-const markets = [{ id: "fixture", question, slug: "fixture", category: "Crypto", outcomes: [{ name: "Yes", price: .62 }, { name: "No", price: .38 }], volume_24h: 25000, liquidity: 8000, price_change_1d: .02, best_bid: .61, best_ask: .63, description: "Resolves using the reference price at the deadline.", end_date: null, resolution_source: "Reference exchange" }];
+const markets = [{ id: "fixture", question, slug: "fixture", event_slug: "fixture-event", category: "Crypto", outcomes: [{ name: "Yes", price: .62 }, { name: "No", price: .38 }], volume_24h: 25000, liquidity: 8000, price_change_1d: .02, best_bid: .61, best_ask: .63, description: "Resolves using the reference price at the deadline.", end_date: null, resolution_source: "Reference exchange" }];
 
 // Offline fixtures: the shared attention feed is the only news source.
 test("predictions show story-first candidates, open the clicked report, and check fit only on request", async ({ page }) => {
@@ -77,7 +77,7 @@ test("prediction stories slide left with pause, keyboard and reduced-motion safe
   await attention.getByRole("button", { name: "Resume attention feed", exact: true }).click();
   await page.mouse.move(0, 0);
   await expect(track).toHaveCSS("animation-play-state", "running");
-  await attention.getByRole("button", { name: "Pause attention feed", exact: true }).focus();
+  await attention.getByRole("button", { name: /^All collected stories/ }).focus();
   await page.keyboard.press("Tab");
   await expect(track).toHaveCSS("animation-name", "none");
   await expect(attention.locator(".ha-group-copy")).toBeHidden();
@@ -103,4 +103,29 @@ test("expired collected feed supplies no attention stories or candidate buttons"
   await expect(page.getByRole("button", { name: "Check market fit", exact: true })).toBeDisabled();
   expect(calls).toBe(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("prediction feed defaults to contract-linked reports with explicit Polymarket links", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  let judge = 0, rss = 0;
+  const data = savedFeed(), original = data.news_discoveries[0];
+  data.news_discoveries.push({ ...original, beat_id: "b_test_equity", ticker: "SPXC", label: "SPX Technologies", asset: "equity", report: { ...original.report, report_id: "unlinked-equity", title: "TEST ONLY unrelated equity acquisition", url: "https://example.com/unlinked-equity" } });
+  await page.route("**/api/markets", route => route.fulfill({ json: { markets } }));
+  await page.route("**/api/public/snapshots/attention?*", route => route.fulfill({ json: data }));
+  await page.route("**/api/markets/judge", route => { judge++; return route.abort(); });
+  await page.route("**/api/markets/news", route => { rss++; return route.abort(); });
+  await page.goto("/app/markets");
+  const attention = page.getByRole("region", { name: "Market attention", exact: true });
+  await expect(attention.locator("[data-report-id]")).toHaveCount(2);
+  await expect(attention.locator('[data-report-id="unlinked-equity"]')).toHaveCount(0);
+  const card = attention.locator('[data-report-id="collected-btc"]');
+  await expect(card.getByRole("link", { name: `Open on Polymarket: ${question}`, exact: true })).toHaveAttribute("href", "https://polymarket.com/event/fixture-event/fixture");
+  await expect(card.getByRole("link", { name: `Open on Polymarket: ${question}`, exact: true })).toHaveAttribute("target", "_blank");
+  await expect(card.getByRole("link", { name: "Bitcoin investors reach a milestone", exact: true })).toHaveAttribute("href", "https://example.com/collected-btc");
+  await attention.getByRole("button", { name: /^All collected stories/ }).click();
+  await expect(attention.locator("[data-report-id]")).toHaveCount(3);
+  await expect(attention.locator('[data-report-id="unlinked-equity"]')).toContainText("No candidate contract in the loaded snapshot");
+  await attention.getByRole("button", { name: /^With Polymarket candidates/ }).click();
+  await expect(attention.locator("[data-report-id]")).toHaveCount(2);
+  expect(judge).toBe(0); expect(rss).toBe(0);
 });

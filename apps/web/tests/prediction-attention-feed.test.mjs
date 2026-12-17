@@ -11,7 +11,7 @@ const evidenceSource = read("../lib/prediction-evidence.ts");
 const js = ts.transpileModule(evidenceSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 const module = { exports: {} };
 new Function("module", "exports", js)(module, module.exports);
-const { collectedPredictionEvidence, predictionCandidates, predictionAttentionStories } = module.exports;
+const { collectedPredictionEvidence, predictionCandidates, predictionAttentionStories, predictionMarketHref } = module.exports;
 const require = createRequire(import.meta.url);
 function loadFeed(react = require("react")) {
   const source = read("../components/site/prediction-attention-feed.tsx");
@@ -21,6 +21,7 @@ function loadFeed(react = require("react")) {
     if (name.endsWith(".css")) return {};
     if (name === "react") return react;
     if (name === "lucide-react") return { ArrowDown: () => null, ArrowUpRight: () => null, Pause: () => null, Play: () => null };
+    if (name === "@/lib/prediction-evidence") return module.exports;
     if (name === "@/lib/workspace-links") return { workspaceAssetHref: id => `/app/asset/${id}` };
     if (name === "./trader-evidence-panel") return { traderTime: value => value ?? "Unavailable" };
     return require(name);
@@ -28,11 +29,30 @@ function loadFeed(react = require("react")) {
   new Function("module", "exports", "require", compiled)(component, component.exports, dependencies);
   return component.exports.PredictionAttentionFeed;
 }
-function renderFeed(props) {
-  return renderToStaticMarkup(createElement(loadFeed(), { stories: [], feedState: "ready", marketState: "ready", onOpen() {}, ...props }));
+function renderFeed(props, { showAll = false } = {}) {
+  const react = require("react");
+  let slot = 0;
+  const hooks = showAll ? { ...react, useState: initial => react.useState(slot++ === 1 ? true : initial) } : react;
+  return renderToStaticMarkup(createElement(loadFeed(hooks), { stories: [], feedState: "ready", marketState: "ready", onOpen() {}, ...props }));
 }
 const renderedCards = html => [...html.matchAll(/<article\b([^>]*)>([\s\S]*?)<\/article>/g)].map(([, attributes, body]) => ({ attributes, body }));
 const elements = node => Array.isArray(node) ? node.flatMap(elements) : node && typeof node === "object" ? [node, ...elements(node.props?.children)] : [];
+const elementText = node => Array.isArray(node) ? node.map(elementText).join("") : node && typeof node === "object" ? elementText(node.props?.children) : typeof node === "string" || typeof node === "number" ? String(node) : "";
+function feedHarness(props) {
+  const states = [];
+  let slot = 0;
+  const Component = loadFeed({ ...require("react"), useState(initial) {
+    const index = slot++;
+    if (!(index in states)) states[index] = initial;
+    return [states[index], value => { states[index] = typeof value === "function" ? value(states[index]) : value; }];
+  } });
+  return () => {
+    slot = 0;
+    const node = Component({ stories: [], feedState: "ready", marketState: "ready", onOpen() {}, ...props });
+    return { node, tree: elements(node), html: () => renderToStaticMarkup(node) };
+  };
+}
+const coverageButton = (tree, label) => tree.find(node => node.type === "button" && elementText(node) === label);
 const now = Date.parse("2026-12-17T12:00:00Z"), hour = 3_600_000;
 const iso = delta => new Date(now + delta).toISOString();
 const report = (id, extra = {}) => ({ report_id: id, title: `TEST ONLY: ${id}`, source: "TEST publisher", url: `https://example.com/${id}`, published_at: iso(-60_000),
@@ -44,6 +64,85 @@ const feed = (extra = {}) => ({ status: "ready", generated_at: iso(-60_000), val
   coverage: { candidate_assets: 1, evaluated_assets: 0, market_assets: 1, news_assets: 1, excluded_assets: 0, truncated: false, worker_status: "ready", worker_last_success_at: iso(-60_000) }, limitations: [], ...extra });
 const market = (id = "btc", extra = {}) => ({ id, question: "Will Bitcoin reach the target?", slug: id, category: "Crypto", outcomes: [{ name: "Yes", price: .62 }, { name: "No", price: .38 }],
   volume_24h: 25000, liquidity: 8000, price_change_1d: .02, best_bid: .61, best_ask: .63, description: "Reference price at the deadline.", end_date: null, resolution_source: "Reference exchange", ...extra });
+
+test("Polymarket URLs preserve parent event and exact market routes with safe path encoding", () => {
+  assert.equal(predictionMarketHref(market("btc", { event_slug: "bitcoin-targets", slug: "will-bitcoin-reach-target" })), "https://polymarket.com/event/bitcoin-targets/will-bitcoin-reach-target");
+  assert.equal(predictionMarketHref(market("btc", { event_slug: "bitcoin-target", slug: "bitcoin-target" })), "https://polymarket.com/event/bitcoin-target/bitcoin-target");
+  for (const event_slug of [undefined, null, "", "   "]) assert.equal(predictionMarketHref(market("btc", { event_slug })), "https://polymarket.com/market/btc");
+  const encoded = predictionMarketHref(market("btc", { event_slug: " event / USD? ", slug: " market/#& yes " }));
+  assert.equal(encoded, "https://polymarket.com/event/event%20%2F%20USD%3F/market%2F%23%26%20yes");
+  assert.equal(new URL(encoded).origin, "https://polymarket.com");
+  const hostile = predictionMarketHref(market("btc", { slug: "https://evil.invalid/a?x=1#fragment" }));
+  assert.equal(hostile, "https://polymarket.com/market/https%3A%2F%2Fevil.invalid%2Fa%3Fx%3D1%23fragment");
+  for (const slug of [undefined, null, "", "   "]) assert.equal(predictionMarketHref(market("btc", { event_slug: "known-event", slug })), null, "an event alone cannot invent an exact market link");
+});
+
+test("default coverage shows only candidate-linked stories; explicit All restores unmatched reports without inflating counts", () => {
+  const evidence = collectedPredictionEvidence(feed({ news_discoveries: [discovery("first"), discovery("second"), discovery("unmatched")] }), now);
+  const stories = predictionAttentionStories([{ market: market("btc-one"), stories: evidence.slice(0, 2) }, { market: market("btc-two"), stories: [evidence[0]] }], evidence);
+  const before = structuredClone(stories);
+  let opens = 0;
+  const render = feedHarness({ stories, onOpen() { opens++; } });
+  let state = render();
+  const linked = coverageButton(state.tree, "With Polymarket candidates (2)");
+  const all = coverageButton(state.tree, "All collected stories (3)");
+  assert.ok(linked); assert.ok(all);
+  assert.equal(linked.props["aria-pressed"], true);
+  assert.equal(all.props["aria-pressed"], false);
+  assert.match(state.html(), /2 stories · 2 Polymarket candidates/);
+  assert.deepEqual(renderedCards(state.html()).filter(card => /data-report-id=/.test(card.attributes)).map(card => /data-report-id="([^"]+)"/.exec(card.attributes)[1]), ["first", "second"]);
+  assert.doesNotMatch(state.html(), /TEST ONLY: unmatched/, "unmatched stories must not leak into visual copies either");
+  all.props.onClick();
+  state = render();
+  assert.equal(coverageButton(state.tree, "All collected stories (3)").props["aria-pressed"], true);
+  assert.equal(coverageButton(state.tree, "With Polymarket candidates (2)").props["aria-pressed"], false);
+  assert.match(state.html(), /3 stories · 2 Polymarket candidates/);
+  assert.equal(renderedCards(state.html()).filter(card => /data-report-id=/.test(card.attributes)).length, 3);
+  assert.match(state.html(), /data-report-id="unmatched"/);
+  coverageButton(state.tree, "With Polymarket candidates (2)").props.onClick();
+  assert.doesNotMatch(render().html(), /TEST ONLY: unmatched/);
+  assert.equal(opens, 0, "coverage changes do not open a market or analyze a report");
+  assert.deepEqual(stories, before);
+});
+
+test("unlinked collected stories produce an honest candidate-empty default, not a no-news claim", () => {
+  const stories = predictionAttentionStories([], collectedPredictionEvidence(feed(), now));
+  const render = feedHarness({ stories });
+  let state = render();
+  assert.match(state.html(), /No Polymarket candidates for these collected stories/);
+  assert.doesNotMatch(state.html(), /No unexpired accepted stories|class="ha-marquee|ha-motion-toggle|data-report-id=/);
+  assert.equal(coverageButton(state.tree, "With Polymarket candidates (0)").props["aria-pressed"], true);
+  coverageButton(state.tree, "All collected stories (2)").props.onClick();
+  state = render();
+  assert.match(state.html(), /class="ha-marquee/);
+  assert.match(state.html(), /TEST ONLY: first/);
+  assert.match(state.html(), /TEST ONLY: second/);
+  assert.match(state.html(), /No candidate contract in the loaded snapshot/);
+  assert.doesNotMatch(state.html(), /No unexpired accepted stories/);
+});
+
+test("candidate inspection and exact Polymarket links lead the saved asset details and keep distinct actions", () => {
+  const [first] = collectedPredictionEvidence(feed(), now);
+  const candidate = market("btc-one", { event_slug: "bitcoin-targets", slug: "bitcoin-market" });
+  const missing = market("btc-missing", { question: "TEST ONLY missing provider slug?", event_slug: "known-event", slug: "" });
+  const stories = predictionAttentionStories([{ market: candidate, stories: [first] }, { market: missing, stories: [first] }], [first]);
+  const opens = [];
+  const render = feedHarness({ stories, onOpen(...args) { opens.push(args); } });
+  const state = render();
+  const original = renderedCards(state.html()).find(card => /data-report-id="first"/.test(card.attributes));
+  assert.ok(original.body.indexOf("prediction-story-contracts") < original.body.indexOf("prediction-saved-context"), "candidate question/actions must appear above saved asset context");
+  assert.match(original.body, /Inspect story/);
+  const external = state.tree.find(node => node.type === "a" && node.props["aria-label"] === `Open on Polymarket: ${candidate.question}`);
+  assert.ok(external);
+  assert.equal(external.props.href, "https://polymarket.com/event/bitcoin-targets/bitcoin-market");
+  assert.equal(external.props.target, "_blank");
+  assert.match(external.props.rel, /\bnoreferrer\b/);
+  assert.equal(external.props.onClick, undefined, "a provider link is not the in-app inspector or an AI action");
+  assert.equal(state.tree.some(node => node.type === "a" && node.props["aria-label"] === `Open on Polymarket: ${missing.question}`), false, "missing provider slug must not generate a misleading external link");
+  const inspect = state.tree.find(node => node.type === "button" && node.props["aria-label"] === `Open candidate contract: ${candidate.question}`);
+  inspect.props.onClick();
+  assert.deepEqual(opens, [[candidate.id, first.report_id]], "in-app inspection retains the clicked contract and report identity");
+});
 
 test("attention cards are story-first: unique source reports with all original asset contexts and contract ids", () => {
   const [first, second] = collectedPredictionEvidence(feed(), now);
@@ -63,7 +162,7 @@ test("attention cards are story-first: unique source reports with all original a
   assert.deepEqual({ evidence, rows }, before, "grouping must not alter the shared evidence or contract rows");
 });
 
-test("reports without contract overlap remain visible and grouping has no arbitrary card cap", () => {
+test("reports without contract overlap remain available for All collected stories and grouping has no arbitrary card cap", () => {
   const evidence = collectedPredictionEvidence(feed({ news_discoveries: Array.from({ length: 12 }, (_, i) => discovery(`story-${i}`)) }), now);
   const cards = predictionAttentionStories([], evidence);
   assert.equal(cards.length, 12);
@@ -105,7 +204,7 @@ test("rendered cards expose actual headlines, provenance and saved asset context
   first.attention = { score: 78, finding: "news_only", what_changed: "Saved BTC change", why_now: "Saved BTC timing", evaluated_at: iso(-1000), expires_at: iso(hour) };
   const stories = predictionAttentionStories([{ market: market(), stories: [first] }], [first, second]);
   let opens = 0;
-  const html = renderFeed({ stories, onOpen() { opens++; } });
+  const html = renderFeed({ stories, onOpen() { opens++; } }, { showAll: true });
   assert.equal(opens, 0, "rendering the feed cannot open or analyze a candidate automatically");
   assert.match(html, /aria-label="Market attention"/);
   assert.match(html, /href="https:\/\/example\.com\/first"[^>]*>TEST ONLY: first/);
@@ -128,7 +227,7 @@ test("marquee has equal groups and a unique accessible original for every story 
   for (const size of [1, 2, 7, 12]) {
     const evidence = collectedPredictionEvidence(feed({ news_discoveries: Array.from({ length: size }, (_, i) => discovery(`loop-${i}`)) }), now);
     const stories = predictionAttentionStories([], evidence);
-    const html = renderFeed({ stories });
+    const html = renderFeed({ stories }, { showAll: true });
     const length = Math.max(6, size);
     assert.match(html, /class="ha-marquee prediction-attention-marquee" data-paused="false"/);
     assert.match(html, new RegExp(`class="ha-track" style="animation-duration:${length * 10}s"`));
@@ -141,7 +240,7 @@ test("marquee has equal groups and a unique accessible original for every story 
     const originals = renderedCards(html).filter(card => /data-report-id=/.test(card.attributes));
     assert.equal(originals.length, size);
     assert.deepEqual(originals.map(card => /data-report-id="([^"]+)"/.exec(card.attributes)[1]), stories.map(story => story.report_id));
-    assert.match(html, new RegExp(`${size} stories · 0 candidate contracts`), "visual padding does not inflate the story count");
+    assert.match(html, new RegExp(`${size} stories · 0 Polymarket candidates`), "visual padding does not inflate the story count");
   }
 });
 
@@ -149,12 +248,12 @@ test("visual copies remove every source, context, detail and contract control fr
   const [first, second] = collectedPredictionEvidence(feed(), now);
   const shared = { ...first, beat_id: "b_eth", ticker: "ETH", label: "Ethereum" };
   const rows = Array.from({ length: 3 }, (_, i) => ({ market: market(`contract-${i}`), stories: [first] }));
-  const html = renderFeed({ stories: predictionAttentionStories(rows, [first, shared, second]) });
+  const html = renderFeed({ stories: predictionAttentionStories(rows, [first, shared, second]) }, { showAll: true });
   const originals = renderedCards(html).filter(card => /data-report-id=/.test(card.attributes));
   const copies = renderedCards(html).filter(card => !/data-report-id=/.test(card.attributes));
   assert.equal(originals.length, 2);
   assert.equal(copies.length, 10);
-  assert.match(html, /2 stories · 3 candidate contracts/, "copies must not inflate contract counts");
+  assert.match(html, /2 stories · 3 Polymarket candidates/, "copies must not inflate contract counts");
   assert.match(originals[0].body, /1 more saved asset context/);
   assert.match(originals[0].body, /Show 1 more candidate contracts/);
   for (const { body } of copies) {
@@ -166,14 +265,12 @@ test("visual copies remove every source, context, detail and contract control fr
 });
 
 test("Pause/Resume and pointer interaction update only local marquee state without opening a candidate", () => {
-  const stories = predictionAttentionStories([], collectedPredictionEvidence(feed(), now));
-  let paused = false, opens = 0;
-  const Component = loadFeed({ ...require("react"), useState: initial => {
-    assert.equal(initial, false);
-    return [paused, value => { paused = typeof value === "function" ? value(paused) : value; }];
-  } });
+  const evidence = collectedPredictionEvidence(feed(), now);
+  const stories = predictionAttentionStories([{ market: market(), stories: evidence }], evidence);
+  let opens = 0;
+  const render = feedHarness({ stories, onOpen() { opens++; } });
   const current = () => {
-    const tree = elements(Component({ stories, feedState: "ready", marketState: "ready", onOpen() { opens++; } }));
+    const { tree } = render();
     return { toggle: tree.find(node => node.props?.className === "ha-motion-toggle"), marquee: tree.find(node => node.props?.className === "ha-marquee prediction-attention-marquee") };
   };
   let state = current();
@@ -224,7 +321,7 @@ test("empty and unavailable feed states never render substitute stories or contr
 test("blank saved assessment text is explicitly missing rather than an empty or invented summary", () => {
   const [row] = collectedPredictionEvidence(feed(), now);
   row.attention = { score: 78, finding: "news_only", what_changed: "   ", why_now: "", evaluated_at: iso(-1000), expires_at: iso(hour) };
-  const html = renderFeed({ stories: predictionAttentionStories([], [row]) });
+  const html = renderFeed({ stories: predictionAttentionStories([], [row]) }, { showAll: true });
   assert.match(html, /No saved change summary/);
   assert.match(html, /Not supplied in the saved assessment/);
   assert.doesNotMatch(html, /<dd>\s*<\/dd>/);

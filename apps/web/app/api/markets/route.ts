@@ -36,6 +36,8 @@ export async function GET() {
       id: String(market.id ?? market.conditionId ?? ""),
       question: String(market.question ?? ""),
       slug: String(market.slug ?? ""),
+      // Already included in this bounded Gamma response; no per-market lookups.
+      event_slug: Array.isArray(market.events) ? market.events.find((event: { slug?: unknown }) => typeof event?.slug === "string" && event.slug.trim())?.slug ?? null : null,
       category: market.groupItemTitle ?? market.category ?? null,
       start_date: market.startDate ?? null,
       end_date: market.endDate ?? null,
