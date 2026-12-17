@@ -24,6 +24,15 @@ const ui = load(read("components/site/public-page.tsx"), {
   "./feature-strip": load(read("components/site/feature-strip.tsx"), { "./feature-strip.css": {} }),
   "./interface-icons": icons,
 });
+const attentionSource = read("components/site/home-asset-attention.tsx");
+const attention = load(attentionSource, {
+  "@/lib/home-attention": load(read("lib/home-attention.ts")),
+  "./use-attention-feed": { useAttentionFeed: () => ({ data: null, loading: true, failed: false, now: Date.parse("2026-11-30T15:00:00Z") }) },
+  "./home-asset-attention.css": {},
+});
+const { attentionFixture } = load(read("e2e/attention-fixtures.ts"));
+const attentionNow = Date.parse("2026-11-30T15:00:10Z");
+const renderAttention = props => renderToStaticMarkup(h(attention.HomeAssetAttentionPanel, { asset: "equity", now: attentionNow, ...props }));
 
 // These source/SSR contracts complement the actual painted browser route matrix.
 test("the landing and every public page family compose the same real page primitives", () => {
@@ -42,7 +51,7 @@ test("the landing and every public page family compose the same real page primit
   assert.match(read("components/site/ui-motion.tsx"), /\[pathname\]/);
 });
 
-test("the homepage renders a genuine Polymarket loading state and useful links in the initial HTML", () => {
+test("the homepage renders genuine Polymarket, stock and crypto loading states and useful links in initial HTML", () => {
   const evidence = load(read("lib/prediction-evidence.ts"));
   const markets = load(read("lib/home-polymarket.ts"), { "./prediction-evidence": evidence });
   const home = load(read("app/(site)/page.tsx"), {
@@ -56,6 +65,7 @@ test("the homepage renders a genuine Polymarket loading state and useful links i
       "./home-polymarket-feed.css": {},
     }),
     "@/components/site/hero-dots": load(read("components/site/hero-dots.tsx")),
+    "@/components/site/home-asset-attention": attention,
     "./rarebird-home.css": {},
   });
   const markup = renderToStaticMarkup(h(home.default));
@@ -68,12 +78,88 @@ test("the homepage renders a genuine Polymarket loading state and useful links i
   assert.match(markup, /Questions worth watching\.[\s\S]*Reading Polymarket/);
   assert.match(markup, /Shared 5-minute cache, not streaming quotes/);
   assert.match(markup, /aria-label="Refresh Polymarket feed"/);
+  assert.match(markup, /id="asset-attention"/);
+  assert.match(markup, /The move\. The story\. The context\./);
+  for (const [asset, label] of [["equity", "Stock"], ["crypto", "Crypto"]]) {
+    assert.match(markup, new RegExp(`data-asset="${asset}" data-state="loading"`));
+    assert.match(markup, new RegExp(`<h3 id="${asset}-attention-title">${label} attention</h3>`));
+    assert.match(markup, new RegExp(`aria-label="Refresh ${label.toLowerCase()} attention"`));
+  }
+  assert.equal([...markup.matchAll(/Reading feed…/g)].length, 2);
+  assert.doesNotMatch(markup, /class="home-attention-card"/);
+  assert.match(markup, /href="\/app\/crypto"[^>]*>Explore crypto/);
   assert.match(markup, /aria-label="Pause dot animation" aria-pressed="false"/);
   assert.equal([...markup.matchAll(/<h1\b/g)].length, 1);
   assert.match(markup, /id="home-title" tabindex="-1"/);
   assert.match(markup, /data-skip-to="home-title"/);
   assert.doesNotMatch(markup, /Example data|signal-flight|Leans YES|Crypto signals|pm-market-card/);
   assert.doesNotMatch(markup, /<form|<textarea|data-assessment-id/);
+});
+
+test("real asset panels preserve saved scores, observation windows, exact report attribution and asset identity", () => {
+  for (const asset of ["equity", "crypto"]) {
+    const data = attentionFixture(asset), row = data.ranking[0];
+    const html = renderAttention({ asset, data });
+    assert.match(html, /data-state="ready"/);
+    assert.match(html, /Partial coverage/);
+    assert.match(html, /72\.5<small>attention \/100<\/small>/);
+    assert.match(html, /\+1\.50%/);
+    assert.match(html, /5 min move/);
+    assert.match(html, /href="https:\/\/example.test\/report" target="_blank" rel="noopener noreferrer">TEST ONLY publisher/);
+    assert.match(html, /TEST ONLY demand update/);
+    assert.match(html, /Published <time dateTime="2026-11-30T14:58:00.000Z"/);
+    assert.ok(html.includes(`href="/app/${asset === "crypto" ? "crypto" : "stocks"}?beat=${encodeURIComponent(row.beat_id)}#asset-window"`));
+    assert.doesNotMatch(html, /\$1\.50|24.hour|72\.5%|No current move measurement/);
+  }
+});
+
+test("real asset panels honestly distinguish loading, empty, unavailable and expired snapshots", () => {
+  const loading = renderAttention({ data: null, loading: true });
+  assert.match(loading, /data-state="loading"/);
+  assert.match(loading, /Reading feed…/);
+  assert.match(loading, /class="home-attention-skeletons" aria-hidden="true"/);
+  assert.match(loading, /disabled=""[^>]+aria-label="Refresh stock attention"/);
+  const empty = attentionFixture(); empty.ranking = []; empty.status = "empty";
+  const emptyHtml = renderAttention({ data: empty });
+  assert.match(emptyHtml, /data-state="ready"/);
+  assert.match(emptyHtml, /Nothing current in this preview\./);
+  assert.match(emptyHtml, /not a quiet-market claim/);
+  for (const mode of ["failed", "unavailable", "feed-expired", "row-expired", "future", "future-snapshot"]) {
+    const data = attentionFixture();
+    if (mode === "unavailable") data.status = "unavailable";
+    if (mode === "feed-expired") data.valid_until = "2026-11-30T14:59:00Z";
+    if (mode === "row-expired") data.ranking[0].expires_at = "2026-11-30T14:59:00Z";
+    if (mode === "future") data.ranking[0].evaluated_at = "2026-11-30T15:00:20Z";
+    if (mode === "future-snapshot") data.generated_at = "2026-11-30T15:00:20Z";
+    const html = renderAttention({ data, failed: mode === "failed" });
+    assert.doesNotMatch(html, /class="home-attention-card"|72\.5|\+1\.50%|TEST ONLY demand update/, mode);
+    assert.match(html, /unavailable or expired|No unexpired findings/, mode);
+  }
+});
+
+test("real asset panels label independent reporting news-only without borrowing a priority as attention or inventing prices", () => {
+  const data = attentionFixture(), row = data.ranking[0];
+  data.ranking = [];
+  data.news_discoveries = [{ beat_id: row.beat_id, ticker: row.ticker, label: row.label, asset: row.asset,
+    known_at: row.evaluated_at, expires_at: row.expires_at, priority: 40, score_kind: "heuristic_evidence_priority_not_probability",
+    report: { ...row.news[0], report_id: "INDEPENDENT", title: "TEST ONLY independent news", model: "TEST_ONLY_model",
+      request_hash: "TEST_ONLY_hash", scored_at: row.evaluated_at, product: .67, recency_weight: .99, contribution: .66 } }];
+  const html = renderAttention({ data });
+  assert.match(html, /News only/);
+  assert.match(html, /No current move measurement/);
+  assert.match(html, /TEST ONLY independent news/);
+  assert.match(html, /href="https:\/\/example.test\/report"/);
+  assert.doesNotMatch(html, /72\.5|40<small>|\+1\.50%|data-assessment-id|\$/);
+});
+
+test("homepage uses separate expiry-mode saved-feed readers and never asks for inference or collection", () => {
+  assert.match(attentionSource, /useAttentionFeed\(asset, revision, "expiry"\)/);
+  assert.match(attentionSource, /<AssetFeed asset="equity"\s*\/><AssetFeed asset="crypto"\s*\/>/);
+  assert.match(attentionSource, /setRevision\(value => value \+ 1\)/);
+  assert.doesNotMatch(attentionSource, /method:\s*["']POST|evaluateTypeSafe|\/cron\/|\/collection/);
+  assert.match(read("components/site/use-attention-feed.ts"), /intervalMs: 600_000/);
+  const root = postcss.parse(read("components/site/home-asset-attention.css"));
+  assert.ok(root.nodes.length > 0);
 });
 
 test("shared public composition has one focusable main and hero, native FAQ and linked recessed cards", () => {

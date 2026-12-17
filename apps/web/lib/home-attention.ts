@@ -1,0 +1,88 @@
+import type { AttentionAssessment, AttentionAssessmentFeedResponse, AttentionMarketObservation } from "@rarebird/contracts/attention-assessment";
+
+export type HomeAttentionEntry = {
+  id: string;
+  beat_id: string;
+  ticker: string;
+  label: string;
+  asset: "equity" | "crypto";
+  assessment: AttentionAssessment | null;
+  report: { title: string; url: string; source: string; published_at: string } | null;
+  market: AttentionMarketObservation | null;
+};
+
+const EVIDENCE_WINDOW_MS = 12 * 60 * 60 * 1000;
+const atOrBefore = (value: string, now: number) => Number.isFinite(Date.parse(value)) && Date.parse(value) <= now;
+const unexpired = (value: string, now: number) => Number.isFinite(Date.parse(value)) && Date.parse(value) > now;
+const optionalPast = (value: string | null | undefined, now: number) => value == null || atOrBefore(value, now);
+
+function safeUrl(value: string): boolean {
+  if (!value || value.trim() !== value || /[\u0000-\u001f\u007f]/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return (url.protocol === "https:" || url.protocol === "http:") && !!url.hostname && !url.username && !url.password;
+  } catch { return false; }
+}
+
+type Report = NonNullable<HomeAttentionEntry["report"]> & { known_at?: string | null; scored_at?: string };
+function currentReport(report: Report, now: number): boolean {
+  const published = Date.parse(report.published_at);
+  return safeUrl(report.url) && Number.isFinite(published) && published <= now && published > now - EVIDENCE_WINDOW_MS
+    && optionalPast(report.known_at, now) && optionalPast(report.scored_at, now);
+}
+function scoredReport(report: { identity: number; relevance: number; materiality: number }): boolean {
+  return Number.isFinite(report.identity) && report.identity >= .90 && report.identity <= 1
+    && Number.isFinite(report.relevance) && report.relevance >= .65 && report.relevance <= 1
+    && Number.isFinite(report.materiality) && report.materiality >= .40 && report.materiality <= 1;
+}
+const reportFields = (report: Report): HomeAttentionEntry["report"] => ({
+  title: report.title, url: report.url, source: report.source, published_at: report.published_at,
+});
+
+function assessmentReport(row: AttentionAssessment, now: number): HomeAttentionEntry["report"] {
+  // Null is an intentional no-news judgment, not permission to pick a nearby headline.
+  if (row.lead_report_id === null) return null;
+  const lead = row.lead_report_id === undefined ? row.news[0] : row.news.find(report => report.report_id === row.lead_report_id);
+  if (lead && currentReport(lead, now) && scoredReport(lead)) return reportFields(lead);
+  const emerging = row.emerging;
+  const report = emerging?.context.report;
+  // Emerging evidence has a separate saved qualification, not the scored-news scale.
+  // Never use it to rescue a rejected scored lead or to replace a different lead.
+  if (!lead && emerging?.qualifies === true && report && report.report_id === emerging.report_id
+    && (row.lead_report_id === undefined || row.lead_report_id === report.report_id)
+    && currentReport(report, now)) return reportFields(report);
+  return null;
+}
+
+function currentMarket(market: AttentionMarketObservation | null, now: number): AttentionMarketObservation | null {
+  if (!market || !safeUrl(market.source_url) || !unexpired(market.expires_at, now)
+    || !atOrBefore(market.observed_at, now) || !atOrBefore(market.window_start, now)
+    || !atOrBefore(market.window_end, now) || !atOrBefore(market.known_at, now)
+    || Date.parse(market.window_start) > Date.parse(market.window_end)) return null;
+  return market;
+}
+
+/** Bounded saved order, never a cross-scale reranking, current quote, or new assessment. */
+export function homeAttentionEntries(data: AttentionAssessmentFeedResponse | null, asset: "equity" | "crypto", now: number): HomeAttentionEntry[] {
+  if (!data || data.status === "unavailable" || !Number.isFinite(now)
+    || !atOrBefore(data.generated_at, now) || !unexpired(data.valid_until, now)) return [];
+  const entries: HomeAttentionEntry[] = [];
+  const seen = new Set<string>();
+  for (const row of data.ranking) {
+    if (row.asset !== asset || seen.has(row.beat_id) || !atOrBefore(row.created_at, now)
+      || !atOrBefore(row.evaluated_at, now) || !unexpired(row.expires_at, now)) continue;
+    seen.add(row.beat_id);
+    entries.push({ id: row.id, beat_id: row.beat_id, ticker: row.ticker, label: row.label, asset,
+      assessment: row, report: assessmentReport(row, now), market: currentMarket(row.market, now) });
+    if (entries.length === 4) return entries;
+  }
+  for (const row of data.news_discoveries ?? []) {
+    if (row.asset !== asset || seen.has(row.beat_id) || !unexpired(row.expires_at, now)
+      || !optionalPast(row.known_at, now) || !currentReport(row.report, now) || !scoredReport(row.report)) continue;
+    seen.add(row.beat_id);
+    entries.push({ id: `news:${row.beat_id}:${row.report.report_id}`, beat_id: row.beat_id, ticker: row.ticker,
+      label: row.label, asset, assessment: null, report: reportFields(row.report), market: null });
+    if (entries.length === 4) return entries;
+  }
+  return entries;
+}

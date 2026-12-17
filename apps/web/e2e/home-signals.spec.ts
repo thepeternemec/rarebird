@@ -2,8 +2,14 @@ import { test, expect, AT, polymarketSnapshot } from "./fixtures";
 import { expectNoHorizontalOverflow, expectWithinViewportX } from "./assertions";
 
 const feedName = "Questions worth watching.";
+const attentionReads = [
+  { path: "/api/v2/attention", search: "?asset=crypto&limit=10" },
+  { path: "/api/v2/attention", search: "?asset=equity&limit=10" },
+];
+const sortedReads = (reads: typeof attentionReads) => [...reads].sort((a, b) => `${a.path}${a.search}`.localeCompare(`${b.path}${b.search}`));
+const homeReads = sortedReads([{ path: "/api/markets", search: "" }, ...attentionReads]);
 
-test("home reads one snapshot, ranks valid contracts, preserves actual prices and exact external links", async ({ page, api }) => {
+test("home reads one snapshot per feed, ranks valid contracts, preserves actual prices and exact external links", async ({ page, api }) => {
   await page.goto("/");
   const feed = page.getByRole("region", { name: feedName, exact: true });
   await expect(feed).toHaveAttribute("data-state", "ready");
@@ -25,7 +31,7 @@ test("home reads one snapshot, ranks valid contracts, preserves actual prices an
   await expect(feed).toContainText("Shared 5-minute cache, not streaming quotes");
   await expect(feed).not.toContainText(/Attention score|AI match|Leans YES|Example data|excluded market/);
   for (const card of await cards.all()) await expectWithinViewportX(card);
-  expect(api.reads).toEqual([{ path: "/api/markets", search: "" }]);
+  await expect.poll(() => sortedReads(api.reads)).toEqual(homeReads);
   expect(api.evaluations).toBe(0);
   await expectNoHorizontalOverflow(page);
 });
@@ -49,6 +55,9 @@ test("loading stays honest; expiry and focus do not fetch, and only explicit Ref
     expect(calls).toBe(1);
     release();
     await expect(feed).toHaveAttribute("data-state", "ready");
+    for (const name of ["Stock attention", "Crypto attention"]) {
+      await expect(page.getByRole("region", { name, exact: true })).toHaveAttribute("data-state", "ready");
+    }
     await page.clock.fastForward(360_000);
     await expect(feed.getByRole("status")).toContainText("Snapshot may be out of date");
     await page.evaluate(() => {
@@ -61,7 +70,8 @@ test("loading stays honest; expiry and focus do not fetch, and only explicit Ref
     await expect(feed).toHaveAttribute("data-state", "ready");
     await expect(feed.getByRole("status")).toContainText("Snapshot loaded");
     expect(calls).toBe(2);
-    expect(api.reads).toEqual([]); // This test's page route handled the two canonical reads.
+    // This page route handles Polymarket; asset readers independently reread at their saved expiry.
+    await expect.poll(() => sortedReads(api.reads)).toEqual(sortedReads([...attentionReads, ...attentionReads]));
     expect(api.evaluations).toBe(0);
   } finally { release(); }
 });
@@ -106,7 +116,7 @@ test("hero dot waves pause with the keyboard and remain static under reduced mot
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(path).toHaveCSS("animation-name", "none");
   await expect(pause).toBeHidden();
-  expect(api.reads).toEqual([{ path: "/api/markets", search: "" }]);
+  await expect.poll(() => sortedReads(api.reads)).toEqual(homeReads);
   await expectNoHorizontalOverflow(page);
 });
 

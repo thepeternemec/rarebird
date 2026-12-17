@@ -4,6 +4,7 @@ import { BrandLockup } from "@/components/site/brand-mark";
 import { MARKETS_HREF } from "@/lib/navigation";
 import { pageMetadata } from "@/lib/seo";
 import HomePolymarketFeed from "@/components/site/home-polymarket-feed";
+import HomeAssetAttention from "@/components/site/home-asset-attention";
 import { HeroDots } from "@/components/site/hero-dots";
 import "./rarebird-home.css";
 
@@ -55,14 +56,20 @@ export default function Home() {
     <PublicPage active="/" strip={false} className="flight-main" skipTo="home-title" footer={<Footer />}>
       <section className="flight-hero" aria-labelledby="home-title" data-page-hero>
         <HeroDots />
-        <h1 id="home-title" tabIndex={-1}>What’s moving<br />the odds?</h1>
-        <p>Follow the questions, the outcome prices and the activity on Polymarket.</p>
+        <h1 id="home-title" tabIndex={-1}>What’s moving<br />the markets?</h1>
+        <p>Polymarket prices. Stock and crypto attention. The evidence worth a closer look.</p>
         <div className="flight-actions">
           <a className="flight-button" href={MARKETS_HREF}>Explore prediction markets <ArrowUpRight size={16} aria-hidden="true" /></a>
           <a className="flight-button flight-outline" href="/app/crypto">Explore crypto</a>
         </div>
       </section>
+      <nav className="home-market-nav flight-width" aria-label="Landing feeds">
+        <a href="#signals"><span>01</span><span>Prediction markets</span><ArrowUpRight size={15} aria-hidden="true" /></a>
+        <a href="#stock-attention"><span>02</span><span>Stock attention</span><ArrowUpRight size={15} aria-hidden="true" /></a>
+        <a href="#crypto-attention"><span>03</span><span>Crypto attention</span><ArrowUpRight size={15} aria-hidden="true" /></a>
+      </nav>
       <HomePolymarketFeed />
+      <HomeAssetAttention />
 
       <section className="flight-width flight-method" id="prediction-engine" aria-labelledby="attention-process-title">
         <div id="how-attention-works">
