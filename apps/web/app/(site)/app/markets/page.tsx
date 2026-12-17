@@ -1,9 +1,9 @@
 import WorkspaceShell from "@/components/site/workspace-shell";
-import MarketsView from "@/components/site/markets-view";
+import SignalsView from "@/components/site/signals-view";
 import { pageMetadata } from "@/lib/seo";
 
-export const metadata = pageMetadata("/app/markets", "Prediction Markets | Rarebird", "Live Polymarket markets matched with Rarebird's saved news and guidance.");
+export const metadata = pageMetadata("/app/markets", "Did the news move the odds? | Rarebird", "Rarebird reads the news, scores the source, finds the exact Polymarket market and its resolution rule, and checks whether the odds have moved.");
 
 export default function MarketsPage() {
-  return <WorkspaceShell active="/app/markets" terminal><MarketsView /></WorkspaceShell>;
+  return <WorkspaceShell active="/app/markets" terminal><SignalsView /></WorkspaceShell>;
 }
