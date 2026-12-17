@@ -53,6 +53,9 @@ test("stock crypto and predictions share an app shell rather than stacked market
   assert.match(shell, /Skip to content/);
   assert.match(shell, /id="workspace-content"/);
   assert.match(shell, /prefetch=\{false\}/);
+  assert.match(shell, /import \{ BrandLockup \} from "\.\/brand-mark"/);
+  assert.match(shell, /aria-label="Rarebird home"><BrandLockup \/><\/Link>/);
+  assert.doesNotMatch(shell, />rarebird<\/Link>/);
 });
 
 test("asset views reuse attention data and defer stored trace reads", () => {

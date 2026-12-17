@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import SiteFooter from "./site-footer";
 import ThemeToggle from "./theme-toggle";
+import { BrandLockup } from "./brand-mark";
 import { WORKSPACE_LINKS } from "@/lib/navigation";
 import "./workspace-shell.css";
 
@@ -18,7 +19,7 @@ export default function WorkspaceShell({ active, title, description, children, t
     <header className="rb-workspace-header">
       <a className="rb-workspace-skip" href="#workspace-content">Skip to content</a>
       <div className="rb-workspace-bar">
-        <Link className="rb-workspace-wordmark" href="/" prefetch={false} aria-label="Rarebird home">rarebird</Link>
+        <Link className="rb-workspace-wordmark" href="/" prefetch={false} aria-label="Rarebird home"><BrandLockup /></Link>
         <nav className="rb-app-nav" aria-label="Rarebird workspace">
           {links.map(link => <Link key={link.href} href={link.href} prefetch={false} aria-current={active === link.href ? "page" : undefined}>{link.label}</Link>)}
         </nav>
