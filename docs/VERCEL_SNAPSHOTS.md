@@ -56,3 +56,11 @@ OAuth remains an optional, dormant integration. The app does not read or write S
 ## Validation
 
 `npm run check` builds contracts, API and Next.js and runs database-free tests. `snapshot-system.test.ts` uses an in-memory object store and the real Jev validator with a deterministic offline transport. It tests lease races/fencing, acknowledgment loss, paid-call reservations, repeat suppression, cursor sequencing, exact identity, 12-hour expiry, missing prices and a fresh official Streamable HTTP MCP client. Parser, schema, attention and browser-interface regressions remain separate checks.
+
+## Low usage production collection
+
+Production stock and crypto collection runs once every ten minutes through the authenticated `/api/cron/refresh` handler. `RAREBIRD_LOW_USAGE=true` limits one batch to four new mappings per asset class, two report comparisons, and at most two TypeSafe requests. The second request is reserved for combined attention so mapping work cannot consume the entire batch.
+
+Production daily reservations are capped at 288 pipeline model requests and 13,000 typed questions. These are maximums, not spending or coverage guarantees. Failed or ambiguous attempts remain reserved. Budget exhaustion still permits collection and publishes partial scoring. The separate existing on-demand Polymarket judge retains its independent daily cap.
+
+One shared conditional lease prevents concurrent batches from duplicating inference. Reads retain the twelve-hour evidence cutoff and never start collection or scoring. Preview still refuses live pipeline work. Quote observations keep their original timestamps, including outside equity trading hours.

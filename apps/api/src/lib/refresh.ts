@@ -12,7 +12,7 @@ import type { TypeSafeUsageLedger } from "./typesafe-usage.js";
 const assets = new Map(SEED_BEATS.map(b => [b.beat_id, b]));
 const titleKey = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").trim();
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
-export type BatchConfig = { scoring: boolean; questionCap: number; callCap: number };
+export type BatchConfig = { scoring: boolean; questionCap: number; callCap: number; lowUsage?: boolean };
 export type Evaluate = (input: TypeSafeTypedInput, ledger: TypeSafeUsageLedger) => Promise<TypeSafeTypedResult>;
 
 /** Price returns are percentages throughout, never basis points. Sparse snapshots cannot establish a statistical baseline. */
@@ -86,7 +86,7 @@ function mergeCollection(previous: Memory, collection: Collection, now: number):
     notes: collection.notes.slice(0, 15), scoring: "partial" };
   return pruneMemory(memory, now);
 }
-function mappingQueue(memory: Memory, attempted: Set<string>): EventJob[] {
+function mappingQueue(memory: Memory, attempted: Set<string>, perAssetKind = 12): EventJob[] {
   const queues = new Map<string, EventJob[]>();
   for (const report of memory.reports) for (const id of report.candidates) {
     const key = jobId("mapping", report.id, id);
@@ -99,7 +99,7 @@ function mappingQueue(memory: Memory, attempted: Set<string>): EventJob[] {
   const result: EventJob[] = [];
   for (const kind of ["equity", "crypto"]) {
     const selected = [...queues].filter(([id]) => (assets.get(id)?.asset ?? "equity") === kind);
-    let remaining = 12;
+    let remaining = perAssetKind;
     while (remaining && selected.some(([, q]) => q.length)) for (const [, q] of selected) { const job = q.shift(); if (job && remaining) { result.push(job); remaining--; } }
   }
   return result;
@@ -133,7 +133,7 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
   let questions = 0, calls = 0;
   const judge = async (input: TypeSafeTypedInput, keys: string[]) => {
     const count = Object.keys(input.questions).length;
-    if (questions + count > 240 || calls >= 3 || repo.clock() - start > 140_000) throw new Error("batch_budget_exhausted");
+    if (questions + count > 240 || calls >= (config.lowUsage ? 2 : 3) || repo.clock() - start > 140_000) throw new Error("batch_budget_exhausted");
     const ledger: TypeSafeUsageLedger = {
       start: async attempt => { await lease.reserve(attempt.request!.request_hash, attempt.attempt_id, count, config.questionCap, config.callCap, keys); keys.forEach(k => attempted.add(k)); },
       complete: async (id, completion) => lease.complete(id, completion.status === "succeeded" ? "succeeded" : "failed"),
@@ -145,7 +145,9 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
   };
   let failed = false;
   if (config.scoring) {
-    const queue = [...mappingQueue(memory, attempted), ...pairQueue(memory, attempted)];
+    // One small mapping/comparison request leaves the second request for combined attention.
+    const queue = [...mappingQueue(memory, attempted, config.lowUsage ? 4 : 12),
+      ...pairQueue(memory, attempted).slice(0, config.lowUsage ? 2 : 8)];
     const batches: EventJob[][] = [];
     for (const job of queue) {
       let batch = batches.at(-1);
@@ -200,6 +202,7 @@ export async function runRefresh() {
   // Deployment never starts collection by accident. Preview environments cannot spend production model/provider budgets.
   if (process.env.RAREBIRD_PIPELINE_ENABLED !== "true" || process.env.VERCEL_ENV !== "production") return { status: "disabled" };
   const integer = (name: string, fallback: number, max: number) => { const value = Number(process.env[name] ?? fallback); if (!Number.isSafeInteger(value) || value < 1 || value > max) throw new Error("invalid_pipeline_budget"); return value; };
-  return refreshMemory(new MemoryRepository(), { scoring: process.env.RAREBIRD_SCORING_ENABLED === "true" && !!process.env.TYPESAFE_API_KEY,
+  return refreshMemory(new MemoryRepository(), { lowUsage: process.env.RAREBIRD_LOW_USAGE === "true",
+    scoring: process.env.RAREBIRD_SCORING_ENABLED === "true" && !!process.env.TYPESAFE_API_KEY,
     questionCap: integer("RAREBIRD_DAILY_QUESTION_CAP", 30000, 50000), callCap: integer("RAREBIRD_DAILY_MODEL_CALL_CAP", 480, 480) });
 }
