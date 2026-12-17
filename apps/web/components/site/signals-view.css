@@ -14,6 +14,7 @@
 .prediction-title { flex: 1 1 300px; min-width: 0; }
 .prediction-terminal .tw-asset-name h1 { font-size: clamp(20px, 1.8vw, 28px); line-height: 1.3; }
 .prediction-terminal .tw-main-price { flex: none; }
+.prediction-terminal .tw-measurement-note > span:last-child { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .prediction-terminal .prediction-news-columns, .prediction-terminal .prediction-headline { grid-template-columns: minmax(0, 1fr) repeat(3, 34px); }
 .prediction-terminal .tw-processing { padding-top: 16px; gap: 14px; }
 .prediction-terminal .prediction-rules { margin-top: 10px; padding: 22px 0; border-top: 1px solid var(--rb-line); }
