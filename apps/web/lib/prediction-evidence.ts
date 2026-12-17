@@ -89,6 +89,11 @@ const CRYPTO_ALIASES = [
 const aliases = CRYPTO_ALIASES.flatMap((group, index) => group.map(name => ({ name: normalize(name), index })))
   .sort((a, b) => b.name.length - a.name.length);
 const AMBIGUOUS_TICKERS = new Set(["link", "dot", "ton"]);
+const EQUITY_ALIASES: Record<string, string[]> = {
+  goog: ["google", "alphabet"], googl: ["google", "alphabet"], meta: ["meta", "facebook"],
+  nvda: ["nvidia"], aapl: ["apple"], msft: ["microsoft"], amzn: ["amazon"],
+  tsla: ["tesla"], coin: ["coinbase"], mstr: ["microstrategy"],
+};
 const GENERIC = new Set(("a an and are as at be by can change changes close closing company corp corporation crypto currency date day end exchange financial for from group holdings if in inc incorporated index industry into is it its limited llc ltd market markets new news of on or plc price prices rate rates report resolution resolve rules share shares stock stocks supply target than that the their this to token tokens trading under value volume was will with year yes no usd us dollar dollars growth technology technologies services global asset assets fund funds trust coin coins").split(" "));
 const phrase = (text: string, term: string) => term.length > 0 && (` ${text} `).includes(` ${term} `);
 
@@ -114,6 +119,7 @@ export function predictionCandidates(market: PredictionMarket, evidence: Predict
   }
   const overlaps = (row: PredictionEvidence) => {
     const ticker = normalize(row.ticker), label = normalize(row.label);
+    if (row.asset === "equity" && EQUITY_ALIASES[ticker]?.some(name => phrase(text, name))) return true;
     if (row.asset === "crypto") {
       const group = CRYPTO_ALIASES.findIndex(names => names.some(name => normalize(name) === ticker || normalize(name) === label));
       if (group >= 0) return known.has(group);

@@ -55,6 +55,14 @@ test("all acceptance thresholds are inclusive and missing, out-of-range or nonfi
   }
 });
 
+test("known equity aliases connect Google questions to Alphabet evidence without generic technology matches", () => {
+  const google = evidence({ beat_id: "b_google", ticker: "GOOGL", label: "Alphabet Inc.", asset: "equity" });
+  assert.equal(predictionCandidates(market({ question: "Will Google launch a new model?" }), [google]).length, 1);
+  assert.equal(predictionCandidates(market({ question: "Will technology stocks rise?" }), [google]).length, 0);
+  assert.deepEqual(collectedPredictionEvidence(feed({ ranking: [assessment({ evaluated_at: iso(1) })] }), now), []);
+  assert.deepEqual(collectedPredictionEvidence(feed({ ranking: [assessment({ news: [report({ url: "javascript:alert(1)" })] })] }), now), []);
+});
+
 test("discoveries share retention/gates and preserve their report provenance without a fabricated attention score", () => {
   const discovery = { beat_id: "b_eth", ticker: "ETH", label: "Ethereum", asset: "crypto", expires_at: iso(500), priority: 95,
     report: report({ model: "discovery-model", request_hash: "discovery-hash", scored_at: iso(-200) }) };
