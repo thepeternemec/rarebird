@@ -88,11 +88,7 @@ header.rb-home-header {
 }
 .rb-home-header .rb-home-nav { min-height: 62px; }
 .rb-home-header .rb-home-logo { margin-right: 12px; }
-.brand-lockup::before {
-  content: ""; width: 32px; aspect-ratio: 726.3 / 576; background: var(--rb-ink);
-  mask: url("/brand/rarebird-r.svg") center / contain no-repeat;
-}
-.brand-lockup .brand-wordmark-img { height: 13px; }
+.brand-lockup .brand-wordmark-img { height: 15px; }
 .rb-home-nav .rb-home-nav-open { border-radius: var(--rb-pill); }
 .rb-home-nav-links > a, .rb-home-nav-group > button, .rb-home-nav-docs {
   font-size: 12px; font-weight: 650; letter-spacing: .045em; text-transform: uppercase; color: var(--rb-secondary);
@@ -128,7 +124,6 @@ body .rb-app.rb-app-terminal {
   .rb-home-header .rb-home-logo { margin-right: 0; }
   .rb-app-nav { gap: clamp(10px, 4vw, 22px); }
   .rb-app-nav a { font-size: clamp(11px, 3.45vw, 14px); }
-  .brand-lockup::before { width: 26px; }
   .brand-lockup .brand-wordmark-img { height: 11px; }
   body .rb-app.rb-app-terminal { padding-top: calc(112px + env(safe-area-inset-top)); }
 }

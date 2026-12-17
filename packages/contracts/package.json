@@ -10,6 +10,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./attention-assessment": {
+      "types": "./dist/attention-assessment.d.ts",
+      "import": "./dist/attention-assessment.js"
+    },
     "./token-intelligence": {
       "types": "./dist/token-intelligence.d.ts",
       "import": "./dist/token-intelligence.js"

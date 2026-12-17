@@ -1,14 +1,14 @@
-import { ArrowDown, ArrowUpRight, AudioLines, CodeXml, Radio, ScanSearch, Waypoints } from "lucide-react";
+import { ArrowUpRight, AudioLines, CodeXml, ScanSearch, Waypoints } from "lucide-react";
 import { PublicPage, PageFAQ } from "@/components/site/public-page";
 import { BrandLockup } from "@/components/site/brand-mark";
 import { MARKETS_HREF } from "@/lib/navigation";
 import { pageMetadata } from "@/lib/seo";
-import SignalExamples from "./signal-examples";
+import CryptoFeed from "./crypto-feed";
 import "./rarebird-home.css";
 
-const home = pageMetadata("/", "Rarebird | AI Signals for Prediction Markets",
-  "Rarebird matches breaking news to Polymarket questions. See how TypeSafe AI weighs the evidence against the rules and whether the odds have moved.");
-const share = { url: "/brand/prediction-signals.jpg", width: 1200, height: 630, alt: "Rarebird prediction market signals. Has the market priced it in?" };
+const home = pageMetadata("/", "Rarebird | Crypto, Stocks & Prediction Markets",
+  "Track crypto moves, stock news and Polymarket odds. Rarebird uses TypeSafe AI to match headlines to the assets they cover.");
+const share = { url: "/brand/markets.jpg", width: 1200, height: 630, alt: "Rarebird — Crypto, stocks and prediction markets" };
 export const metadata = {
   ...home,
   icons: { icon: { url: "/brand/rarebird-r.svg", type: "image/svg+xml", sizes: "any" } },
@@ -17,7 +17,7 @@ export const metadata = {
 };
 
 const questions = [
-  { question: "What does a signal tell me?", answer: "A signal pairs a news story with a specific market. It shows which outcome the news may favor, how strong the evidence is and whether the price appears to reflect it. Always check the source and the market’s closing time." },
+  { question: "What does a signal tell me?", answer: "A crypto signal highlights an unusual price move or relevant reporting. A prediction market signal pairs a story with a specific contract. It shows which outcome the news may favor, how strong the evidence is and whether the price appears to reflect it. Always check the source and the market’s closing time." },
   { question: "Is a high relevance score a high chance of winning?", answer: "No. A headline can be highly relevant and still point either way. Relevance measures how closely the story bears on the question. The YES price shows what traders are currently paying." },
   { question: "Does Rarebird place trades?", answer: "No. Rarebird is a research tool. You can inspect the evidence and open the contract on Polymarket. Odds can move before you act, and you can lose your stake." },
   { question: "Do I need an account?", answer: "You can explore the market feed for free during early access. No sign-in or wallet connection is required. AI analysis is subject to daily limits." },
@@ -52,34 +52,16 @@ function Footer() {
 
 export default function Home() {
   return <div className="flight">
-    <PublicPage active="/" className="flight-main" skipTo="home-title" footer={<Footer />}>
-      <section className="flight-hero flight-width" aria-labelledby="home-title" data-page-hero>
-        <div className="flight-copy">
-          <div className="flight-kicker"><AudioLines size={19} aria-hidden="true" />Prediction markets · Stocks · Crypto</div>
-          <h1 id="home-title" tabIndex={-1}>Has the market<br /> <span>priced it in?</span></h1>
-          <p>See which headlines matter to Polymarket odds, stocks and crypto. Check the evidence behind every TypeSafe AI signal.</p>
-          <div className="flight-actions">
-            <OpenSignals />
-            <a className="flight-button flight-outline" href="#signals">See examples <ArrowDown size={17} aria-hidden="true" /></a>
-          </div>
-        </div>
-        <div className="flight-art" aria-hidden="true">
-          <picture>
-            <source media="(max-width: 720px)" srcSet="/brand/signal-flight-small.webp" />
-            <img src="/brand/signal-flight.webp" width="1440" height="960" alt="" fetchPriority="high" />
-          </picture>
-          <i /><i /><i /><i />
+    <PublicPage active="/" strip={false} className="flight-main" skipTo="home-title" footer={<Footer />}>
+      <section className="flight-hero" aria-labelledby="home-title" data-page-hero>
+        <h1 id="home-title" tabIndex={-1}>What’s moving<br />crypto?</h1>
+        <p>Track unusual moves, read the headlines and see how prediction markets react.</p>
+        <div className="flight-actions">
+          <a className="flight-button" href="/app/crypto">Explore crypto <ArrowUpRight size={16} aria-hidden="true" /></a>
+          <a className="flight-button flight-outline" href={MARKETS_HREF}>Prediction markets</a>
         </div>
       </section>
-
-      <section id="signals" className="flight-width flight-examples" aria-labelledby="signals-title">
-        <header className="flight-heading">
-          <h2 id="signals-title"><Radio aria-hidden="true" />Markets to watch</h2>
-          <span>Example data</span>
-          <a href={MARKETS_HREF}>All markets <ArrowUpRight size={16} aria-hidden="true" /></a>
-        </header>
-        <SignalExamples />
-      </section>
+      <CryptoFeed />
 
       <section className="flight-width flight-method" id="prediction-engine" aria-labelledby="attention-process-title">
         <div id="how-attention-works">
@@ -93,7 +75,6 @@ export default function Home() {
             <li><Waypoints /><div><h3>Weigh the evidence</h3><p>Jev from TypeSafe AI checks how much the story changes the case for YES or NO. It can also flag an unclear direction when the evidence is thin.</p></div></li>
             <li><AudioLines /><div><h3>Check the market reaction</h3><p>Compare the news with the odds, trading volume and 24-hour price move. If the market has already reacted, the headline may tell you very little about the next move.</p></div></li>
           </ol>
-          <p className="flight-research"><span>GPT-6.3 Astra · Planned</span> Our next research question is whether a second model can catch conflicting reports and ambiguous resolution rules.</p>
         </div>
       </section>
 

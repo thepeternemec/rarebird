@@ -42,13 +42,18 @@ test("the landing and every public page family compose the same real page primit
   assert.match(read("components/site/ui-motion.tsx"), /\[pathname\]/);
 });
 
-test("the homepage delivers labeled signal examples and the prediction market link in the initial HTML", () => {
+test("the homepage loads the real crypto feed without hardcoded examples and the prediction market link in the initial HTML", () => {
   const home = load(read("app/(site)/page.tsx"), {
     "@/lib/seo": seo,
     "@/lib/navigation": load(read("lib/navigation.ts")),
     "@/components/site/public-page": ui,
     "@/components/site/brand-mark": load(read("components/site/brand-mark.tsx")),
-    "./signal-examples": load(read("app/(site)/signal-examples.tsx")),
+    "./crypto-feed": load(read("app/(site)/crypto-feed.tsx"), {
+      "@/components/site/use-attention-feed": { useAttentionFeed: asset => {
+        assert.equal(asset, "crypto");
+        return { data: null, loading: true, now: Date.now() };
+      } },
+    }),
     "./rarebird-home.css": {},
   });
   const markup = renderToStaticMarkup(h(home.default));
@@ -57,8 +62,8 @@ test("the homepage delivers labeled signal examples and the prediction market li
   assert.equal(home.metadata.openGraph.images[0].url, home.metadata.twitter.images[0].url);
   assert.ok(existsSync(new URL("public" + home.metadata.openGraph.images[0].url, base)));
   assert.match(markup, /href="\/app\/markets"[^>]*>Explore signals/);
-  assert.match(markup, /Example data[\s\S]*Bitcoin[\s\S]*Ethereum[\s\S]*Solana/);
-  assert.match(markup, /Resolution rule/);
+  assert.match(markup, /Crypto signals[\s\S]*Checking feed/);
+  assert.doesNotMatch(markup, /Example data|signal-flight|Leans YES/);
   assert.doesNotMatch(markup, /<form|<textarea|data-assessment-id/);
 });
 

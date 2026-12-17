@@ -118,7 +118,7 @@ test("shared attention reader omits credentials, rejects wrong-class rows and by
       const states = [], effects = []; let reader, cleanup;
       const { useAttentionFeed } = load("../components/site/use-attention-feed.ts", {
         react: { useState: initial => { const index = states.length; states.push(initial); return [initial, value => { states[index] = value; }]; }, useEffect: fn => effects.push(fn) },
-        "@rarebird/contracts": contracts, "@/lib/public-snapshot-url": { publicSnapshotUrl },
+        "@rarebird/contracts/attention-assessment": contracts, "@/lib/public-snapshot-url": { publicSnapshotUrl },
         "@/lib/visible-polling": { startVisiblePolling: fn => { reader = fn; return () => {}; } }, "./content": { API_BASE: "/api" },
       });
       let request;
