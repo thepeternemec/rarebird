@@ -7,7 +7,7 @@ import { MemoryRepository, type ObjectStore } from "./blob-memory.js";
 import { emptyMemory, RETENTION_MS, REFRESH_MS, pruneMemory, iso, type Memory, type Quote } from "./memory.js";
 import { refreshMemory, marketObservation, runRefresh } from "./refresh.js";
 import { makeReport } from "./providers.js";
-import { evaluateTypeSafeTyped, type TypeSafeAnswer } from "./typesafe.js";
+import { evaluateTypeSafeTyped, type TypeSafeAnswer, type TypeSafeTypedInput } from "./typesafe.js";
 import { attentionFor, callCoreTool, feedFor, research, acceptedReports, assetOverview } from "./read-model.js";
 import { createApi } from "../index.js";
 import { createDiscoveryShare, readSharedDiscovery } from "./discovery-shares.js";
@@ -218,4 +218,22 @@ test("pipeline is disabled by default, including preview builds with enabled fla
     delete process.env.RAREBIRD_PIPELINE_ENABLED; process.env.VERCEL_ENV = "production"; assert.deepEqual(await runRefresh(), { status: "disabled" });
     process.env.RAREBIRD_PIPELINE_ENABLED = "true"; process.env.VERCEL_ENV = "preview"; assert.deepEqual(await runRefresh(), { status: "disabled" });
   } finally { for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+});
+
+test("low usage maps a bounded mixed queue and reserves a request for fresh attention", async () => {
+  const store = new TestStore(), repo = new MemoryRepository(store, () => base);
+  const collection = fixture();
+  collection.reports = Array.from({ length: 24 }, (_, i) =>
+    report(i % 2 ? "Solana approves a major new token burn" : "Apple announces a major buyback", "low-" + i, i % 2 ? sol : apple));
+  const requests: TypeSafeTypedInput[] = [];
+  const result = await refreshMemory(repo, { ...config, lowUsage: true }, {
+    collect: async () => collection,
+    evaluate: async (input, ledger) => { requests.push(input); return evaluate!(input, ledger); },
+  });
+  assert.equal(result.status, "published");
+  assert.ok(requests.length <= 2);
+  assert.ok(requests.some(r => !("tasks" in r.state)), "combined attention is evaluated, not crowded out by mappings");
+  const tasks = (requests[0]!.state as { tasks: unknown[] }).tasks;
+  assert.ok(tasks.length <= 10);
+  assert.ok((await repo.read()).assessments.length > 0);
 });
