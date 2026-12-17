@@ -1,17 +1,19 @@
 /* The research app has its own quiet chrome; public navigation stays on public pages. */
 .rb-workspace {
-  --rb-canvas: #212121;
-  --rb-surface: #191919;
-  --rb-wash: #2a2a2a;
-  --rb-hover: #323232;
+  --rb-canvas: #0b0c10;
+  --rb-surface: #111419;
+  --rb-wash: #181d23;
+  --rb-hover: #20262d;
   --rb-ink: #fafafa;
-  --rb-muted: #ababab;
-  --rb-line: #393939;
-  --rb-brand: #ccff00;
-  --rb-action: #ccff00;
-  --rb-action-hover: #ddff55;
-  --rb-action-ink: #191919;
-  --rb-focus: #ccff00;
+  --rb-secondary: #d5dce2;
+  --rb-muted: #a1a5ae;
+  --rb-faint: #858d98;
+  --rb-line: #282c32;
+  --rb-brand: #61d6a5;
+  --rb-action: #61d6a5;
+  --rb-action-hover: #85e6bf;
+  --rb-action-ink: #0b0c10;
+  --rb-focus: #61d6a5;
   --bg-base: var(--rb-canvas);
   --bg-raised: var(--rb-wash);
   --text-primary: var(--rb-ink);
@@ -30,10 +32,12 @@
   --rb-wash: #f0f0ed;
   --rb-hover: #e8e8e4;
   --rb-ink: #212121;
+  --rb-secondary: #343a40;
   --rb-muted: #62625d;
+  --rb-faint: #6b726b;
   --rb-line: #deded8;
-  --rb-brand: #527300;
-  --rb-focus: #527300;
+  --rb-brand: #087b52;
+  --rb-focus: #087b52;
   --text-tertiary: #72726b;
   --border-subtle: #eaeae5;
   --border-strong: #bdbdb5;
