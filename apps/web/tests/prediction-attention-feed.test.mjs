@@ -13,20 +13,26 @@ const module = { exports: {} };
 new Function("module", "exports", js)(module, module.exports);
 const { collectedPredictionEvidence, predictionCandidates, predictionAttentionStories } = module.exports;
 const require = createRequire(import.meta.url);
-function renderFeed(props) {
+function loadFeed(react = require("react")) {
   const source = read("../components/site/prediction-attention-feed.tsx");
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const component = { exports: {} };
   const dependencies = name => {
     if (name.endsWith(".css")) return {};
-    if (name === "lucide-react") return { ArrowDown: () => null, ArrowUpRight: () => null };
+    if (name === "react") return react;
+    if (name === "lucide-react") return { ArrowDown: () => null, ArrowUpRight: () => null, Pause: () => null, Play: () => null };
     if (name === "@/lib/workspace-links") return { workspaceAssetHref: id => `/app/asset/${id}` };
     if (name === "./trader-evidence-panel") return { traderTime: value => value ?? "Unavailable" };
     return require(name);
   };
   new Function("module", "exports", "require", compiled)(component, component.exports, dependencies);
-  return renderToStaticMarkup(createElement(component.exports.PredictionAttentionFeed, { stories: [], feedState: "ready", marketState: "ready", onOpen() {}, ...props }));
+  return component.exports.PredictionAttentionFeed;
 }
+function renderFeed(props) {
+  return renderToStaticMarkup(createElement(loadFeed(), { stories: [], feedState: "ready", marketState: "ready", onOpen() {}, ...props }));
+}
+const renderedCards = html => [...html.matchAll(/<article\b([^>]*)>([\s\S]*?)<\/article>/g)].map(([, attributes, body]) => ({ attributes, body }));
+const elements = node => Array.isArray(node) ? node.flatMap(elements) : node && typeof node === "object" ? [node, ...elements(node.props?.children)] : [];
 const now = Date.parse("2026-12-17T12:00:00Z"), hour = 3_600_000;
 const iso = delta => new Date(now + delta).toISOString();
 const report = (id, extra = {}) => ({ report_id: id, title: `TEST ONLY: ${id}`, source: "TEST publisher", url: `https://example.com/${id}`, published_at: iso(-60_000),
@@ -103,7 +109,8 @@ test("rendered cards expose actual headlines, provenance and saved asset context
   assert.equal(opens, 0, "rendering the feed cannot open or analyze a candidate automatically");
   assert.match(html, /aria-label="Market attention"/);
   assert.match(html, /href="https:\/\/example\.com\/first"[^>]*>TEST ONLY: first/);
-  assert.equal((html.match(/href="https:\/\/example\.com\/first"/g) ?? []).length, 1);
+  assert.equal((html.match(/href="https:\/\/example\.com\/first"/g) ?? []).length, 6, "visual copies fill both loop groups");
+  assert.equal((html.match(/data-report-id="first"/g) ?? []).length, 1, "only the original story has accessible report identity");
   assert.match(html, /TEST publisher/);
   assert.match(html, /datetime="2026-12-17T11:59:00\.000Z"/i);
   assert.match(html, /Saved BTC attention context/);
@@ -117,10 +124,98 @@ test("rendered cards expose actual headlines, provenance and saved asset context
   assert.doesNotMatch(html, /Check market fit|AI-linked|screened against Polymarket/);
 });
 
+test("marquee has equal groups and a unique accessible original for every story at small and large feed sizes", () => {
+  for (const size of [1, 2, 7, 12]) {
+    const evidence = collectedPredictionEvidence(feed({ news_discoveries: Array.from({ length: size }, (_, i) => discovery(`loop-${i}`)) }), now);
+    const stories = predictionAttentionStories([], evidence);
+    const html = renderFeed({ stories });
+    const length = Math.max(6, size);
+    assert.match(html, /class="ha-marquee prediction-attention-marquee" data-paused="false"/);
+    assert.match(html, new RegExp(`class="ha-track" style="animation-duration:${length * 10}s"`));
+    const groups = html.split(/<ul class="ha-group prediction-attention-cards(?: ha-group-copy)?"[^>]*>/).slice(1);
+    assert.equal(groups.length, 2);
+    assert.equal(renderedCards(groups[0]).length, length);
+    assert.equal(renderedCards(groups[1]).length, length);
+    assert.match(html, /class="ha-group prediction-attention-cards ha-group-copy" aria-hidden="true"/);
+    assert.equal((html.match(/class="ha-repeat" aria-hidden="true"/g) ?? []).length, length - size);
+    const originals = renderedCards(html).filter(card => /data-report-id=/.test(card.attributes));
+    assert.equal(originals.length, size);
+    assert.deepEqual(originals.map(card => /data-report-id="([^"]+)"/.exec(card.attributes)[1]), stories.map(story => story.report_id));
+    assert.match(html, new RegExp(`${size} stories · 0 candidate contracts`), "visual padding does not inflate the story count");
+  }
+});
+
+test("visual copies remove every source, context, detail and contract control from the tab order", () => {
+  const [first, second] = collectedPredictionEvidence(feed(), now);
+  const shared = { ...first, beat_id: "b_eth", ticker: "ETH", label: "Ethereum" };
+  const rows = Array.from({ length: 3 }, (_, i) => ({ market: market(`contract-${i}`), stories: [first] }));
+  const html = renderFeed({ stories: predictionAttentionStories(rows, [first, shared, second]) });
+  const originals = renderedCards(html).filter(card => /data-report-id=/.test(card.attributes));
+  const copies = renderedCards(html).filter(card => !/data-report-id=/.test(card.attributes));
+  assert.equal(originals.length, 2);
+  assert.equal(copies.length, 10);
+  assert.match(html, /2 stories · 3 candidate contracts/, "copies must not inflate contract counts");
+  assert.match(originals[0].body, /1 more saved asset context/);
+  assert.match(originals[0].body, /Show 1 more candidate contracts/);
+  for (const { body } of copies) {
+    const controls = [...body.matchAll(/<(a|button|summary)\b([^>]*)>/g)];
+    assert.ok(controls.length >= 3, "exercise source link, asset link and provenance summary in every copy");
+    for (const [, tag, attributes] of controls) assert.match(attributes, /\btabindex="-1"/, `duplicate ${tag} cannot be a keyboard stop`);
+  }
+  for (const { body } of originals) assert.doesNotMatch(body, /\btabindex="-1"/, "original source and candidate controls stay keyboard-accessible");
+});
+
+test("Pause/Resume and pointer interaction update only local marquee state without opening a candidate", () => {
+  const stories = predictionAttentionStories([], collectedPredictionEvidence(feed(), now));
+  let paused = false, opens = 0;
+  const Component = loadFeed({ ...require("react"), useState: initial => {
+    assert.equal(initial, false);
+    return [paused, value => { paused = typeof value === "function" ? value(paused) : value; }];
+  } });
+  const current = () => {
+    const tree = elements(Component({ stories, feedState: "ready", marketState: "ready", onOpen() { opens++; } }));
+    return { toggle: tree.find(node => node.props?.className === "ha-motion-toggle"), marquee: tree.find(node => node.props?.className === "ha-marquee prediction-attention-marquee") };
+  };
+  let state = current();
+  assert.equal(state.toggle.props["aria-label"], "Pause attention feed");
+  assert.equal(state.toggle.props["aria-pressed"], false);
+  assert.equal(state.marquee.props["data-paused"], "false");
+  state.toggle.props.onClick();
+  state = current();
+  assert.equal(state.toggle.props["aria-label"], "Resume attention feed");
+  assert.equal(state.toggle.props["aria-pressed"], true);
+  assert.equal(state.marquee.props["data-paused"], "true");
+  state.toggle.props.onClick();
+  state = current();
+  assert.equal(state.marquee.props["data-paused"], "false");
+  state.marquee.props.onPointerDownCapture();
+  state = current();
+  assert.equal(state.marquee.props["data-paused"], "true", "pointer controls must stop moving before the click");
+  assert.equal(state.toggle.props["aria-label"], "Resume attention feed");
+  assert.equal(opens, 0, "motion controls do not inspect or analyze a contract");
+});
+
+test("prediction marquee reuses the shared leftward loop, hover pause, keyboard-static and reduced-motion safeguards", () => {
+  const source = read("../components/site/prediction-attention-feed.tsx");
+  const css = read("../components/site/home-attention-preview.css");
+  assert.match(source, /import ["']\.\/home-attention-preview\.css["']/);
+  assert.match(css, /\.ha-track\s*\{[^}]*animation:\s*ha-roll-left\s+60s\s+linear\s+infinite/);
+  assert.match(css, /@keyframes ha-roll-left\s*\{[^}]*translateX\(0\)[\s\S]*?translateX\(-50%\)/);
+  assert.match(css, /\.ha-marquee\[data-paused="true"\] \.ha-track\s*\{\s*animation-play-state:\s*paused/);
+  assert.match(css, /@media \(hover: hover\)\s*\{\s*\.ha-marquee:hover \.ha-track\s*\{\s*animation-play-state:\s*paused/);
+  assert.match(css, /\.ha-marquee:has\(:focus-visible\)\s*\{\s*overflow-x:\s*auto/);
+  assert.match(css, /\.ha-marquee:has\(:focus-visible\) \.ha-track\s*\{\s*animation:\s*none;\s*transform:\s*none/);
+  assert.match(css, /\.ha-marquee:has\(:focus-visible\) :is\(\.ha-repeat, \.ha-group-copy\)\s*\{\s*display:\s*none/);
+  const reducedMotion = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
+  assert.match(reducedMotion, /\.ha-marquee\s*\{\s*overflow-x:\s*auto/);
+  assert.match(reducedMotion, /\.ha-track\s*\{\s*animation:\s*none;\s*transform:\s*none/);
+  assert.match(reducedMotion, /\.ha-repeat, \.ha-group-copy, \.ha-motion-toggle\s*\{\s*display:\s*none/);
+});
+
 test("empty and unavailable feed states never render substitute stories or contract controls", () => {
   for (const feedState of ["ready", "loading", "error"]) {
     const html = renderFeed({ feedState });
-    assert.doesNotMatch(html, /data-report-id=|Open candidate contract:/);
+    assert.doesNotMatch(html, /data-report-id=|Open candidate contract:|ha-marquee|ha-motion-toggle|animation-duration/);
   }
   assert.match(renderFeed({ feedState: "error" }), /saved news feed is unavailable/);
   assert.match(renderFeed({ feedState: "ready" }), /No unexpired accepted stories/);

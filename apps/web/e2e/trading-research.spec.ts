@@ -31,6 +31,8 @@ test("predictions show story-first candidates, open the clicked report, and chec
   await page.goto("/app/markets");
   await expect(page.getByRole("navigation", { name: "Rarebird workspace" }).getByRole("link")).toHaveCount(3);
   const attention = page.getByRole("region", { name: "Market attention", exact: true });
+  const pause = attention.getByRole("button", { name: "Pause attention feed", exact: true });
+  if (await pause.isVisible()) await pause.click();
   await expect(attention.getByRole("link", { name: "Bitcoin investors reach a milestone", exact: true })).toBeVisible();
   await expect(attention.getByRole("link", { name: "Bitcoin reporting has a second development", exact: true })).toBeVisible();
   await expect(attention.getByText("Attention not assessed", { exact: true }).first()).toBeVisible();
@@ -54,6 +56,35 @@ test("predictions show story-first candidates, open the clicked report, and chec
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
   await attention.scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("prediction stories slide left with pause, keyboard and reduced-motion safeguards", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.route("**/api/markets", route => route.fulfill({ json: { markets } }));
+  await page.route("**/api/public/snapshots/attention?*", route => route.fulfill({ json: savedFeed() }));
+  await page.route("**/api/markets/judge", route => route.abort());
+  await page.route("**/api/markets/news", route => route.abort());
+  await page.goto("/app/markets");
+  const attention = page.getByRole("region", { name: "Market attention", exact: true });
+  const track = attention.locator(".ha-track");
+  const x = () => track.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m41);
+  await expect(track).toHaveCSS("animation-name", "ha-roll-left");
+  const start = await x();
+  await expect.poll(x).toBeLessThan(start - 5);
+  await attention.getByRole("button", { name: "Pause attention feed", exact: true }).click();
+  await expect(track).toHaveCSS("animation-play-state", "paused");
+  await attention.getByRole("button", { name: "Resume attention feed", exact: true }).click();
+  await page.mouse.move(0, 0);
+  await expect(track).toHaveCSS("animation-play-state", "running");
+  await attention.getByRole("button", { name: "Pause attention feed", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(track).toHaveCSS("animation-name", "none");
+  await expect(attention.locator(".ha-group-copy")).toBeHidden();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(track).toHaveCSS("animation-name", "none");
+  await expect(attention.locator(".ha-repeat").first()).toBeHidden();
+  await expect(attention.locator("[data-report-id]")).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
