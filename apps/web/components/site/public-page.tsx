@@ -2,13 +2,14 @@ import type { AnchorHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 import HomeNavigation from "./home-navigation";
 import SiteFooter from "./site-footer";
 import { PixelArrowUpRight, PixelChevronDown } from "./interface-icons";
+import FeatureStrip from "./feature-strip";
 
 /** The landing page's composition primitives, shared by every public page. */
-export function PublicPage({ active, children, className = "", skipTo = "main-content", footer }: {
-  active: string; children: ReactNode; className?: string; skipTo?: string; footer?: ReactNode;
+export function PublicPage({ active, children, className = "", skipTo = "main-content", footer, strip = true }: {
+  active: string; children: ReactNode; className?: string; skipTo?: string; footer?: ReactNode; strip?: boolean;
 }) {
   return <><HomeNavigation active={active} contentId={skipTo} />
-    <main id="main-content" tabIndex={-1} className={`rb-public ${className}`} data-page-design="enterprise">{children}</main>
+    <main id="main-content" tabIndex={-1} className={`rb-public ${className}`} data-page-design="enterprise">{children}{strip && <FeatureStrip />}</main>
     {footer === undefined ? <SiteFooter /> : footer}</>;
 }
 

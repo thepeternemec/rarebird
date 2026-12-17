@@ -4,6 +4,7 @@ import { ChevronDown } from "lucide-react";
 import SiteFooter from "./site-footer";
 import HomeNavigation from "./home-navigation";
 import { WORKSPACE_LINKS } from "@/lib/navigation";
+import FeatureStrip from "./feature-strip";
 import "./workspace-shell.css";
 
 export default function WorkspaceShell({ active, title, description, children, terminal = false }: {
@@ -25,6 +26,7 @@ export default function WorkspaceShell({ active, title, description, children, t
           {description && <p>{description}</p>}
         </header>}
         {children}
+        <FeatureStrip className="rb-feature-strip-app" />
       </main>
     </div>
     {!terminal && <SiteFooter workspace />}

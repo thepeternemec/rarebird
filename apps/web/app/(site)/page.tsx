@@ -18,7 +18,7 @@ const QUESTIONS = [
 ];
 
 export default function Home() {
-  return <PublicPage active="/" className="rb-home rb-landing" skipTo="home-title"
+  return <PublicPage active="/" className="rb-home rb-landing" skipTo="home-title" strip={false}
     footer={<SiteFooter landing compact description="Research infrastructure for prediction markets." />}>
     <PageHero id="home-title" className="rb-home-hero" eyebrow="TypeSafe AI · Prediction markets"
       title={<>Price the news.<br /><span>Before the market reacts.</span></>}
