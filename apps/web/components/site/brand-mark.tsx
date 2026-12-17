@@ -22,13 +22,13 @@ export function BrandWordmark({
   );
 }
 
-/** The supplied pixel-bird artwork is shared by every brand placement. */
+/** The standalone Rarebird R is shared by every brand placement. */
 export default function BrandMark({ className, size = 64 }: {
   className?: string;
   size?: number;
   variant?: "portrait" | "mascot";
 }) {
-  return <img className={["brand-mark", className].filter(Boolean).join(" ")} src="/brand/rarebird.png" width={size} height={size} alt="" aria-hidden="true" decoding="async" />;
+  return <img className={["brand-mark", className].filter(Boolean).join(" ")} src="/brand/r-logo-192.png" width={size} height={size} alt="" aria-hidden="true" decoding="async" />;
 }
 
 /** The supplied RAREBIRD wordmark, kept as vector; inverted in light mode. */

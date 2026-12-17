@@ -105,7 +105,7 @@ export default function SignalsView() {
           {!visible.length && <div className="tw-empty">{marketState === "loading" ? "Loading markets…" : marketState === "error" ? "Markets unavailable. Refresh to retry." : activeMode === "news" ? "No collected-news candidates in this snapshot. Browse All markets; we do not fill gaps with unrelated RSS headlines." : "No markets match this search."}</div>}
         </div><div className="tw-watchlist-foot">{newsRows.length} with news / {markets.length} markets · Retrieval is not a verified match</div>
       </aside>
-      {selected ? <MarketResearch key={analysisKey(selected.market, selected.stories)} market={selected.market} stories={selected.stories} feedState={feedState} requestedReport={requestedReport} /> : <div className="tw-asset-window"><div className="tw-empty">{marketState === "error" ? "Polymarket is unavailable. Stored news remains independent." : "Loading prediction market workspace…"}</div></div>}
+      {selected ? <MarketResearch key={analysisKey(selected.market, selected.stories)} market={selected.market} stories={selected.stories} feedState={feedState} requestedReport={requestedReport} /> : <div className="tw-asset-window"><div className="tw-empty">{marketState === "error" ? "Polymarket is unavailable. Stored news remains independent." : <span className="rb-loading-mark">Loading prediction market workspace…</span>}</div></div>}
     </div>
     <footer className="tw-statusbar"><span>Shared collected evidence · no separate RSS feed</span><span>Reading and selecting never runs AI</span><span>24h odds changes do not establish news causality</span></footer>
   </div>;

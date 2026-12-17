@@ -36,6 +36,6 @@ export default function CryptoFeed() {
         </a>;
       })}
       <p>Attention measures what merits a closer look. A nearby headline may be unrelated to the move.</p>
-    </> : <p>{loading ? "Loading recent findings…" : failed || !current ? "No fresh snapshot available. Check back after the next update." : "No current crypto findings meet the signal criteria."}</p>}
+    </> : <p>{loading ? <span className="rb-loading-mark">Loading recent findings…</span> : failed || !current ? "No fresh snapshot available. Check back after the next update." : "No current crypto findings meet the signal criteria."}</p>}
   </section>;
 }
