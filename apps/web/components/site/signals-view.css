@@ -6,6 +6,31 @@
 .prediction-terminal .prediction-attention h2 { font-size: 20px; letter-spacing: -.035em; }
 .prediction-terminal .prediction-attention > p { color: var(--rb-secondary); font-size: 13px; line-height: 1.7; max-width: 100ch; }
 .prediction-attention-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; margin-top: 14px; color: var(--rb-muted); font-size: 10px; line-height: 1.6; }
+.prediction-attention-cards { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 28px) / 3); align-items: start; gap: 14px; margin: 18px 0 0; padding: 2px 2px 14px; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; }
+.prediction-attention-cards > li { min-width: 0; scroll-snap-align: start; }
+.prediction-terminal .prediction-attention-card { height: auto; min-height: 420px; border-radius: 12px; }
+.prediction-attention-card .prediction-story-meta { color: var(--rb-muted); font-size: 10px; line-height: 1.6; margin: 0 0 10px; }
+.prediction-terminal .prediction-attention-card h3 { font-size: 15px; line-height: 1.5; margin: 0; }
+.prediction-attention-card h3 a { display: block; }
+.prediction-attention-card svg { display: inline; vertical-align: middle; flex-shrink: 0; }
+.prediction-saved-context { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--rb-line); min-width: 0; }
+.prediction-context-label { display: flex; flex-wrap: wrap; gap: 5px 12px; justify-content: space-between; color: var(--rb-muted); font-size: 10px; line-height: 1.7; }
+.prediction-context-label a { color: var(--rb-brand); }
+.prediction-saved-context dl { margin: 12px 0; }
+.prediction-saved-context dt { margin-bottom: 4px; font-size: 10px; color: var(--rb-muted); }
+.prediction-saved-context dd { margin: 0 0 10px; color: var(--rb-secondary); font-size: 12px; line-height: 1.7; }
+.prediction-attention-card summary { cursor: pointer; color: var(--rb-muted); font-size: 10px; line-height: 1.7; padding-block: 8px; }
+.prediction-saved-details p { color: var(--rb-muted); font-size: 10px; line-height: 1.7; margin-block: 8px; }
+.prediction-contract-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 10px; font-size: 10px; line-height: 1.6; }
+.prediction-contract-heading strong { font-weight: 500; }
+.prediction-contract-heading > span { color: var(--rb-muted); }
+.prediction-story-contracts { padding: 0; margin: 4px 0 0; list-style: none; }
+.prediction-story-contracts button { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 10px 0; background: transparent; border: 0; border-bottom: 1px solid var(--rb-line); color: var(--rb-ink); text-align: left; font: 11px/1.6 var(--font-sans); }
+.prediction-story-contracts button > span { min-width: 0; overflow-wrap: anywhere; }
+.prediction-story-contracts button:hover { color: var(--rb-brand); }
+.prediction-attention-card :is(button,a,summary):focus-visible, .prediction-attention-cards:focus-visible { outline: 2px solid var(--rb-brand); outline-offset: 2px; }
+.prediction-no-contracts { color: var(--rb-muted); font-size: 11px; line-height: 1.7; margin-top: 10px; }
+@media (min-width: 761px) and (max-width: 1100px) { .prediction-attention-cards { grid-auto-columns: calc((100% - 14px) / 2); } }
 .prediction-terminal .prediction-market-choice { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-width: 0; width: 100%; min-height: 90px; padding: 12px 0; border: 0; text-align: left; background: transparent; }
 .prediction-market-choice > span:first-child { flex: 1; min-width: 0; }
 .prediction-market-choice > span:last-child { flex: none; text-align: right; }
@@ -26,6 +51,7 @@
 .prediction-outcomes strong { font-weight: 500; color: var(--rb-brand); }
 .prediction-terminal .tw-source-link { display: flex; width: fit-content; }
 @media (max-width: 760px) {
+  .prediction-attention-cards { grid-auto-columns: 90%; }
   .prediction-terminal .prediction-attention { padding-inline: 0; }
   .prediction-terminal .prediction-attention .tw-section-title { flex-wrap: wrap; padding-block: 10px; }
   .prediction-terminal .prediction-attention .tw-section-title > span { font-size: 9px; }

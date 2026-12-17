@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, ListFilter, RefreshCw, Search, Sparkles, X } from "lucide-react";
 import { AttentionAssessmentFeedResponseSchema, type AttentionAssessmentFeedResponse } from "@rarebird/contracts/attention-assessment";
 import { publicSnapshotUrl } from "@/lib/public-snapshot-url";
 import { workspaceAssetHref } from "@/lib/workspace-links";
-import { collectedPredictionEvidence, predictionCandidates, type PredictionEvidence, type PredictionMarket } from "@/lib/prediction-evidence";
+import { collectedPredictionEvidence, predictionAttentionStories, predictionCandidates, type PredictionEvidence, type PredictionMarket } from "@/lib/prediction-evidence";
+import { PredictionAttentionFeed } from "./prediction-attention-feed";
 import { traderTime } from "./trader-evidence-panel";
 import "./trader-workspace.css";
 import "./trader-refresh.css";
@@ -37,6 +38,7 @@ export default function SignalsView() {
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState("auto");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [requestedReport, setRequestedReport] = useState<{ id: string; request: number } | null>(null);
   const [assetsOpen, setAssetsOpen] = useState(false);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get("q")?.trim().slice(0, 80);
@@ -77,11 +79,15 @@ export default function SignalsView() {
   const evidence = useMemo(() => collectedPredictionEvidence(feed, now || Date.now()), [feed, now]);
   const rows = useMemo(() => markets.map(market => ({ market, stories: predictionCandidates(market, evidence) })).sort((a, b) => Number(b.stories.length > 0) - Number(a.stories.length > 0) || Math.max(0, ...b.stories.map(s => s.attention?.score ?? 0)) - Math.max(0, ...a.stories.map(s => s.attention?.score ?? 0)) || (b.market.volume_24h ?? 0) - (a.market.volume_24h ?? 0)), [markets, evidence]);
   const newsRows = rows.filter(row => row.stories.length);
+  const attentionStories = useMemo(() => predictionAttentionStories(rows, evidence), [rows, evidence]);
   const activeMode = mode === "auto" ? newsRows.length ? "news" : "all" : mode;
   const visible = rows.filter(row => (activeMode === "all" || row.stories.length) && `${row.market.question} ${row.stories.map(s => s.title).join(" ")}`.toLowerCase().includes(query.toLowerCase()));
   const selected = rows.find(row => row.market.id === selectedId) ?? newsRows[0] ?? rows[0];
-  const topStory = selected?.stories[0];
-  const choose = (id: string) => { setSelectedId(id); setAssetsOpen(false); };
+  const choose = (id: string) => { setSelectedId(id); setAssetsOpen(false); setRequestedReport(null); };
+  const openCandidate = (id: string, reportId: string) => {
+    setSelectedId(id); setAssetsOpen(false);
+    setRequestedReport(previous => ({ id: reportId, request: (previous?.request ?? 0) + 1 }));
+  };
   return <div className="tw-terminal prediction-terminal">
     <div className="tw-command">
       <div className="tw-workspace-label"><span className="tw-live-dot" />PREDICTION WORKSPACE</div>
@@ -89,11 +95,7 @@ export default function SignalsView() {
       <button className="tw-assets-trigger" aria-label="Choose market" aria-expanded={assetsOpen} aria-controls="prediction-market-list" onClick={() => setAssetsOpen(!assetsOpen)}><ListFilter size={14} /><span>Markets</span></button>
       <button className="tw-refresh" onClick={() => setRevision(r => r + 1)} aria-label="Refresh"><RefreshCw size={14} /><span>Refresh</span></button>
     </div>
-    <section className="prediction-attention" aria-label="Collected news attention">
-      <div className="tw-section-title"><h2>Market attention</h2><span>{feedState === "loading" ? "Reading saved feed…" : feedState === "error" ? "Feed unavailable" : `${evidence.length} accepted reports · ${newsRows.length} market candidates`}</span></div>
-      <p>{topStory?.attention?.what_changed ?? "The same collected news and asset attention used by Stocks and Crypto, screened against Polymarket questions and resolution rules."}</p>
-      <div className="prediction-attention-foot"><span>{topStory ? `${topStory.ticker} · ${topStory.source} · ${traderTime(topStory.published_at)}` : feedState === "loading" ? "Loading stored evidence" : "No current collected evidence maps to this selection."}</span><span>Asset attention is context, not a prediction-market signal.</span></div>
-    </section>
+    <PredictionAttentionFeed stories={attentionStories} feedState={feedState} marketState={marketState} onOpen={openCandidate} />
     <div className="tw-layout">
       {assetsOpen && <button className="tw-sheet-backdrop" aria-label="Close market list" onClick={() => setAssetsOpen(false)} />}
       <aside id="prediction-market-list" className="tw-watchlist" data-open={assetsOpen || undefined} aria-label="Prediction market list">
@@ -103,18 +105,27 @@ export default function SignalsView() {
           {!visible.length && <div className="tw-empty">{marketState === "loading" ? "Loading markets…" : marketState === "error" ? "Markets unavailable. Refresh to retry." : activeMode === "news" ? "No collected-news candidates in this snapshot. Browse All markets; we do not fill gaps with unrelated RSS headlines." : "No markets match this search."}</div>}
         </div><div className="tw-watchlist-foot">{newsRows.length} with news / {markets.length} markets · Retrieval is not a verified match</div>
       </aside>
-      {selected ? <MarketResearch key={analysisKey(selected.market, selected.stories)} market={selected.market} stories={selected.stories} feedState={feedState} /> : <div className="tw-asset-window"><div className="tw-empty">{marketState === "error" ? "Polymarket is unavailable. Stored news remains independent." : "Loading prediction market workspace…"}</div></div>}
+      {selected ? <MarketResearch key={analysisKey(selected.market, selected.stories)} market={selected.market} stories={selected.stories} feedState={feedState} requestedReport={requestedReport} /> : <div className="tw-asset-window"><div className="tw-empty">{marketState === "error" ? "Polymarket is unavailable. Stored news remains independent." : "Loading prediction market workspace…"}</div></div>}
     </div>
     <footer className="tw-statusbar"><span>Shared collected evidence · no separate RSS feed</span><span>Reading and selecting never runs AI</span><span>24h odds changes do not establish news causality</span></footer>
   </div>;
 }
 
-function MarketResearch({ market: m, stories, feedState }: { market: PredictionMarket; stories: PredictionEvidence[]; feedState: string }) {
+function MarketResearch({ market: m, stories, feedState, requestedReport }: { market: PredictionMarket; stories: PredictionEvidence[]; feedState: string; requestedReport: { id: string; request: number } | null }) {
   const key = analysisKey(m, stories);
   const [judge, setJudge] = useState<Judge | null>(() => analyses.get(key) ?? null);
   const [selectedStory, setSelectedStory] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const research = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!requestedReport) return;
+    const report = stories.find(row => row.report_id === requestedReport.id);
+    if (!report) return;
+    setSelectedStory(storyKey(report));
+    research.current?.focus({ preventScroll: true });
+    research.current?.scrollIntoView({ block: "start" });
+  }, [requestedReport, stories]);
   const story = stories.find(row => storyKey(row) === selectedStory) ?? stories[0];
   const fit = (row: PredictionEvidence) => judge?.results.headlines.find(h => h.report_id === row.report_id);
   async function analyze() {
@@ -137,7 +148,7 @@ function MarketResearch({ market: m, stories, feedState }: { market: PredictionM
     finally { pendingAnalyses.delete(key); setBusy(false); }
   }
   const matched = judge?.results.headlines.filter(h => h.relevance >= .65 && h.exact_market_match >= .65).length ?? 0;
-  return <article className="tw-asset-window" aria-label="Selected prediction market">
+  return <article ref={research} tabIndex={-1} className="tw-asset-window" aria-label="Selected prediction market">
     <header className="tw-asset-heading"><div className="tw-asset-monogram" aria-hidden="true">PM</div><div className="prediction-title"><div className="tw-asset-name"><h1>{m.question}</h1><small>Polymarket</small></div><p>{m.outcomes[0]?.name ?? "First outcome"} · Odds snapshot · Not a price forecast</p></div><div className="tw-main-price"><strong>{pct(m.outcomes[0]?.price)}</strong><span className="tw-move" data-direction={m.price_change_1d == null || m.price_change_1d === 0 ? "flat" : m.price_change_1d > 0 ? "up" : "down"}>{move(m.price_change_1d)}</span><small>First outcome · past 24h</small></div></header>
     <dl className="tw-market-stats">
       <Stat label="Volume · 24h" value={money(m.volume_24h)} note="Polymarket turnover" /><Stat label="Bid / ask" value={`${pct(m.best_bid)} / ${pct(m.best_ask)}`} note="First-outcome range" /><Stat label="Collected reports" value={String(stories.length)} note="Accepted asset evidence candidates" /><Stat label="Exact market fit" value={judge ? `${matched} AI-linked` : "Not checked"} note="Separate from asset attention" /><Stat label="News response" value="Not measured" note="Needs timestamped before/after odds" />

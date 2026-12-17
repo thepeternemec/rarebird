@@ -19,6 +19,40 @@ export type PredictionEvidence = {
   priority?: number;
 };
 
+export type PredictionAttentionStory = Pick<PredictionEvidence, "report_id" | "title" | "url" | "source" | "published_at"> & {
+  contexts: PredictionEvidence[];
+  contracts: PredictionMarket[];
+};
+
+/** Invert accepted report → asset retrieval into story-first cards. A repeated
+ * source report is one story, not several independent prediction findings.
+ * Callers supply read-time-filtered evidence; this never judges contract fit. */
+export function predictionAttentionStories(
+  rows: { market: PredictionMarket; stories: PredictionEvidence[] }[],
+  evidence: PredictionEvidence[],
+): PredictionAttentionStory[] {
+  const cards = new Map<string, PredictionAttentionStory>();
+  for (const row of evidence) {
+    let card = cards.get(row.report_id);
+    if (!card) {
+      card = { report_id: row.report_id, title: row.title, url: row.url, source: row.source,
+        published_at: row.published_at, contexts: [], contracts: [] };
+      cards.set(row.report_id, card);
+    }
+    if (!card.contexts.some(context => context.beat_id === row.beat_id)) card.contexts.push(row);
+  }
+  for (const { market, stories } of rows) {
+    for (const story of stories) {
+      const card = cards.get(story.report_id);
+      // Only attach a contract when its retrieval used one of this story's
+      // accepted asset contexts, never a stale or rejected copy with the same id.
+      if (card?.contexts.some(context => context === story)
+        && !card.contracts.some(contract => contract.id === market.id)) card.contracts.push(market);
+    }
+  }
+  return [...cards.values()];
+}
+
 const WINDOW_MS = 12 * 60 * 60 * 1000;
 const time = (value: string | null | undefined) => Date.parse(value ?? "");
 const unit = (value: number) => Number.isFinite(value) && value >= 0 && value <= 1;
