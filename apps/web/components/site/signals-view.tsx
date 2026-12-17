@@ -1,125 +1,96 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, ExternalLink, Search } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Search, Sparkles } from "lucide-react";
 import "./signals-view.css";
 
 type Outcome = { name: string; price: number };
 type Market = {
   id: string; question: string; slug: string; category: string | null; end_date: string | null; resolution_source: string | null;
-  volume_24h: number | null; liquidity: number | null; best_bid: number | null; best_ask: number | null; last_price: number | null;
-  price_change_1d: number | null; price_change_1w: number | null; description: string | null; outcomes: Outcome[];
-  condition_id?: string | null; question_id?: string | null; clob_token_ids?: unknown[]; raw_outcomes?: unknown; raw_outcome_prices?: unknown; start_date?: string | null;
+  volume_24h: number | null; liquidity: number | null; best_bid: number | null; best_ask: number | null;
+  price_change_1d: number | null; description: string | null; outcomes: Outcome[];
 };
 type Headline = { title: string; url: string; source: string; published_at: string };
-type Judge = { model: string; request_hash: string; cached: boolean; summary: string; results: { headlines: { title: string; relevance: number }[]; unpriced_probability: number } };
-type Row = { market: Market; headline: Headline | null; shared: string[] };
-
-const money = (v: number | null | undefined) => v == null || !Number.isFinite(v) ? "—" : new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(v);
-const pct = (v: number | null | undefined) => v == null || !Number.isFinite(v) ? "—" : `${Math.round(v * 100)}%`;
-const move = (v: number | null | undefined) => v == null || !Number.isFinite(v) ? "—" : `${v >= 0 ? "+" : ""}${(v * 100).toFixed(1)}%`;
-const when = (iso: string | null | undefined) => { if (!iso) return "—"; const ms = Date.now() - Date.parse(iso); if (!Number.isFinite(ms) || ms < 0) return "—"; const m = Math.round(ms / 60000); return m < 1 ? "just now" : m < 60 ? `${m}m ago` : `${Math.round(m / 60)}h ago`; };
-const words = (t: string) => new Set(t.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(w => w.length > 2 && !["the","and","for","will","this","that","with","from","what","when","after","before","have","has","does","their","there","new","2026","2027"].includes(w)));
-const topOutcome = (m: Market) => [...m.outcomes].sort((a, b) => b.price - a.price)[0];
-const SPORTS = /\b(nfl|nba|mlb|nhl|wnba|tennis|soccer|football|basketball|baseball|hockey|cricket|ufc|boxing|olympic|premier league|champions league|formula 1|grand prix|vs\.?|game|team|league|cup|tournament|playoff|wimbledon|atp|wta)\b/i;
-const isSports = (m: Market) => SPORTS.test(m.question) || /sport/i.test(m.category ?? "");
-const TIER_A = ["reuters","bloomberg","financial times","ft","wall street journal","wsj","associated press","ap news","cnbc","bbc","the guardian","new york times","axios","politico"];
-function sourceTier(source: string): "A" | "—" { const s = source.toLowerCase(); return TIER_A.some(x => s.includes(x)) ? "A" : "—"; }
-function matched(market: Market, headline: Headline): string[] {
-  const q = words(market.question), t = words(headline.title), shared: string[] = [];
-  for (const w of t) if (q.has(w)) shared.push(w);
-  return shared;
+type Judge = { model: string; request_hash: string; cached: boolean; summary: string; results: { headlines: { title: string; relevance: number }[] } };
+const analyses = new Map<string, Judge>();
+const pct = (v: number | null | undefined) => v == null || !Number.isFinite(v) ? "—" : v > 0 && v < .001 ? "<0.1%" : v > .999 && v < 1 ? ">99.9%" : `${Math.round(v * 1000) / 10}%`;
+const money = (v: number | null) => v == null ? "—" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 }).format(v);
+const move = (v: number | null) => v == null ? "—" : `${v > 0 ? "+" : ""}${(v * 100).toFixed(1)} pp`;
+function age(iso: string) {
+  const minutes = Math.floor((Date.now() - Date.parse(iso)) / 60000);
+  return !Number.isFinite(minutes) || minutes < 0 ? "Time unavailable" : minutes < 60 ? `${minutes}m ago` : minutes < 1440 ? `${Math.floor(minutes / 60)}h ago` : `${Math.floor(minutes / 1440)}d ago`;
+}
+const words = (text: string) => new Set(text.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(w => w.length > 3 && !["will", "this", "that", "with", "from", "what", "when", "after", "before", "have", "their", "there", "2026", "2027"].includes(w)));
+function candidate(market: Market, headlines: Headline[]) {
+  const tokens = words(market.question);
+  return headlines.map(h => ({ headline: h, overlap: [...words(h.title)].filter(w => tokens.has(w)).length })).filter(h => h.overlap >= 2).sort((a, b) => b.overlap - a.overlap)[0]?.headline ?? null;
 }
 
 export default function SignalsView() {
   const [markets, setMarkets] = useState<Market[] | null>(null);
   const [headlines, setHeadlines] = useState<Headline[]>([]);
   const [failed, setFailed] = useState(false);
+  const [newsFailed, setNewsFailed] = useState(false);
   const [query, setQuery] = useState("");
-  const [mode, setMode] = useState<"signals" | "markets">("signals");
+  const [mode, setMode] = useState("all");
   const [openId, setOpenId] = useState<string | null>(null);
-
+  const [revision, setRevision] = useState(0);
+  const [received, setReceived] = useState<string | null>(null);
   useEffect(() => {
-    let alive = true;
-    fetch("/api/markets").then(r => r.json()).then(b => { if (alive) setMarkets(b.markets ?? null); }).catch(() => { if (alive) setFailed(true); });
-    fetch("/api/markets/news").then(r => r.json()).then(b => { if (alive) setHeadlines(b.headlines ?? []); }).catch(() => {});
-    return () => { alive = false; };
+    const term = new URLSearchParams(window.location.search).get("q")?.trim().slice(0, 80);
+    if (term) setQuery(term);
   }, []);
-
-  const rows: Row[] = useMemo(() => (markets ?? []).map(market => {
-    let best: { h: Headline; shared: string[] } | null = null;
-    for (const h of headlines) { const shared = matched(market, h); if (shared.length && (!best || shared.length > best.shared.length)) best = { h, shared }; }
-    return { market, headline: best?.h ?? null, shared: best?.shared ?? [] };
-  }).sort((a, b) => (b.market.volume_24h ?? 0) - (a.market.volume_24h ?? 0)), [markets, headlines]);
-
-  const signals = useMemo(() => rows.filter(r => r.headline).filter(r => !isSports(r.market)).sort((a, b) => Date.parse(b.headline!.published_at) - Date.parse(a.headline!.published_at)), [rows]);
-  const filtered = useMemo(() => (mode === "signals" ? signals : rows).filter(r => !query || r.market.question.toLowerCase().includes(query.toLowerCase()) || (r.headline?.title.toLowerCase().includes(query.toLowerCase()) ?? false)), [signals, rows, mode, query]);
-  const movedCount = signals.filter(r => r.market.price_change_1d != null && Math.abs(r.market.price_change_1d) >= 0.02).length;
-
+  useEffect(() => {
+    const controller = new AbortController();
+    setFailed(false);
+    setNewsFailed(false);
+    fetch("/api/markets", { signal: controller.signal }).then(async r => {
+      if (!r.ok) throw new Error("markets_unavailable");
+      const body = await r.json();
+      if (!Array.isArray(body.markets)) throw new Error("markets_unavailable");
+      setMarkets(body.markets); setReceived(new Date().toISOString());
+    }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    fetch("/api/markets/news", { signal: controller.signal }).then(async r => {
+      if (!r.ok) throw new Error("news_unavailable");
+      const body = await r.json(); setHeadlines(Array.isArray(body.headlines) ? body.headlines : []);
+    }).catch(() => { if (!controller.signal.aborted) setNewsFailed(true); });
+    return () => controller.abort();
+  }, [revision]);
+  const rows = useMemo(() => (markets ?? []).map(market => ({ market, headline: candidate(market, headlines) })), [markets, headlines]);
+  const filtered = rows.filter(({ market, headline }) => (mode !== "news" || headline) && `${market.question} ${headline?.title ?? ""}`.toLowerCase().includes(query.toLowerCase()));
   return <section className="sg-app" aria-labelledby="sg-title">
-    <header className="sg-head">
-      <span className="sg-eyebrow">Prediction markets · news first</span>
-      <h1 id="sg-title">Did the news move the odds?</h1>
-      <p>Rarebird reads the news, scores the source, finds the exact Polymarket market and its resolution rule — then checks whether the odds have moved.</p>
-    </header>
-
-    <div className="sg-bar">
-      <div className="sg-stats"><span><strong>{signals.length}</strong> news-matched signals</span><span><strong>{movedCount}</strong> moved · <strong>{signals.length - movedCount}</strong> may be unpriced</span><span><strong>{rows.length}</strong> markets scanned</span></div>
-      <div className="sg-controls"><label className="sg-search"><Search size={15} aria-hidden="true" /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search news or markets…" aria-label="Search" /></label><div className="sg-tabs" role="tablist"><button type="button" role="tab" aria-selected={mode === "signals"} onClick={() => setMode("signals")}>Signals</button><button type="button" role="tab" aria-selected={mode === "markets"} onClick={() => setMode("markets")}>All markets</button></div></div>
-    </div>
-
-    {failed ? <p className="sg-empty">The Polymarket feed is unavailable right now. Try again shortly.</p>
-      : markets === null ? <p className="sg-empty">Loading live Polymarket markets…</p>
-      : filtered.length === 0 ? <p className="sg-empty">No {mode === "signals" ? "news-matched signals" : "markets"} found.</p>
-      : <ol className="sg-list">
-        {filtered.map(({ market, headline, shared }) => {
-          const top = topOutcome(market), open = openId === market.id, delta = market.price_change_1d;
-          const moved = delta != null && Math.abs(delta) >= 0.02;
-          return <li key={market.id} className={open ? "sg-signal sg-signal-open" : "sg-signal"}>
-            <button type="button" className="sg-signal-btn" aria-expanded={open} onClick={() => setOpenId(open ? null : market.id)}>
-              {headline ? <span className="sg-news"><span className="sg-news-meta"><span className="sg-source" data-tier={sourceTier(headline.source)}>{headline.source}{sourceTier(headline.source) === "A" ? " · trusted" : ""}</span><span>{when(headline.published_at)}</span></span><span className="sg-news-title">{headline.title}</span></span> : <span className="sg-news"><span className="sg-news-meta"><span className="sg-source">Market</span><span>{market.category ?? ""}</span></span><span className="sg-news-title">{market.question}</span></span>}
-              <span className="sg-arrow" aria-hidden="true">→</span>
-              <span className="sg-mkt"><span className="sg-mkt-q">{market.question}</span><span className="sg-mkt-meta"><span className="sg-odds">{pct(top?.price)}</span><span className="sg-move" data-up={delta != null && delta > 0 ? "true" : undefined} data-down={delta != null && delta < 0 ? "true" : undefined}>{move(delta)} 24h</span><span className="sg-pill" data-moved={moved ? "true" : undefined}>{moved ? "Odds already moved" : "Odds barely moved — may be unpriced"}</span></span></span>
-            </button>
-            {open && <SignalDetail market={market} headline={headline} shared={shared} />}
-          </li>;
-        })}
-      </ol>}
-    <p className="sg-foot">Data: Polymarket gamma public feed and Google News RSS. Source tier is a transparent editorial-reputation heuristic, not a calibrated credibility score. Rarebird does not place trades.</p>
+    <header className="sg-head"><div><span className="sg-eyebrow">Explore / Polymarket</span><h1 id="sg-title">Prediction markets</h1><p>The question. The odds. The news behind them.</p></div><button className="sg-refresh" onClick={() => setRevision(r => r + 1)}>Refresh data</button></header>
+    <div className="sg-overview"><div><span>Markets in this snapshot</span><strong>{markets ? markets.length : "—"}</strong></div><div><span>24h volume · this snapshot</span><strong>{markets ? money(markets.reduce((s, m) => s + (m.volume_24h ?? 0), 0)) : "—"}</strong></div><div><span>Latest headlines</span><strong>{headlines.length || "—"}</strong></div><p>Research, not execution.<br /><span>AI runs only when you ask.</span></p></div>
+    <div className="sg-layout"><div className="sg-market-panel">
+      <div className="sg-toolbar"><div className="sg-tabs" aria-label="Market filter"><button aria-pressed={mode === "all"} onClick={() => setMode("all")}>All markets</button><button aria-pressed={mode === "news"} onClick={() => setMode("news")}>News candidates</button></div><label className="sg-search"><Search size={16} aria-hidden="true" /><input placeholder="Search markets" aria-label="Search markets" value={query} onChange={e => setQuery(e.target.value)} /></label></div>
+      <div className="sg-table-label" aria-hidden="true"><span>Market / first outcome</span><span>Probability</span><span>24h change</span></div>
+      {failed && <p className="sg-empty" role="status">Market data is unavailable. Use Refresh data to try again.{markets && " The last received snapshot is shown below."}</p>}
+      {!markets && !failed ? <div className="sg-empty" role="status">Loading market snapshot…</div> : filtered.length === 0 && !failed ? <div className="sg-empty">No markets found. Try another search or All markets.</div> : <ol className="sg-list">{filtered.map(({ market: m, headline }, index) => {
+        const top = m.outcomes[0];
+        const open = openId === m.id;
+        return <li key={m.id} className="sg-signal" data-open={open || undefined}><button className="sg-signal-btn" aria-expanded={open} aria-controls={`market-${m.id}`} onClick={() => setOpenId(open ? null : m.id)}><span className="sg-market-name"><span className="sg-number">{String(index + 1).padStart(2, "0")}</span><span><strong>{m.question}</strong><small>{top?.name ?? "Outcome unavailable"} <span>· {money(m.volume_24h)} vol{headline ? " · News candidate" : ""}</span></small></span></span><span className="sg-odds">{pct(top?.price)}<span className="sg-prob-track"><i style={{ width: pct(top?.price) }} /></span></span><span className="sg-change" data-direction={m.price_change_1d == null ? "flat" : m.price_change_1d > 0 ? "up" : m.price_change_1d < 0 ? "down" : "flat"}>{move(m.price_change_1d)}<ChevronDown size={14} aria-hidden="true" /></span></button>{open && <SignalDetail key={m.id} market={m} headline={headline} />}</li>;
+      })}</ol>}
+      <p className="sg-foot">Polymarket snapshot{received ? ` · Received ${new Date(received).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}. Changes are percentage points, not returns. A 24h move does not establish a reaction to a story.</p>
+    </div><aside className="sg-news-panel" aria-label="Latest news"><header><h2>On the wire</h2><span>Google News RSS</span></header><p className="sg-news-intro">Real headlines. Open the source before drawing a conclusion.</p>{newsFailed ? <p className="sg-empty">News is unavailable. Refresh data to retry.</p> : headlines.length ? <ol>{headlines.slice(0, 10).map((h, i) => <li key={`${h.url}:${i}`}><a href={h.url} target="_blank" rel="noreferrer"><span className="sg-news-meta">{h.source}<span>{age(h.published_at)}</span></span><strong>{h.title}</strong><span className="sg-read">Read story <ArrowUpRight size={12} aria-hidden="true" /></span></a></li>)}</ol> : <p className="sg-empty">No headlines available in this snapshot.</p>}<div className="sg-note"><Sparkles size={16} aria-hidden="true" /><p><strong>Less noise. More context.</strong>News candidates use shared terms, not verified AI matches. Open a market to check its rules and request analysis.</p></div></aside></div>
   </section>;
 }
 
-function SignalDetail({ market: m, headline, shared }: { market: Market; headline: Headline | null; shared: string[] }) {
-  const [judge, setJudge] = useState<Judge | null>(null);
+function SignalDetail({ market: m, headline }: { market: Market; headline: Headline | null }) {
+  const key = `${m.id}:${headline?.url ?? "none"}`;
+  const [judge, setJudge] = useState<Judge | null>(() => analyses.get(key) ?? null);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    let alive = true;
-    fetch("/api/markets/judge", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
-      market: { id: m.id, question: m.question, description: m.description, outcomes: m.outcomes.map(o => ({ name: o.name, price: o.price })), price_change_1d: m.price_change_1d, best_bid: m.best_bid, best_ask: m.best_ask, volume_24h: m.volume_24h, end_date: m.end_date },
-      headlines: headline ? [{ title: headline.title, source: headline.source, published_at: headline.published_at, url: headline.url }] : [],
-    }) }).then(async r => ({ ok: r.ok, body: await r.json() })).then(({ ok, body }) => {
-      if (!alive) return;
-      if (ok) setJudge(body as Judge); else setError(String(body?.error ?? "unavailable"));
-    }).catch(() => { if (alive) setError("unavailable"); });
-    return () => { alive = false; };
-  }, [m.id]);
-
-  return <div className="sg-detail">
-    <div className="sg-detail-grid">
-      <div className="sg-block"><h3>Odds</h3><dl className="sg-kv">{m.outcomes.map(o => <div key={o.name}><dt>{o.name}</dt><dd>{pct(o.price)}</dd></div>)}<div><dt>Range (bid–ask)</dt><dd>{m.best_bid != null && m.best_ask != null ? `${Math.round(m.best_bid * 100)}–${Math.round(m.best_ask * 100)}%` : "—"}</dd></div><div><dt>24h move</dt><dd>{move(m.price_change_1d)}</dd></div><div><dt>Volume 24h</dt><dd>{money(m.volume_24h)}</dd></div><div><dt>Closes</dt><dd>{m.end_date ? new Date(m.end_date).toLocaleDateString() : "—"}</dd></div></dl></div>
-      <div className="sg-block"><h3>Resolution rule</h3><p className="sg-rule">{m.description ?? "Resolution text not available."}</p>{m.resolution_source && <p className="sg-source-url">Resolves via {m.resolution_source}</p>}</div>
-    </div>
-
-    <div className="sg-block sg-trust"><h3>Source trust</h3><p>{headline ? <><strong>{headline.source}</strong> — tier {sourceTier(headline.source)} (editorial reputation heuristic). Matched on {shared.length} shared word{shared.length === 1 ? "" : "s"}: <em>{shared.join(", ")}</em>.</> : "No matched headline."}</p></div>
-
-    <div className="sg-block sg-judge">
-      <h3>TypeSafe AI · does this news move the market?</h3>
-      {judge ? <><p className="sg-judge-summary">{judge.summary}</p><ul className="sg-judge-rows">{judge.results.headlines.map(h => <li key={h.title}><span>{h.title}</span><span>{Math.round(h.relevance * 100)}% relevant</span></li>)}</ul><p className="sg-provenance">{judge.model} · {judge.cached ? "cached" : "fresh"} · {judge.request_hash.slice(0, 12)}</p></> : <p className="sg-muted">{error === "daily_cap_reached" ? "Daily TypeSafe analysis cap reached." : error === "typesafe_not_configured" ? "TypeSafe not configured on this deployment." : error ? "TypeSafe analysis unavailable." : "TypeSafe is reading this story against the market…"}</p>}
-    </div>
-
-    <div className="sg-block sg-block-wide"><h3>Market data &amp; metadata</h3><dl className="sg-kv sg-kv-multi">
-      <div><dt>Market ID</dt><dd>{m.id}</dd></div><div><dt>Slug</dt><dd>{m.slug}</dd></div><div><dt>Category</dt><dd>{m.category ?? "—"}</dd></div><div><dt>Liquidity</dt><dd>{money(m.liquidity)}</dd></div><div><dt>Best bid / ask</dt><dd>{m.best_bid ?? "—"} / {m.best_ask ?? "—"}</dd></div><div><dt>Moves 1d / 1w</dt><dd>{move(m.price_change_1d)} / {move(m.price_change_1w)}</dd></div><div><dt>Condition ID</dt><dd className="sg-mono">{m.condition_id ?? "—"}</dd></div><div><dt>Question ID</dt><dd className="sg-mono">{m.question_id ?? "—"}</dd></div><div><dt>CLOB tokens</dt><dd>{m.clob_token_ids?.length ?? 0}</dd></div><div><dt>Raw outcomes</dt><dd>{JSON.stringify(m.raw_outcomes)}</dd></div><div><dt>Raw prices</dt><dd>{JSON.stringify(m.raw_outcome_prices)}</dd></div>
-    </dl><details className="sg-raw"><summary>Raw Polymarket payload</summary><pre>{JSON.stringify(m, null, 2)}</pre></details></div>
-    <a className="sg-open" href={`https://polymarket.com/market/${m.slug}`} target="_blank" rel="noreferrer">Open on Polymarket <ArrowUpRight size={14} aria-hidden="true" /></a>
-  </div>;
+  const [busy, setBusy] = useState(false);
+  async function analyze() {
+    if (!headline || busy || judge) return;
+    setBusy(true); setError(null);
+    try {
+      const response = await fetch("/api/markets/judge", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ market: { ...m, question: m.question.slice(0, 500), description: m.description?.slice(0, 1500) }, headlines: [{ ...headline, title: headline.title.slice(0, 300) }] }) });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error ?? "unavailable");
+      analyses.set(key, body); if (analyses.size > 30) analyses.delete(analyses.keys().next().value!);
+      setJudge(body);
+    } catch (e) { setError(e instanceof Error && e.message === "daily_cap_reached" ? "Daily analysis limit reached. You can still read the source and rules." : "Analysis unavailable. No result was produced; you can retry."); }
+    finally { setBusy(false); }
+  }
+  return <div className="sg-detail" id={`market-${m.id}`}><div className="sg-detail-grid"><section className="sg-block"><h3>Outcomes</h3><div className="sg-outcomes">{m.outcomes.map(o => <div key={o.name}><span>{o.name}</span><strong>{pct(o.price)}</strong><i style={{ width: pct(o.price) }} /></div>)}</div><dl className="sg-kv"><div><dt>Bid / ask</dt><dd>{pct(m.best_bid)} / {pct(m.best_ask)}</dd></div><div><dt>Liquidity</dt><dd>{money(m.liquidity)}</dd></div><div><dt>Closes</dt><dd>{m.end_date ? new Date(m.end_date).toLocaleDateString() : "Not supplied"}</dd></div></dl><a className="sg-open" href={`https://polymarket.com/market/${m.slug}`} target="_blank" rel="noreferrer">View on Polymarket <ArrowUpRight size={14} aria-hidden="true" /></a></section><section className="sg-block"><h3>The resolution rule</h3><p className="sg-rule">{m.description ?? "No resolution text supplied. Check the market before relying on it."}</p>{m.resolution_source && <p className="sg-source-url">Resolution source: {m.resolution_source}</p>}</section></div><section className="sg-analysis"><div><span className="sg-eyebrow">TypeSafe AI / On demand</span><h3>Does the story change the case?</h3>{headline ? <a href={headline.url} target="_blank" rel="noreferrer">{headline.title} <ArrowUpRight size={13} aria-hidden="true" /></a> : <p>No headline candidate in this snapshot. No AI request is made.</p>}</div>{headline && !judge && <button className="sg-analyze" disabled={busy} onClick={analyze}>{busy ? "Analyzing…" : "Analyze this story"}<Sparkles size={14} aria-hidden="true" /></button>}{judge && <div className="sg-result"><p>{judge.summary}</p><small>{judge.model} · {judge.cached ? "Cached" : "Generated"} · {judge.request_hash.slice(0, 12)} · Model judgment, not a forecast.</small></div>}{error && <p className="sg-analysis-error" role="status">{error}</p>}<small className="sg-analysis-note">Only this button can start a paid evaluation. Reading markets and opening details do not.</small></section><details className="sg-raw"><summary>Market metadata</summary><pre>{JSON.stringify(m, null, 2)}</pre></details></div>;
 }

@@ -17,6 +17,7 @@ import TraderEvidencePanel, { traderTime } from "./trader-evidence-panel";
 import ShareDiscovery from "./share-discovery";
 import StockAttention from "./market-spotlight";
 import "./trader-workspace.css";
+import "./trader-refresh.css";
 
 const catalog: LookupAsset[] = SEED_BEATS.map(row => ({ beat_id: row.beat_id, ticker: row.ticker, label: row.label, asset: row.asset ?? "equity" }));
 const stockCatalog = catalog.filter(row => row.asset === "equity");

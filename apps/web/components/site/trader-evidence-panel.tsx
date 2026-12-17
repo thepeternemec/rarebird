@@ -58,6 +58,7 @@ export default function TraderEvidencePanel({ asset, revision }: { asset: Lookup
   const [selected, setSelected] = useState<string | null>(null), [page, setPage] = useState(0), [now, setNow] = useState(0);
   const [before, setBefore] = useState<string | null>(null), [olderLoading, setOlderLoading] = useState(false), [olderError, setOlderError] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [showActivity, setShowActivity] = useState(false);
   const [trace, setTrace] = useState<TypeSafeRecord | null>(null);
   const expanded = useRef(false);
   const [scoreBefore, setScoreBefore] = useState<string | null>(null);
@@ -128,7 +129,8 @@ export default function TraderEvidencePanel({ asset, revision }: { asset: Lookup
       <footer className="tw-news-footer"><span>{evidence.stories.length ? `${currentPage * pageSize + 1}–${Math.min((currentPage + 1) * pageSize, evidence.stories.length)} of ${evidence.stories.length}` : "Latest 12 hours"}</span><div><button type="button" aria-label="Previous headlines" disabled={currentPage === 0} onClick={() => { setPage(currentPage - 1); setSelected(null); }}><ChevronLeft size={14} /></button><button type="button" aria-label="Next headlines" disabled={(currentPage + 1) * pageSize >= evidence.stories.length} onClick={() => { setPage(currentPage + 1); setSelected(null); }}><ChevronRight size={14} /></button>{(before || scoreBefore) && <button type="button" onClick={older} disabled={olderLoading}>{olderLoading ? "Loading…" : "Load older"}</button>}</div></footer>
       {olderError && <p role="status" className="tw-small-note">Older headlines could not be loaded. Try again.</p>}
       <div className="tw-processing"><span>Collected {traderTime(raw?.feed.last_success_at)}</span><span>{scoreState === "error" ? "Scoring refresh unavailable" : scoreState === "loading" ? "Checking stored judgments…" : flow?.processing.enabled ? `TypeSafe ${flow.processing.status} · ${flow.coverage.queued_jobs ?? 0} queued globally` : "TypeSafe processing unavailable"}</span></div>
-      <TypeSafeActivity beatId={asset.beat_id} revision={revision} onSelect={setTrace} selectedId={trace?.id} />
+      <button className="tw-quiet-button" type="button" aria-expanded={showActivity} onClick={() => setShowActivity(value => !value)}>{showActivity ? "Hide" : "Load"} stored AI activity</button>
+      {showActivity && <TypeSafeActivity beatId={asset.beat_id} revision={revision} onSelect={setTrace} selectedId={trace?.id} />}
 
     </section>
     {trace ? <TypeSafeTrace record={trace} /> : <TraderReportDetail story={chosen} ticker={asset.ticker} />}

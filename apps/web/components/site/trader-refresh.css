@@ -1,0 +1,168 @@
+/* Visual layer only. Prices, recorded history, coverage and evidence remain untouched. */
+.rb-workspace .rb-app.rb-app-terminal { max-width: 1680px; min-height: calc(100dvh - 65px); padding: 20px 28px 18px; }
+.rb-workspace .tw-terminal { font-size: 13px; }
+.tw-terminal .tw-command { grid-template-columns: 248px minmax(200px, 560px) 1fr; gap: 24px; min-height: 56px; padding-bottom: 18px; }
+.tw-terminal .tw-workspace-label { color: var(--rb-muted); font: 500 10px/1.5 var(--font-mono); letter-spacing: .09em; }
+.tw-terminal .tw-live-dot { background: var(--rb-brand); width: 6px; height: 6px; }
+.tw-terminal .tw-command .catalog-search-field { min-height: 40px; border-radius: 4px; background: var(--rb-surface); }
+.tw-terminal .tw-command .catalog-search-field input { min-height: 38px; font-size: 13px; }
+.tw-terminal .tw-refresh { min-height: 38px; border-radius: 4px; padding-inline: 14px; color: var(--rb-muted); }
+.tw-terminal .tw-refresh:hover { color: var(--rb-ink); }
+.tw-terminal .tw-layout { grid-template-columns: 248px minmax(0, 1fr); gap: 24px; }
+.tw-terminal .tw-watchlist { top: 84px; max-height: calc(100dvh - 104px); border: 0; border-right: 1px solid var(--rb-line); border-radius: 0; padding-right: 16px; }
+.tw-terminal .tw-watchlist-tabs { gap: 18px; padding: 0; min-height: 46px; }
+.tw-terminal .tw-watchlist-tabs button { position: relative; flex: none; padding-inline: 0; border-radius: 0; min-height: 44px; font-size: 12px; }
+.tw-terminal .tw-watchlist-tabs button[aria-pressed="true"] { background: transparent; }
+.tw-terminal .tw-watchlist-tabs button[aria-pressed="true"]::after { content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--rb-brand); }
+.tw-terminal .tw-list-label { padding: 16px 8px 10px 24px; font-size: 9px; letter-spacing: .04em; }
+.tw-terminal .tw-list-row { min-height: 63px; padding: 0 8px 0 2px; }
+.tw-terminal .tw-list-row[data-selected="true"] { border-left-color: var(--rb-brand); background: var(--rb-wash); }
+.tw-terminal .tw-list-row:hover { background: var(--rb-wash); }
+.tw-terminal .tw-list-row > a { padding-block: 12px; }
+.tw-terminal .tw-list-row > a > span { gap: 5px; }
+.tw-terminal .tw-list-row strong { font-size: 12px; font-weight: 600; }
+.tw-terminal .tw-list-row small { max-width: 94px; font-size: 10px; }
+.tw-terminal .tw-list-row b { font-size: 12px; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.tw-terminal .tw-list .tw-move { font-size: 10px; }
+.tw-terminal .tw-star { width: 20px; min-height: 40px; opacity: .5; }
+.tw-terminal .tw-star[aria-pressed="true"] { color: var(--rb-brand); opacity: 1; }
+.tw-terminal .tw-watchlist-foot { font-size: 10px; line-height: 1.6; padding-inline: 4px; }
+.tw-terminal .tw-asset-window { border: 1px solid var(--rb-line); border-radius: 4px; background: var(--rb-surface); }
+.tw-terminal .tw-asset-heading { gap: 14px; padding: 24px; flex-wrap: wrap; }
+.tw-terminal .tw-asset-monogram { width: 40px; height: 40px; border: 0; border-radius: 4px; background: var(--rb-wash); color: var(--rb-brand); font-size: 14px; }
+.tw-terminal .tw-asset-name { gap: 8px; }
+.tw-terminal .tw-asset-name h1 { font-size: clamp(23px, 2vw, 30px); letter-spacing: -.045em; }
+.tw-terminal .tw-asset-name > span { font-size: 11px; }
+.tw-terminal .tw-asset-name > small { font-size: 10px; border: 0; padding: 0; }
+.tw-terminal .tw-asset-heading p { margin-top: 8px; font-size: 10px; line-height: 1.6; }
+.tw-terminal .tw-main-price { gap: 4px 12px; }
+.tw-terminal .tw-main-price > strong { font-size: clamp(25px, 2.5vw, 34px); letter-spacing: -.055em; font-variant-numeric: tabular-nums; }
+.tw-terminal .tw-main-price > small { font-size: 10px; line-height: 1.6; }
+.tw-terminal .tw-move[data-direction="up"] { color: var(--rb-brand); }
+.tw-terminal .tw-move[data-direction="down"] { color: #ee9a8f; }
+[data-theme="light"] .tw-terminal .tw-move[data-direction="down"] { color: #b43d32; }
+.tw-terminal .tw-price-history { color: var(--rb-brand); }
+.tw-terminal .tw-price-history figcaption { font-size: 9px; line-height: 1.5; }
+.tw-terminal .tw-market-stats { padding: 20px 12px; background: transparent; }
+.tw-terminal .tw-stat { padding-inline: 12px; }
+.tw-terminal .tw-stat dt { margin-bottom: 8px; font-size: 10px; line-height: 1.4; }
+.tw-terminal .tw-stat dd { font-size: 12px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.tw-terminal .tw-stat small { margin-top: 6px; font-size: 9px; line-height: 1.5; }
+.tw-terminal .tw-measurement-note { padding: 12px 24px; font-size: 11px; }
+.tw-terminal .tw-evidence-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr); align-items: start; }
+.tw-terminal .tw-evidence-grid > .tw-news { border-bottom: 0; }
+.tw-terminal .tw-news { padding: 0 20px 6px; }
+.tw-terminal .tw-inspector { align-self: stretch; min-width: 0; border-left: 1px solid var(--rb-line); padding: 0 20px 20px; background: color-mix(in srgb, var(--rb-wash) 35%, var(--rb-surface)); }
+.tw-terminal .tw-section-title { min-height: 54px; gap: 10px; }
+.tw-terminal .tw-section-title h2, .tw-terminal .tw-inspector .tw-section-title h2 { font-size: 13px; font-weight: 550; }
+.tw-terminal .tw-section-title > span, .tw-terminal .tw-section-title h2 > span { font-size: 10px; }
+.tw-terminal .tw-quiet-button { font-size: 10px !important; }
+.tw-terminal .tw-coverage-line { gap: 8px; padding-bottom: 14px; font-size: 10px; line-height: 1.6; }
+.tw-terminal .tw-news-columns, .tw-terminal .tw-headline { grid-template-columns: minmax(0, 1fr) repeat(4, 34px); gap: 8px; }
+.tw-terminal .tw-news-columns { padding-block: 10px; font-size: 9px; }
+.tw-terminal .tw-headline { min-height: 100px; padding: 14px 6px; }
+.tw-terminal .tw-headline[aria-pressed="true"] { box-shadow: inset 2px 0 0 var(--rb-brand); }
+.tw-terminal .tw-headline-meta { font-size: 10px; line-height: 1.6; }
+.tw-terminal .tw-headline strong { font-size: 13px; line-height: 1.55; font-weight: 450; }
+.tw-terminal .tw-headline small { font-size: 10px; line-height: 1.5; }
+.tw-terminal .tw-headline > span:not(:first-child) { font-size: 10px; font-variant-numeric: tabular-nums; }
+.tw-terminal .tw-news-footer { padding-block: 12px; font-size: 10px; }
+.tw-terminal .tw-news-footer button { min-width: 32px; min-height: 32px; font-size: 10px; }
+.tw-terminal .tw-processing { flex-wrap: wrap; padding-bottom: 14px; font-size: 9px; }
+.tw-terminal .tw-score-grid { border-radius: 3px; }
+.tw-terminal .tw-score-grid > div { padding: 13px 10px; gap: 8px; }
+.tw-terminal .tw-score-grid span { font-size: 10px; line-height: 1.5; }
+.tw-terminal .tw-score-grid strong { font-size: 14px; font-variant-numeric: tabular-nums; }
+.tw-terminal .tw-explanation, .tw-terminal .tw-model-note, .tw-terminal .tw-scoring-market { font-size: 11px; line-height: 1.7; }
+.tw-terminal .tw-metadata { gap: 14px; }
+.tw-terminal .tw-metadata dt { margin-bottom: 5px; font-size: 10px; }
+.tw-terminal .tw-metadata dd { font-size: 11px; line-height: 1.7; }
+.tw-terminal .tw-metadata .tw-code { font-size: 10px; }
+.tw-terminal .tw-source-link { min-height: 38px; font-size: 12px; color: var(--rb-brand); }
+.tw-terminal .tw-related-sources { gap: 10px; font-size: 11px; line-height: 1.6; }
+.tw-terminal .tw-related-sources > span, .tw-terminal .tw-related-sources small { font-size: 10px; }
+.tw-terminal .tw-empty { padding: 32px 16px; font-size: 12px; line-height: 1.8; }
+.tw-terminal .tw-small-note { font-size: 11px; }
+.tw-terminal .tw-statusbar { padding-top: 18px; font-size: 9px; line-height: 1.6; }
+.tw-terminal .tw-statusbar i { color: var(--rb-brand); }
+.tw-terminal #asset-window { scroll-margin-top: 84px; }
+/* Attention is a compact research strip, not another marketing section. */
+.tw-terminal .ms-panel { margin-bottom: 24px; padding: 18px 20px; border-radius: 4px; background: transparent; }
+.tw-terminal .ha-workspace .ha-eyebrow { padding: 0; border-radius: 0; background: transparent; color: var(--rb-brand); font-size: 9px; letter-spacing: .09em; }
+.tw-terminal .ha-workspace .ha-header h2 { margin-top: 6px; font-size: 20px; letter-spacing: -.035em; }
+.tw-terminal .ha-header p { margin-top: 5px; font-size: 12px; line-height: 1.6; }
+.tw-terminal .ha-status, .tw-terminal .ha-motion-toggle { border-radius: 3px; font-size: 10px !important; }
+.tw-terminal .ha-marquee { margin-top: 16px; border-radius: 0; }
+.tw-terminal .ha-group { gap: 0; padding-right: 0; }
+.tw-terminal .ha-card { height: 280px; padding: 14px 18px; border: 0; border-right: 1px solid var(--rb-line); border-radius: 0; background: transparent; }
+.tw-terminal .ha-open::after { border-radius: 0; }
+.tw-terminal .ha-card h3 { font-size: 16px; }
+.tw-terminal .ha-score { color: var(--rb-brand); font-size: 17px; }
+.tw-terminal .ha-footer { margin-top: 14px; font-size: 10px; line-height: 1.6; }
+.tw-terminal .ha-empty { margin-top: 14px; padding: 18px 0 4px; border: 0; border-top: 1px solid var(--rb-line); border-radius: 0; background: transparent; }
+.tw-terminal .ms-detail { border-radius: 0; background: transparent; }
+.tw-terminal .ms-detail > header button { border-radius: 4px; }
+.tw-terminal .td-activity { padding-block: 14px; }
+.tw-terminal .td-activity h2 { font-size: 12px; }
+.tw-terminal .td-activity select { min-height: 30px; font-size: 10px; }
+.tw-terminal .td-scope, .tw-terminal .td-empty { font-size: 10px; line-height: 1.7; }
+.tw-terminal .td-request { padding: 10px 6px; }
+.tw-terminal .td-request strong { font-size: 11px; line-height: 1.5; }
+.tw-terminal .td-request small, .tw-terminal .td-request > span:last-child { font-size: 9px; line-height: 1.6; }
+.tw-terminal .td-activity > footer { font-size: 10px; }
+.tw-terminal .td-facts { grid-template-columns: 1fr 1fr; gap: 12px; }
+.tw-terminal .td-facts dt { font-size: 10px; }
+.tw-terminal .td-facts dd { font-size: 10px; line-height: 1.6; }
+.tw-terminal .td-trace h3 { font-size: 12px; margin-top: 16px; }
+.tw-terminal .td-trace pre { max-height: 220px; font-size: 10px; line-height: 1.7; }
+.tw-terminal .td-json-grid { grid-template-columns: minmax(0, 1fr); }
+.tw-terminal .td-assets, .tw-terminal .td-error, .tw-terminal .td-answers article { font-size: 10px; line-height: 1.7; }
+@media (max-width: 1200px) {
+  .tw-terminal .tw-command { grid-template-columns: 220px minmax(200px, 1fr) auto; gap: 20px; }
+  .tw-terminal .tw-layout { grid-template-columns: 220px minmax(0, 1fr); gap: 20px; }
+  .tw-terminal .tw-evidence-grid { display: block; }
+  .tw-terminal .tw-inspector { border-left: 0; border-top: 1px solid var(--rb-line); }
+  .tw-terminal .tw-score-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tw-terminal .tw-score-grid > div { border: 0; }
+  .tw-terminal .tw-score-grid > div:not(:nth-child(3n+1)) { border-left: 1px solid var(--rb-line); }
+  .tw-terminal .tw-score-grid > div:nth-child(n+4) { border-top: 1px solid var(--rb-line); }
+}
+@media (max-width: 760px) {
+  .rb-workspace .rb-app.rb-app-terminal { min-height: calc(100dvh - 100px); padding: 16px 16px 24px; }
+  .tw-terminal .tw-command { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; padding-bottom: 16px; }
+  .tw-terminal .tw-refresh { min-width: 38px; padding-inline: 10px; }
+  .tw-terminal .tw-assets-trigger { min-height: 38px; border-radius: 4px; }
+  .tw-terminal .tw-layout { display: flex; gap: 16px; }
+  .tw-terminal .tw-watchlist[data-open] { top: calc(164px + env(safe-area-inset-top)); inset-inline: 16px; padding: 0 12px; border: 1px solid var(--rb-line); border-radius: 4px; background: var(--rb-surface); }
+  .tw-terminal .tw-watchlist-tabs { gap: 20px; }
+  .tw-terminal .tw-watchlist-tabs .tw-sheet-close { display: grid; width: 30px; margin-left: auto; order: 2; }
+  .tw-terminal .tw-list { max-height: min(50dvh, 380px); }
+  .tw-terminal .tw-list-row small { max-width: 160px; }
+  .tw-terminal .tw-asset-heading { padding: 20px 16px; gap: 12px; }
+  .tw-terminal .tw-asset-name h1 { font-size: 25px; }
+  .tw-terminal .tw-main-price { margin: 8px 0 0; width: 100%; text-align: left; grid-template-columns: auto 1fr; }
+  .tw-terminal .tw-main-price > strong { font-size: 32px; }
+  .tw-terminal .tw-main-price > small { max-width: none; }
+  .tw-terminal .tw-price-history { width: 100%; }
+  .tw-terminal .tw-market-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 0; padding: 18px 4px; }
+  .tw-terminal .tw-stat dd { font-size: 12px; }
+  .tw-terminal .tw-stat:last-child { grid-column: 1 / -1; }
+  .tw-terminal .tw-measurement-note { padding: 12px 16px; }
+  .tw-terminal .tw-news, .tw-terminal .tw-inspector { padding-inline: 14px; }
+  .tw-terminal .tw-score-grid { grid-template-columns: 1fr 1fr; }
+  .tw-terminal .tw-score-grid > div { border: 0 !important; }
+  .tw-terminal .tw-score-grid > div:nth-child(even) { border-left: 1px solid var(--rb-line) !important; }
+  .tw-terminal .tw-score-grid > div:nth-child(n+3) { border-top: 1px solid var(--rb-line) !important; }
+  .tw-terminal .tw-news-columns, .tw-terminal .tw-headline { grid-template-columns: minmax(0, 1fr) repeat(4, 29px); gap: 5px; }
+  .tw-terminal .tw-headline { padding-block: 16px; }
+  .tw-terminal .tw-headline strong { font-size: 12px; }
+  .tw-terminal .tw-headline-meta { font-size: 9px; }
+  .tw-terminal .tw-headline > span:not(:first-child) { font-size: 9px; }
+  .tw-terminal .tw-news-columns { font-size: 8px; }
+  .tw-terminal .ms-panel { padding: 16px; margin-bottom: 20px; }
+  .tw-terminal .ha-header { gap: 12px; }
+  .tw-terminal .ha-workspace .ha-header h2 { font-size: 20px; }
+  .tw-terminal .ha-footer { gap: 8px; }
+  .tw-terminal .tw-statusbar { gap: 8px; }
+  .tw-terminal #asset-window { scroll-margin-top: 116px; }
+}
