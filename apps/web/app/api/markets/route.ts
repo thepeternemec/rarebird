@@ -8,7 +8,10 @@ const GAMMA = "https://gamma-api.polymarket.com/markets";
 function parseOutcomes(market: Record<string, unknown>): { name: string; price: number }[] {
   const names = parseJsonArray(market.outcomes);
   const prices = parseJsonArray(market.outcomePrices);
-  return names.map((name, index) => ({ name: String(name), price: Number(prices[index] ?? 0) || 0 }));
+  if (!names.length || names.length !== prices.length) return [];
+  const values = prices.map(num);
+  if (values.some(value => value === null || value < 0 || value > 1)) return [];
+  return names.map((name, index) => ({ name: String(name), price: values[index]! }));
 }
 function parseJsonArray(value: unknown): unknown[] {
   if (Array.isArray(value)) return value;
@@ -24,11 +27,12 @@ function bool(value: unknown): boolean | null { return typeof value === "boolean
 
 export async function GET() {
   try {
-    const url = `${GAMMA}?limit=60&closed=false&order=volume24hr&ascending=false`;
+    // One shared cached read, not one provider search per asset or visitor.
+    const url = `${GAMMA}?limit=200&closed=false&order=volume24hr&ascending=false`;
     const response = await fetch(url, { next: { revalidate: 300 }, signal: AbortSignal.timeout(15000), headers: { accept: "application/json" } });
     if (!response.ok) return NextResponse.json({ error: "polymarket_unavailable" }, { status: 502 });
     const raw = (await response.json()) as Record<string, unknown>[];
-    const markets = raw.slice(0, 60).map(market => ({
+    const markets = raw.slice(0, 200).map(market => ({
       id: String(market.id ?? market.conditionId ?? ""),
       question: String(market.question ?? ""),
       slug: String(market.slug ?? ""),

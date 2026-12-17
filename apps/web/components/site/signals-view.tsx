@@ -1,97 +1,168 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, ChevronDown, Search, Sparkles } from "lucide-react";
+import { ArrowUpRight, ListFilter, RefreshCw, Search, Sparkles, X } from "lucide-react";
+import { AttentionAssessmentFeedResponseSchema, type AttentionAssessmentFeedResponse } from "@rarebird/contracts/attention-assessment";
+import { publicSnapshotUrl } from "@/lib/public-snapshot-url";
+import { workspaceAssetHref } from "@/lib/workspace-links";
+import { collectedPredictionEvidence, predictionCandidates, type PredictionEvidence, type PredictionMarket } from "@/lib/prediction-evidence";
+import { traderTime } from "./trader-evidence-panel";
+import "./trader-workspace.css";
+import "./trader-refresh.css";
 import "./signals-view.css";
 
-type Outcome = { name: string; price: number };
-type Market = {
-  id: string; question: string; slug: string; category: string | null; end_date: string | null; resolution_source: string | null;
-  volume_24h: number | null; liquidity: number | null; best_bid: number | null; best_ask: number | null;
-  price_change_1d: number | null; description: string | null; outcomes: Outcome[];
+type Judge = {
+  model: string; request_hash: string; cached: boolean; summary: string; generated_at?: string;
+  results: {
+    headlines: { report_id?: string; title: string; relevance: number; exact_market_match: number }[];
+    materiality?: { label: string } | null; confidence?: { label: string } | null;
+    direction?: { value: string; outcome?: string } | null;
+  };
 };
-type Headline = { title: string; url: string; source: string; published_at: string };
-type Judge = { model: string; request_hash: string; cached: boolean; summary: string; results: { headlines: { title: string; relevance: number }[] } };
 const analyses = new Map<string, Judge>();
-const pct = (v: number | null | undefined) => v == null || !Number.isFinite(v) ? "—" : v > 0 && v < .001 ? "<0.1%" : v > .999 && v < 1 ? ">99.9%" : `${Math.round(v * 1000) / 10}%`;
-const money = (v: number | null) => v == null ? "—" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 }).format(v);
-const move = (v: number | null) => v == null ? "—" : `${v > 0 ? "+" : ""}${(v * 100).toFixed(1)} pp`;
-const bar = (v: number | undefined) => `${Math.max(0, Math.min(1, Number.isFinite(v) ? v! : 0)) * 100}%`;
-function age(iso: string) {
-  const minutes = Math.floor((Date.now() - Date.parse(iso)) / 60000);
-  return !Number.isFinite(minutes) || minutes < 0 ? "Time unavailable" : minutes < 60 ? `${minutes}m ago` : minutes < 1440 ? `${Math.floor(minutes / 60)}h ago` : `${Math.floor(minutes / 1440)}d ago`;
-}
-const words = (text: string) => new Set(text.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(w => w.length > 3 && !["will", "this", "that", "with", "from", "what", "when", "after", "before", "have", "their", "there", "2026", "2027"].includes(w)));
-function candidate(market: Market, headlines: Headline[]) {
-  const tokens = words(market.question);
-  return headlines.map(h => ({ headline: h, overlap: [...words(h.title)].filter(w => tokens.has(w)).length })).filter(h => h.overlap >= 2).sort((a, b) => b.overlap - a.overlap)[0]?.headline ?? null;
-}
+const pendingAnalyses = new Map<string, Promise<Judge>>();
+const pct = (value: number | null | undefined) => value == null || !Number.isFinite(value) ? "—" : `${Math.round(value * 1000) / 10}%`;
+const money = (value: number | null) => value == null ? "—" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 }).format(value);
+const move = (value: number | null) => value == null ? "Unavailable" : `${value > 0 ? "+" : ""}${(value * 100).toFixed(1)} pp`;
+const storyKey = (row: PredictionEvidence) => `${row.beat_id}:${row.report_id}`;
+const analysisKey = (market: PredictionMarket, stories: PredictionEvidence[]) => JSON.stringify([market, stories]);
 
 export default function SignalsView() {
-  const [markets, setMarkets] = useState<Market[] | null>(null);
-  const [headlines, setHeadlines] = useState<Headline[]>([]);
-  const [failed, setFailed] = useState(false);
-  const [newsFailed, setNewsFailed] = useState(false);
-  const [query, setQuery] = useState("");
-  const [mode, setMode] = useState("all");
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [markets, setMarkets] = useState<PredictionMarket[]>([]);
+  const [feed, setFeed] = useState<AttentionAssessmentFeedResponse | null>(null);
+  const [marketState, setMarketState] = useState("loading");
+  const [feedState, setFeedState] = useState("loading");
+  const [now, setNow] = useState(0);
   const [revision, setRevision] = useState(0);
-  const [received, setReceived] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [mode, setMode] = useState("auto");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [assetsOpen, setAssetsOpen] = useState(false);
   useEffect(() => {
-    const term = new URLSearchParams(window.location.search).get("q")?.trim().slice(0, 80);
-    if (term) setQuery(term);
+    const q = new URLSearchParams(window.location.search).get("q")?.trim().slice(0, 80);
+    if (q) { setQuery(q); setMode("all"); }
   }, []);
   useEffect(() => {
     const controller = new AbortController();
-    setFailed(false);
-    setNewsFailed(false);
-    fetch("/api/markets", { signal: controller.signal }).then(async r => {
-      if (!r.ok) throw new Error("markets_unavailable");
-      const body = await r.json();
-      if (!Array.isArray(body.markets)) throw new Error("markets_unavailable");
-      setMarkets(body.markets); setReceived(new Date().toISOString());
-    }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
-    fetch("/api/markets/news", { signal: controller.signal }).then(async r => {
-      if (!r.ok) throw new Error("news_unavailable");
-      const body = await r.json(); setHeadlines(Array.isArray(body.headlines) ? body.headlines : []);
-    }).catch(() => { if (!controller.signal.aborted) setNewsFailed(true); });
+    setMarketState("loading"); setFeedState("loading"); setNow(Date.now());
+    fetch("/api/markets", { signal: controller.signal }).then(async response => {
+      if (!response.ok) throw new Error();
+      const body = await response.json();
+      if (!Array.isArray(body.markets)) throw new Error();
+      setMarkets(body.markets); setMarketState("ready");
+    }).catch(() => { if (!controller.signal.aborted) { setMarkets([]); setMarketState("error"); } });
+    // This is the same persisted attention + accepted reporting used by stocks/crypto.
+    // One cached read on entry/manual refresh; never a crawl or model request.
+    fetch(publicSnapshotUrl("/api", "/v2/attention?limit=50"), { signal: controller.signal, credentials: "omit" }).then(async response => {
+      if (!response.ok) throw new Error();
+      const body = AttentionAssessmentFeedResponseSchema.parse(await response.json());
+      setFeed(body); setFeedState(body.status === "unavailable" ? "error" : "ready"); setNow(Date.now());
+    }).catch(() => { if (!controller.signal.aborted) { setFeed(null); setFeedState("error"); } });
     return () => controller.abort();
   }, [revision]);
-  const rows = useMemo(() => (markets ?? []).map(market => ({ market, headline: candidate(market, headlines) })), [markets, headlines]);
-  const filtered = rows.filter(({ market, headline }) => (mode !== "news" || headline) && `${market.question} ${headline?.title ?? ""}`.toLowerCase().includes(query.toLowerCase()));
-  return <section className="sg-app" aria-labelledby="sg-title">
-    <header className="sg-head"><div><span className="sg-eyebrow">Explore / Polymarket</span><h1 id="sg-title">Prediction markets</h1><p>The question. The odds. The news behind them.</p></div><button className="sg-refresh" onClick={() => setRevision(r => r + 1)}>Refresh data</button></header>
-    <div className="sg-overview"><div><span>Markets in this snapshot</span><strong>{markets ? markets.length : "—"}</strong></div><div><span>24h volume · this snapshot</span><strong>{markets ? money(markets.reduce((s, m) => s + (m.volume_24h ?? 0), 0)) : "—"}</strong></div><div><span>Latest headlines</span><strong>{headlines.length || "—"}</strong></div><p>Research, not execution.<br /><span>AI runs only when you ask.</span></p></div>
-    <div className="sg-layout"><div className="sg-market-panel">
-      <div className="sg-toolbar"><div className="sg-tabs" aria-label="Market filter"><button aria-pressed={mode === "all"} onClick={() => setMode("all")}>All markets</button><button aria-pressed={mode === "news"} onClick={() => setMode("news")}>News candidates</button></div><label className="sg-search"><Search size={16} aria-hidden="true" /><input placeholder="Search markets" aria-label="Search markets" value={query} onChange={e => setQuery(e.target.value)} /></label></div>
-      <div className="sg-table-label" aria-hidden="true"><span>Market / first outcome</span><span>Probability</span><span>24h change</span></div>
-      {failed && <p className="sg-empty" role="status">Market data is unavailable. Use Refresh data to try again.{markets && " The last received snapshot is shown below."}</p>}
-      {!markets && !failed ? <div className="sg-empty" role="status">Loading market snapshot…</div> : filtered.length === 0 && !failed ? <div className="sg-empty">No markets found. Try another search or All markets.</div> : <ol className="sg-list">{filtered.map(({ market: m, headline }, index) => {
-        const top = m.outcomes[0];
-        const open = openId === m.id;
-        return <li key={m.id} className="sg-signal" data-open={open || undefined}><button className="sg-signal-btn" aria-expanded={open} aria-controls={`market-${m.id}`} onClick={() => setOpenId(open ? null : m.id)}><span className="sg-market-name"><span className="sg-number">{String(index + 1).padStart(2, "0")}</span><span><strong>{m.question}</strong><small>{top?.name ?? "Outcome unavailable"} <span>· {money(m.volume_24h)} vol{headline ? " · News candidate" : ""}</span></small></span></span><span className="sg-odds">{pct(top?.price)}<span className="sg-prob-track"><i style={{ width: bar(top?.price) }} /></span></span><span className="sg-change" data-direction={m.price_change_1d == null ? "flat" : m.price_change_1d > 0 ? "up" : m.price_change_1d < 0 ? "down" : "flat"}>{move(m.price_change_1d)}<ChevronDown size={14} aria-hidden="true" /></span></button>{open && <SignalDetail key={m.id} market={m} headline={headline} />}</li>;
-      })}</ol>}
-      <p className="sg-foot">Polymarket snapshot{received ? ` · Received ${new Date(received).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}. Changes are percentage points, not returns. A 24h move does not establish a reaction to a story.</p>
-    </div><aside className="sg-news-panel" aria-label="Latest news"><header><h2>On the wire</h2><span>Google News RSS</span></header><p className="sg-news-intro">Real headlines. Open the source before drawing a conclusion.</p>{newsFailed ? <p className="sg-empty">News is unavailable. Refresh data to retry.</p> : headlines.length ? <ol>{headlines.slice(0, 10).map((h, i) => <li key={`${h.url}:${i}`}><a href={h.url} target="_blank" rel="noreferrer"><span className="sg-news-meta">{h.source}<span>{age(h.published_at)}</span></span><strong>{h.title}</strong><span className="sg-read">Read story <ArrowUpRight size={12} aria-hidden="true" /></span></a></li>)}</ol> : <p className="sg-empty">No headlines available in this snapshot.</p>}<div className="sg-note"><Sparkles size={16} aria-hidden="true" /><p><strong>Less noise. More context.</strong>News candidates use shared terms, not verified AI matches. Open a market to check its rules and request analysis.</p></div></aside></div>
-  </section>;
+  // Re-render at expiry without polling the server or leaving expired scores visible.
+  useEffect(() => {
+    if (!feed) return;
+    const deadlines = [feed.valid_until, ...feed.ranking.flatMap(row => [row.expires_at, ...row.news.map(n => new Date(Date.parse(n.published_at) + 43_200_000).toISOString())]), ...(feed.news_discoveries ?? []).flatMap(row => [row.expires_at, new Date(Date.parse(row.report.published_at) + 43_200_000).toISOString()])];
+    const next = Math.min(...deadlines.map(Date.parse).filter(at => at > now));
+    if (!Number.isFinite(next)) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.max(0, next - Date.now() + 1));
+    return () => window.clearTimeout(timer);
+  }, [feed, now]);
+  useEffect(() => {
+    if (!assetsOpen) return;
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setAssetsOpen(false); };
+    document.addEventListener("keydown", escape); return () => document.removeEventListener("keydown", escape);
+  }, [assetsOpen]);
+  const evidence = useMemo(() => collectedPredictionEvidence(feed, now || Date.now()), [feed, now]);
+  const rows = useMemo(() => markets.map(market => ({ market, stories: predictionCandidates(market, evidence) })).sort((a, b) => Number(b.stories.length > 0) - Number(a.stories.length > 0) || Math.max(0, ...b.stories.map(s => s.attention?.score ?? 0)) - Math.max(0, ...a.stories.map(s => s.attention?.score ?? 0)) || (b.market.volume_24h ?? 0) - (a.market.volume_24h ?? 0)), [markets, evidence]);
+  const newsRows = rows.filter(row => row.stories.length);
+  const activeMode = mode === "auto" ? newsRows.length ? "news" : "all" : mode;
+  const visible = rows.filter(row => (activeMode === "all" || row.stories.length) && `${row.market.question} ${row.stories.map(s => s.title).join(" ")}`.toLowerCase().includes(query.toLowerCase()));
+  const selected = rows.find(row => row.market.id === selectedId) ?? newsRows[0] ?? rows[0];
+  const topStory = selected?.stories[0];
+  const choose = (id: string) => { setSelectedId(id); setAssetsOpen(false); };
+  return <div className="tw-terminal prediction-terminal">
+    <div className="tw-command">
+      <div className="tw-workspace-label"><span className="tw-live-dot" />PREDICTION WORKSPACE</div>
+      <label className="prediction-search"><Search size={16} aria-hidden="true" /><input aria-label="Search prediction markets" placeholder="Search question or collected news" value={query} onChange={event => setQuery(event.target.value)} /></label>
+      <button className="tw-assets-trigger" aria-label="Choose market" aria-expanded={assetsOpen} aria-controls="prediction-market-list" onClick={() => setAssetsOpen(!assetsOpen)}><ListFilter size={14} /><span>Markets</span></button>
+      <button className="tw-refresh" onClick={() => setRevision(r => r + 1)} aria-label="Refresh"><RefreshCw size={14} /><span>Refresh</span></button>
+    </div>
+    <section className="prediction-attention" aria-label="Collected news attention">
+      <div className="tw-section-title"><h2>Market attention</h2><span>{feedState === "loading" ? "Reading saved feed…" : feedState === "error" ? "Feed unavailable" : `${evidence.length} accepted reports · ${newsRows.length} market candidates`}</span></div>
+      <p>{topStory?.attention?.what_changed ?? "The same collected news and asset attention used by Stocks and Crypto, screened against Polymarket questions and resolution rules."}</p>
+      <div className="prediction-attention-foot"><span>{topStory ? `${topStory.ticker} · ${topStory.source} · ${traderTime(topStory.published_at)}` : feedState === "loading" ? "Loading stored evidence" : "No current collected evidence maps to this selection."}</span><span>Asset attention is context, not a prediction-market signal.</span></div>
+    </section>
+    <div className="tw-layout">
+      {assetsOpen && <button className="tw-sheet-backdrop" aria-label="Close market list" onClick={() => setAssetsOpen(false)} />}
+      <aside id="prediction-market-list" className="tw-watchlist" data-open={assetsOpen || undefined} aria-label="Prediction market list">
+        <div className="tw-watchlist-tabs"><button className="tw-sheet-close" aria-label="Close market list" onClick={() => setAssetsOpen(false)}><X size={14} /></button><button aria-pressed={activeMode === "news"} onClick={() => setMode("news")}>With news</button><button aria-pressed={activeMode === "all"} onClick={() => setMode("all")}>All markets</button></div>
+        <div className="tw-list-label"><span>QUESTION</span><span>FIRST OUTCOME</span></div>
+        <div className="tw-list" data-lenis-prevent>{visible.map(({ market: m, stories }) => <div className="tw-list-row" data-selected={selected?.market.id === m.id} key={m.id}><button className="prediction-market-choice" aria-pressed={selected?.market.id === m.id} onClick={() => choose(m.id)}><span><strong>{m.question}</strong><small>{stories.length ? `${stories.length} collected report candidates` : "No collected news candidate"}</small></span><span><b>{pct(m.outcomes[0]?.price)}</b><small>{m.outcomes[0]?.name}</small></span></button></div>)}
+          {!visible.length && <div className="tw-empty">{marketState === "loading" ? "Loading markets…" : marketState === "error" ? "Markets unavailable. Refresh to retry." : activeMode === "news" ? "No collected-news candidates in this snapshot. Browse All markets; we do not fill gaps with unrelated RSS headlines." : "No markets match this search."}</div>}
+        </div><div className="tw-watchlist-foot">{newsRows.length} with news / {markets.length} markets · Retrieval is not a verified match</div>
+      </aside>
+      {selected ? <MarketResearch key={analysisKey(selected.market, selected.stories)} market={selected.market} stories={selected.stories} feedState={feedState} /> : <div className="tw-asset-window"><div className="tw-empty">{marketState === "error" ? "Polymarket is unavailable. Stored news remains independent." : "Loading prediction market workspace…"}</div></div>}
+    </div>
+    <footer className="tw-statusbar"><span>Shared collected evidence · no separate RSS feed</span><span>Reading and selecting never runs AI</span><span>24h odds changes do not establish news causality</span></footer>
+  </div>;
 }
 
-function SignalDetail({ market: m, headline }: { market: Market; headline: Headline | null }) {
-  const key = `${m.id}:${headline?.url ?? "none"}`;
+function MarketResearch({ market: m, stories, feedState }: { market: PredictionMarket; stories: PredictionEvidence[]; feedState: string }) {
+  const key = analysisKey(m, stories);
   const [judge, setJudge] = useState<Judge | null>(() => analyses.get(key) ?? null);
-  const [error, setError] = useState<string | null>(null);
+  const [selectedStory, setSelectedStory] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const story = stories.find(row => storyKey(row) === selectedStory) ?? stories[0];
+  const fit = (row: PredictionEvidence) => judge?.results.headlines.find(h => h.report_id === row.report_id);
   async function analyze() {
-    if (!headline || busy || judge) return;
+    if (!stories.length || busy || judge) return;
+    if (stories.some(row => Date.parse(row.expires_at) <= Date.now() || Date.parse(row.published_at) + 43_200_000 <= Date.now())) { setError("This evidence expired. Refresh the saved feed before checking market fit."); return; }
     setBusy(true); setError(null);
     try {
-      const response = await fetch("/api/markets/judge", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ market: { ...m, question: m.question.slice(0, 500), description: m.description?.slice(0, 1500) }, headlines: [{ ...headline, title: headline.title.slice(0, 300) }] }) });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error ?? "unavailable");
-      analyses.set(key, body); if (analyses.size > 30) analyses.delete(analyses.keys().next().value!);
-      setJudge(body);
-    } catch (e) { setError(e instanceof Error && e.message === "daily_cap_reached" ? "Daily analysis limit reached. You can still read the source and rules." : "Analysis unavailable. No result was produced; you can retry."); }
-    finally { setBusy(false); }
+      let request = pendingAnalyses.get(key);
+      if (!request) {
+        request = fetch("/api/markets/judge", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ market: { id: m.id, question: m.question.slice(0, 500), description: m.description?.slice(0, 1500), resolution_truncated: (m.description?.length ?? 0) > 1500, outcomes: m.outcomes, price_change_1d: m.price_change_1d, best_bid: m.best_bid, best_ask: m.best_ask, volume_24h: m.volume_24h, end_date: m.end_date, price_state: "snapshot" }, headlines: stories.map(row => ({ ...row, title: row.title.slice(0, 300) })) }) }).then(async response => {
+          const body = await response.json();
+          if (!response.ok) throw new Error(body.error ?? "unavailable");
+          analyses.set(key, body); if (analyses.size > 30) analyses.delete(analyses.keys().next().value!);
+          return body as Judge;
+        });
+        pendingAnalyses.set(key, request);
+      }
+      setJudge(await request);
+    } catch (failure) { setError(failure instanceof Error && failure.message === "daily_cap_reached" ? "Daily analysis cap reached. Reading stored evidence is still available." : "Market-fit analysis unavailable. No verified match is claimed. Try again later."); }
+    finally { pendingAnalyses.delete(key); setBusy(false); }
   }
-  return <div className="sg-detail" id={`market-${m.id}`}><div className="sg-detail-grid"><section className="sg-block"><h3>Outcomes</h3><div className="sg-outcomes">{m.outcomes.map(o => <div key={o.name}><span>{o.name}</span><strong>{pct(o.price)}</strong><i style={{ width: bar(o.price) }} /></div>)}</div><dl className="sg-kv"><div><dt>Bid / ask</dt><dd>{pct(m.best_bid)} / {pct(m.best_ask)}</dd></div><div><dt>Liquidity</dt><dd>{money(m.liquidity)}</dd></div><div><dt>Closes</dt><dd>{m.end_date ? new Date(m.end_date).toLocaleDateString() : "Not supplied"}</dd></div></dl><a className="sg-open" href={`https://polymarket.com/market/${m.slug}`} target="_blank" rel="noreferrer">View on Polymarket <ArrowUpRight size={14} aria-hidden="true" /></a></section><section className="sg-block"><h3>The resolution rule</h3><p className="sg-rule">{m.description ?? "No resolution text supplied. Check the market before relying on it."}</p>{m.resolution_source && <p className="sg-source-url">Resolution source: {m.resolution_source}</p>}</section></div><section className="sg-analysis"><div><span className="sg-eyebrow">TypeSafe AI / On demand</span><h3>Does the story change the case?</h3>{headline ? <a href={headline.url} target="_blank" rel="noreferrer">{headline.title} <ArrowUpRight size={13} aria-hidden="true" /></a> : <p>No headline candidate in this snapshot. No AI request is made.</p>}</div>{headline && !judge && <button className="sg-analyze" disabled={busy} onClick={analyze}>{busy ? "Analyzing…" : "Analyze this story"}<Sparkles size={14} aria-hidden="true" /></button>}{judge && <div className="sg-result"><p>{judge.summary}</p><small>{judge.model} · {judge.cached ? "Cached" : "Generated"} · {judge.request_hash.slice(0, 12)} · Model judgment, not a forecast.</small></div>}{error && <p className="sg-analysis-error" role="status">{error}</p>}<small className="sg-analysis-note">Only this button can start a paid evaluation. Reading markets and opening details do not.</small></section><details className="sg-raw"><summary>Market metadata</summary><pre>{JSON.stringify(m, null, 2)}</pre></details></div>;
+  const matched = judge?.results.headlines.filter(h => h.relevance >= .65 && h.exact_market_match >= .65).length ?? 0;
+  return <article className="tw-asset-window" aria-label="Selected prediction market">
+    <header className="tw-asset-heading"><div className="tw-asset-monogram" aria-hidden="true">PM</div><div className="prediction-title"><div className="tw-asset-name"><h1>{m.question}</h1><small>Polymarket</small></div><p>{m.outcomes[0]?.name ?? "First outcome"} · Odds snapshot · Not a price forecast</p></div><div className="tw-main-price"><strong>{pct(m.outcomes[0]?.price)}</strong><span className="tw-move" data-direction={m.price_change_1d == null || m.price_change_1d === 0 ? "flat" : m.price_change_1d > 0 ? "up" : "down"}>{move(m.price_change_1d)}</span><small>First outcome · past 24h</small></div></header>
+    <dl className="tw-market-stats">
+      <Stat label="Volume · 24h" value={money(m.volume_24h)} note="Polymarket turnover" /><Stat label="Bid / ask" value={`${pct(m.best_bid)} / ${pct(m.best_ask)}`} note="First-outcome range" /><Stat label="Collected reports" value={String(stories.length)} note="Accepted asset evidence candidates" /><Stat label="Exact market fit" value={judge ? `${matched} AI-linked` : "Not checked"} note="Separate from asset attention" /><Stat label="News response" value="Not measured" note="Needs timestamped before/after odds" />
+    </dl>
+    <div className="tw-measurement-note"><span>{judge?.summary ?? "Asset relevance is already scored. Exact relevance to this market’s resolution still needs a separate check."}</span></div>
+    <div className="tw-evidence-grid">
+      <section className="tw-news" aria-label="Collected news and market-fit judgments">
+        <header className="tw-section-title"><h2>News & intelligence <span>{stories.length}</span></h2><button className="tw-quiet-button" onClick={analyze} disabled={busy || !stories.length || !!judge}><Sparkles size={12} />{busy ? "Checking…" : judge ? "Market fit checked" : "Check market fit"}</button></header>
+        <div className="tw-coverage-line"><span>Shared collected feed · accepted asset evidence</span><span>{judge ? `${matched} resolution matches` : "Market fit not checked"}</span></div>
+        <div className="tw-news-columns prediction-news-columns" aria-hidden="true"><span>Reporting · latest 12h</span><span>Fit</span><span>Novel</span><span>Mater</span></div>
+        <div className="tw-headlines">{stories.map(row => { const result = fit(row); const linked = result && result.relevance >= .65 && result.exact_market_match >= .65; return <button className="tw-headline prediction-headline" key={storyKey(row)} aria-pressed={storyKey(story ?? row) === storyKey(row)} onClick={() => setSelectedStory(storyKey(row))}><span><span className="tw-headline-meta">{row.source} · {row.ticker} · {traderTime(row.published_at)}</span><strong>{row.title}</strong><small>{result ? linked ? "AI-linked to this resolution" : "Not a resolution match" : "Asset-scored candidate · market fit not checked"}</small></span><span>{pct(result?.relevance)}</span><span>{pct(row.scores.novelty)}</span><span>{pct(row.scores.materiality)}</span></button>; })}{!stories.length && <div className="tw-empty"><strong>{feedState === "error" ? "Collected news is unavailable" : feedState === "loading" ? "Loading stored reporting…" : "No current collected evidence for this market"}</strong><p>No unrelated headlines or invented signals are substituted. Try another market or refresh the saved feed.</p></div>}</div>
+        {error && <p className="tw-small-note" role="status">{error}</p>}
+        <div className="tw-processing"><span>Novelty/materiality are stored asset judgments, not prediction fit.</span><span>One bounded AI batch only when requested.</span></div>
+        <section className="prediction-rules"><h2>Resolution rules</h2><p>{m.description ?? "Not supplied by Polymarket. Check the contract directly."}</p><small>Resolution source: {m.resolution_source ?? "Not supplied"}</small><div className="prediction-outcomes">{m.outcomes.map(outcome => <span key={outcome.name}>{outcome.name}<strong>{pct(outcome.price)}</strong></span>)}</div><a className="tw-source-link" href={`https://polymarket.com/market/${m.slug}`} target="_blank" rel="noreferrer">Open contract <ArrowUpRight size={13} /></a></section>
+      </section>
+      <aside className="tw-inspector" aria-label="Report intelligence and attention provenance">
+        <div className="tw-section-title"><h2>Report intelligence</h2><span>{story ? "Stored evidence" : "No report"}</span></div>
+        {story ? <><div className="tw-score-grid"><Score label={`Asset identity · ${story.ticker}`} value={pct(story.scores.identity)} /><Score label="Asset relevance" value={pct(story.scores.relevance)} /><Score label="Market resolution fit" value={pct(fit(story)?.relevance)} /><Score label="Asset attention" value={story.attention ? `${story.attention.score}/100` : "Not assessed"} /></div>
+          <p className="tw-explanation">{story.attention?.what_changed ?? "Accepted collected reporting. No combined attention assessment is available for this report."}</p><p className="tw-explanation">{story.attention?.why_now}</p><p className="tw-model-note">Asset attention describes {story.ticker}, not this contract. AI-linked means model-assessed fit, not verified truth or a forecast.</p>
+          <div className="tw-section-title"><h2>Source & provenance</h2></div><dl className="tw-metadata"><Meta label="Publisher" value={story.source} /><Meta label="Published" value={traderTime(story.published_at)} /><Meta label="Asset score model" value={story.model ?? "Not supplied"} /><Meta label="Asset scored" value={traderTime(story.scored_at)} /><Meta label="Attention finding" value={story.attention?.finding.replaceAll("_", " ") ?? "Not assessed"} /><Meta label="Report ID" value={story.report_id} /><Meta label="Asset score hash" value={story.request_hash ?? "Not supplied"} /></dl><a className="tw-source-link" href={story.url} target="_blank" rel="noreferrer">Read original report <ArrowUpRight size={13} /></a><a className="tw-source-link" href={workspaceAssetHref(story.beat_id)}>Open {story.ticker} workspace <ArrowUpRight size={13} /></a></> : <p className="tw-empty">Choose a market with current collected reporting to inspect its source and attention evidence.</p>}
+        {judge && <><div className="tw-section-title"><h2>Prediction analysis</h2></div><dl className="tw-metadata"><Meta label="Model" value={judge.model} /><Meta label="Materiality" value={judge.results.materiality?.label ?? "Unavailable"} /><Meta label="Direction · first outcome" value={judge.results.direction?.value ?? "Unclear"} /><Meta label="Confidence" value={judge.results.confidence?.label ?? "Unavailable"} /><Meta label="Request hash" value={judge.request_hash} /></dl></>}
+      </aside>
+    </div>
+  </article>;
 }
+function Stat({ label, value, note }: { label: string; value: string; note: string }) { return <div className="tw-stat"><dt>{label}</dt><dd>{value}</dd><small>{note}</small></div>; }
+function Score({ label, value }: { label: string; value: string }) { return <div><span>{label}</span><strong>{value}</strong></div>; }
+function Meta({ label, value }: { label: string; value: string }) { return <div><dt>{label}</dt><dd className="tw-code">{value}</dd></div>; }

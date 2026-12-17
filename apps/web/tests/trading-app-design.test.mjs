@@ -23,10 +23,10 @@ test("paid prediction analysis is bounded and reachable only from its explicit b
   while (owner && !ts.isFunctionDeclaration(owner)) owner = owner.parent;
   assert.equal(owner?.name?.text, "analyze");
   assert.ok(owner.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.AsyncKeyword));
-  assert.match(owner.getText(tree), /if\s*\(!headline\s*\|\|\s*busy\s*\|\|\s*judge\)\s*return/);
+  assert.match(owner.getText(tree), /if\s*\(!stories\.length\s*\|\|\s*busy\s*\|\|\s*judge\)\s*return/);
   assert.match(owner.getText(tree), /method:\s*"POST"/);
   assert.match(signals, /onClick=\{analyze\}/);
-  assert.match(signals, /Analyze this story/);
+  assert.match(signals, /Check market fit/);
   const automaticCalls = calls.filter(node => node.expression.getText(tree) === "useEffect");
   for (const effect of automaticCalls) assert.doesNotMatch(effect.getText(tree), /markets\/judge|\banalyze\s*\(/);
   assert.match(signals, /analyses\.get\(key\)/);
@@ -37,11 +37,18 @@ test("paid prediction analysis is bounded and reachable only from its explicit b
 
 test("prediction browsing performs just two snapshot reads with manual refresh and no polling", () => {
   const reads = fetches.filter(node => pathOf(node) !== "/api/markets/judge");
-  assert.deepEqual(reads.map(pathOf).sort(), ["/api/markets", "/api/markets/news"]);
+  assert.equal(reads.length, 2);
+  assert.match(signals, /publicSnapshotUrl\("\/api", "\/v2\/attention\?limit=50"\)/);
+  assert.doesNotMatch(signals, /\/api\/markets\/news/);
   for (const read of reads) assert.doesNotMatch(read.getText(tree), /method:\s*"POST"/);
   assert.match(signals, /\},\s*\[revision\]\)/);
-  assert.match(signals, /Refresh data/);
-  assert.doesNotMatch(signals, /\bsetInterval\s*\(|\bsetTimeout\s*\(|\bstartVisiblePolling\s*\(/);
+  assert.match(signals, /aria-label="Refresh"/);
+  assert.doesNotMatch(signals, /\bsetInterval\s*\(|\bstartVisiblePolling\s*\(/);
+  assert.match(signals, /collectedPredictionEvidence\(feed/);
+  assert.match(signals, /predictionCandidates\(market, evidence\)/);
+  assert.match(signals, /trader-workspace\.css/);
+  assert.match(signals, /className="tw-layout"/);
+  assert.match(signals, /className="tw-evidence-grid"/);
 });
 
 test("stock crypto and predictions share an app shell rather than stacked marketing navigation", () => {

@@ -1,0 +1,134 @@
+import type { AttentionAssessmentFeedResponse } from "@rarebird/contracts";
+
+export type PredictionMarket = {
+  id: string; question: string; slug: string; category: string | null; end_date: string | null; resolution_source: string | null;
+  volume_24h: number | null; liquidity: number | null; best_bid: number | null; best_ask: number | null;
+  price_change_1d: number | null; description: string | null; outcomes: { name: string; price: number }[];
+};
+
+export type PredictionEvidence = {
+  report_id: string; title: string; url: string; source: string; published_at: string; expires_at: string;
+  beat_id: string; ticker: string; label: string; asset: "equity" | "crypto";
+  scores: { identity: number; relevance: number; novelty: number; materiality: number };
+  model: string | null; request_hash: string | null; scored_at: string | null;
+  attention: {
+    score: number; finding: AttentionAssessmentFeedResponse["ranking"][number]["finding"];
+    what_changed: string; why_now: string; evaluated_at: string; expires_at: string;
+  } | null;
+  /** Source-feed heuristic ordering only, never a prediction score or probability. */
+  priority?: number;
+};
+
+const WINDOW_MS = 12 * 60 * 60 * 1000;
+const time = (value: string | null | undefined) => Date.parse(value ?? "");
+const unit = (value: number) => Number.isFinite(value) && value >= 0 && value <= 1;
+const accepted = (row: PredictionEvidence) => Object.values(row.scores).every(unit)
+  && row.scores.identity >= .90 && row.scores.relevance >= .65 && row.scores.materiality >= .40;
+const priority = (row: PredictionEvidence) => row.priority ?? row.attention?.score ?? 0;
+const compare = (a: PredictionEvidence, b: PredictionEvidence) => priority(b) - priority(a)
+  || time(b.published_at) - time(a.published_at) || a.beat_id.localeCompare(b.beat_id) || a.report_id.localeCompare(b.report_id);
+
+/** Read the same collected stock/crypto feed. Scores remain attached to their
+ * original report + asset, not reinterpreted as prediction-market judgments. */
+export function collectedPredictionEvidence(feed: AttentionAssessmentFeedResponse | null, now: number): PredictionEvidence[] {
+  if (!feed || !Number.isFinite(now) || !(time(feed.valid_until) > now)
+    || feed.status === "unavailable" || feed.status === "empty") return [];
+  const rows: PredictionEvidence[] = [];
+  type Report = Omit<AttentionAssessmentFeedResponse["ranking"][number]["news"][number], "known_at" | "cluster_reports"> & { expires_at?: string };
+  type Identity = Pick<PredictionEvidence, "beat_id" | "ticker" | "label" | "asset">;
+  const add = (identity: Identity, report: Report, expiry: string, attention: PredictionEvidence["attention"], order: number) => {
+    try { if (!["http:", "https:"].includes(new URL(report.url).protocol)) return; } catch { return; }
+    const published = time(report.published_at);
+    const expires = Math.min(time(feed.valid_until), time(expiry), published + WINDOW_MS,
+      report.expires_at === undefined ? Infinity : time(report.expires_at));
+    if (!Number.isFinite(published) || published > now || !(expires > now)
+      || (report.scored_at && time(report.scored_at) > now)) return;
+    rows.push({ beat_id: identity.beat_id, ticker: identity.ticker, label: identity.label, asset: identity.asset,
+      report_id: report.report_id, title: report.title, url: report.url, source: report.source,
+      published_at: report.published_at, expires_at: new Date(expires).toISOString(),
+      scores: { identity: report.identity, relevance: report.relevance, novelty: report.novelty, materiality: report.materiality },
+      // News provenance is optional on assessments. JEV's assessment model is
+      // NOT the report-scoring model and must never fill these missing values.
+      model: report.model ?? null, request_hash: report.request_hash ?? null, scored_at: report.scored_at ?? null,
+      attention, priority: Number.isFinite(order) ? order : 0 });
+  };
+  for (const assessment of feed.ranking) {
+    if (!(time(assessment.evaluated_at) <= now) || !(time(assessment.expires_at) > now)) continue;
+    const attention = { score: assessment.attention_score, finding: assessment.finding, what_changed: assessment.what_changed,
+      why_now: assessment.why_now, evaluated_at: assessment.evaluated_at, expires_at: assessment.expires_at };
+    for (const report of assessment.news) add(assessment, report, assessment.expires_at, attention,
+      assessment.discovery_priority ?? assessment.attention_score);
+  }
+  for (const discovery of feed.news_discoveries ?? []) {
+    add(discovery, discovery.report, discovery.expires_at, null, discovery.priority);
+  }
+  const unique = new Map<string, PredictionEvidence>();
+  for (const row of rows) {
+    const key = JSON.stringify([row.beat_id, row.report_id]);
+    const previous = unique.get(key);
+    const scored = time(row.scored_at), priorScored = time(previous?.scored_at);
+    // Latest saved report judgment wins, including a later rejection. Equal
+    // copies prefer an assessment with actual attention context over discovery.
+    if (!previous || (Number.isFinite(scored) ? scored : 0) > (Number.isFinite(priorScored) ? priorScored : 0)
+      || ((Number.isFinite(scored) ? scored : 0) === (Number.isFinite(priorScored) ? priorScored : 0)
+        && !previous.attention && row.attention)) unique.set(key, row);
+  }
+  return [...unique.values()].filter(accepted).sort(compare);
+}
+
+const normalize = (text: string) => text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+// Explicit aliases, not substring/fuzzy ticker guesses. Longer compound token
+// names are consumed first so Bitcoin Cash does not become a Bitcoin match.
+const CRYPTO_ALIASES = [
+  ["BTC", "Bitcoin", "XBT"], ["BCH", "Bitcoin Cash"], ["WBTC", "Wrapped Bitcoin"],
+  ["ETH", "Ethereum", "Ether"], ["ETC", "Ethereum Classic"], ["SOL", "Solana"],
+  ["XRP", "Ripple"], ["DOGE", "Dogecoin"], ["ADA", "Cardano"], ["BNB", "Binance Coin"],
+  ["AVAX", "Avalanche"], ["LINK", "Chainlink"], ["DOT", "Polkadot"], ["SUI", "Sui"],
+  ["TRX", "Tron"], ["TON", "Toncoin"], ["LTC", "Litecoin"], ["SHIB", "Shiba Inu"],
+] as const;
+const aliases = CRYPTO_ALIASES.flatMap((group, index) => group.map(name => ({ name: normalize(name), index })))
+  .sort((a, b) => b.name.length - a.name.length);
+const AMBIGUOUS_TICKERS = new Set(["link", "dot", "ton"]);
+const GENERIC = new Set(("a an and are as at be by can change changes close closing company corp corporation crypto currency date day end exchange financial for from group holdings if in inc incorporated index industry into is it its limited llc ltd market markets new news of on or plc price prices rate rates report resolution resolve rules share shares stock stocks supply target than that the their this to token tokens trading under value volume was will with year yes no usd us dollar dollars growth technology technologies services global asset assets fund funds trust coin coins").split(" "));
+const phrase = (text: string, term: string) => term.length > 0 && (` ${text} `).includes(` ${term} `);
+
+/** Bounded entity retrieval, NOT a verified prediction match. Market-specific
+ * relevance, resolution rules and direction still require a separate judgment.
+ * Attention only orders candidate stories; it is never a prediction score. */
+export function predictionCandidates(market: PredictionMarket, evidence: PredictionEvidence[]): PredictionEvidence[] {
+  const originalText = `${market.question} ${market.description ?? ""}`;
+  const text = normalize(originalText);
+  let remaining = ` ${text} `;
+  const known = new Set<number>();
+  for (const alias of aliases) {
+    // Lowercase "link" in resolution prose is not the Chainlink ticker. These
+    // ordinary-word symbols need an explicit uppercase ticker or cashtag.
+    if (AMBIGUOUS_TICKERS.has(alias.name)
+      && !new RegExp(`(?:^|[^a-zA-Z0-9])${alias.name.toUpperCase()}(?:$|[^a-zA-Z0-9])`).test(originalText)
+      && !new RegExp(`\\$${alias.name}\\b`, "i").test(originalText)) continue;
+    const needle = ` ${alias.name} `;
+    if (remaining.includes(needle)) {
+      known.add(alias.index);
+      remaining = remaining.split(needle).join(" ");
+    }
+  }
+  const overlaps = (row: PredictionEvidence) => {
+    const ticker = normalize(row.ticker), label = normalize(row.label);
+    if (row.asset === "crypto") {
+      const group = CRYPTO_ALIASES.findIndex(names => names.some(name => normalize(name) === ticker || normalize(name) === label));
+      if (group >= 0) return known.has(group);
+    }
+    // For uncatalogued aliases, require an exact ticker or informative asset
+    // name phrase. Shared headline words (e.g. rates/price/market) cannot qualify.
+    const name = label.split(" ").filter(word => word.length > 2 && !GENERIC.has(word)).join(" ");
+    const usefulTicker = ticker.length >= 3 && !GENERIC.has(ticker) && !/^\d+$/.test(ticker);
+    return (usefulTicker && phrase(text, ticker)) || (name.length >= 3 && phrase(text, name));
+  };
+  const unique = new Set<string>();
+  return evidence.filter(row => {
+    const key = JSON.stringify([row.beat_id, row.report_id]);
+    if (unique.has(key) || !overlaps(row)) return false;
+    unique.add(key);
+    return true;
+  }).sort(compare).slice(0, 6);
+}
