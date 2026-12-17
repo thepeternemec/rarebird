@@ -29,7 +29,10 @@ test("predictions show story-first candidates, open the clicked report, and chec
     return route.fulfill({ json: { model: "fixture-model", request_hash: "fixture-request-hash", cached: false, summary: "Fixture analysis, not a real judgment.", results: { headlines: [{ report_id: "collected-btc", title: "Bitcoin investors reach a milestone", relevance: .91, exact_market_match: .92 }] } } });
   });
   await page.goto("/app/markets");
-  await expect(page.getByRole("navigation", { name: "Rarebird workspace" }).getByRole("link")).toHaveCount(3);
+  const navigation = page.getByRole("navigation", { name: "Rarebird workspace" });
+  await expect(navigation.getByRole("link")).toHaveText(["Overview", "Stocks", "Crypto", "Prediction markets"]);
+  await expect(navigation.getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/");
+  await expect(page.getByRole("link", { name: "Open app", exact: true })).toHaveCount(0);
   const attention = page.getByRole("region", { name: "Market attention", exact: true });
   const pause = attention.getByRole("button", { name: "Pause attention feed", exact: true });
   if (await pause.isVisible()) await pause.click();

@@ -1,12 +1,10 @@
 .flight {
   --flight-space: clamp(60px, 7.6vw, 126px);
-  --flight-mint: #046854;
-  --flight-violet: #6647bc;
   --rb-brand: var(--rb-ink);
   color: var(--rb-ink);
   background: var(--rb-canvas);
 }
-[data-theme="dark"] .flight { --flight-mint: #86f1d8; --flight-violet: #cabbff; --rb-canvas: #050505; --rb-surface: #121212; --rb-line: #262626; --rb-muted: #a4a4a4; }
+[data-theme="dark"] .flight { --rb-canvas: #050505; --rb-surface: #121212; --rb-line: #262626; --rb-muted: #a4a4a4; }
 .flight-width { width: var(--market-width); margin-inline: auto; }
 .flight .rb-home-header { border: 0; }
 .flight .rb-home-nav-open, .flight-button {
@@ -17,15 +15,6 @@
 .flight .rb-home-nav-open { min-height: 36px; font-size: 13px; padding-inline: 14px; }
 .flight .flight-button:hover, .flight .rb-home-nav-open:hover { opacity: .8; }
 .flight .rb-quick-search { display: none; }
-.flight .rb-home-nav-actions { margin-left: auto; }
-@media (min-width: 901px) {
-  .flight .rb-home-header { display: grid; align-items: center; width: var(--market-width); margin: auto; }
-  .flight .rb-home-nav, .flight .rb-app-nav { grid-area: 1/1; width: 100%; min-height: 72px; }
-  .flight .rb-app-nav { justify-content: center; pointer-events: none; z-index: 2; }
-  .flight .rb-app-nav a { pointer-events: auto; font-size: 13px; color: var(--rb-secondary); }
-  .flight .rb-app-nav a:hover { color: var(--rb-ink); }
-  .flight .rb-home-nav-links { display: none; }
-}
 .flight-hero {
   isolation: isolate;
   position: relative;

@@ -1,40 +1,35 @@
 /* Prediction contracts use the same watchlist / asset / evidence desk as stocks and crypto. */
-.prediction-terminal .prediction-search { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 40px; padding: 0 12px; background: var(--rb-surface); border: 1px solid var(--rb-line); border-radius: 4px; color: var(--rb-muted); }
-.prediction-search input { width: 100%; min-width: 0; min-height: 38px; border: 0; background: transparent; color: var(--rb-ink); font: 13px var(--font-sans); }
-.prediction-terminal .prediction-attention { border-bottom: 1px solid var(--rb-line); padding: 0 20px 20px; margin: 0 0 24px; }
-.prediction-terminal .prediction-attention .tw-section-title { min-height: 52px; }
-.prediction-terminal .prediction-attention h2 { font-size: 20px; letter-spacing: -.035em; }
-.prediction-terminal .prediction-attention > p { color: var(--rb-secondary); font-size: 13px; line-height: 1.7; max-width: 100ch; }
-.prediction-attention-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; margin-top: 14px; color: var(--rb-muted); font-size: 10px; line-height: 1.6; }
+.prediction-terminal .prediction-search { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 44px; padding: 0 16px; background: var(--rb-surface); border: 1px solid var(--rb-line); border-radius: 99px; color: var(--rb-muted); }
+.prediction-search input { width: 100%; min-width: 0; min-height: 38px; border: 0; background: transparent; color: var(--rb-ink); font: 14px var(--font-sans); }
+.prediction-attention-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; margin-top: 14px; color: var(--rb-muted); font-size: 11px; line-height: 1.6; }
 .prediction-attention-marquee { container-type: inline-size; }
 .prediction-attention-cards { align-items: flex-start; }
 .prediction-terminal .prediction-attention-cards > li { flex: 0 0 calc((100cqw - 28px) / 3); width: calc((100cqw - 28px) / 3); min-width: 0; scroll-snap-align: start; }
-.prediction-attention .ha-controls { color: var(--rb-muted); font: 10px/1.6 var(--font-mono); }
 .prediction-feed-coverage { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
-.prediction-feed-coverage button { min-height: 36px; padding: 6px 10px; border: 1px solid var(--rb-line); border-radius: 4px; background: transparent; color: var(--rb-muted); font-size: 11px; }
-.prediction-feed-coverage button[aria-pressed="true"] { color: var(--rb-brand); border-color: var(--rb-brand); }
-.prediction-terminal .prediction-attention-card { height: auto; min-height: 420px; border-radius: 12px; }
-.prediction-attention-card .prediction-story-meta { color: var(--rb-muted); font-size: 10px; line-height: 1.6; margin: 0 0 10px; }
-.prediction-terminal .prediction-attention-card h3 { font-size: 15px; line-height: 1.5; margin: 0; }
+.prediction-feed-coverage button { min-height: 36px; padding: 8px 14px; border: 1px solid var(--rb-line); border-radius: 99px; background: transparent; color: var(--rb-muted); font-size: 11px; }
+.prediction-feed-coverage button[aria-pressed="true"] { color: var(--rb-canvas); background: var(--flight-violet); border-color: var(--flight-violet); }
+.prediction-terminal .prediction-attention-card { height: auto; min-height: 394px; border-radius: var(--rb-radius); }
+.prediction-attention-card .prediction-story-meta { color: var(--rb-muted); font-size: 11px; line-height: 1.6; margin: 0 0 10px; }
+.prediction-terminal .prediction-attention-card h3 { font-size: 18px; line-height: 1.32; font-weight: 500; margin: 0; }
 .prediction-attention-card h3 a { display: block; }
 .prediction-attention-card svg { display: inline; vertical-align: middle; flex-shrink: 0; }
 .prediction-saved-context { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--rb-line); min-width: 0; }
-.prediction-context-label { display: flex; flex-wrap: wrap; gap: 5px 12px; justify-content: space-between; color: var(--rb-muted); font-size: 10px; line-height: 1.7; }
+.prediction-context-label { display: flex; flex-wrap: wrap; gap: 5px 12px; justify-content: space-between; color: var(--rb-muted); font-size: 11px; line-height: 1.7; }
 .prediction-context-label a { color: var(--rb-brand); }
 .prediction-saved-context dl { margin: 12px 0; }
-.prediction-saved-context dt { margin-bottom: 4px; font-size: 10px; color: var(--rb-muted); }
-.prediction-saved-context dd { margin: 0 0 10px; color: var(--rb-secondary); font-size: 12px; line-height: 1.7; }
-.prediction-attention-card summary { cursor: pointer; color: var(--rb-muted); font-size: 10px; line-height: 1.7; padding-block: 8px; }
-.prediction-saved-details p { color: var(--rb-muted); font-size: 10px; line-height: 1.7; margin-block: 8px; }
-.prediction-contract-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 10px; font-size: 10px; line-height: 1.6; }
+.prediction-saved-context dt { margin-bottom: 4px; font-size: 11px; color: var(--rb-muted); }
+.prediction-saved-context dd { margin: 0 0 10px; color: var(--rb-secondary); font-size: 13px; line-height: 1.7; }
+.prediction-attention-card summary { cursor: pointer; color: var(--rb-muted); font-size: 11px; line-height: 1.7; padding-block: 8px; }
+.prediction-saved-details p { color: var(--rb-muted); font-size: 11px; line-height: 1.7; margin-block: 8px; }
+.prediction-contract-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 10px; font-size: 11px; line-height: 1.6; }
 .prediction-contract-heading strong { font-weight: 500; }
 .prediction-contract-heading > span { color: var(--rb-muted); }
 .prediction-story-contracts { padding: 0; margin: 4px 0 0; list-style: none; }
 .prediction-story-contracts > li { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--rb-line); }
 .prediction-story-contracts button { display: flex; flex: 1; min-width: 0; align-items: center; width: 100%; min-height: 44px; padding: 10px 0; background: transparent; border: 0; color: var(--rb-ink); text-align: left; font: 11px/1.6 var(--font-sans); }
 .prediction-story-contracts button > span { min-width: 0; overflow-wrap: anywhere; }
-.prediction-story-contracts button small { display: block; margin-top: 4px; color: var(--rb-muted); font-size: 9px; }
-.prediction-story-contracts > li > a { display: inline-flex; flex: none; align-items: center; gap: 3px; min-height: 44px; color: var(--rb-brand); font-size: 10px; }
+.prediction-story-contracts button small { display: block; margin-top: 4px; color: var(--rb-muted); font-size: 11px; }
+.prediction-story-contracts > li > a { display: inline-flex; flex: none; align-items: center; gap: 3px; min-height: 44px; color: var(--rb-brand); font-size: 11px; }
 .prediction-story-contracts button:hover { color: var(--rb-brand); }
 .prediction-attention-card :is(button,a,summary):focus-visible, .prediction-attention-cards:focus-visible { outline: 2px solid var(--rb-brand); outline-offset: 2px; }
 .prediction-no-contracts { color: var(--rb-muted); font-size: 11px; line-height: 1.7; margin-top: 10px; }
@@ -43,29 +38,40 @@
 .prediction-market-choice > span:first-child { flex: 1; min-width: 0; }
 .prediction-market-choice > span:last-child { flex: none; text-align: right; }
 .prediction-terminal .prediction-market-choice strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 11px; font-weight: 500; line-height: 1.55; }
-.prediction-terminal .prediction-market-choice small { display: block; max-width: none; white-space: normal; margin-top: 7px; font-size: 9px; line-height: 1.5; }
+.prediction-terminal .prediction-market-choice small { display: block; max-width: none; white-space: normal; margin-top: 7px; font-size: 11px; line-height: 1.5; }
 .prediction-title { flex: 1 1 300px; min-width: 0; }
-.prediction-terminal .tw-asset-name h1 { font-size: clamp(20px, 1.8vw, 28px); line-height: 1.3; }
+.prediction-terminal .tw-asset-name h1 { font-size: clamp(22px, 2.1vw, 32px); line-height: 1.2; }
 .prediction-terminal .tw-main-price { flex: none; }
 .prediction-terminal .tw-measurement-note > span:last-child { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .prediction-terminal .prediction-news-columns, .prediction-terminal .prediction-headline { grid-template-columns: minmax(0, 1fr) repeat(3, 34px); }
 .prediction-terminal .tw-processing { padding-top: 16px; gap: 14px; }
 .prediction-terminal .prediction-rules { margin-top: 10px; padding: 22px 0; border-top: 1px solid var(--rb-line); }
 .prediction-terminal .prediction-rules h2 { font-size: 14px; font-weight: 500; margin: 0 0 16px; }
-.prediction-terminal .prediction-rules > p { max-height: 300px; overflow: auto; white-space: pre-wrap; font-size: 12px; line-height: 1.8; color: var(--rb-secondary); }
-.prediction-terminal .prediction-rules > small { display: block; margin-top: 14px; overflow-wrap: anywhere; color: var(--rb-muted); font-size: 10px; }
+.prediction-terminal .prediction-rules > p { max-height: 300px; overflow: auto; white-space: pre-wrap; font-size: 13px; line-height: 1.8; color: var(--rb-secondary); }
+.prediction-terminal .prediction-rules > small { display: block; margin-top: 14px; overflow-wrap: anywhere; color: var(--rb-muted); font-size: 11px; }
 .prediction-outcomes { display: flex; gap: 12px; flex-wrap: wrap; margin: 18px 0; }
-.prediction-outcomes > span { display: flex; gap: 20px; justify-content: space-between; flex: 1 1 120px; padding: 12px; border: 1px solid var(--rb-line); border-radius: 4px; font-size: 12px; }
+.prediction-outcomes > span { display: flex; gap: 20px; justify-content: space-between; flex: 1 1 120px; padding: 12px; border: 1px solid var(--rb-line); border-radius: 99px; font-size: 13px; }
 .prediction-outcomes strong { font-weight: 500; color: var(--rb-brand); }
 .prediction-terminal .tw-source-link { display: flex; width: fit-content; }
 @media (max-width: 760px) {
   .prediction-terminal .prediction-attention-cards > li { flex-basis: 90cqw; width: 90cqw; }
-  .prediction-terminal .prediction-attention { padding-inline: 0; }
-  .prediction-terminal .prediction-attention .tw-section-title { flex-wrap: wrap; padding-block: 10px; }
-  .prediction-terminal .prediction-attention .ha-controls { font-size: 9px; }
   .prediction-title { flex-basis: 230px; }
   .prediction-terminal .tw-main-price { margin-top: 0; }
   .prediction-terminal .prediction-news-columns, .prediction-terminal .prediction-headline { grid-template-columns: minmax(0, 1fr) repeat(3, 29px); }
   .prediction-terminal .prediction-market-choice { gap: 20px; }
-  .prediction-terminal .prediction-market-choice strong { font-size: 12px; }
+  .prediction-terminal .prediction-market-choice strong { font-size: 13px; }
+}
+.prediction-terminal .prediction-market-choice { padding: 12px 4px; gap: 10px; }
+.prediction-terminal .prediction-market-choice strong { font-size: 13px; font-weight: 500; }
+.prediction-terminal .prediction-market-choice b { font-size: 14px; color: var(--rb-brand); }
+.prediction-terminal .tw-list-label { padding-inline: 14px; }
+.prediction-terminal .tw-news .tw-quiet-button:not(:disabled) {
+  color: var(--rb-canvas) !important; background: var(--flight-mint); border-color: transparent; min-height: 40px;
+}
+.prediction-terminal .prediction-rules h2 { font-size: 18px; letter-spacing: -.035em; }
+.prediction-terminal .prediction-outcomes > span { border-radius: 12px; background: var(--rb-wash); font-size: 14px; }
+.prediction-terminal .prediction-outcomes strong { font-size: 17px; }
+@media (max-width: 760px) {
+  .prediction-terminal .prediction-market-choice strong { font-size: 14px; }
+  .prediction-feed-coverage button { font-size: 12px; min-height: 40px; }
 }

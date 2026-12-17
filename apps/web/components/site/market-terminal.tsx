@@ -88,7 +88,7 @@ export default function MarketTerminal({ selection }: { selection: ReturnType<ty
   function choose(href: string) { setAssetsOpen(false); transition(() => router.push(href, { scroll: false })); }
   function refresh() { setRevision(value => value + 1); if (isStock) { prices.refresh(); } else crypto.refresh(); }
   return <div className="tw-terminal" aria-busy={pending}>
-    <div className="tw-command"><div className="tw-workspace-label"><span className="tw-live-dot" />{isStock ? "STOCK" : "CRYPTO"} WORKSPACE</div>
+    <div className="tw-command"><div className="tw-workspace-label"><span className="tw-live-dot" />{isStock ? "Stock" : "Crypto"} markets</div>
       <CatalogSearch key={`${selection.market}:${selection.query}`} id={searchId} market={selection.market} initialQuery={selection.query} onSelect={asset => choose(workspaceAssetHref(asset.beat_id))} marketCoins={isStock ? undefined : { coins, onSelect: id => choose(workspaceCoinHref(id)) }} />
       <button className="tw-assets-trigger" type="button" aria-expanded={assetsOpen} aria-controls="tw-asset-sheet"
         onClick={() => setAssetsOpen(value => !value)}>

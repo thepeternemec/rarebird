@@ -51,18 +51,20 @@ test("prediction browsing performs just two snapshot reads with manual refresh a
   assert.match(signals, /className="tw-evidence-grid"/);
 });
 
-test("stock crypto and predictions share an app shell rather than stacked marketing navigation", () => {
+test("the app reuses one landing navigation without duplicating the header or Open app", () => {
   const shell = source("workspace-shell");
-  assert.doesNotMatch(shell, /\bFeatureStrip\b|\bHomeNavigation\b/);
-  assert.match(shell, /WORKSPACE_LINKS/);
-  assert.match(shell, /aria-label="Rarebird workspace"/);
-  assert.match(shell, /aria-current=\{active === link\.href \? "page" : undefined\}/);
-  assert.match(shell, /Skip to content/);
+  const nav = source("home-navigation");
+  assert.doesNotMatch(shell, /\bFeatureStrip\b|<nav\b|<header className="rb-workspace-header"/);
+  assert.equal((shell.match(/<HomeNavigation\b/g) ?? []).length, 1);
+  assert.match(shell, /<HomeNavigation active=\{active\} contentId="workspace-content" insideApp/);
   assert.match(shell, /id="workspace-content"/);
-  assert.match(shell, /prefetch=\{false\}/);
-  assert.match(shell, /import \{ BrandLockup \} from "\.\/brand-mark"/);
-  assert.match(shell, /aria-label="Rarebird home"><BrandLockup \/><\/Link>/);
-  assert.doesNotMatch(shell, />rarebird<\/Link>/);
+  assert.match(nav, /!insideApp && <a className="rb-home-nav-open"/);
+  assert.match(nav, /aria-label="Rarebird workspace"/);
+  assert.match(nav, /WORKSPACE_LINKS\.map/);
+  assert.match(nav, /aria-current=\{active === link\.href \? "page" : undefined\}/);
+  assert.match(nav, /Skip to content/);
+  assert.match(nav, /prefetch=\{false\}/);
+  assert.match(nav, /aria-label="Rarebird home"><BrandLockup \/><\/a>/);
 });
 
 test("asset views reuse attention data and defer stored trace reads", () => {

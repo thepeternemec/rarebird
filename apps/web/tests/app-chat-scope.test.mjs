@@ -33,7 +33,7 @@ test("public landing has no embedded question form", () => {
 test("the app removes question entry points while preserving selected-asset evidence", () => {
   const source = read("components/site/market-terminal.tsx");
   assert.doesNotMatch(source, /ResearchQuestion|research-question|ask-rarebird/);
-  assert.match(source, /<StockAttention\b/);
+  assert.match(source, /<MarketSpotlightPanel\b/);
   assert.match(source, /<TraderEvidencePanel\b[^>]*key=\{asset\.beat_id\}[^>]*asset=\{asset\}/);
   assert.match(source, /workspaceAssetHref\(item\.beat_id\)/);
 });

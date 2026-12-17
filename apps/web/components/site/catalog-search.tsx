@@ -103,7 +103,7 @@ export default function CatalogSearch({ id, className, onSelect, initialQuery = 
       <input ref={input} id={id} type="text" role="combobox" aria-label="Search ticker or company"
         aria-autocomplete="list" aria-expanded={expanded} aria-controls={expanded ? menu : undefined}
         aria-activedescendant={expanded && topics[index] ? optionId(topics[index]) : undefined}
-        placeholder={market === "crypto" ? "Search coin or symbol" : "Search ticker or company"} autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={80} enterKeyHint="search"
+        placeholder={market === "crypto" ? "Search crypto" : "Search stocks"} autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={80} enterKeyHint="search"
         value={query} onFocus={() => setOpen(true)}
         onChange={event => { setQuery(event.target.value); setOpen(true); setActiveId(null); }}
         onKeyDown={event => {

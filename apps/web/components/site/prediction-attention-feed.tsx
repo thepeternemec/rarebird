@@ -56,10 +56,13 @@ export function PredictionAttentionFeed({ stories, feedState, marketState, onOpe
         </article>;
   };
   return <section className="prediction-attention" aria-label="Market attention">
-     <header className="tw-section-title"><h2>Market attention</h2><div className="ha-controls"><span>{feedState === "loading" ? "Reading saved feed…" : feedState === "error" ? "Feed unavailable" : `${visibleStories.length} stories · ${candidateCount} Polymarket candidates`}</span>
+     <header className="tw-focus">
+       <div><h2>Market <span>attention</span></h2>
+         <p>Explore related headlines, then check whether the news fits the Polymarket rules.</p>
+       </div>
+       <div className="ha-controls"><span>{feedState === "loading" ? "Reading saved feed…" : feedState === "error" ? "Feed unavailable" : `${visibleStories.length} stories · ${candidateCount} Polymarket candidates`}</span>
        {visibleStories.length > 0 && <button type="button" className="ha-motion-toggle" aria-label={paused ? "Resume attention feed" : "Pause attention feed"} aria-pressed={paused} onClick={() => setPaused(value => !value)}>{paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}<span>{paused ? "Resume" : "Pause"}</span></button>}
      </div></header>
-     <p>News with Polymarket topic candidates. Inspect a question to see this report alongside its rules. These are asset/topic links, not verified resolution matches.</p>
      {stories.length > 0 && <div className="prediction-feed-coverage" role="group" aria-label="News coverage">
        <button type="button" aria-pressed={!showAll} onClick={() => setShowAll(false)}>With Polymarket candidates ({linkedStories.length})</button>
        <button type="button" aria-pressed={showAll} onClick={() => setShowAll(true)}>All collected stories ({stories.length})</button>
@@ -69,7 +72,7 @@ export function PredictionAttentionFeed({ stories, feedState, marketState, onOpe
          <ul className="ha-group prediction-attention-cards" aria-label="Collected stories and candidate contracts">{loopRows.map((story, index) => <li key={`${story.report_id}:${index}`} className={index >= visibleStories.length ? "ha-repeat" : undefined} aria-hidden={index >= visibleStories.length ? true : undefined}>{storyCard(story, index >= visibleStories.length)}</li>)}</ul>
         <ul className="ha-group prediction-attention-cards ha-group-copy" aria-hidden="true">{loopRows.map((story, index) => <li key={`${story.report_id}:copy:${index}`}>{storyCard(story, true)}</li>)}</ul>
       </div>
-     </div> : <div className="ha-empty"><p>{feedState === "loading" ? "Reading collected reporting…" : feedState === "error" ? "The saved news feed is unavailable. Refresh to retry; no substitute headlines are generated." : stories.length && marketState === "loading" ? "Reading Polymarket contract snapshot…" : stories.length && marketState === "error" ? "Polymarket contract snapshot unavailable. Choose All collected stories to read saved reporting." : stories.length ? "No Polymarket candidates for these collected stories in the loaded snapshot. Choose All collected stories to read them. This is not a full-market search." : "No unexpired accepted stories in this saved snapshot. Missing coverage does not mean nothing happened."}</p></div>}
-    <div className="prediction-attention-foot"><span>Looping stories · Pause to read · Open a candidate to inspect its rules and this report below</span><span>Opening a story or contract never runs AI</span></div>
+     </div> : <div className="ha-empty"><p>{feedState === "loading" ? "Reading collected reporting…" : feedState === "error" ? "The saved news feed is unavailable. Refresh to try again." : stories.length && marketState === "loading" ? "Reading Polymarket contract snapshot…" : stories.length && marketState === "error" ? "Polymarket contract snapshot unavailable. Choose All collected stories to read saved reporting." : stories.length ? "No Polymarket candidates for these collected stories in the loaded snapshot. Choose All collected stories to read them. This is not a full-market search." : "No unexpired accepted stories in this saved snapshot. Missing coverage does not mean nothing happened."}</p></div>}
+    {visibleStories.length > 0 && <div className="prediction-attention-foot"><span>Pause to read. Open a question to compare the story with its rules.</span><span>Opening a story or contract never runs AI</span></div>}
   </section>;
 }

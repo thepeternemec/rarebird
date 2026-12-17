@@ -90,8 +90,8 @@ export default function SignalsView() {
   };
   return <div className="tw-terminal prediction-terminal">
     <div className="tw-command">
-      <div className="tw-workspace-label"><span className="tw-live-dot" />PREDICTION WORKSPACE</div>
-      <label className="prediction-search"><Search size={16} aria-hidden="true" /><input aria-label="Search prediction markets" placeholder="Search question or collected news" value={query} onChange={event => setQuery(event.target.value)} /></label>
+      <div className="tw-workspace-label"><span className="tw-live-dot" />Prediction markets</div>
+      <label className="prediction-search"><Search size={16} aria-hidden="true" /><input aria-label="Search prediction markets" placeholder="Search markets" value={query} onChange={event => setQuery(event.target.value)} /></label>
       <button className="tw-assets-trigger" aria-label="Choose market" aria-expanded={assetsOpen} aria-controls="prediction-market-list" onClick={() => setAssetsOpen(!assetsOpen)}><ListFilter size={14} /><span>Markets</span></button>
       <button className="tw-refresh" onClick={() => setRevision(r => r + 1)} aria-label="Refresh"><RefreshCw size={14} /><span>Refresh</span></button>
     </div>
@@ -103,11 +103,11 @@ export default function SignalsView() {
         <div className="tw-list-label"><span>QUESTION</span><span>FIRST OUTCOME</span></div>
         <div className="tw-list" data-lenis-prevent>{visible.map(({ market: m, stories }) => <div className="tw-list-row" data-selected={selected?.market.id === m.id} key={m.id}><button className="prediction-market-choice" aria-pressed={selected?.market.id === m.id} onClick={() => choose(m.id)}><span><strong>{m.question}</strong><small>{stories.length ? `${stories.length} collected report candidates` : "No collected news candidate"}</small></span><span><b>{pct(m.outcomes[0]?.price)}</b><small>{m.outcomes[0]?.name}</small></span></button></div>)}
           {!visible.length && <div className="tw-empty">{marketState === "loading" ? "Loading markets…" : marketState === "error" ? "Markets unavailable. Refresh to retry." : activeMode === "news" ? "No collected-news candidates in this snapshot. Browse All markets; we do not fill gaps with unrelated RSS headlines." : "No markets match this search."}</div>}
-        </div><div className="tw-watchlist-foot">{newsRows.length} with news / {markets.length} markets · Retrieval is not a verified match</div>
+        </div><div className="tw-watchlist-foot">{newsRows.length} with news / {markets.length} markets · Topic matches only</div>
       </aside>
       {selected ? <MarketResearch key={analysisKey(selected.market, selected.stories)} market={selected.market} stories={selected.stories} feedState={feedState} requestedReport={requestedReport} /> : <div className="tw-asset-window"><div className="tw-empty">{marketState === "error" ? "Polymarket is unavailable. Stored news remains independent." : <span className="rb-loading-mark">Loading prediction market workspace…</span>}</div></div>}
     </div>
-    <footer className="tw-statusbar"><span>Shared collected evidence · no separate RSS feed</span><span>Reading and selecting never runs AI</span><span>24h odds changes do not establish news causality</span></footer>
+    <footer className="tw-statusbar"><span>Source-linked reporting</span><span>Reading and selecting never runs AI</span><span>A price move alone cannot confirm a story’s impact</span></footer>
   </div>;
 }
 
@@ -153,7 +153,7 @@ function MarketResearch({ market: m, stories, feedState, requestedReport }: { ma
     <dl className="tw-market-stats">
       <Stat label="Volume · 24h" value={money(m.volume_24h)} note="Polymarket turnover" /><Stat label="Bid / ask" value={`${pct(m.best_bid)} / ${pct(m.best_ask)}`} note="First-outcome range" /><Stat label="Collected reports" value={String(stories.length)} note="Accepted asset evidence candidates" /><Stat label="Exact market fit" value={judge ? `${matched} AI-linked` : "Not checked"} note="Separate from asset attention" /><Stat label="News response" value="Not measured" note="Needs timestamped before/after odds" />
     </dl>
-    <div className="tw-measurement-note"><span>{judge?.summary ?? "Asset relevance is already scored. Exact relevance to this market’s resolution still needs a separate check."}</span></div>
+    <div className="tw-measurement-note"><span>{judge?.summary ?? (stories.length ? "Stories match the topic. Use “Check market fit” to compare them with the resolution rules." : "No related reports for this question. Check the resolution rules below.")}</span></div>
     <div className="tw-evidence-grid">
       <section className="tw-news" aria-label="Collected news and market-fit judgments">
         <header className="tw-section-title"><h2>News & intelligence <span>{stories.length}</span></h2><button className="tw-quiet-button" onClick={analyze} disabled={busy || !stories.length || !!judge}><Sparkles size={12} />{busy ? "Checking…" : judge ? "Market fit checked" : "Check market fit"}</button></header>

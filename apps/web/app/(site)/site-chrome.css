@@ -140,3 +140,17 @@ body .rb-app.rb-app-terminal {
   background: url("/brand/r-logo-48.png") center / contain no-repeat;
 }
 .rb-loading-route { min-height: 60vh; display: grid; place-items: center; }
+
+/* The landing page and the three market views share the same header and accents. */
+:is(.flight, .rb-workspace) { --flight-mint: #046854; --flight-violet: #6647bc; }
+[data-theme="dark"] :is(.flight, .rb-workspace) { --flight-mint: #86f1d8; --flight-violet: #cabbff; }
+:is(.flight, .rb-workspace) .rb-home-nav-actions { margin-left: auto; }
+@media (min-width: 901px) {
+  :is(.flight, .rb-workspace) .rb-home-nav-docs { display: inline-flex; }
+  :is(.flight, .rb-workspace) .rb-home-header { display: grid; align-items: center; width: var(--market-width); margin: auto; }
+  :is(.flight, .rb-workspace) .rb-home-nav, :is(.flight, .rb-workspace) .rb-app-nav { grid-area: 1/1; width: 100%; min-height: 72px; }
+  :is(.flight, .rb-workspace) .rb-app-nav { justify-content: center; pointer-events: none; z-index: 2; }
+  :is(.flight, .rb-workspace) .rb-app-nav a { pointer-events: auto; font-size: 13px; color: var(--rb-secondary); }
+  :is(.flight, .rb-workspace) .rb-app-nav a:hover { color: var(--rb-ink); }
+  :is(.flight, .rb-workspace) .rb-home-nav-links { display: none; }
+}
