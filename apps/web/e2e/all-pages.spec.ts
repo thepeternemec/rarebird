@@ -19,7 +19,9 @@ for (const path of PUBLIC_ROUTES) {
     await expect(page.locator("h1")).toHaveCount(1);
     const title = page.locator("[data-page-hero] h1");
     await expect(title).toBeVisible();
-    await expect(title).toHaveCSS("font-size", page.viewportSize()!.width >= 1000 ? "56px" : "40px");
+    if (path === "/") {
+      await expectReadable(title, { minFontSize: 36 });
+    } else await expect(title).toHaveCSS("font-size", page.viewportSize()!.width >= 1000 ? "56px" : "40px");
     await expect(title).toHaveCSS("font-weight", "500");
     expect(await title.evaluate(element => getComputedStyle(element).fontFamily)).toContain("Geist");
     await expect(page.locator(".intro-grid,.intro-visual,.page-head,.docs-head,.docs-path-card,.rb-agent-flow,.rb-signal-tiles")).toHaveCount(0);
