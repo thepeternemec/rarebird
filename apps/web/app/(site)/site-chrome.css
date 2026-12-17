@@ -2,7 +2,7 @@
 .brand-lockup { display: inline-flex; align-items: center; gap: 8px; flex: none; }
 .brand-wordmark-img { display: block; width: auto; height: 17px; }
 html[data-theme="light"] .brand-wordmark-img { filter: invert(1); }
-.brand-mark { display: block; flex: none; object-fit: contain; image-rendering: pixelated; }
+.brand-mark { display: block; flex: none; object-fit: contain; border-radius: 20%; }
 .brand-wordmark { display: block; max-width: 100%; height: auto; }
 .brand-wordmark-light { display: block; font: 400 23px/1 var(--font-sans); letter-spacing: -.065em; white-space: nowrap; }
 .rb-home-header { position: fixed; z-index: 1000; isolation: isolate; inset: calc(12px + env(safe-area-inset-top)) 0 auto; padding-inline: clamp(16px, 3.34vw, 48px); pointer-events: none; }
@@ -127,3 +127,16 @@ body .rb-app.rb-app-terminal {
   .brand-lockup .brand-wordmark-img { height: 11px; }
   body .rb-app.rb-app-terminal { padding-top: calc(112px + env(safe-area-inset-top)); }
 }
+
+/* Only visible while the route or its first snapshot is pending. */
+.rb-loading-mark::before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  width: 24px;
+  height: 24px;
+  margin-right: 10px;
+  border-radius: 5px;
+  background: url("/brand/r-logo-48.png") center / contain no-repeat;
+}
+.rb-loading-route { min-height: 60vh; display: grid; place-items: center; }

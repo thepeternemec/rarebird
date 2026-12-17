@@ -8,7 +8,17 @@ import "@/components/site/public-page.css";
 import UIMotion from "@/components/site/ui-motion";
 
 const { alternates: _pageCanonical, ...defaultMetadata } = pageMetadata("/", SITE_TITLE, SITE_DESCRIPTION);
-export const metadata: Metadata = { ...defaultMetadata, metadataBase: new URL(SITE_ORIGIN) };
+export const metadata: Metadata = {
+  ...defaultMetadata,
+  metadataBase: new URL(SITE_ORIGIN),
+  icons: {
+    icon: [32, 48, 192, 512].map(size => ({
+      url: `/brand/r-logo-${size}.png`, type: "image/png", sizes: `${size}x${size}`,
+    })),
+    apple: { url: "/brand/r-logo-180.png", type: "image/png", sizes: "180x180" },
+    shortcut: "/favicon.ico",
+  },
+};
 
 export const viewport: Viewport = {
   width: "device-width",

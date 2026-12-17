@@ -11,7 +11,6 @@ const home = pageMetadata("/", "Rarebird | Crypto, Stocks & Prediction Markets",
 const share = { url: "/brand/markets.jpg", width: 1200, height: 630, alt: "Rarebird — Crypto, stocks and prediction markets" };
 export const metadata = {
   ...home,
-  icons: { icon: { url: "/brand/rarebird-r.svg", type: "image/svg+xml", sizes: "any" } },
   openGraph: { ...home.openGraph, images: [share] },
   twitter: { ...home.twitter, images: [share] },
 };
