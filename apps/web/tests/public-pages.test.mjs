@@ -42,18 +42,20 @@ test("the landing and every public page family compose the same real page primit
   assert.match(read("components/site/ui-motion.tsx"), /\[pathname\]/);
 });
 
-test("the homepage loads the real crypto feed without hardcoded examples and the prediction market link in the initial HTML", () => {
+test("the homepage renders a genuine Polymarket loading state and useful links in the initial HTML", () => {
+  const evidence = load(read("lib/prediction-evidence.ts"));
+  const markets = load(read("lib/home-polymarket.ts"), { "./prediction-evidence": evidence });
   const home = load(read("app/(site)/page.tsx"), {
     "@/lib/seo": seo,
     "@/lib/navigation": load(read("lib/navigation.ts")),
     "@/components/site/public-page": ui,
     "@/components/site/brand-mark": load(read("components/site/brand-mark.tsx")),
-    "./crypto-feed": load(read("app/(site)/crypto-feed.tsx"), {
-      "@/components/site/use-attention-feed": { useAttentionFeed: asset => {
-        assert.equal(asset, "crypto");
-        return { data: null, loading: true, now: Date.now() };
-      } },
+    "@/components/site/home-polymarket-feed": load(read("components/site/home-polymarket-feed.tsx"), {
+      "@/lib/home-polymarket": markets,
+      "@/lib/prediction-evidence": evidence,
+      "./home-polymarket-feed.css": {},
     }),
+    "@/components/site/hero-dots": load(read("components/site/hero-dots.tsx")),
     "./rarebird-home.css": {},
   });
   const markup = renderToStaticMarkup(h(home.default));
@@ -62,8 +64,15 @@ test("the homepage loads the real crypto feed without hardcoded examples and the
   assert.equal(home.metadata.openGraph.images[0].url, home.metadata.twitter.images[0].url);
   assert.ok(existsSync(new URL("public" + home.metadata.openGraph.images[0].url, base)));
   assert.match(markup, /href="\/app\/markets"[^>]*>Explore signals/);
-  assert.match(markup, /Crypto signals[\s\S]*Checking feed/);
-  assert.doesNotMatch(markup, /Example data|signal-flight|Leans YES/);
+  assert.match(markup, /href="\/app\/markets"[^>]*>Explore prediction markets/);
+  assert.match(markup, /Questions worth watching\.[\s\S]*Reading Polymarket/);
+  assert.match(markup, /Shared 5-minute cache, not streaming quotes/);
+  assert.match(markup, /aria-label="Refresh Polymarket feed"/);
+  assert.match(markup, /aria-label="Pause dot animation" aria-pressed="false"/);
+  assert.equal([...markup.matchAll(/<h1\b/g)].length, 1);
+  assert.match(markup, /id="home-title" tabindex="-1"/);
+  assert.match(markup, /data-skip-to="home-title"/);
+  assert.doesNotMatch(markup, /Example data|signal-flight|Leans YES|Crypto signals|pm-market-card/);
   assert.doesNotMatch(markup, /<form|<textarea|data-assessment-id/);
 });
 

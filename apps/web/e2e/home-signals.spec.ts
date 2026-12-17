@@ -1,38 +1,125 @@
-import { test, expect } from "./fixtures";
+import { test, expect, AT, polymarketSnapshot } from "./fixtures";
 import { expectNoHorizontalOverflow, expectWithinViewportX } from "./assertions";
 
-test("signal examples work with the keyboard without market or inference requests", async ({ page }) => {
-  const calls: string[] = [];
-  page.on("request", request => {
-    const path = new URL(request.url()).pathname;
-    if (path.startsWith("/api/")) calls.push(path);
-  });
+const feedName = "Questions worth watching.";
+
+test("home reads one snapshot, ranks valid contracts, preserves actual prices and exact external links", async ({ page, api }) => {
   await page.goto("/");
-  const section = page.getByRole("region", { name: "Signal preview" });
-  await expect(section.getByText("Example data")).toBeVisible();
-  for (const asset of ["Bitcoin", "Ethereum", "Solana"]) {
-    const card = section.locator("details").filter({ hasText: asset });
-    await expectWithinViewportX(card);
-    const trigger = card.locator("summary");
-    await trigger.press("Enter");
-    await expect(card.getByText("Resolution rule")).toBeVisible();
-    await expect(card.getByText("Signal analysis")).toBeVisible();
-    await trigger.press("Space");
-    await expect(card.locator("dl")).toBeHidden();
-  }
-  expect(calls).toEqual([]);
+  const feed = page.getByRole("region", { name: feedName, exact: true });
+  await expect(feed).toHaveAttribute("data-state", "ready");
+  const cards = feed.locator(".pm-market-card");
+  await expect(cards).toHaveCount(8);
+  await expect(cards.locator("h3")).toHaveText(Array.from({ length: 8 }, (_, index) => `TEST ONLY: prediction market ${10 - index}?`));
+  await expect(cards.first()).toHaveAttribute("href", "https://polymarket.com/event/event%20%2F%20parent%3F/market%20%2F%20ten%3F");
+  await expect(cards.nth(1)).toHaveAttribute("href", "https://polymarket.com/market/fixture-contract-9");
+  await expect(cards.first()).toHaveAttribute("target", "_blank");
+  await expect(cards.first()).toHaveAttribute("rel", /noopener/);
+  await expect(cards.first()).toHaveAttribute("rel", /noreferrer/);
+  await expect(cards.first()).toContainText("Team A");
+  await expect(cards.first().locator(".pm-market-price strong")).toHaveText("62%");
+  await expect(cards.first()).toContainText("+2.0 pp");
+  await expect(cards.first()).toContainText("$100K");
+  await expect(cards.nth(1).locator(".pm-market-price strong")).toHaveText("0%");
+  await expect(cards.nth(1)).toContainText("0.0 pp");
+  await expect(cards.nth(2).locator(".pm-market-metrics b").first()).toHaveText("—");
+  await expect(feed).toContainText("Shared 5-minute cache, not streaming quotes");
+  await expect(feed).not.toContainText(/Attention score|AI match|Leans YES|Example data|excluded market/);
+  for (const card of await cards.all()) await expectWithinViewportX(card);
+  expect(api.reads).toEqual([{ path: "/api/markets", search: "" }]);
+  expect(api.evaluations).toBe(0);
   await expectNoHorizontalOverflow(page);
 });
 
-test("signal explanations are available with scripts disabled", async ({ browser, baseURL }) => {
+test("loading stays honest; expiry and focus do not fetch, and only explicit Refresh reads again", async ({ page, api }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.clock.install({ time: new Date(AT) });
+  let calls = 0, release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/markets", async route => {
+    calls++;
+    if (calls === 1) await held;
+    await route.fulfill({ json: polymarketSnapshot() });
+  });
+  try {
+    await page.goto("/");
+    const feed = page.getByRole("region", { name: feedName, exact: true });
+    await expect(feed.getByRole("status")).toContainText("Reading Polymarket");
+    await expect(feed.locator(".pm-market-card")).toHaveCount(0);
+    await expect(feed.getByRole("button", { name: "Refresh Polymarket feed" })).toBeDisabled();
+    expect(calls).toBe(1);
+    release();
+    await expect(feed).toHaveAttribute("data-state", "ready");
+    await page.clock.fastForward(360_000);
+    await expect(feed.getByRole("status")).toContainText("Snapshot may be out of date");
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("focus"));
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await page.getByRole("button", { name: "Pause dot animation" }).click();
+    expect(calls).toBe(1);
+    await feed.getByRole("button", { name: "Refresh Polymarket feed" }).click();
+    await expect(feed).toHaveAttribute("data-state", "ready");
+    await expect(feed.getByRole("status")).toContainText("Snapshot loaded");
+    expect(calls).toBe(2);
+    expect(api.reads).toEqual([]); // This test's page route handled the two canonical reads.
+    expect(api.evaluations).toBe(0);
+  } finally { release(); }
+});
+
+for (const mode of ["http-error", "malformed", "empty"] as const) {
+  test(`home ${mode} is not replaced with invented odds and can be refreshed`, async ({ page }) => {
+    let recovered = false;
+    await page.route("**/api/markets", route => recovered
+      ? route.fulfill({ json: polymarketSnapshot() })
+      : mode === "http-error" ? route.fulfill({ status: 502, json: { error: "TEST_ONLY_unavailable" } })
+        : route.fulfill({ json: mode === "malformed" ? { markets: null } : { markets: [] } }));
+    await page.goto("/");
+    const feed = page.getByRole("region", { name: feedName, exact: true });
+    await expect(feed).toHaveAttribute("data-state", mode === "empty" ? "ready" : "error");
+    await expect(feed.locator(".pm-market-card")).toHaveCount(0);
+    await expect(feed).toContainText(mode === "empty" ? "No open markets in this snapshot." : "no sample odds are shown");
+    await expect(feed.getByRole("link", { name: "Open Polymarket", exact: true })).toHaveAttribute("href", "https://polymarket.com");
+    recovered = true;
+    await feed.getByRole("button", { name: "Refresh Polymarket feed" }).click();
+    await expect(feed.locator(".pm-market-card")).toHaveCount(8);
+    await expect(feed).toHaveAttribute("data-state", "ready");
+    await expectNoHorizontalOverflow(page);
+  });
+}
+
+test("hero dot waves pause with the keyboard and remain static under reduced motion", async ({ page, api }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const waves = page.locator(".flight-dots");
+  const path = waves.locator("path").first();
+  await expect(waves).toHaveAttribute("aria-hidden", "true");
+  await expect(path).not.toHaveCSS("animation-name", "none");
+  const pause = page.getByRole("button", { name: "Pause dot animation", exact: true });
+  await pause.focus();
+  await page.keyboard.press("Space");
+  const resume = page.getByRole("button", { name: "Resume dot animation", exact: true });
+  await expect(resume).toHaveAttribute("aria-pressed", "true");
+  await expect(path).toHaveCSS("animation-play-state", "paused");
+  await page.keyboard.press("Enter");
+  await expect(pause).toHaveAttribute("aria-pressed", "false");
+  await expect(path).toHaveCSS("animation-play-state", "running");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(path).toHaveCSS("animation-name", "none");
+  await expect(pause).toBeHidden();
+  expect(api.reads).toEqual([{ path: "/api/markets", search: "" }]);
+  await expectNoHorizontalOverflow(page);
+});
+
+test("server HTML keeps hero navigation and native FAQs usable without scripts, not fake market examples", async ({ browser, baseURL }) => {
   const page = await browser.newPage({ baseURL, javaScriptEnabled: false });
   try {
     await page.goto("/");
-    const first = page.locator("#signals details").first();
-    await first.locator("summary").click();
-    await expect(first.getByText("Sample headline")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Explore signals" }).first()).toHaveAttribute("href", "/app/markets");
-  } finally {
-    await page.close();
-  }
+    await expect(page.locator("h1")).toHaveCount(1);
+    await expect(page.getByRole("link", { name: "Explore prediction markets", exact: true })).toHaveAttribute("href", "/app/markets");
+    const question = page.locator("summary").filter({ hasText: "chance of winning" });
+    await question.click();
+    await expect(page.getByText(/Relevance measures/)).toBeVisible();
+    await expect(page.locator(".pm-market-card")).toHaveCount(0);
+    await expect(page.getByRole("region", { name: feedName, exact: true })).not.toContainText("Example data");
+  } finally { await page.close(); }
 });

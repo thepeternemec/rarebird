@@ -28,13 +28,14 @@ test("docs sidebar changes pages without reloading or returning to the hero", as
 });
 
 // These tests exercise existing interactions with no models, notifications or paid POSTs.
-test("landing opens the signal preview and explains the limits of a score", async ({ page }) => {
+test("landing links to prediction markets and explains the limits of a score", async ({ page }) => {
   await page.goto("/");
   const hero = page.locator("[data-page-hero]");
-  await expect(hero.getByRole("link", { name: "Explore signals" })).toHaveAttribute("href", "/app/markets");
-  await hero.getByRole("link", { name: "See examples" }).click();
-  await expect(page.getByRole("region", { name: "Signal preview" })).toBeInViewport();
+  await expect(hero.getByRole("link", { name: "Explore prediction markets", exact: true })).toHaveAttribute("href", "/app/markets");
+  await expect(hero.getByRole("link", { name: "Explore crypto", exact: true })).toHaveAttribute("href", "/app/crypto");
+  await expect(page.getByRole("region", { name: "Questions worth watching.", exact: true })).toBeVisible();
   const question = page.locator("summary").filter({ hasText: "chance of winning" });
+  await question.focus();
   await question.press("Enter");
   await expect(page.getByText(/Relevance measures/)).toBeVisible();
   await expectNoHorizontalOverflow(page);

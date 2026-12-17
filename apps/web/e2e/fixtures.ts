@@ -36,6 +36,27 @@ export const AAPL = seed("AAPL", "equity");
 export const BTC = seed("BTC", "crypto");
 export const ETH = seed("ETH", "crypto");
 
+/** Deliberately unsorted contracts plus invalid high-volume rows: test data only. */
+export function polymarketSnapshot() {
+  const markets = Array.from({ length: 10 }, (_, index) => ({
+    id: `test-prediction-${index + 1}`,
+    question: `TEST ONLY: prediction market ${index + 1}?`,
+    slug: index === 9 ? "market / ten?" : `fixture-contract-${index + 1}`,
+    event_slug: index === 9 ? "event / parent?" : index === 8 ? null : "fixture-event",
+    active: true, closed: false, archived: false, accepting_orders: true,
+    end_date: "2027-11-30T15:00:00.000Z",
+    outcomes: [{ name: index === 9 ? "Team A" : "Yes", price: index === 9 ? .62 : index === 8 ? 0 : .5 }, { name: index === 9 ? "Team B" : "No", price: index === 9 ? .38 : index === 8 ? 1 : .5 }],
+    volume_24h: (index + 1) * 10000, price_change_1d: index === 9 ? .02 : index === 8 ? 0 : index === 7 ? null : -.01,
+  }));
+  const base = markets[0]!;
+  const excluded = [
+    { active: false }, { closed: true }, { archived: true }, { accepting_orders: false },
+    { active: null }, { closed: null }, { slug: " " }, { end_date: "2026-01-01T00:00:00.000Z" },
+    { outcomes: [{ name: "Yes", price: 1.2 }, { name: "No", price: -.2 }] },
+  ].map((patch, index) => ({ ...base, id: `test-excluded-${index}`, question: `TEST ONLY: excluded market ${index}`, volume_24h: 1e9, ...patch }));
+  return { generated_at: AT, source: "TEST ONLY: Polymarket fixture", markets: [...markets, ...excluded, { ...markets[9]!, volume_24h: 1e10 }] };
+}
+
 export const HEADLINES = {
   [NVDA.beat_id]: "Fixture report: NVIDIA expands its developer program",
   [AAPL.beat_id]: "Fixture report: Apple announces a supplier update",
@@ -202,7 +223,9 @@ export const test = base.extend<{ scenario: Scenario; api: ApiHarness }>({
         return;
       }
       api.reads.push({ path, search: url.search });
-      if (path === "/api/v2/attention") {
+      if (path === "/api/markets") {
+        await json(polymarketSnapshot());
+      } else if (path === "/api/v2/attention") {
         await json(attentionFixture(url.searchParams.get("asset") === "crypto" ? "crypto" : "equity"));
       } else if (path === "/api/v2/spotlight") {
         await json(spotlightFixture(url.searchParams.get("asset") === "crypto" ? "crypto" : "equity"));

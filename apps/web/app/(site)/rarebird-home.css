@@ -72,16 +72,20 @@
   isolation: isolate; background: var(--rb-canvas); position: relative; display: grid; justify-items: center; align-content: center;
   text-align: center; min-height: clamp(426px, 41vw, 620px); padding: 52px 16px;
 }
-.flight-hero::before, .flight-hero::after {
-  content: ""; z-index: -1; position: absolute; inset: 0 auto 0 0; width: 43%;
-  background: url("/brand/market-wave.webp") center / 100% 100% no-repeat;
-  mix-blend-mode: screen; mask-image: linear-gradient(transparent,black 18%,black 78%,transparent);
-}
-.flight-hero::after { left: auto; right: 0; transform: scale(-1,-1); }
-[data-theme="light"] .flight-hero::before, [data-theme="light"] .flight-hero::after { filter: invert(1); mix-blend-mode: multiply; opacity: .65; }
+.flight-hero { overflow: hidden; }
+.flight-dots { position: absolute; inset: 0; z-index: -1; pointer-events: none; mask-image: linear-gradient(transparent,black 15%,black 80%,transparent); }
+.flight-dot-wave { position: absolute; height: 100%; width: 49%; left: -6%; opacity: .65; mask-image: linear-gradient(90deg, black 50%, transparent); }
+.flight-dot-wave-right { left: auto; right: -6%; transform: scale(-1,-1); }
+.flight-dot-wave path { stroke: var(--rb-muted); stroke-width: 2; stroke-linecap: round; stroke-dasharray: .1 11; animation: flight-dot-flow 16s linear infinite; }
+.flight-dots.is-paused path { animation-play-state: paused; }
+.flight-motion-toggle { position: absolute; bottom: 14px; right: max(16px, calc((100% - 1100px) / 2)); display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 10px; font: 400 10px/1.4 var(--font-sans); color: var(--rb-muted); background: transparent; border: 0; border-radius: 6px; cursor: pointer; }
+.flight-motion-toggle:hover { color: var(--rb-ink); }.flight-motion-toggle:focus-visible { outline: 2px solid var(--rb-ink); outline-offset: -2px; }
+@keyframes flight-dot-flow { to { stroke-dashoffset: -177.6; } }
+@media (prefers-reduced-motion: reduce) { .flight-dot-wave path { animation: none; }.flight-motion-toggle { display: none; } }
 .flight-hero h1 { font: 510 clamp(58px,7vw,112px)/.98 var(--font-sans); letter-spacing: -.072em; }
 .flight-hero p { max-width: 405px; color: var(--rb-muted); font-size: 18px; line-height: 1.5; letter-spacing: -.025em; margin: 24px auto 28px; text-wrap: balance; }
 .flight-actions, .flight-text, .quote-board header, .quote-board header a { display: flex; align-items: center; gap: 10px; }
+.flight-actions { flex-wrap: wrap; justify-content: center; max-width: 100%; }
 .flight-kicker, .quote-labels { font: 550 11px/1.4 var(--font-sans); text-transform: uppercase; letter-spacing: .07em; color: var(--rb-muted); }
 .quote-board header { gap: 18px; margin-bottom: 12px; }
 .quote-board h2 { font-size: 26px; font-weight: 560; letter-spacing: -.04em; }
@@ -106,7 +110,7 @@ a.quote-row:hover { background: var(--rb-surface); }
   .flight-hero { min-height: 390px; padding: 58px 12px; }
   .flight-hero h1 { font-size: min(12vw,70px); }
   .flight-hero p { font-size: 16px; max-width: 320px; margin: 18px auto 22px; }
-  .flight .flight-hero::before,.flight .flight-hero::after { width: 52%; opacity: .38; }
+  .flight .flight-dot-wave { width: 62%; opacity: .32; left: -22%; }.flight .flight-dot-wave-right { left: auto; right: -22%; }
   .flight-button { font-size: 13px; padding-inline: 12px; }
   .quote-board header { display: grid; grid-template-columns: 1fr auto; gap: 2px; margin-bottom: 16px; }
   .quote-board header a { grid-area: 1/2/3; }

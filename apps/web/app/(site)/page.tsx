@@ -3,7 +3,8 @@ import { PublicPage, PageFAQ } from "@/components/site/public-page";
 import { BrandLockup } from "@/components/site/brand-mark";
 import { MARKETS_HREF } from "@/lib/navigation";
 import { pageMetadata } from "@/lib/seo";
-import CryptoFeed from "./crypto-feed";
+import HomePolymarketFeed from "@/components/site/home-polymarket-feed";
+import { HeroDots } from "@/components/site/hero-dots";
 import "./rarebird-home.css";
 
 const home = pageMetadata("/", "Rarebird | Crypto, Stocks & Prediction Markets",
@@ -53,14 +54,15 @@ export default function Home() {
   return <div className="flight">
     <PublicPage active="/" strip={false} className="flight-main" skipTo="home-title" footer={<Footer />}>
       <section className="flight-hero" aria-labelledby="home-title" data-page-hero>
-        <h1 id="home-title" tabIndex={-1}>What’s moving<br />crypto?</h1>
-        <p>Track unusual moves, read the headlines and see how prediction markets react.</p>
+        <HeroDots />
+        <h1 id="home-title" tabIndex={-1}>What’s moving<br />the odds?</h1>
+        <p>Follow the questions, the outcome prices and the activity on Polymarket.</p>
         <div className="flight-actions">
-          <a className="flight-button" href="/app/crypto">Explore crypto <ArrowUpRight size={16} aria-hidden="true" /></a>
-          <a className="flight-button flight-outline" href={MARKETS_HREF}>Prediction markets</a>
+          <a className="flight-button" href={MARKETS_HREF}>Explore prediction markets <ArrowUpRight size={16} aria-hidden="true" /></a>
+          <a className="flight-button flight-outline" href="/app/crypto">Explore crypto</a>
         </div>
       </section>
-      <CryptoFeed />
+      <HomePolymarketFeed />
 
       <section className="flight-width flight-method" id="prediction-engine" aria-labelledby="attention-process-title">
         <div id="how-attention-works">
