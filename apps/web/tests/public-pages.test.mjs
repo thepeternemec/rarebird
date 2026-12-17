@@ -6,7 +6,6 @@ import ts from "typescript";
 import postcss from "postcss";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import * as contracts from "@rarebird/contracts";
 
 const base = new URL("../", import.meta.url);
 const read = path => readFileSync(new URL(path, base), "utf8");
@@ -42,43 +41,24 @@ test("the landing and every public page family compose the same real page primit
   assert.match(read("components/site/ui-motion.tsx"), /\[pathname\]/);
 });
 
-test("landing leads with shared live attention, not predictions or public chat", async () => {
-  const workflow = load(read("components/site/home-workflow.tsx"));
-  const narrative = load(read("components/site/enterprise-landing/landing-narrative.tsx"));
-  const preview = load(read("components/site/home-attention-preview.tsx"), { "./news-discoveries": { NewsDiscoveryBlock: () => null }, "./share-discovery": { default: () => null }, "@rarebird/contracts": contracts, "./home-attention-preview.css": {}, "./use-attention-feed": { useAttentionFeed: () => ({ data: null, now: 0, loading: true, failed: false }) } });
+test("the homepage delivers labeled signal examples and the prediction market link in the initial HTML", () => {
   const home = load(read("app/(site)/page.tsx"), {
-    "../../../../deployment-mode.json": { default: { landingOnly: false } },
-    "next/navigation": { redirect: () => { throw new Error("Unexpected redirect"); } },
-    "@/lib/legacy-market-link": {},
     "@/lib/seo": seo,
+    "@/lib/navigation": load(read("lib/navigation.ts")),
     "@/components/site/public-page": ui,
-    "@/components/site/home-workflow": workflow,
-    "@/components/site/home-attention-preview": preview,
-    "@/components/site/enterprise-landing/landing-narrative": narrative,
-    "@/components/site/site-footer": { default: ({ description }) => h("footer", null, description) },
-    "@/components/site/copy-button": { default: ({ label }) => h("button", null, label) },
-    "@/components/site/connection-details": { RAREBIRD_MCP_URL: "https://www.rarebird.network/api/mcp" },
+    "@/components/site/brand-mark": load(read("components/site/brand-mark.tsx")),
+    "./signal-examples": load(read("app/(site)/signal-examples.tsx")),
     "./rarebird-home.css": {},
   });
-  const markup = renderToStaticMarkup(await home.default({ searchParams: Promise.resolve({}) }));
-  const text = markup.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-  assert.equal(home.metadata.title, "Rarebird | Stock & Crypto Intelligence for AI Agents");
+  const markup = renderToStaticMarkup(h(home.default));
+  assert.match(home.metadata.title, /Prediction Markets/);
   assert.match(home.metadata.description, /TypeSafe AI/);
-  assert.match(home.metadata.description, /market activity and relevant news together/);
-  assert.match(text, /Find what matters\. In stocks and crypto\./);
-  assert.match(text, /Live early access · People \+ agents/);
-  assert.match(text, /Market and news\. A clearer picture\./);
-  assert.match(text, /Market attention\. In motion\./);
-  assert.match(text, /Updated every 10 minutes · Free early access/);
-  assert.match(text, /Jev checks the combined evidence/);
-  assert.doesNotMatch(text, /Broader predictive|predictive models|Target architecture|Target signal design/);
-  assert.doesNotMatch(markup, /aria-label="Ask Rarebird"|<textarea|research-question-form/);
-  assert.match(markup, /href="\/app\/stocks"[^>]*>Explore stocks/);
-  assert.match(markup, /href="\/docs\/quickstart"[^>]*>Connect your agent/);
-  assert.match(text, /does not make a model’s judgment automatically correct/);
-  assert.ok(markup.indexOf('id="home-attention-title"') < markup.indexOf('id="how-attention-works"'));
-  assert.ok(markup.indexOf('id="how-attention-works"') < markup.indexOf('id="connect-agent"'));
-  assert.match(markup, /id="home-mcp-url"[^>]*value="https:\/\/www\.rarebird\.network\/api\/mcp"/);
+  assert.equal(home.metadata.openGraph.images[0].url, home.metadata.twitter.images[0].url);
+  assert.ok(existsSync(new URL("public" + home.metadata.openGraph.images[0].url, base)));
+  assert.match(markup, /href="\/app\/markets"[^>]*>Explore signals/);
+  assert.match(markup, /Example data[\s\S]*Bitcoin[\s\S]*Ethereum[\s\S]*Solana/);
+  assert.match(markup, /Resolution rule/);
+  assert.doesNotMatch(markup, /<form|<textarea|data-assessment-id/);
 });
 
 test("shared public composition has one focusable main and hero, native FAQ and linked recessed cards", () => {
