@@ -73,40 +73,42 @@ export default function Home() {
         </div>
       </section>
       <nav className="home-market-nav flight-width" aria-label="Landing feeds">
-        <a href="#signals"><span>01</span><span>Prediction markets</span><ArrowUpRight size={15} aria-hidden="true" /></a>
-        <a href="#stock-attention"><span>02</span><span>Stock attention</span><ArrowUpRight size={15} aria-hidden="true" /></a>
-        <a href="#crypto-attention"><span>03</span><span>Crypto attention</span><ArrowUpRight size={15} aria-hidden="true" /></a>
+        <a href="#signals"><span>01</span><span>Prediction markets</span><ArrowDown size={15} aria-hidden="true" /></a>
+        <a href="#stock-attention"><span>02</span><span>Stock attention</span><ArrowDown size={15} aria-hidden="true" /></a>
+        <a href="#crypto-attention"><span>03</span><span>Crypto attention</span><ArrowDown size={15} aria-hidden="true" /></a>
       </nav>
       <noscript className="flight-width">
         Enable JavaScript for the market feeds or <a href="https://polymarket.com">browse Polymarket directly</a>.
       </noscript>
       <HomePolymarketFeed />
 
-      <section id="hyperliquid" className="flight-width flight-depth" aria-labelledby="hyperliquid-title">
-        <header>
-          <div className="flight-kicker">Hyperliquid · Planned integration</div>
-          <h2 id="hyperliquid-title">What would 100 shares actually cost?</h2>
-          <p>The best ask may cover only a few shares. We’re planning to show you how far an order would reach into the HIP-4 book and estimate the average price before fees.</p>
-          <a className="flight-text" href="https://github.com/thepeternemec/rarebird/blob/main/docs/HYPERLIQUID.md">Read the integration plan <ArrowUpRight size={17} aria-hidden="true" /></a>
-        </header>
-        <dl>
-          <div><dt>Hyperliquid perps</dt><dd>Follow the mark price, funding and open interest for BTC, ETH, SOL and HYPE.</dd></div>
-          <div><dt>HIP-4 prediction markets</dt><dd>See how close the asset is to the contract threshold, then check the spread and shares available at each price.</dd></div>
-          <div><dt>Alongside Polymarket</dt><dd>Compare odds only when both contracts settle the same way. Touching a price and closing above it are different bets.</dd></div>
-        </dl>
+      <section id="hyperliquid" className="flight-orbit" aria-labelledby="hyperliquid-title">
+        <div className="flight-width">
+          <header>
+            <div className="flight-kicker">Hyperliquid · Planned integration</div>
+            <h2 id="hyperliquid-title">When Bitcoin moves,<br /> <span>do the odds follow?</span></h2>
+            <p>We’re bringing Hyperliquid perps and HIP-4 markets to Rarebird. You’ll be able to compare a Bitcoin price move with changes in the odds on both Hyperliquid and Polymarket.</p>
+            <a className="flight-button" href="https://github.com/thepeternemec/rarebird/blob/main/docs/HYPERLIQUID.md">Read the integration plan <ArrowUpRight size={18} aria-hidden="true" /></a>
+          </header>
+          <dl>
+            <div><dt>Hyperliquid perps</dt><dd>Track price, funding and open interest across BTC, ETH, SOL and HYPE.</dd></div>
+            <div><dt>HIP-4 prediction markets</dt><dd>See which contracts are close to their target price and how much time is left.</dd></div>
+            <div><dt>Alongside Polymarket</dt><dd>Compare contracts with matching rules. Touching a price and closing above it are different bets.</dd></div>
+          </dl>
+        </div>
       </section>
 
       <section className="flight-width flight-method" id="prediction-engine" aria-labelledby="attention-process-title">
         <div id="how-attention-works">
           <div className="flight-kicker">TypeSafe AI · How it works</div>
-          <h2 id="attention-process-title">Does the news<br /> change the bet?</h2>
+          <h2 id="attention-process-title">Does the news<br /> <span>change the bet?</span></h2>
           <a className="flight-text" href="https://github.com/thepeternemec/rarebird/blob/main/apps/api/src/lib/markets-judge.ts"><CodeXml size={17} aria-hidden="true" />View the scoring logic <ArrowUpRight size={16} aria-hidden="true" /></a>
         </div>
         <div>
           <ol>
-            <li><ScanSearch /><div><h3>Match the story to the rules</h3><p>An exchange just announced a token listing. Does the market require an announcement, or does trading have to start before the deadline?</p></div></li>
-            <li><Waypoints /><div><h3>Weigh the evidence</h3><p>Request an analysis in the Polymarket workspace. Jev from TypeSafe AI checks the reporting against the question and can flag an unclear result.</p></div></li>
-            <li><AudioLines /><div><h3>Check the market reaction</h3><p>Compare the timing of the story with the odds, volume and 24-hour change. The market may have already priced in the news.</p></div></li>
+            <li><ScanSearch /><div><h3>Match the story to the rules</h3><p>An exchange announces a listing. Is that enough for Yes, or must trading start before the deadline?</p></div></li>
+            <li><Waypoints /><div><h3>Weigh the evidence</h3><p>Ask Jev from TypeSafe AI to check the reporting against the contract. It can flag when the evidence points neither way.</p></div></li>
+            <li><AudioLines /><div><h3>Check the market reaction</h3><p>Check the odds, volume and 24-hour change. Traders may have priced in the news before you saw the headline.</p></div></li>
           </ol>
         </div>
       </section>
@@ -114,12 +116,14 @@ export default function Home() {
       <HomeAssetAttention />
 
       <section className="flight-width flight-faq" aria-labelledby="questions-title">
-        <h2 id="questions-title">Common questions</h2>
+        <h2 id="questions-title">Common <span>questions.</span></h2>
         <PageFAQ items={questions} />
       </section>
-      <section className="flight-end flight-width" aria-labelledby="explore-title">
-        <h2 id="explore-title">What changed today?</h2>
-        <OpenSignals />
+      <section className="flight-end" aria-labelledby="explore-title">
+        <div className="flight-width">
+          <h2 id="explore-title">What changed <span>today?</span></h2>
+          <OpenSignals />
+        </div>
       </section>
     </PublicPage>
   </div>;

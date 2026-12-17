@@ -11,7 +11,7 @@ const attentionReads = (reads: Array<{ path: string; search: string }>, asset: s
 
 test("landing keeps stock and crypto saved assessments distinct, with actual scores, bounded moves and exact sources", async ({ page, api }) => {
   await page.goto("/");
-  await expect(page.locator("#asset-attention")).toContainText("The move. The story. The context.");
+  await expect(page.locator("#asset-attention")).toContainText("Stocks and crypto in focus.");
   for (const feed of feeds) {
     const panel = page.getByRole("region", { name: feed.name, exact: true });
     await expect(panel).toHaveAttribute("data-state", "ready");
@@ -144,7 +144,9 @@ test("independent news remains news-only, without an invented attention score, p
 });
 
 test("expiry hides saved findings; an expired reread never restores cards or triggers a model", async ({ page, api }) => {
-  await page.clock.install({ time: new Date(AT) });
+  // Freeze before navigation so page load cannot skip the 49 ms between hiding and rereading.
+  await page.clock.install({ time: new Date(Date.parse(AT) - 60_000) });
+  await page.clock.pauseAt(new Date(AT));
   await page.goto("/");
   for (const feed of feeds) await expect(page.getByRole("region", { name: feed.name, exact: true }).locator(".home-attention-card")).toHaveCount(1);
   await page.clock.runFor(60_001);

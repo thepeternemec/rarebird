@@ -75,11 +75,14 @@ test("the homepage renders genuine Polymarket, stock and crypto loading states a
   assert.ok(existsSync(new URL("public" + home.metadata.openGraph.images[0].url, base)));
   assert.match(markup, /href="\/app\/markets"[^>]*>Explore signals/);
   assert.match(markup, /href="\/app\/markets"[^>]*>Explore prediction markets/);
-  assert.match(markup, /Questions worth watching\.[\s\S]*Reading Polymarket/);
+  const copy = markup.replace(/<[^>]+>/g, "");
+  assert.match(copy, /Questions worth watching\.[\s\S]*Reading Polymarket/);
   assert.match(markup, /Shared 5-minute cache, not streaming quotes/);
   assert.match(markup, /aria-label="Refresh Polymarket feed"/);
   assert.match(markup, /id="asset-attention"/);
-  assert.match(markup, /Stocks and crypto in focus/);
+  assert.match(copy, /Stocks and crypto in focus/);
+  assert.match(copy, /When Bitcoin moves, do the odds follow\?/);
+  assert.doesNotMatch(copy, /100 shares|best ask|average price before fees/i);
   assert.match(markup, /href="#hyperliquid"[^>]*>[\s\S]*Coming next[\s\S]*Hyperliquid perps/);
   assert.match(markup, /id="hyperliquid"[\s\S]*Planned integration[\s\S]*HYPERLIQUID\.md/);
   assert.match(markup, /TypeSafe AI[\s\S]*HIP-4 prediction markets/);
@@ -126,7 +129,7 @@ test("real asset panels honestly distinguish loading, empty, unavailable and exp
   const emptyHtml = renderAttention({ data: empty });
   assert.match(emptyHtml, /data-state="ready"/);
   assert.match(emptyHtml, /Nothing current in this preview\./);
-  assert.match(emptyHtml, /not a quiet-market claim/);
+  assert.match(emptyHtml, /Coverage may be partial/);
   for (const mode of ["failed", "unavailable", "feed-expired", "row-expired", "future", "future-snapshot"]) {
     const data = attentionFixture();
     if (mode === "unavailable") data.status = "unavailable";
