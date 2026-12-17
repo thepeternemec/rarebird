@@ -34,7 +34,7 @@ export default function Pricing() {
           </ul>
         </article>
       </div>
-      <p className="rb-price-free">App, API and MCP are free during early access. Billing, subscriptions, credits and account keys are not enabled yet.</p>
+      <p className="rb-price-free">App, API and MCP are free during early access. These are planned rates, not active charges. Billing is not enabled.</p>
       <PageButton href="/docs" variant="secondary">Read the API guide</PageButton>
     </PageSection>
     <PageSection className="rb-price-faq">

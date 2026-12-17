@@ -83,3 +83,34 @@
   .sg-bar { padding: 12px; }
   .sg-detail { padding: 14px; }
 }
+
+.sg-app .sg-head { padding: 0; gap: 6px; }
+.sg-app .sg-head h1 { font-size: clamp(28px, 3vw, 42px); line-height: 1.12; }
+.sg-app .sg-head p { font-size: 15px; margin: 0; max-width: none; }
+.sg-app .sg-bar { padding: 12px 0; border-width: 1px 0; border-radius: 0; background: none; }
+.sg-app .sg-stats span, .sg-app .sg-search, .sg-app .sg-tabs, .sg-app .sg-tabs button { border-radius: var(--rb-pill); }
+.sg-app .sg-signal { border-radius: var(--rb-radius); }
+.sg-app .sg-search { min-width: 0; }
+.sg-app .sg-search input { min-width: 0; }
+.sg-app .sg-pill[data-moved="true"] { color: var(--rb-action-ink); background: var(--rb-action); }
+
+.sg-list[data-mode="markets"] {
+  display: grid; align-items: start; grid-template-columns: repeat(auto-fit,minmax(min(100%, 310px),1fr));
+}
+.sg-list[data-mode="markets"] .sg-signal-btn {
+  display: flex; flex-direction: column; align-items: stretch; gap: 14px; min-height: 225px;
+}
+.sg-list[data-mode="markets"] .sg-news-title { -webkit-line-clamp: 3; }
+.sg-list[data-mode="markets"] .sg-signal-open { grid-column: 1 / -1; }
+.sg-prices, .sg-prices > span, .sg-card-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.sg-prices { margin-top: auto; }
+.sg-prices > span { flex: 1; min-width: 0; padding: 9px 12px; border-radius: 8px; background: var(--rb-wash); font-size: 14px; font-variant-numeric: tabular-nums; }
+.sg-prices > span > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sg-prices > span:first-child { color: var(--rb-positive); background: var(--rb-positive-soft); }
+.sg-card-footer { color: var(--rb-muted); font: 500 13px var(--font-sans); }
+@media (max-width: 640px) {
+  .sg-app .sg-stats { gap: 4px 12px; }
+  .sg-app .sg-stats span { padding: 0; background: none; }
+  .sg-app .sg-stats strong { font-size: 14px; }
+  .sg-app .sg-controls, .sg-app .sg-search, .sg-app .sg-search input { width: 100%; }
+}

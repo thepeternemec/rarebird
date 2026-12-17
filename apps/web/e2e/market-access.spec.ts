@@ -20,3 +20,19 @@ test("stock and crypto signals remain reachable alongside prediction markets", a
   expect(api.evaluations).toBe(0);
   expect(api.blockedWrites).toEqual([]);
 });
+
+test("the public market bar opens each workspace without starting a live run", async ({ page, api }) => {
+  const starts: string[] = [];
+  page.on("request", request => {
+    if (new URL(request.url()).pathname === "/api/run") starts.push(request.method());
+  });
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Rarebird workspace" });
+  await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+  await expectNoHorizontalOverflow(page);
+  await nav.getByRole("link", { name: "Crypto" }).click();
+  await expect(page.locator(".tw-terminal")).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Crypto" })).toHaveAttribute("aria-current", "page");
+  expect(starts).toEqual([]);
+  expect(api.evaluations).toBe(0);
+});

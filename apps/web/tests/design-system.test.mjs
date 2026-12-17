@@ -40,10 +40,10 @@ function contrast(a, b) {
 
 // Token checks complement (not replace) actual rendered contrast tests in e2e/.
 test("the Kalshi palette, dense radius and near-black canvas are applied", () => {
-  assert.equal(resolve(dark, "--rb-canvas"), "#0a0c0f");
-  assert.equal(resolve(dark, "--rb-surface"), "#101418");
-  assert.equal(resolve(dark, "--rb-action"), "#28cc95");
-  assert.equal(resolve(dark, "--rb-brand"), "#28cc95");
+  assert.equal(resolve(dark, "--rb-canvas"), "#0b0c10");
+  assert.equal(resolve(dark, "--rb-surface"), "#111419");
+  assert.equal(resolve(dark, "--rb-action"), "#61d6a5");
+  assert.equal(resolve(dark, "--rb-brand"), "#61d6a5");
   assert.equal(resolve(light, "--rb-canvas"), "#ffffff");
   assert.equal(resolve(light, "--rb-action"), "#00b67a");
   assert.equal(dark["--rb-radius"], "12px");

@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowRight, BookOpen, CircleHelp, Code2, GitFork, Layers3 } from "lucide-react";
+import { WORKSPACE_LINKS, MARKETS_HREF } from "@/lib/navigation";
+import Link from "next/link";
+import { Search, ArrowRight, BookOpen, CircleHelp, Code2, GitFork, Layers3 } from "lucide-react";
 import { BrandLockup } from "./brand-mark";
 import { PixelArrowUpRight, PixelChevronDown } from "./interface-icons";
 import MobileNavigation from "./mobile-navigation";
@@ -79,8 +81,23 @@ export default function HomeNavigation({ active, contentId = "home-title", insid
         </div>)}
         <a href="/pricing" aria-current={active === "/pricing" ? "page" : undefined}>Pricing</a>
       </div>
+      {!insideApp && <form className="rb-quick-search" role="search" action={MARKETS_HREF}>
+        <Search size={16} aria-hidden="true" />
+        <input type="search" name="q" maxLength={80} required placeholder="Search markets" aria-label="Search markets" />
+        <select aria-label="Market type" defaultValue={MARKETS_HREF} onChange={event => {
+          const form = event.currentTarget.form!;
+          form.action = event.currentTarget.value;
+          form.querySelector("input")!.focus();
+        }}>
+          {WORKSPACE_LINKS.map(link => <option key={link.href} value={link.href}>{link.href === MARKETS_HREF ? "Odds" : link.label}</option>)}
+        </select>
+      </form>}
       <div className="rb-home-nav-actions">{deploymentMode.authEnabled && !deploymentMode.landingOnly && <AccountNav />}<a className="rb-home-nav-docs" href="/docs" aria-current={active?.startsWith("/docs") ? "page" : undefined}>Docs</a><ThemeToggle />{!insideApp && <a className="rb-home-nav-open" href="/app">Open app <PixelArrowUpRight size={14} /></a>}</div>
       <MobileNavigation links={MOBILE_LINKS} variant="landing" active={active} showAppLink={!insideApp} />
+    </nav>
+    <nav className="rb-app-nav" aria-label="Rarebird workspace">
+      <Link href="/" prefetch={false} aria-current={active === "/" ? "page" : undefined}>Overview</Link>
+      {WORKSPACE_LINKS.map(link => <Link key={link.href} href={link.href} prefetch={false} aria-current={active === link.href ? "page" : undefined}>{link.label}</Link>)}
     </nav>
   </header>;
 }

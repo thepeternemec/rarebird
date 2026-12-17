@@ -16,11 +16,11 @@ type Judge = { model: string; request_hash: string; cached: boolean; summary: st
 type Row = { market: Market; headline: Headline | null; shared: string[] };
 
 const money = (v: number | null | undefined) => v == null || !Number.isFinite(v) ? "—" : new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(v);
-const pct = (v: number | null | undefined) => v == null || !Number.isFinite(v) ? "—" : `${Math.round(v * 100)}%`;
+const pct = (v: number | null | undefined) => v == null || !Number.isFinite(v) ? "—" : v > 0 && v < .001 ? "<0.1%" : v > .999 && v < 1 ? ">99.9%" : `${Math.round(v * 1000) / 10}%`;
 const move = (v: number | null | undefined) => v == null || !Number.isFinite(v) ? "—" : `${v >= 0 ? "+" : ""}${(v * 100).toFixed(1)}%`;
 const when = (iso: string | null | undefined) => { if (!iso) return "—"; const ms = Date.now() - Date.parse(iso); if (!Number.isFinite(ms) || ms < 0) return "—"; const m = Math.round(ms / 60000); return m < 1 ? "just now" : m < 60 ? `${m}m ago` : `${Math.round(m / 60)}h ago`; };
 const words = (t: string) => new Set(t.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(w => w.length > 2 && !["the","and","for","will","this","that","with","from","what","when","after","before","have","has","does","their","there","new","2026","2027"].includes(w)));
-const topOutcome = (m: Market) => [...m.outcomes].sort((a, b) => b.price - a.price)[0];
+
 const SPORTS = /\b(nfl|nba|mlb|nhl|wnba|tennis|soccer|football|basketball|baseball|hockey|cricket|ufc|boxing|olympic|premier league|champions league|formula 1|grand prix|vs\.?|game|team|league|cup|tournament|playoff|wimbledon|atp|wta)\b/i;
 const isSports = (m: Market) => SPORTS.test(m.question) || /sport/i.test(m.category ?? "");
 const TIER_A = ["reuters","bloomberg","financial times","ft","wall street journal","wsj","associated press","ap news","cnbc","bbc","the guardian","new york times","axios","politico"];
@@ -35,8 +35,13 @@ export default function SignalsView() {
   const [markets, setMarkets] = useState<Market[] | null>(null);
   const [headlines, setHeadlines] = useState<Headline[]>([]);
   const [failed, setFailed] = useState(false);
+  const [selectedMode, setMode] = useState<"signals" | "markets" | null>(null);
   const [query, setQuery] = useState("");
-  const [mode, setMode] = useState<"signals" | "markets">("signals");
+  useEffect(() => {
+    const term = new URLSearchParams(window.location.search).get("q")?.trim().slice(0, 80);
+    if (term) { setQuery(term); setMode("markets"); }
+  }, []);
+
   const [openId, setOpenId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -53,6 +58,7 @@ export default function SignalsView() {
   }).sort((a, b) => (b.market.volume_24h ?? 0) - (a.market.volume_24h ?? 0)), [markets, headlines]);
 
   const signals = useMemo(() => rows.filter(r => r.headline).filter(r => !isSports(r.market)).sort((a, b) => Date.parse(b.headline!.published_at) - Date.parse(a.headline!.published_at)), [rows]);
+  const mode = selectedMode ?? (signals.length ? "signals" : "markets");
   const filtered = useMemo(() => (mode === "signals" ? signals : rows).filter(r => !query || r.market.question.toLowerCase().includes(query.toLowerCase()) || (r.headline?.title.toLowerCase().includes(query.toLowerCase()) ?? false)), [signals, rows, mode, query]);
   const movedCount = signals.filter(r => r.market.price_change_1d != null && Math.abs(r.market.price_change_1d) >= 0.02).length;
 
@@ -60,26 +66,41 @@ export default function SignalsView() {
     <header className="sg-head">
       <span className="sg-eyebrow">Prediction markets · news first</span>
       <h1 id="sg-title">Did the news move the odds?</h1>
-      <p>Rarebird reads the news, scores the source, finds the exact Polymarket market and its resolution rule — then checks whether the odds have moved.</p>
+      <p>Compare each headline with the Polymarket rules and the latest change in odds.</p>
     </header>
 
     <div className="sg-bar">
-      <div className="sg-stats"><span><strong>{signals.length}</strong> news-matched signals</span><span><strong>{movedCount}</strong> moved · <strong>{signals.length - movedCount}</strong> may be unpriced</span><span><strong>{rows.length}</strong> markets scanned</span></div>
-      <div className="sg-controls"><label className="sg-search"><Search size={15} aria-hidden="true" /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search news or markets…" aria-label="Search" /></label><div className="sg-tabs" role="tablist"><button type="button" role="tab" aria-selected={mode === "signals"} onClick={() => setMode("signals")}>Signals</button><button type="button" role="tab" aria-selected={mode === "markets"} onClick={() => setMode("markets")}>All markets</button></div></div>
+      <div className="sg-stats"><span><strong>{signals.length}</strong> news-matched signals</span><span><strong>{movedCount}</strong> moved · <strong>{signals.length - movedCount}</strong> other matches</span><span><strong>{rows.length}</strong> markets scanned</span></div>
+      <div className="sg-controls"><label className="sg-search"><Search size={15} aria-hidden="true" /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search news or markets" aria-label="Search" /></label><div className="sg-tabs" role="tablist"><button type="button" role="tab" aria-selected={mode === "signals"} onClick={() => setMode("signals")}>Signals</button><button type="button" role="tab" aria-selected={mode === "markets"} onClick={() => setMode("markets")}>All markets</button></div></div>
     </div>
 
     {failed ? <p className="sg-empty">The Polymarket feed is unavailable right now. Try again shortly.</p>
       : markets === null ? <p className="sg-empty">Loading live Polymarket markets…</p>
       : filtered.length === 0 ? <p className="sg-empty">No {mode === "signals" ? "news-matched signals" : "markets"} found.</p>
-      : <ol className="sg-list">
+      : <ol className="sg-list" data-mode={mode}>
         {filtered.map(({ market, headline, shared }) => {
-          const top = topOutcome(market), open = openId === market.id, delta = market.price_change_1d;
+          const top = market.outcomes[0], open = openId === market.id, delta = market.price_change_1d;
           const moved = delta != null && Math.abs(delta) >= 0.02;
           return <li key={market.id} className={open ? "sg-signal sg-signal-open" : "sg-signal"}>
             <button type="button" className="sg-signal-btn" aria-expanded={open} onClick={() => setOpenId(open ? null : market.id)}>
-              {headline ? <span className="sg-news"><span className="sg-news-meta"><span className="sg-source" data-tier={sourceTier(headline.source)}>{headline.source}{sourceTier(headline.source) === "A" ? " · trusted" : ""}</span><span>{when(headline.published_at)}</span></span><span className="sg-news-title">{headline.title}</span></span> : <span className="sg-news"><span className="sg-news-meta"><span className="sg-source">Market</span><span>{market.category ?? ""}</span></span><span className="sg-news-title">{market.question}</span></span>}
-              <span className="sg-arrow" aria-hidden="true">→</span>
-              <span className="sg-mkt"><span className="sg-mkt-q">{market.question}</span><span className="sg-mkt-meta"><span className="sg-odds">{pct(top?.price)}</span><span className="sg-move" data-up={delta != null && delta > 0 ? "true" : undefined} data-down={delta != null && delta < 0 ? "true" : undefined}>{move(delta)} 24h</span><span className="sg-pill" data-moved={moved ? "true" : undefined}>{moved ? "Odds already moved" : "Odds barely moved — may be unpriced"}</span></span></span>
+              {mode === "markets" ? <>
+                <span className="sg-news-meta">{market.category || "Polymarket"}</span>
+                <span className="sg-news-title">{market.question}</span>
+                <span className="sg-prices">
+                  {market.outcomes.slice(0, 2).map(outcome => <span key={outcome.name}>
+                    <span>{outcome.name}</span><strong>{pct(outcome.price)}</strong>
+                  </span>)}
+                </span>
+                <span className="sg-card-footer">{headline ? "Related headline" : "Market details"} <ArrowUpRight size={15} aria-hidden="true" /></span>
+              </> : headline && <>
+                <span className="sg-news"><span className="sg-news-meta"><span className="sg-source" data-tier={sourceTier(headline.source)}>{headline.source}</span><span>{when(headline.published_at)}</span></span><span className="sg-news-title">{headline.title}</span></span>
+                <span className="sg-arrow" aria-hidden="true">→</span>
+                <span className="sg-mkt"><span className="sg-mkt-q">{market.question}</span><span className="sg-mkt-meta">
+                  <span className="sg-odds">{top?.name} {pct(top?.price)}</span>
+                  <span className="sg-move" data-up={delta != null && delta > 0 ? "true" : undefined} data-down={delta != null && delta < 0 ? "true" : undefined}>{move(delta)} 24h</span>
+                  <span className="sg-pill" data-moved={moved ? "true" : undefined}>{delta == null ? "Change unavailable" : moved ? "Odds already moved" : "Small change"}</span>
+                </span></span>
+              </>}
             </button>
             {open && <SignalDetail market={market} headline={headline} shared={shared} />}
           </li>;

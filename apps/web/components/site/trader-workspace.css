@@ -253,3 +253,13 @@
 
 /* Asset links land below the fixed workspace navigation. */
 #asset-window { scroll-margin-top: 76px; }
+
+.tw-terminal .tw-command .catalog-search-field, .tw-terminal .tw-refresh { border-radius: var(--rb-pill); min-height: 40px; }
+.tw-terminal .tw-command .catalog-search-field input { font-size: 14px; }
+.tw-terminal .tw-workspace-label { color: var(--rb-secondary); font: 650 11px/1.4 var(--font-sans); letter-spacing: .06em; }
+.tw-terminal .tw-live-dot { background: var(--rb-brand); }
+.tw-terminal .tw-asset-window, .tw-terminal .tw-watchlist { background: var(--rb-surface); border-radius: var(--rb-radius); }
+.tw-terminal .tw-list-row[data-selected="true"] { background: var(--rb-brand-soft); box-shadow: inset 2px 0 var(--rb-brand); }
+@media (min-width: 761px) {
+  .tw-terminal .tw-watchlist { top: 118px; max-height: calc(100dvh - 136px); }
+}

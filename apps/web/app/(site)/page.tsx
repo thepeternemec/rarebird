@@ -55,9 +55,9 @@ export default function Home() {
     <PublicPage active="/" className="flight-main" skipTo="home-title" footer={<Footer />}>
       <section className="flight-hero flight-width" aria-labelledby="home-title" data-page-hero>
         <div className="flight-copy">
-          <div className="flight-kicker"><AudioLines size={19} aria-hidden="true" />Prediction market signals</div>
+          <div className="flight-kicker"><AudioLines size={19} aria-hidden="true" />Prediction markets · Stocks · Crypto</div>
           <h1 id="home-title" tabIndex={-1}>Has the market<br /> <span>priced it in?</span></h1>
-          <p>Rarebird matches breaking news to Polymarket questions. TypeSafe AI checks what changed and whether the odds caught up.</p>
+          <p>See which headlines matter to Polymarket odds, stocks and crypto. Check the evidence behind every TypeSafe AI signal.</p>
           <div className="flight-actions">
             <OpenSignals />
             <a className="flight-button flight-outline" href="#signals">See examples <ArrowDown size={17} aria-hidden="true" /></a>
@@ -74,7 +74,7 @@ export default function Home() {
 
       <section id="signals" className="flight-width flight-examples" aria-labelledby="signals-title">
         <header className="flight-heading">
-          <h2 id="signals-title"><Radio aria-hidden="true" />Signal preview</h2>
+          <h2 id="signals-title"><Radio aria-hidden="true" />Markets to watch</h2>
           <span>Example data</span>
           <a href={MARKETS_HREF}>All markets <ArrowUpRight size={16} aria-hidden="true" /></a>
         </header>

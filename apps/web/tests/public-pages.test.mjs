@@ -21,6 +21,7 @@ const icons = load(read("components/site/interface-icons.tsx"));
 const ui = load(read("components/site/public-page.tsx"), {
   "./home-navigation": { default: ({ contentId }) => h("nav", { "data-skip-to": contentId }) },
   "./site-footer": { default: () => h("footer") },
+  "./feature-strip": load(read("components/site/feature-strip.tsx"), { "./feature-strip.css": {} }),
   "./interface-icons": icons,
 });
 

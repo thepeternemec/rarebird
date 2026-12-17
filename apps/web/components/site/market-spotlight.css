@@ -31,3 +31,15 @@
 @media (max-width: 760px) { .ms-panel { padding: 14px; border-radius: 17px; } }
 .ms-panel .ha-marquee { container-type: inline-size; }
 .ms-panel .ha-group > li { flex-basis: min(286px, 100cqw); width: min(286px, 100cqw); }
+
+.tw-terminal .ms-panel { padding: 0 0 16px; border-width: 0 0 1px; border-radius: 0; background: transparent; }
+.tw-terminal .ha-workspace .ha-eyebrow { display: none; }
+.tw-terminal .ha-header h2 { margin: 0; font-size: 25px; font-weight: 650; letter-spacing: -.03em; }
+.tw-terminal .ha-card { border-radius: var(--rb-radius); }
+.tw-terminal .ha-card:hover { border-color: var(--rb-line-strong); }
+@media (min-width: 1100px) {
+  .ms-panel .ha-group > li { width: calc((100cqw - 42px) / 4); flex-basis: calc((100cqw - 42px) / 4); }
+}
+@media (min-width: 761px) {
+  .tw-terminal .tw-watchlist-tabs .tw-sheet-close { display: none; }
+}

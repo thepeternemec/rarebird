@@ -2,7 +2,7 @@
 
 import { NewsDiscoveryBlock } from "./news-discoveries";
 import ShareDiscovery from "./share-discovery";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ArrowUpRight, Clock3, Pause, Play } from "lucide-react";
 import type { AttentionAssessment, AttentionAssessmentFeedResponse, AttentionNewsDiscovery } from "@rarebird/contracts";
 import { useAttentionFeed } from "./use-attention-feed";
@@ -54,27 +54,6 @@ export function HomeAttentionPreviewPanel({ data, now, loading = false, failed =
   workspaceAsset?: "equity" | "crypto"; onInspect?: (row: AttentionAssessment) => void; onNewsInspect?: (row: AttentionNewsDiscovery) => void;
 }) {
   const [paused, setPaused] = useState(false);
-  const [run, setRun] = useState<{ active_until: string | null; message: string | null }>({ active_until: null, message: null });
-  const [starting, setStarting] = useState(false);
-  useEffect(() => {
-    if (!workspaceAsset) return;
-    fetch("/api/run").then(r => r.json()).then(b => setRun({ active_until: b.active_until, message: null })).catch(() => {});
-  }, [workspaceAsset]);
-  const startRun = async () => {
-    setStarting(true);
-    try {
-      const response = await fetch("/api/run", { method: "POST" });
-      const body = await response.json();
-      setRun({
-        active_until: body.active_until ?? null,
-        message: body.refresh?.status === "disabled" ? "Live collection is paused. Data will not update right now." : body.active_until ? "Collecting live data…" : "Could not start the live run.",
-      });
-    } catch {
-      setRun({ active_until: null, message: "Could not start the live run." });
-    } finally {
-      setStarting(false);
-    }
-  };
   const current = !failed && data && data.status !== "unavailable" && Date.parse(data.valid_until) > now ? data : null;
   const assessments = current?.ranking.filter(row => (!workspaceAsset || row.asset === workspaceAsset && (row.market?.unusual === true || row.emerging?.qualifies === true)) && Date.parse(row.evaluated_at) <= now && Date.parse(row.expires_at) > now).slice(0, workspaceAsset ? 10 : 3) ?? [];
   const news = current ? (current.news_discoveries ?? []).filter(row => (!workspaceAsset || row.asset === workspaceAsset)
@@ -111,7 +90,7 @@ export function HomeAttentionPreviewPanel({ data, now, loading = false, failed =
         <ol className="ha-group" aria-label="Current attention findings">{loopRows.map((row, index) => <li key={`${entryKey(row)}:${index}`} className={index >= rows.length ? "ha-repeat" : undefined} aria-hidden={index >= rows.length ? true : undefined}>{block(row, index >= rows.length)}</li>)}</ol>
         <ol className="ha-group ha-group-copy" aria-hidden="true">{loopRows.map((row, index) => <li key={`${entryKey(row)}:copy:${index}`}>{block(row, true)}</li>)}</ol>
       </div>
-    </div> : <div className="ha-empty"><p>{loading ? "Reading saved market assessments. No model is called by this page." : failed || !current ? "The current preview could not be read. Open the app to check the feed and its coverage." : workspaceAsset ? "No qualifying measured moves or developments in this saved scan. News discoveries do not require a price move. Missing or partial coverage is not a quiet-market claim." : "No unexpired finding is available in this preview. Missing or partial coverage is not a quiet-market claim."}</p>{workspaceAsset ? run.active_until ? <p className="ha-run-note">Live data window until {time(run.active_until)}</p> : <button type="button" className="ha-run-start" onClick={startRun} disabled={starting}>{starting ? "Starting…" : "Start one-hour live run"}</button> : <a className="rb-home-text-link" href="/app/stocks">Explore the app <ArrowUpRight size={15} aria-hidden="true" /></a>}{run.message && <p className="ha-run-note">{run.message}</p>}</div>}
+    </div> : <div className="ha-empty"><p>{loading ? "Loading market signals…" : failed || !current ? "The feed is unavailable. Try again after the next scheduled refresh." : workspaceAsset ? "No qualifying measured moves or developments in this saved scan. News discoveries do not require a price move. Missing or partial coverage is not a quiet-market claim." : "No unexpired finding is available in this preview. Missing or partial coverage is not a quiet-market claim."}</p>{!workspaceAsset && <a className="rb-home-text-link" href="/app/stocks">Explore the app <ArrowUpRight size={15} aria-hidden="true" /></a>}</div>}
     <footer className="ha-footer"><p>{rows.length > 0 ? `Looping ${rows.length} current finding${rows.length === 1 ? "" : "s"}. ` : ""}A bounded preview, not a full-market scan. Scores are priorities, not probabilities or price forecasts.</p><div><a href="/app/stocks">Stocks <ArrowUpRight size={14} aria-hidden="true" /></a><a href="/app/crypto">Crypto <ArrowUpRight size={14} aria-hidden="true" /></a></div></footer>
   </Container>;
 }
