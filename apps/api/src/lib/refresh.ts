@@ -132,7 +132,8 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
   let hyperliquidResult: { status: string; [key: string]: unknown } = { status: "disabled" };
   if (config.hyperliquid) {
     if (repo.clock() - start > 100_000) hyperliquidResult = { status: "skipped", reason: "time_budget" };
-    else if (MAX_SNAPSHOT_BYTES - Buffer.byteLength(JSON.stringify(memory)) < HYPERLIQUID_MAX_BYTES) hyperliquidResult = { status: "skipped", reason: "snapshot_space" };
+    // A refresh replaces the previous book. Diagnostic traces are optional at publication.
+    else if (Buffer.byteLength(JSON.stringify({ ...memory, traces: [], hyperliquid: null })) + HYPERLIQUID_MAX_BYTES > MAX_SNAPSHOT_BYTES) hyperliquidResult = { status: "skipped", reason: "snapshot_space" };
     else {
       const prior = memory.hyperliquid;
       try {

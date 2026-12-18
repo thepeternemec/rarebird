@@ -32,10 +32,10 @@ the public `info` endpoint only:
 
 Each request has a four-second abort and the complete attempt an eight-second
 deadline. There are no immediate retries. The worker skips this addition when
-the snapshot has less than 32 KiB free or when ordinary collection has used its
-time budget. The normalized addition is capped at 32 KiB; if a batch ever
-exceeds the overall 2 MB snapshot, the existing fit step drops the Hyperliquid
-addition before older reporting.
+the primary data leaves less than 32 KiB free or ordinary collection has used its
+time budget. The estimate excludes the book being replaced and optional diagnostic
+traces. The normalized addition is capped at 32 KiB. If publication exceeds 2 MB,
+oldest diagnostic traces are trimmed first, then Hyperliquid before reporting.
 
 Only protocol `Recurring` price-binary outcomes and standalone
 `template:binaryPrice` outcomes with the documented field set, USDC quote

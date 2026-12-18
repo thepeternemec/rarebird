@@ -4,7 +4,7 @@ import { SEED_BEATS, AttentionAssessmentFeedResponseSchema, EventFlowResponseSch
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { MemoryRepository, type ObjectStore } from "./blob-memory.js";
-import { emptyMemory, RETENTION_MS, REFRESH_MS, pruneMemory, iso, type Memory, type Quote } from "./memory.js";
+import { emptyMemory, MAX_SNAPSHOT_BYTES, RETENTION_MS, REFRESH_MS, pruneMemory, iso, type Memory, type Quote } from "./memory.js";
 import { refreshMemory, marketObservation, runRefresh } from "./refresh.js";
 import { makeReport } from "./providers.js";
 import { evaluateTypeSafeTyped, type TypeSafeAnswer, type TypeSafeTypedInput } from "./typesafe.js";
@@ -260,4 +260,31 @@ test("Hyperliquid is an opt-in secondary addition and a disabled release clears 
   assert.equal(disabled.status, "published"); assert.equal(calls, 1);
   published = await repo.read();
   assert.equal(published.hyperliquid, undefined); assert.ok(published.reports.length > 0); assert.ok(Object.keys(published.quotes).length > 0);
+});
+
+test("an optional diagnostic trace cannot crowd out a fresh book or primary evidence", async () => {
+  const store = new TestStore();
+  let clock = base;
+  const repo = new MemoryRepository(store, () => clock);
+  const memory = emptyMemory();
+  memory.generated_at = iso(clock);
+  memory.traces.push({ at: iso(clock), input: { state: { data: "x".repeat(MAX_SNAPSHOT_BYTES - 1000) } },
+    output: {} } as unknown as Memory["traces"][number]);
+  await (await repo.acquire())!.publish(memory);
+  assert.equal((await repo.read()).traces.length, 1);
+  clock += REFRESH_MS;
+  const batch = fixture(clock);
+  const result = await refreshMemory(repo, { ...config, scoring: false, hyperliquid: true }, {
+    collect: async () => batch,
+    collectHyperliquid: async () => ({ version: 1, generated_at: iso(clock), status: "partial", notes: [],
+      stats: { requests: 2, bytes: 100, duration_ms: 10, dropped_rows: 0, catalog_outcomes: 0, eligible_contracts: 0,
+        selected_contracts: 0, books_requested: 0, books_ok: 0 }, contexts: {}, context_series: {}, contracts: {}, books: {}, observations: {} }),
+  });
+  assert.equal(result.hyperliquid?.requests, 2);
+  const saved = await repo.read();
+  assert.equal(saved.hyperliquid?.generated_at, iso(clock));
+  assert.equal(saved.traces.length, 0);
+  assert.equal(saved.reports.length, batch.reports.length);
+  assert.equal(Object.keys(saved.quotes).length, batch.quotes.length);
+  assert.ok(Buffer.byteLength(JSON.stringify(saved)) <= MAX_SNAPSHOT_BYTES);
 });

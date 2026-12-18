@@ -63,8 +63,8 @@ export const useful = (j: Judgment | undefined): j is Judgment => !!j && j.ident
 export function fitMemory(input: Memory, now: number): Memory {
   let memory = pruneMemory(structuredClone(input), now), dropped = 0;
   while (Buffer.byteLength(JSON.stringify(memory)) > MAX_SNAPSHOT_BYTES) {
-    if (memory.hyperliquid) { delete memory.hyperliquid; memory.coverage.notes = [...memory.coverage.notes.slice(0, 19), "Hyperliquid additions were omitted to protect existing coverage inside the 2 MB snapshot limit."]; }
-    else if (memory.traces.length) memory.traces.shift();
+    if (memory.traces.length) memory.traces.shift();
+    else if (memory.hyperliquid) { delete memory.hyperliquid; memory.coverage.notes = [...memory.coverage.notes.slice(0, 19), "Hyperliquid additions were omitted to protect existing coverage inside the 2 MB snapshot limit."]; }
     else if (memory.reports.length) { memory.reports.pop(); dropped++; memory = pruneMemory(memory, now); }
     else if (Object.values(memory.samples).some(rows => rows.length > 2)) memory.samples = Object.fromEntries(Object.entries(memory.samples).map(([id, rows]) => [id, rows.slice(-2)]));
     else throw new Error("snapshot_too_large");
