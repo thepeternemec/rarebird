@@ -232,6 +232,8 @@ export async function requireOpeningGatewayCredits(gatewayToken: string, fetcher
     const balance = typeof body.balance === "string" ? Number(body.balance) : typeof body.balance === "number" ? body.balance : NaN;
     const tokenPass = A(body.token_pass);
     const passBalance = typeof tokenPass.remaining === "string" ? Number(tokenPass.remaining) : typeof tokenPass.remaining === "number" ? tokenPass.remaining : NaN;
+    console.info("Opening gateway credit probe", { balance: Number.isFinite(balance) ? balance : null,
+      token_pass_remaining: Number.isFinite(passBalance) ? passBalance : null, total_used: typeof body.total_used === "string" ? body.total_used : null });
     if (Number.isFinite(balance) && balance <= 0 && !(Number.isFinite(passBalance) && passBalance > 0))
       throw new NewsError("opening_gateway_credit_required", "The GPT-6.3 Astra step needs Vercel AI Gateway credit. The feed and Jev evidence remain available.", 503);
   } catch (error) {
