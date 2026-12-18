@@ -67,7 +67,7 @@ export default function Home() {
             <svg viewBox="0 0 80 64" aria-hidden="true" fill="none" stroke="currentColor">
               {Array.from({ length: 10 }, (_, i) => <path key={i} d={`M-5 ${22+i*4} H14 V${15+i*4} H32 V${25+i*4} H50 V${7+i*4} H66 V${i*4} H85`} />)}
             </svg>
-            <span><small>Coming next</small>Hyperliquid perps &amp; HIP-4</span>
+            <span><small>Live workspace</small>Hyperliquid perps &amp; HIP-4</span>
             <ArrowDown size={20} aria-hidden="true" />
           </a>
         </div>
@@ -85,10 +85,10 @@ export default function Home() {
       <section id="hyperliquid" className="flight-orbit" aria-labelledby="hyperliquid-title">
         <div className="flight-width">
           <header>
-            <div data-reveal className="flight-kicker">Hyperliquid · Planned integration</div>
+            <div data-reveal className="flight-kicker">Hyperliquid · Live workspace</div>
             <h2 id="hyperliquid-title" data-reveal data-reveal-delay="1">When Bitcoin moves,<br /> <span>do the odds follow?</span></h2>
-            <p data-reveal data-reveal-delay="2">We’re bringing Hyperliquid perps and HIP-4 markets to Rarebird. You’ll be able to compare a Bitcoin price move with changes in the odds on both Hyperliquid and Polymarket.</p>
-            <a className="flight-button" href="https://github.com/thepeternemec/rarebird/blob/main/docs/HYPERLIQUID.md">Read the integration plan <ArrowUpRight size={18} aria-hidden="true" /></a>
+            <p data-reveal data-reveal-delay="2">Compare a BTC, ETH, SOL or HYPE perp move with funding, open interest and saved HIP-4 order books alongside Polymarket. Start with the plain-language prediction-engine read, then open the evidence.</p>
+            <a className="flight-button" href="/app/markets?venue=hyperliquid">Open Hyperliquid markets <ArrowUpRight size={18} aria-hidden="true" /></a>
           </header>
           <dl>
             <div data-reveal data-reveal-delay="0"><dt>Hyperliquid perps</dt><dd>Track price, funding and open interest across BTC, ETH, SOL and HYPE.</dd></div>

@@ -83,8 +83,8 @@ test("the homepage renders genuine Polymarket, stock and crypto loading states a
   assert.match(copy, /Stocks and crypto in focus/);
   assert.match(copy, /When Bitcoin moves, do the odds follow\?/);
   assert.doesNotMatch(copy, /100 shares|best ask|average price before fees/i);
-  assert.match(markup, /href="#hyperliquid"[^>]*>[\s\S]*Coming next[\s\S]*Hyperliquid perps/);
-  assert.match(markup, /id="hyperliquid"[\s\S]*Planned integration[\s\S]*HYPERLIQUID\.md/);
+  assert.match(markup, /href="#hyperliquid"[^>]*>[\s\S]*Live workspace[\s\S]*Hyperliquid perps/);
+  assert.match(markup, /id="hyperliquid"[\s\S]*Hyperliquid · Live workspace[\s\S]*Open Hyperliquid markets/);
   assert.match(markup, /TypeSafe AI[\s\S]*HIP-4 prediction markets/);
   for (const [asset, label] of [["equity", "Stock"], ["crypto", "Crypto"]]) {
     assert.match(markup, new RegExp(`data-asset="${asset}" data-state="loading"`));
