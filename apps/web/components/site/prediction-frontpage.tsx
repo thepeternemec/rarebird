@@ -143,7 +143,9 @@ export default function PredictionFrontpage({ variant = "home" }: { variant?: "h
     </div> : <>
       {opening && <section ref={resultRef} className="of-opening" aria-label="Opened prediction" aria-live="polite">
         <header className="of-opening-head">
-          <div><span className="of-opening-kicker"><Sparkles size={13} aria-hidden="true" />{result ? `Opening ${opening.id.slice(0, 26)}` : "Opening in progress"}</span>
+          <div><span className="of-opening-kicker"><Sparkles size={13} aria-hidden="true" />{result
+            ? result.synthesis === "astra" ? "Opened prediction · Jev → GPT-6.3 Astra" : "Opened prediction · Jev-only read"
+            : "Opening in progress"}</span>
             <h3>{result?.candidate.title ?? selected?.title ?? "Your opening"}</h3>
             {result && reading && <p>{result.candidate.subject} · {result.candidate.marketValue} · {stanceLabel[reading.stance]}</p>}</div>
           <button type="button" className="of-icon-button" aria-label="Close opened prediction" onClick={close}><X size={18} aria-hidden="true" /></button>
