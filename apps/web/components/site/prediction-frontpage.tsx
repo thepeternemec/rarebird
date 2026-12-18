@@ -38,12 +38,15 @@ export default function PredictionFrontpage({ variant = "home" }: { variant?: "h
   const [loading, setLoading] = useState(true), [failed, setFailed] = useState(false), [now, setNow] = useState(0);
   const [opening, setOpening] = useState<{ id: string; status: "loading" | "ready" | "error"; result?: OpenedPrediction; error?: string } | null>(null);
   const resultRef = useRef<HTMLElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const requestRef = useRef(0);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const Heading = variant === "app" ? "h1" : "h2";
 
   useEffect(() => {
     const controller = new AbortController();
     let alive = true;
+    requestRef.current += 1;
     setLoading(true); setFailed(false); setOpening(null);
     const get = (url: string) => fetch(url, { signal: controller.signal, credentials: "omit", headers: { Accept: "application/json" } });
     void Promise.allSettled([
@@ -66,11 +69,30 @@ export default function PredictionFrontpage({ variant = "home" }: { variant?: "h
     timer.current = setInterval(() => setNow(Date.now()), 60_000);
     return () => { if (timer.current) clearInterval(timer.current); };
   }, []);
+  const isOpening = !!opening;
   useEffect(() => {
-    if (opening?.status !== "loading" && opening?.status !== "error" && opening?.status !== "ready") return;
-    if (opening?.status === "loading") return;
-    resultRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [opening]);
+    if (!isOpening) return;
+    const previousOverflow = document.body.style.overflow, previousFocus = openerRef.current;
+    document.body.style.overflow = "hidden";
+    const focusTimer = window.setTimeout(() => resultRef.current?.focus({ preventScroll: true }), 0);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { event.preventDefault(); setOpening(null); return; }
+      if (event.key !== "Tab" || !resultRef.current) return;
+      const items = [...resultRef.current.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), summary, [tabindex]:not([tabindex="-1"])',
+      )].filter(item => item.getClientRects().length > 0);
+      if (!items.length) { event.preventDefault(); resultRef.current.focus(); return; }
+      const first = items[0]!, last = items[items.length - 1]!, active = document.activeElement;
+      if (event.shiftKey && (active === first || active === resultRef.current)) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && active === last) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      window.clearTimeout(focusTimer); document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+    };
+  }, [isOpening]);
 
   const feed: OpeningFeed | null = useMemo(() => sources && now ? buildOpeningFeed(sources.attention, sources.markets, now) : null, [sources, now]);
   const board = useMemo(() => variant === "app" && sources ? venueSnapshot(sources.markets) : null, [sources, variant]);
@@ -80,20 +102,23 @@ export default function PredictionFrontpage({ variant = "home" }: { variant?: "h
 
   async function open(candidate: OpeningCandidate) {
     if (opening?.id === candidate.id && opening.result) {
-      resultRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      resultRef.current?.focus({ preventScroll: true });
       return;
     }
+    if (!opening) openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const request = ++requestRef.current;
     setOpening({ id: candidate.id, status: "loading" });
     try {
       const response = await fetch("/api/predictions/open", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: candidate.id }) });
       const body = await response.json().catch(() => ({})) as { error?: string } & Partial<OpenedPrediction>;
+      if (requestRef.current !== request) return;
       const validFallback = body.synthesis === "jev_only" && !!body.jev_only_brief;
       if (!response.ok || !body.jev || (!body.astra && !validFallback)) setOpening({ id: candidate.id, status: "error", error: errorText(body.error) });
       else setOpening({ id: candidate.id, status: "ready", result: body as OpenedPrediction });
-    } catch { setOpening({ id: candidate.id, status: "error", error: errorText(undefined) }); }
+    } catch { if (requestRef.current === request) setOpening({ id: candidate.id, status: "error", error: errorText(undefined) }); }
   }
-  function close() { setOpening(null); }
+  function close() { requestRef.current += 1; setOpening(null); }
 
   const selected = opening ? candidates.find(row => row.id === opening.id) : null;
   const result = opening?.status === "ready" ? opening.result : undefined;
@@ -141,12 +166,13 @@ export default function PredictionFrontpage({ variant = "home" }: { variant?: "h
       <p>{sources ? "The saved evidence may have expired or coverage is partial. That is not a claim that nothing is happening. Refresh for the next snapshot." : "The feed is loading current market data and saved evidence."}</p>
       <button type="button" className="of-empty-action" onClick={refresh}>Refresh the feed</button>
     </div> : <>
-      {opening && <section ref={resultRef} className="of-opening" aria-label="Opened prediction" aria-live="polite">
+      {opening && <div className="of-opening-layer" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}>
+      <section ref={resultRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="opening-title" className="of-opening" aria-live="polite">
         <header className="of-opening-head">
           <div><span className="of-opening-kicker"><Sparkles size={13} aria-hidden="true" />{result
             ? result.synthesis === "astra" ? "Opened prediction · Jev → GPT-6.3 Astra" : "Opened prediction · Jev-only read"
             : "Opening in progress"}</span>
-            <h3>{result?.candidate.title ?? selected?.title ?? "Your opening"}</h3>
+            <h3 id="opening-title">{result?.candidate.title ?? selected?.title ?? "Your opening"}</h3>
             {result && reading && <p>{result.candidate.subject} · {result.candidate.marketValue} · {stanceLabel[reading.stance]}</p>}</div>
           <button type="button" className="of-icon-button" aria-label="Close opened prediction" onClick={close}><X size={18} aria-hidden="true" /></button>
         </header>
@@ -181,7 +207,8 @@ export default function PredictionFrontpage({ variant = "home" }: { variant?: "h
             <p className="of-disclaimer">Research guidance only · not investment advice · no trading or execution. Market prices are crowd quotes, not Rarebird forecasts.</p>
           </footer>
         </>}
-      </section>}
+      </section>
+      </div>}
       <ol className="of-grid" aria-label="One prediction feed across stocks, crypto, Polymarket and Hyperliquid">
         {candidates.map((candidate, index) => <li key={candidate.id} className={candidate.id === opening?.id ? "is-selected" : undefined}>
           <article className={`of-card ${index === 0 ? "of-card-lead" : ""}`} data-tone={candidate.guidance.tone} data-kind={candidate.kind}>
