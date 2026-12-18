@@ -119,11 +119,20 @@ export default function SignalsView({ hyperliquidEnabled = false }: { hyperliqui
   const effectiveSide = !selected ? 0 : selected.market.venue === "polymarket"
     ? polymarketSide(selected.market.outcomes, sideIndex) : selected.market.side_index;
   const rowsReady = marketState !== "loading" && (!hyperliquidEnabled || hyperState !== "loading");
+  const hashScrolled = useRef(false);
   useEffect(() => {
     if (!rowsReady) return;
     if (selectedId && !rows.some(row => marketSelectionKey(row.market) === selectedId)) setSelectionNotice("That saved contract is not in this current snapshot. It may have expired or coverage may be limited; showing another available market.");
     if (selected && selectedKey && selectedId !== selectedKey) { setSelectedId(selectedKey); setSideIndex(effectiveSide); }
   }, [rowsReady, selectedId, rows, selected, selectedKey, effectiveSide]);
+  useEffect(() => {
+    if (hashScrolled.current || window.location.hash !== "#hyperliquid-contract" || selected?.market.venue !== "hyperliquid") return;
+    const target = document.getElementById("hyperliquid-contract");
+    if (!target) return;
+    hashScrolled.current = true;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "start" });
+  }, [selected]);
   useEffect(() => {
     if (!urlReady || !rowsReady) return;
     const search = marketUrlSearch({ venue: venueFilter, contract: selectedKey, side: selectedKey ? effectiveSide : null, q: query });
