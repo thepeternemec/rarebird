@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test, { afterEach, beforeEach } from "node:test";
 import { NewsError } from "./env.js";
 import type { ObjectStore } from "./blob-memory.js";
+import type { TypeSafeTypedResult } from "./typesafe.js";
 import {
   buildPredictionOpeningJevInput, callAstraOpening, openPrediction, PREDICTION_OPENING_ASTRA_MODEL,
   PREDICTION_OPENING_JEV_MODEL, PREDICTION_OPENING_USAGE_PATH, readPredictionOpeningJev,
@@ -55,7 +56,7 @@ const jevOutput = () => ({ model: PREDICTION_OPENING_JEV_MODEL, usage: { input_t
     legend: { 0: "No usable evidence", 1: "Thin or indirect", 2: "Moderate", 3: "Strong", 4: "Decisive" },
     probabilities: { 0: 0, 1: 0, 2: 0, 3: .5, 4: .5 } },
   candidate_fit: { type: "noul", noul: .84 }, possible_surprise: { type: "noul", noul: .63 },
-} });
+} }) as unknown as TypeSafeTypedResult;
 const astraBody = () => ({ id: "resp_test_opening", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify({
   stance: "constructive", headline: "Demand reporting supports a constructive watch, not a confirmed move",
   thesis: "The supplied reporting is relevant but the market response is only partial. Watch whether the underlying holds.",
