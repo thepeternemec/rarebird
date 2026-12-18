@@ -58,13 +58,18 @@ test("mobile reads the exact question, UTC expiry, spread and headline before th
   await page.goto("/app/markets?venue=hyperliquid&contract=hyperliquid%3A76193%3A0&side=0");
   const detail = selected(page);
   await expect(detail.getByRole("heading", { level: 1, name: hlQuestion, exact: true })).toBeVisible();
+  const bookDisclosure = detail.locator("details.hl-disclosure").filter({ hasText: "Order book & 100-share estimate" });
+  await expect(bookDisclosure).not.toHaveAttribute("open", "");
   const order = await detail.evaluate(element => {
     const top = selector => element.querySelector(selector)!.getBoundingClientRect().top;
+    const book = [...element.querySelectorAll("details.hl-disclosure summary")].find(row => row.textContent?.includes("Order book & 100-share estimate"))!;
     return { question: top("h1"), expiry: top(".hl-brief > div:first-child"), spread: top(".hl-brief > div:nth-child(2)"),
-      headline: top(".hl-brief-headline"), book: top(".hl-book-section") };
+      headline: top(".hl-brief-headline"), book: book.getBoundingClientRect().top };
   });
   expect(order.question).toBeLessThan(order.expiry);
   expect(Math.max(order.expiry, order.spread, order.headline)).toBeLessThan(order.book);
+  await bookDisclosure.locator("summary").click();
+  await expect(bookDisclosure.locator("table")).toHaveCount(2);
   await expect(detail).toContainText("Dec 1, 2026, 09:30 UTC");
   await expect(detail).toContainText("TEST ONLY demand update");
   await expectNoHorizontalOverflow(page);

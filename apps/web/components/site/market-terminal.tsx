@@ -16,6 +16,8 @@ import { stockPriceFor, useSignalPrices } from "./signal-prices";
 import TraderEvidencePanel, { traderTime } from "./trader-evidence-panel";
 import ShareDiscovery from "./share-discovery";
 import { MarketSpotlightPanel } from "./market-spotlight";
+import PredictionEngineCard from "./prediction-engine";
+import { assetGuidance } from "@/lib/investor-guidance";
 import "./trader-workspace.css";
 import "./trader-refresh.css";
 
@@ -74,6 +76,8 @@ export default function MarketTerminal({ selection, relatedHyperliquid }: { sele
   const quote = asset ? stockData?.quotes[asset.beat_id] : undefined;
   const assessment = screen.data?.ranking.find(row => row.beat_id === asset?.beat_id && Date.parse(row.expires_at) > screen.now);
   const measurement = assessment?.market;
+  const freshFeed = !!screen.data && Date.parse(screen.data.generated_at) <= screen.now && Date.parse(screen.data.valid_until) > screen.now;
+  const guidance = asset ? assetGuidance(freshFeed ? assessment ?? null : null, screen.now) : null;
   const focusedName = asset?.label ?? coin?.name ?? selection.coinId ?? "Choose an asset";
   const symbol = asset?.ticker ?? coin?.symbol.toUpperCase() ?? "—";
   const currentPrice = isStock ? price?.price : cryptoState === "unavailable" ? null : coin?.price_usd;
@@ -97,6 +101,7 @@ export default function MarketTerminal({ selection, relatedHyperliquid }: { sele
       <button className="tw-refresh" type="button" aria-label="Refresh" onClick={refresh}><RefreshCw size={14} aria-hidden="true" /><span>Refresh</span></button>
     </div>
     {selection.unavailable && <p className="tw-selection-notice" role="status">That asset is unavailable. Search by its exact name or ticker.</p>}
+    {asset && <PredictionEngineCard guidance={guidance} loading={screen.loading} failed={screen.failed} subject={asset.ticker} />}
     <MarketSpotlightPanel {...screen} asset={isStock ? "equity" : "crypto"} />
     <div className="tw-layout">
       {assetsOpen && <button className="tw-sheet-backdrop" type="button" tabIndex={-1} aria-label="Close asset list" onClick={() => setAssetsOpen(false)} />}
@@ -115,6 +120,8 @@ export default function MarketTerminal({ selection, relatedHyperliquid }: { sele
       </aside>
       <article ref={assetWindow} id="asset-window" tabIndex={-1} className="tw-asset-window" aria-label={`${focusedName} trader window`}>
         <header className="tw-asset-heading"><div className="tw-asset-monogram" aria-hidden="true">{symbol.slice(0, 2)}</div><div><div className="tw-asset-name"><h1>{focusedName}</h1><span>{symbol}</span><small>{isStock ? "US equity" : "Cryptocurrency"}</small></div><p>{isStock ? `Alpaca · ${stockData?.feed.toUpperCase() ?? "checking feed"}` : crypto.snapshot ? <a href="https://www.coingecko.com/" target="_blank" rel="noreferrer">Data provided by CoinGecko</a> : "Checking price source"} · USD · <span>{isStock ? price ? { trade: "Last trade", minute_close: "Minute close", daily_close: "Session close", midpoint: "Bid–ask midpoint" }[price.kind] : "Price unavailable" : "24h market snapshot"}</span></p></div><div className="tw-main-price"><strong>{money(currentPrice)}</strong><Move value={priceChange} /><small>{priceChange == null ? "Change unavailable" : isStock ? "vs prior close" : "past 24h"} · {traderTime(observed)}</small>{!isStock && cryptoState !== "fresh" && <small>{cryptoState === "stale" ? "Last available price · Stale" : asset && !selectedCoinId ? "No verified price identity · unmapped" : "Price unavailable"}</small>}{(isStock ? prices.stocks?.failed : crypto.failed) && <small>Refresh unavailable · last received quote</small>}</div>{asset && <ShareDiscovery key={asset.beat_id} asset={{ ...asset, asset: isStock ? "equity" : "crypto" }} />}<RecordedHistory coin={isStock ? undefined : coin} /></header>
+        <details className="tw-numbers-details">
+          <summary>Market numbers &amp; measurements<small>quotes, spread, volume, freshness</small></summary>
         <dl className="tw-market-stats">{isStock ? <>
           <Stat label="Bid / ask" value={quote?.symbol === symbol ? `${money(quote.bid)} / ${money(quote.ask)}` : "—"} note={quote ? traderTime(quote.observed_at) : "Two-sided quote unavailable"} />
           <Stat label="Spread" value={quote && quote.midpoint > 0 ? bps((quote.ask - quote.bid) / quote.midpoint * 10000) : bps(measurement?.spread_bps ?? undefined)} note="Observed bid–ask spread" />
@@ -129,6 +136,7 @@ export default function MarketTerminal({ selection, relatedHyperliquid }: { sele
           <Stat label="Observation" value={traderTime(observed)} note="Timestamp from price provider" />
         </>}</dl>
         {isStock && <div className="tw-measurement-note"><span>{assessment?.what_changed ?? "New reporting and clearly labeled snapshot moves appear in Market attention."}</span><span>{measurement ? `Measured ${traderTime(measurement.observed_at)}` : "Market response not established"}</span></div>}
+        </details>
         {asset ? <TraderEvidencePanel key={asset.beat_id} asset={asset} revision={revision} /> : <div className="tw-empty">{selection.coinId && !crypto.snapshot ? "Loading this coin’s exact identity…" : "No exact news-catalog identity matches this coin. Prices remain visible; no other asset’s reporting or judgments are substituted."}</div>}
         {relatedHyperliquid}
       </article>

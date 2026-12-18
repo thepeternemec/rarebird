@@ -8,6 +8,10 @@ const stocks = SEED_BEATS.filter(b => !b.asset || b.asset === "equity" || b.asse
 const tracked = SEED_BEATS.filter(b => !b.asset || b.asset === "equity" || b.asset === "crypto");
 const index = buildNameIndex(tracked);
 const byId = new Map(SEED_BEATS.map(b => [b.beat_id, b]));
+const MARKET_FEEDS = [
+  { id: "cnbc-markets", publisher: "CNBC Markets", url: "https://www.cnbc.com/id/10000664/device/rss/rss.html" },
+  { id: "marketwatch", publisher: "MarketWatch", url: "https://feeds.content.dowjones.io/public/rss/mw_topstories" },
+];
 const hash = (value: string) => createHash("sha256").update(value).digest("hex").slice(0, 24);
 const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 const nullable = (value: unknown) => finite(value) ? value : null;
@@ -36,7 +40,8 @@ async function limited<T>(tasks: Array<() => Promise<T>>, concurrency = 4) {
   }));
   return results;
 }
-export type Collection = { reports: Report[]; quotes: Quote[]; news_sources: number; notes: string[] };
+export type CollectionStats = { duration_ms: number; news_requests: number; news_succeeded: number; google_requests: number; feed_requests: number };
+export type Collection = { reports: Report[]; quotes: Quote[]; news_sources: number; notes: string[]; stats?: CollectionStats };
 export function makeReport(title: string, url: string, source: string, published: string | null, now: number, candidates?: string[]): Report | null {
   if (!published || !validTime(published, now) || Date.parse(published) <= now - RETENTION_MS || !title.trim() || title.length > 500 || !source || source.length > 120 || url.length > 1000) return null;
   try { const u = new URL(url); if (!["http:", "https:"].includes(u.protocol) || u.username || u.password) return null; } catch { return null; }
@@ -49,22 +54,25 @@ export async function collectProviders(previous: Memory, now: number, fetcher: t
   const request = boundedFetch(fetcher, AbortSignal.timeout(100_000)), notes: string[] = [];
   const slot = Math.floor(now / REFRESH_MS);
   // Broad publisher feeds discover names outside the rotating asset queries. Catalog membership is never identity proof.
-  const rotating = Array.from({ length: 8 }, (_, i) => tracked[(slot * 8 + i) % tracked.length]!);
+  // Group six symbols per query: this covers 24 assets per cycle instead of
+  // eight with four fewer Google requests. Mapping is still performed from
+  // the returned headline, never from its containing query.
+  const rotating = Array.from({ length: 24 }, (_, i) => tracked[(slot * 24 + i) % tracked.length]!);
+  const assetGroups = Array.from({ length: 4 }, (_, i) => rotating.slice(i * 6, i * 6 + 6));
   const queries = [
-    { keywords: ["stock earnings", "stock buyback", "merger agreement", "FDA approval"], ids: [] as string[] },
-    { keywords: ["crypto hack", "token unlock", "crypto ETF", "crypto regulation"], ids: [] as string[] },
-    ...rotating.map(b => ({ keywords: [b.label], ids: [b.beat_id] })),
+    { keywords: ["stock earnings", "stock buyback", "merger agreement", "FDA approval", "earnings guidance", "dividend increase", "analyst upgrade", "investor lawsuit"], ids: [] as string[] },
+    { keywords: ["crypto hack", "token unlock", "crypto ETF", "crypto regulation", "stablecoin", "exchange listing", "protocol upgrade", "token burn"], ids: [] as string[] },
+    ...assetGroups.map(group => ({ keywords: group.map(asset => asset.label), ids: [] as string[] })),
   ];
-  const newsTasks = [
-    ...queries.map(q => async () => (await searchGoogleNews(q.keywords, { when: "1d", maxAttempts: 1, requestTimeoutMs: 8000 }, request)).flatMap(a => {
+  const googleTasks = queries.map(q => async () => (await searchGoogleNews(q.keywords, { when: "1d", maxAttempts: 1, requestTimeoutMs: 8000 }, request)).flatMap(a => {
       const row = makeReport(a.title, a.url, a.source.title, a.dateTime, now, q.ids); return row ? [row] : [];
-    })),
-    ...CRYPTO_FEEDS.map(feed => async () => {
+    }));
+  const feeds = [...CRYPTO_FEEDS, ...MARKET_FEEDS];
+  const feedTasks = feeds.map(feed => async () => {
       const response = await request(feed.url, { headers: { Accept: "application/rss+xml, application/xml", "User-Agent": "Rarebird/1.0 (+https://www.rarebird.network)" } });
       if (!response.ok) throw new Error("source_unavailable");
       return parseFeed(await response.text(), feed.publisher).flatMap(a => { const row = makeReport(a.title, a.url, a.publisher, a.published_at, now); return row ? [row] : []; });
-    }),
-  ];
+    });
   const marketTasks: Array<() => Promise<Quote[]>> = [];
   const key = process.env.ALPACA_API_KEY ?? process.env.APCA_API_KEY_ID, secret = process.env.ALPACA_SECRET_KEY ?? process.env.APCA_API_SECRET_KEY;
   const feed = process.env.RAREBIRD_STOCK_FEED === "sip" ? "sip" : "iex";
@@ -110,10 +118,14 @@ export async function collectProviders(previous: Memory, now: number, fetcher: t
       });
     });
   }
-  const [news, market] = await Promise.all([limited(newsTasks), limited(marketTasks, 2)]);
+  const started = performance.now();
+  const [google, feedResults, market] = await Promise.all([limited(googleTasks, 4), limited(feedTasks, 8), limited(marketTasks, 2)]);
+  const news = [...google, ...feedResults];
   const sources = news.filter(r => r.status === "fulfilled");
   const failedMarkets = market.filter(r => r.status === "rejected").length;
   if (sources.length !== news.length) notes.push(`${news.length - sources.length} of ${news.length} news requests were unavailable; no immediate retries.`);
   if (failedMarkets) notes.push(`${failedMarkets} market batches were unavailable; original saved observation times are preserved.`);
-  return { reports: sources.flatMap(r => r.status === "fulfilled" ? r.value : []), quotes: market.flatMap(r => r.status === "fulfilled" ? r.value : []), news_sources: sources.length, notes };
+  return { reports: sources.flatMap(r => r.status === "fulfilled" ? r.value : []), quotes: market.flatMap(r => r.status === "fulfilled" ? r.value : []), news_sources: sources.length, notes,
+    stats: { duration_ms: Math.max(0, Math.round(performance.now() - started)), news_requests: news.length, news_succeeded: sources.length,
+      google_requests: googleTasks.length, feed_requests: feedTasks.length } };
 }

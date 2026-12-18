@@ -7,10 +7,21 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 const require = createRequire(import.meta.url);
+function loadTs(path, stubs = {}) {
+  const text = readFileSync(new URL(path, import.meta.url), "utf8");
+  const output = ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+  const module = { exports: {} };
+  new Function("module", "exports", "require", output)(module, module.exports, name => stubs[name] ?? (name.endsWith(".css") ? {} : require(name)));
+  return module.exports;
+}
+const Icon = () => React.createElement("span", { "aria-hidden": "true" });
+const guidance = loadTs("../lib/investor-guidance.ts");
+const guidanceCard = loadTs("../components/site/prediction-engine.tsx", {
+  "@/lib/investor-guidance": guidance, "lucide-react": new Proxy({}, { get: () => Icon }),
+});
 const source = readFileSync(new URL("../components/site/hyperliquid-market-research.tsx", import.meta.url), "utf8");
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
 const component = { exports: {} };
-const Icon = () => React.createElement("span", { "aria-hidden": "true" });
 new Function("module", "exports", "require", js)(component, component.exports, name => {
   if (name === "react/jsx-runtime") return require("react/jsx-runtime");
   if (name === "lucide-react") return new Proxy({}, { get: () => Icon });
@@ -19,6 +30,8 @@ new Function("module", "exports", "require", js)(component, component.exports, n
     try { const url = new URL(value); return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password ? url.toString() : null; } catch { return null; }
   } };
   if (name === "@/lib/workspace-links") return { workspaceAssetHref: beat => `/app/crypto?beat=${beat}` };
+  if (name === "@/lib/investor-guidance") return guidance;
+  if (name === "./prediction-engine") return guidanceCard;
   throw new Error(`Unexpected import: ${name}`);
 });
 const Panel = component.exports.default;
@@ -72,6 +85,11 @@ test("Hyperliquid contract presents question, threshold, UTC expiry, spread, dep
   assert.match(html, /None · point-in-time expiry mark/); assert.match(html, /Hyperliquid protocol/); assert.match(html, /side index 0/i);
   assert.match(html, /near threshold|Near threshold/); assert.match(html, /Thin book/); assert.match(html, /suppressed by liquidity/i);
   assert.match(html, /over 10 min ending Dec 17, 2026, 21:30 UTC/i);
+  assert.match(html, /Prediction engine: BTC · Yes/); assert.match(html, /Setup blocked by liquidity/); assert.match(html, /Liquidity warning/);
+  assert.match(html, /How this read is built/); assert.match(html, /Evidence quality/);
+  assert.match(html, /<details class="hl-disclosure"><summary>Order book &amp; 100-share estimate/);
+  assert.match(html, /<details class="hl-disclosure"><summary>Resolution rule &amp; provenance/);
+  assert.doesNotMatch(html, /<details class="hl-disclosure" open/);
   assert.doesNotMatch(html, /<a[^>]+app\.hyperliquid\.xyz/);
   assert.match(html, /Open BTC workspace/);
   const question = html.indexOf("Will the BTC"); const briefSpread = html.indexOf("<span>Spread</span>"); const bookTitle = html.indexOf("Book &amp; 100-share estimate");

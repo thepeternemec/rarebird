@@ -213,7 +213,7 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
   const published = await lease.publish(memory);
   return { status: "published", generated_at: published.generated_at, reports: published.reports.length, quotes: Object.keys(published.quotes).length,
     assessments: published.assessments.filter(a => Date.parse(a.expires_at) > repo.clock()).length, model_calls: calls, questions,
-    scoring: published.coverage.scoring, hyperliquid: hyperliquidResult };
+    scoring: published.coverage.scoring, news_sources: collection.news_sources, news_collection: collection.stats ?? null, hyperliquid: hyperliquidResult };
 }
 
 export async function runRefresh() {

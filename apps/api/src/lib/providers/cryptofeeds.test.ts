@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildNameIndex, decodeText, feedExcerpt, matchAssets, parseFeed, type NameableBeat } from "./cryptofeeds.js";
+import { CRYPTO_FEEDS, buildNameIndex, decodeText, feedExcerpt, matchAssets, parseFeed, type NameableBeat } from "./cryptofeeds.js";
 
 const beats: NameableBeat[] = [
   { beat_id: "btc", label: "Bitcoin", ticker: "BTC", keywords: ["Bitcoin"] },
@@ -13,6 +13,13 @@ const beats: NameableBeat[] = [
   { beat_id: "sunc", label: "Sun Communities", ticker: "SUI", keywords: ["Sun Communities"] },
 ];
 const index = buildNameIndex(beats);
+
+test("publisher inventory expands beyond the original four feeds with unique HTTPS endpoints", () => {
+  assert.ok(CRYPTO_FEEDS.length >= 9);
+  assert.equal(new Set(CRYPTO_FEEDS.map(feed => feed.id)).size, CRYPTO_FEEDS.length);
+  assert.ok(CRYPTO_FEEDS.every(feed => feed.publisher.trim().length > 0 && /^https:\/\//.test(feed.url)));
+  for (const publisher of ["CoinDesk", "The Block", "CryptoSlate", "CryptoPotato"]) assert.ok(CRYPTO_FEEDS.some(feed => feed.publisher === publisher));
+});
 
 test("RSS and Atom items parse; malformed entries are dropped rather than guessed", () => {
   const rss = `<?xml version="1.0"?><rss><channel>

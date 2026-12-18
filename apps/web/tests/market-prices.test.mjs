@@ -51,6 +51,7 @@ function renderDesk(market = "equity", failed = false) {
     "./trader-evidence-panel": { default: empty, traderTime: value => value ?? "Not recorded" }, "./market-workspace": { AssetWorkspace: empty, CoinWorkspace: empty },
     "./crypto-market-board": { ...load("components/site/crypto-market-board.tsx", { "./content": { API_BASE: "/api" } }), useCryptoMarkets: () => crypto }, "./market-discovery": { default: empty },
     "./share-discovery": { default: empty }, "./stock-screener": { default: empty }, "./stock-attention": { default: empty }, "./market-spotlight": { MarketSpotlightPanel: empty },
+    "./prediction-engine": { default: empty },
     "./stock-setup-record": { default: empty }, "./use-attention-feed": { useAttentionFeed: () => ({ data: { ranking: [] }, now: screen.now }) },
     "./connection-details": { RAREBIRD_MCP_URL: "https://www.rarebird.network/mcp" },
     "./signal-prices": { ...prices, useSignalPrices: () => ({ stocks: { data, failed }, refresh() {} }) },

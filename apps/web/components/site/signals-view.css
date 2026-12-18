@@ -106,6 +106,7 @@
 .hl-signal-row span[data-warning="true"] { border-color: color-mix(in srgb, var(--hl-warning) 60%, var(--border-default)); color: var(--text-primary); }
 .hl-signal-row span:last-child { margin-left: auto; border-color: transparent; color: var(--text-tertiary); }
 .tw-terminal .hl-detail-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(230px,28%); align-items: start; }
+.tw-terminal .tw-layout + .prediction-attention { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--rb-line); }
 .hl-market-main { min-width: 0; padding-bottom: 4px; }
 .hl-book-section, .hl-underlying-section { padding: 0 0 16px; border-bottom: 1px solid var(--border-default); }
 .hl-book-section .tw-section-title, .hl-underlying-section .tw-section-title { min-height: 50px; }

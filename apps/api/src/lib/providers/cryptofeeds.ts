@@ -23,6 +23,11 @@ export const CRYPTO_FEEDS: readonly CryptoFeed[] = [
   { id: "cointelegraph", publisher: "Cointelegraph", url: "https://cointelegraph.com/rss" },
   { id: "decrypt", publisher: "Decrypt", url: "https://decrypt.co/feed" },
   { id: "utoday", publisher: "U.Today", url: "https://u.today/rss" },
+  { id: "theblock", publisher: "The Block", url: "https://www.theblock.co/rss.xml" },
+  { id: "bitcoinmagazine", publisher: "Bitcoin Magazine", url: "https://bitcoinmagazine.com/feed" },
+  { id: "cryptoslate", publisher: "CryptoSlate", url: "https://cryptoslate.com/feed/" },
+  { id: "cryptopotato", publisher: "CryptoPotato", url: "https://cryptopotato.com/feed/" },
+  { id: "cryptopolitan", publisher: "Cryptopolitan", url: "https://www.cryptopolitan.com/feed/" },
 ];
 
 export interface FeedItem {

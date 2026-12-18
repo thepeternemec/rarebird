@@ -5,6 +5,8 @@ import type { HyperliquidWorkspaceContract } from "@rarebird/api";
 import type { PredictionEvidence } from "@/lib/prediction-evidence";
 import { safeHttpUrl } from "@/lib/market-workspace";
 import { workspaceAssetHref } from "@/lib/workspace-links";
+import { hyperliquidGuidance } from "@/lib/investor-guidance";
+import PredictionEngineCard from "./prediction-engine";
 
 const finite = (value: number | null | undefined): value is number => typeof value === "number" && Number.isFinite(value);
 const fixed = (value: number | null | undefined, digits = 2) => finite(value) ? value.toFixed(digits) : "—";
@@ -40,6 +42,7 @@ export default function HyperliquidMarketResearch({ contract, evidence, feedStat
   const lead = evidence[0], leadUrl = safeHttpUrl(lead?.url);
   const thin = quote?.thin_book, estimate = quote?.fill_estimate;
   const ruleDoc = safeHttpUrl(contract.rule.verified_against);
+  const guidance = hyperliquidGuidance(contract);
   const changeSentence = (() => {
     if (!move?.aligned || !odds) return "No aligned prior book and underlying observation is available. No change is inferred.";
     const underlyingDirection = move.change_percent === 0 ? "was unchanged" : move.change_percent > 0 ? "rose" : "fell";
@@ -64,6 +67,7 @@ export default function HyperliquidMarketResearch({ contract, evidence, feedStat
         <small>{quote ? `${contract.side_label} midpoint · saved book snapshot` : "Order book unavailable"}{odds ? ` · ${duration(odds.elapsed_seconds)}` : ""}</small>
       </div>
     </header>
+    <PredictionEngineCard guidance={guidance} />
 
     {/* The mobile brief precedes every detailed table and the order book. */}
     <section className="hl-brief" aria-label="Contract essentials">
@@ -80,6 +84,8 @@ export default function HyperliquidMarketResearch({ contract, evidence, feedStat
       <span>Deterministic screens, not forecasts</span>
     </div>
 
+    <details className="hl-disclosure">
+      <summary>Underlying, funding &amp; measured changes<small>exact observations and timestamps</small></summary>
     <dl className="tw-market-stats">
       <Stat label={`${contract.ticker} perp mark`} value={usd(underlying?.mark_price)} note={underlying ? `${underlying.timestamp_basis === "receipt" ? "Receipt time" : "Observed"} ${utcTime(underlying.observed_at)}` : "Underlying context unavailable"} />
       <Stat label="Measured underlying move" value={move ? `${signed(move.change_percent)}%` : underlying?.move_percent == null ? "—" : `${signed(underlying.move_percent)}%`} note={move ? `${duration(move.elapsed_seconds)} aligned mark window` : underlying?.move_percent == null ? "Needs two timely mark samples" : `${duration(underlying.move_window_seconds)} mark window · separate from book timing`} />
@@ -92,9 +98,12 @@ export default function HyperliquidMarketResearch({ contract, evidence, feedStat
       <span>{changeSentence}</span>
       <span>{move ? <>Underlying mark <time dateTime={move.to_mark_observed_at ?? contract.observed_at}>{utcTime(move.to_mark_observed_at)}</time> · contract book <time dateTime={contract.book_observed_at}>{utcTime(contract.book_observed_at)}</time></> : "Contract observations keep their own timestamps"}</span>
     </div>
+    </details>
 
     <div className="tw-evidence-grid hl-detail-grid">
       <div className="tw-news hl-market-main">
+        <details className="hl-disclosure">
+          <summary>Order book &amp; 100-share estimate<small>spread, depth, before fees</small></summary>
         <section className="hl-book-section" aria-labelledby="hl-book-title">
           <header className="tw-section-title"><h2 id="hl-book-title">Book &amp; 100-share estimate</h2><span>Read-only · before fees</span></header>
           {quote ? <>
@@ -127,7 +136,10 @@ export default function HyperliquidMarketResearch({ contract, evidence, feedStat
             <p className="hl-small-note">Displayed shares are resting quantities in the retained five-level view, not committed fills. Estimated cost walks sell-side levels in price order and excludes fees. Inputs: <time dateTime={contract.book_observed_at}>{utcTime(contract.book_observed_at)}</time>.</p>
           </> : <div className="tw-empty"><strong>No current two-sided book is available.</strong><p>Missing prices stay unavailable. No midpoint, spread or fill estimate is inferred from another venue.</p></div>}
         </section>
+        </details>
 
+        <details className="hl-disclosure">
+          <summary>Underlying context<small>mark, oracle, funding, open interest</small></summary>
         <section className="hl-underlying-section" aria-labelledby="hl-underlying-title">
           <header className="tw-section-title"><h2 id="hl-underlying-title">Underlying · {contract.ticker}</h2><a href={workspaceAssetHref(contract.beat_id)}>Open {contract.ticker} workspace <ArrowUpRight size={12} aria-hidden="true" /></a></header>
           {underlying ? <>
@@ -140,7 +152,10 @@ export default function HyperliquidMarketResearch({ contract, evidence, feedStat
             <p className="hl-small-note">Mark, oracle and trades are separate observations. Open interest in base units is not notional. {underlying.positioning_changed ? `Positioning changed ${signed(underlying.open_interest_change_percent)}% between samples ${duration(underlying.open_interest_window_seconds)} apart.` : "No qualifying 8–12 minute open-interest change is shown."} Receipt time: <time dateTime={underlying.observed_at}>{utcTime(underlying.observed_at)}</time>.</p>
           </> : <div className="tw-empty"><strong>Perp context is unavailable.</strong><p>The outcome book may remain usable, but no mark, funding or open-interest claim is filled in.</p></div>}
         </section>
+        </details>
 
+        <details className="hl-disclosure">
+          <summary>Resolution rule &amp; provenance<small>threshold, expiry, deployer, rule hash</small></summary>
         <section className="prediction-rules hl-rules" aria-labelledby="hl-rules-title">
           <h2 id="hl-rules-title">Resolution &amp; rule provenance</h2>
           <p>{contract.rule.settlement_kind === "mark"
@@ -159,6 +174,7 @@ export default function HyperliquidMarketResearch({ contract, evidence, feedStat
           <p className="hl-small-note">Only standalone binary threshold markets whose metadata matches a documented rule are included. Grouped, touch, scalar, bucket, fallback and unknown templates are excluded. {contract.venue_url ? null : "A verified direct venue destination is unavailable, so no “Open contract” link is shown."}</p>
           {ruleDoc && <a className="tw-source-link" href={ruleDoc} target="_blank" rel="noopener noreferrer">Read Hyperliquid rule documentation <ArrowUpRight size={13} aria-hidden="true" /></a>}
         </section>
+        </details>
       </div>
 
       <aside className="tw-inspector hl-evidence" aria-label="Available asset evidence">
