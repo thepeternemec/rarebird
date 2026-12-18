@@ -24,7 +24,7 @@ test("cached bounded Gamma response retains parent event identity without per-co
         { id: "test-m3", question: "TEST ONLY missing events", slug: "missing-events", outcomes: ["Yes", "No"], outcomePrices: [.5, .5] },
       ] };
     };
-    const result = await component.exports.GET();
+    const result = await component.exports.GET(new Request("https://www.rarebird.network/api/markets"));
     assert.equal(result.status, 200);
     assert.equal(calls.length, 1);
     assert.match(calls[0][0], /limit=200&closed=false&order=volume24hr&ascending=false/);
@@ -38,7 +38,7 @@ test("unavailable Gamma response remains an honest error, not fabricated links",
   const original = global.fetch;
   try {
     global.fetch = async () => ({ ok: false });
-    assert.deepEqual(await component.exports.GET(), { status: 502, body: { error: "polymarket_unavailable" } });
+    assert.deepEqual(await component.exports.GET(new Request("https://www.rarebird.network/api/markets")), { status: 502, body: { error: "polymarket_unavailable" } });
   } finally { global.fetch = original; }
 });
 

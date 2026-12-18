@@ -80,8 +80,8 @@ async function polymarketMarkets() {
   } catch { return null; }
 }
 
-export async function GET(request?: Request) {
-  const requested = request ? new URL(request.url).searchParams.get("include") : null;
+export async function GET(request: Request) {
+  const requested = new URL(request.url).searchParams.get("include");
   const combined = requested === "hyperliquid" && process.env.RAREBIRD_HYPERLIQUID_UI === "true";
   const gamma = polymarketMarkets();
   if (!combined) {
