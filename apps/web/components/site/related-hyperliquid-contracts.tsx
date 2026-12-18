@@ -6,6 +6,7 @@ import { ArrowUpRight } from "lucide-react";
 import type { HyperliquidWorkspaceSnapshot } from "@rarebird/api";
 import { hyperliquidWorkspaceHref } from "@/lib/market-workspace";
 import { hyperliquidAt } from "@/lib/market-workspace";
+import "./related-hyperliquid-contracts.css";
 
 /** Server-supplied, already bounded snapshot; the client only hides expired links. */
 export default function RelatedHyperliquidContracts({ beatId, initial, now: serverNow }: {
