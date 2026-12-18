@@ -133,6 +133,17 @@ test("accepted headline-only discoveries keep an asset class visible when no com
   assert.equal(cryptoRow.evidence.length, 1);
 });
 
+test("the live candidate index answers user questions by ticker, market title and link, not only by the six displayed cards", () => {
+  const built = openings.buildOpeningFeed(feed(), marketBody(), NOW);
+  assert.equal(built.allCandidates.length, 4);
+  assert.equal(openings.searchOpeningCandidates(built.allCandidates, "NVDA")[0].kind, "stock");
+  assert.equal(openings.searchOpeningCandidates(built.allCandidates, "Will Bitcoin trade above $100,000")[0].kind, "polymarket");
+  assert.ok(openings.searchOpeningCandidates(built.allCandidates, "https://polymarket.com/event/test/bitcoin-100k").some(row => row.kind === "polymarket"));
+  assert.equal(openings.searchOpeningCandidates(built.allCandidates, "is this a right one?").length, 0);
+  assert.equal(openings.searchOpeningCandidates(built.allCandidates, "ETH").length, 0);
+  assert.ok(openings.openingCandidateById(built, built.candidates[built.candidates.length - 1].id), "all indexed candidates can be opened, not only the six cards");
+});
+
 const Frontpage = load(path.join(root, "components/site/prediction-frontpage.tsx")).default;
 
 test("the unified feed and its explicit opening are rendered as one shared surface", () => {

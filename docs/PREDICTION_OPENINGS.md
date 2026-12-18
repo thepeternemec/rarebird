@@ -26,6 +26,25 @@ The front page shows a loading sketch, an honest empty state and a partial-sourc
 note when one upstream venue is missing. Feed reads never invoke a model.
 Opening is the only action that does.
 
+## User-driven questions and watching
+
+The “Ask your own question” field searches the full current candidate index —
+not only the six cards chosen for the front page. A ticker, company/coin name,
+market question, keyword or pasted market link is matched locally against
+subjects, titles, the positive case, venue and accepted evidence headlines. If
+there is exactly one match it opens directly; with several matches the reader
+chooses. A submitted query with no match says so and lists what kinds of input
+the saved snapshot can answer instead of inventing an answer. The question text
+is shown verbatim in the opening dialog (“You asked”).
+
+The dialog has a **Watch this** toggle. Watches hold only the candidate id,
+title, subject, last verdict and market value in localStorage for this browser
+(up to 12). On a new snapshot the watch strip compares the current verdict and
+market value with what was saved: changed reads are marked, removed candidates
+are labelled “not in this snapshot”, and clicking a live watch opens it again.
+There are no background notifications or server-side watch records, and the
+browser storage failure path never blocks the feed.
+
 ## One opening = Jev 1.16 + GPT-6.3 Astra
 
 `POST /api/predictions/open` accepts only a bounded `{ id }` for a candidate

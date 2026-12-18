@@ -42,6 +42,8 @@ export type OpeningCandidate = {
 
 export type OpeningFeed = {
   candidates: OpeningCandidate[];
+  /** The full live index behind the six-card front page. Used only for user-driven search. */
+  allCandidates: OpeningCandidate[];
   totalAvailable: number;
   availableKinds: OpeningKind[];
   generatedAt: string | null;
@@ -220,12 +222,47 @@ export function buildOpeningFeed(feed: AttentionAssessmentFeedResponse | null, m
       if (selected.length === 6) break;
     }
   }
-  return { candidates: selected, totalAvailable: all.length, availableKinds: order,
+  return { candidates: selected, allCandidates: [...all].sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id)),
+    totalAvailable: all.length, availableKinds: order,
     generatedAt: feed?.generated_at ?? markets.generated_at ?? null,
     validUntil: attentionAvailable ? feed!.valid_until : null,
     attentionAvailable, marketsAvailable, hyperliquidAvailable: hyperAvailable };
 }
 
 export function openingCandidateById(feed: OpeningFeed, id: string) {
-  return feed.candidates.find(candidate => candidate.id === id);
+  return (feed.allCandidates ?? feed.candidates).find(candidate => candidate.id === id);
+}
+
+const SEARCH_STOP = new Set((
+  "a an the and or of to in on at for from by with is are was were be been being this that these those it its as if then than so very " +
+  "can could should would will just do does did have has had i my me our your you we they he she them what which who when where why how " +
+  "about into over under again further once here there all any both each few more most other some such no nor not only own same too " +
+  "right one good bad buy sell price prediction predict the a stock stocks crypto market markets please tell show find go"
+).split(/\s+/));
+const normalizeSearch = (value: string) => value.normalize("NFKD").toLowerCase().replace(/[$€£]/g, "").replace(/,/g, "")
+  .replace(/[^a-z0-9]+/g, " ").trim();
+
+/** A transparent keyword retrieval over the live candidates; it never asks a model to guess intent. */
+export function searchOpeningCandidates(candidates: OpeningCandidate[], query: string, limit = 6): OpeningCandidate[] {
+  const withoutUrls = query.slice(0, 240).replace(/https?:\/\/\S+/gi, raw => {
+    try { const url = new URL(raw); return decodeURIComponent(url.pathname).replace(/[-_/]+/g, " "); } catch { return ""; }
+  });
+  const entire = normalizeSearch(withoutUrls);
+  const tokens = [...new Set(entire.split(" ").filter(token => token.length > 1 && !SEARCH_STOP.has(token)))];
+  if (!tokens.length) return [];
+  const scored: { candidate: OpeningCandidate; score: number }[] = [];
+  for (const candidate of candidates) {
+    const primary = normalizeSearch([candidate.subject, candidate.subjectName, candidate.title, candidate.positiveCase,
+      candidate.categoryLabel, candidate.kind].join(" "));
+    const secondary = normalizeSearch(candidate.evidence.map(row => row.title).join(" "));
+    let score = entire.length > 1 && primary.includes(entire) ? 20 : 0;
+    for (const token of tokens) {
+      if (primary.includes(token)) score += token.length >= 4 ? 4 : 2;
+      else if (secondary.includes(token)) score += 1;
+    }
+    if (normalizeSearch(candidate.subject).split(" ").includes(entire)) score += 8;
+    if (score > 0) scored.push({ candidate, score });
+  }
+  return scored.sort((a, b) => b.score - a.score || b.candidate.priority - a.candidate.priority || a.candidate.id.localeCompare(b.candidate.id))
+    .slice(0, limit).map(row => row.candidate);
 }
