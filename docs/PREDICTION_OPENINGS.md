@@ -53,6 +53,14 @@ The endpoint then, in order:
 4. Validates the response against a bounded Zod contract and returns its
    narrative, evidence, model attribution, token counts, receipts and quota.
 
+When the Gateway balance is empty, the endpoint still makes the Jev call and
+returns a **clearly labelled Jev-only opening**: a deterministic rendering of
+the typed reading (`synthesis: "jev_only"`, `astra: null`, plus
+`jev_only_brief`). It never claims that Astra wrote it. The UI shows an amber
+notice and says “GPT-6.3 Astra unavailable”. The same opening uses the full
+Astra path as soon as the Gateway has a positive balance — no redeploy or
+configuration change.
+
 The returned prose is labelled as research analysis. It is not a personalised
 recommendation, calibrated outcome probability, guarantee, trade or instruction.
 The market price shown is the crowd's quote and stays labelled that way.

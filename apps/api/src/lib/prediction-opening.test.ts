@@ -147,7 +147,8 @@ test("one explicit opening reserves one unit, calls Jev then Astra once, and ret
   assert.deepEqual(calls, ["https://api.typesafe.ai/v1/systemone", "https://ai-gateway.vercel.sh/v1/responses"]);
   assert.equal(result.models.jev, "jev-1.16.0"); assert.equal(result.models.astra, "openai/gpt-6.3-astra");
   assert.equal(result.quota.used, 1); assert.equal(result.quota.limit, 3);
-  assert.equal(result.evidence.length, 3); assert.equal(result.astra.stance, "constructive");
+  assert.equal(result.evidence.length, 3); assert.equal(result.synthesis, "astra");
+  assert.equal(result.astra?.stance, "constructive");
   assert.match(result.id, /^opening_[0-9a-f]{20}$/);
   assert.equal(JSON.parse(store.rows.get(PREDICTION_OPENING_USAGE_PATH)!.text).opens, 1);
   assert.equal(result.generated_at, "2026-12-18T12:30:00.000Z");
@@ -160,4 +161,24 @@ test("the explicit flag fails closed before reservation or any provider request"
   await assert.rejects(openPrediction(subject(), { store, fetcher: async () => { called = true; return Response.json({}); }, gatewayToken: "x" }),
     error => error instanceof NewsError && error.code === "opening_disabled");
   assert.equal(called, false); assert.equal(store.rows.size, 0);
+});
+
+test("a Gateway credit shortfall falls back to a labelled deterministic Jev-only opening without an Astra call", async () => {
+  const store = new MemoryStore(), calls: string[] = [];
+  const fetcher = async (url: string) => {
+    calls.push(String(url));
+    if (String(url) === "https://api.typesafe.ai/v1/systemone") return Response.json(jevOutput());
+    throw new Error("Astra must not be called when Gateway credit is known unavailable");
+  };
+  const result = await openPrediction(subject(), { store, fetcher: fetcher as typeof fetch, gatewayToken: "test-only-oidc",
+    gatewayCreditUnavailable: true, now: () => Date.parse("2026-12-18T12:30:00Z") });
+  assert.deepEqual(calls, ["https://api.typesafe.ai/v1/systemone"]);
+  assert.equal(result.synthesis, "jev_only"); assert.equal(result.astra, null);
+  assert.equal(result.astra_unavailable_reason, "gateway_credit_required");
+  assert.ok(result.jev_only_brief);
+  assert.equal(result.jev_only_brief.stance, "constructive");
+  assert.equal(result.usage.astra_input_tokens, null); assert.equal(result.receipts.astra_response_id, null);
+  assert.match(result.jev_only_brief.jev_read, /not outcome odds/i);
+  assert.match(result.jev_only_brief.watch.join(" "), /report/i);
+  assert.equal(JSON.parse(store.rows.get(PREDICTION_OPENING_USAGE_PATH)!.text).opens, 1);
 });

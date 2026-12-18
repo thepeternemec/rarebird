@@ -160,13 +160,32 @@ export type OpenedPrediction = {
   generated_at: string;
   candidate: Pick<OpeningSubject, "id" | "kind" | "subject" | "subjectName" | "title" | "marketValue" | "marketCaption" | "change" | "href" | "positiveCase" | "observedAt" | "expiresAt">;
   jev: OpeningJevReading;
-  astra: OpeningAstraReading;
+  synthesis: "astra" | "jev_only";
+  astra: OpeningAstraReading | null;
+  /** A deterministic rendering of the Jev reading; present only when Astra did not run. */
+  jev_only_brief?: OpeningAstraReading;
+  astra_unavailable_reason?: "gateway_credit_required";
   models: { jev: string; astra: string };
   usage: { jev_input_tokens: number; jev_output_tokens: number; astra_input_tokens: number | null; astra_output_tokens: number | null };
   receipts: { jev_request_hash: string; jev_request_id: string | null; astra_response_id: string | null };
   quota: { used: number; limit: number; remaining: number };
   evidence: OpeningSubjectEvidence[];
 };
+
+/** Deterministic, clearly-labelled Jev-only rendering. It never claims to be Astra text. */
+export function buildJevOnlyReading(subject: OpeningSubject, jev: OpeningJevReading): OpeningAstraReading {
+  const direction = jev.direction.value;
+  return {
+    stance: direction === "supports" ? "constructive" : direction === "opposes" ? "cautious" : "unclear",
+    headline: subject.guidance.headline.slice(0, 130),
+    thesis: subject.guidance.why.slice(0, 900),
+    jev_read: `Jev's evidence direction is ${jev.direction.label.toLowerCase()}; strength ${jev.strength.label.toLowerCase()}; candidate fit ${jev.candidateFit === null ? "not scored" : `${Math.round(jev.candidateFit * 100)}%`}. These are semantic evidence judgments, not outcome odds.`,
+    market_read: `${subject.marketValue} · ${subject.marketCaption}. The market figure is the supplied snapshot, not a Rarebird forecast.`,
+    watch: [subject.guidance.nextCheck.slice(0, 190), "Check whether the next saved snapshot confirms or contradicts this evidence."],
+    wrong_if: subject.guidance.risk.slice(0, 520),
+    confidence: "low",
+  };
+}
 
 function dailyCap() {
   const parsed = Number(env("RAREBIRD_OPEN_DAILY_CAP"));
@@ -299,7 +318,7 @@ export async function callAstraOpening(subject: OpeningSubject, jev: OpeningJevR
 /** Explicit action only. One quota unit reserves both a Jev judgment and the Astra synthesis. */
 export async function openPrediction(subject: OpeningSubject, options: {
   store?: Pick<ObjectStore, "read" | "write">; fetcher?: typeof fetch; gatewayToken?: string;
-  now?: () => number; typeSafeFetcher?: typeof fetch;
+  now?: () => number; typeSafeFetcher?: typeof fetch; gatewayCreditUnavailable?: boolean;
 } = {}): Promise<OpenedPrediction> {
   if (!env("RAREBIRD_PREDICTION_OPEN_ENABLED")?.trim()) throw new NewsError("opening_disabled", "The prediction opening is not enabled.", 503);
   const clock = options.now ?? Date.now;
@@ -308,20 +327,29 @@ export async function openPrediction(subject: OpeningSubject, options: {
   const typed = buildPredictionOpeningJevInput(subject);
   const jevOutput = await evaluateTypeSafeTyped(typed, options.typeSafeFetcher ?? options.fetcher ?? fetch, { scope: "manual", ledger, group_id: `opening:${subject.id}` });
   const jev = readPredictionOpeningJev(jevOutput);
-  const astra = await callAstraOpening(subject, jev, { fetcher: options.fetcher, gatewayToken: options.gatewayToken });
+  let astra: Awaited<ReturnType<typeof callAstraOpening>> | null = null;
+  let jevOnly = options.gatewayCreditUnavailable === true;
+  if (!jevOnly) {
+    try { astra = await callAstraOpening(subject, jev, { fetcher: options.fetcher, gatewayToken: options.gatewayToken }); }
+    catch (error) {
+      if (error instanceof NewsError && error.code === "opening_gateway_credit_required") jevOnly = true;
+      else throw error;
+    }
+  }
   const generated = new Date(clock()).toISOString();
-  const receiptSeed = JSON.stringify([subject.id, subject.observedAt, jevOutput.request_hash, astra.id]);
+  const receiptSeed = JSON.stringify([subject.id, subject.observedAt, jevOutput.request_hash, astra?.id ?? "jev-only"]);
   const id = "opening_" + createHash("sha256").update(receiptSeed).digest("hex").slice(0, 20);
   return {
     id, generated_at: generated,
     candidate: { id: subject.id, kind: subject.kind, subject: subject.subject, subjectName: subject.subjectName, title: subject.title,
       marketValue: subject.marketValue, marketCaption: subject.marketCaption, change: subject.change, href: subject.href,
       positiveCase: subject.positiveCase, observedAt: subject.observedAt, expiresAt: subject.expiresAt },
-    jev, astra: astra.reading,
+    jev, synthesis: jevOnly ? "jev_only" : "astra", astra: astra?.reading ?? null,
+    ...(jevOnly ? { jev_only_brief: buildJevOnlyReading(subject, jev), astra_unavailable_reason: "gateway_credit_required" as const } : {}),
     models: { jev: jev.model, astra: PREDICTION_OPENING_ASTRA_MODEL },
     usage: { jev_input_tokens: jevOutput.usage.input_tokens, jev_output_tokens: jevOutput.usage.output_tokens,
-      astra_input_tokens: astra.usage.input_tokens, astra_output_tokens: astra.usage.output_tokens },
-    receipts: { jev_request_hash: jevOutput.request_hash, jev_request_id: jevOutput.request_id, astra_response_id: astra.id },
+      astra_input_tokens: astra?.usage.input_tokens ?? null, astra_output_tokens: astra?.usage.output_tokens ?? null },
+    receipts: { jev_request_hash: jevOutput.request_hash, jev_request_id: jevOutput.request_id, astra_response_id: astra?.id ?? null },
     quota, evidence: subject.evidence.slice(0, EVIDENCE_LIMIT),
   };
 }

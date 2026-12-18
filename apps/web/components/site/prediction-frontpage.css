@@ -113,6 +113,8 @@
 .of-opening-error .of-empty-action { margin-top: 10px; }
 .of-thinking-dot { flex: none; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: var(--of-mint); box-shadow: 0 0 18px var(--of-mint); }
 .of-opening-lead { margin-top: 21px; padding-top: 20px; border-top: 1px solid var(--of-line); }
+.of-fallback-note { margin-top: 16px; padding: 11px 13px; color: #d9c8a8; border: 1px solid #54432b; border-radius: 8px; background: #21190f; font-size: 11px; line-height: 1.6; }
+.of-fallback-note strong { color: #ffe0b0; font-weight: 560; }
 .of-stance { margin: 0; color: var(--of-violet); font: 10px/1.5 var(--font-mono); }
 .of-stance span { color: #938ca7; }
 .of-opening-lead h4 { max-width: 970px; margin: 11px 0 10px; color: var(--of-ink); font-size: clamp(26px, 3.3vw, 48px); font-weight: 500; line-height: 1.08; letter-spacing: -.05em; }
@@ -141,6 +143,7 @@
 .of-model-pills { display: flex; flex-wrap: wrap; gap: 6px 13px; color: #9690a8; font: 8px/1.6 var(--font-mono); }
 .of-model-pills span { display: inline-flex; align-items: center; gap: 5px; }
 .of-model-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--of-mint); }
+.of-model-unavailable { color: #d9b180; }
 .of-receipts { margin-top: 14px; padding-top: 11px; border-top: 1px solid var(--of-line); }
 .of-receipts summary { color: #a7a1b8; font: 9px/1.6 var(--font-mono); }
 .of-receipts summary:hover { color: var(--of-ink); }

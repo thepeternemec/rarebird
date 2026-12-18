@@ -53,14 +53,21 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: "invalid_request" }, { status: 400 });
   const gatewayToken = request.headers.get("x-vercel-oidc-token")?.trim()
     || process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim();
-  if (!gatewayToken) return NextResponse.json({ error: "opening_gateway_not_configured" }, { status: 503 });
   try {
-    await requireOpeningGatewayCredits(gatewayToken);
+    let gatewayCreditUnavailable = !gatewayToken;
+    if (gatewayToken) {
+      try { await requireOpeningGatewayCredits(gatewayToken); }
+      catch (error) {
+        const code = error && typeof error === "object" && "code" in error ? error.code : null;
+        if (code === "opening_gateway_credit_required") gatewayCreditUnavailable = true;
+        else throw error;
+      }
+    }
     const sources = await snapshotSources(new URL(request.url).origin);
     const feed = buildOpeningFeed(sources.attention, sources.markets, Date.now());
     const candidate = openingCandidateById(feed, parsed.data.id);
     if (!candidate) return NextResponse.json({ error: "opening_not_found" }, { status: 409 });
-    const result = await openPrediction(candidate as OpeningSubject, { gatewayToken });
+    const result = await openPrediction(candidate as OpeningSubject, { gatewayToken, gatewayCreditUnavailable });
     return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return errorResponse(error);

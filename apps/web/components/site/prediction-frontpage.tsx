@@ -22,7 +22,7 @@ const errorText = (code: string | undefined) => code === "opening_daily_cap_reac
       : code === "opening_gateway_credit_required" ? "The GPT-6.3 Astra step needs Vercel AI Gateway credit on this deployment. The feed and Jev evidence remain available; add credit and try again."
       : code === "opening_model_busy" ? "Astra is at capacity right now. No opening was used; try again in a moment."
         : "The opening engine could not complete this read. The feed is unchanged; try again.";
-const stanceLabel: Record<OpenedPrediction["astra"]["stance"], string> = {
+const stanceLabel: Record<"constructive" | "cautious" | "watch" | "unclear", string> = {
   constructive: "Constructive lean", cautious: "Cautious read", watch: "Worth watching", unclear: "Insufficient evidence",
 };
 const directionTone = (value: OpenedPrediction["jev"]["direction"]["value"]) => value === "supports" ? "support" : value === "opposes" ? "oppose" : "unclear";
@@ -96,6 +96,7 @@ export default function PredictionFrontpage({ variant = "home" }: { variant?: "h
 
   const selected = opening ? candidates.find(row => row.id === opening.id) : null;
   const result = opening?.status === "ready" ? opening.result : undefined;
+  const reading = result?.astra ?? result?.jev_only_brief ?? null;
   const feedState = loading ? "loading" : failed ? "error" : candidates.length ? "ready" : "empty";
   const sourceNote = feed && (feed.attentionAvailable || feed.hyperliquidAvailable) && !feed.marketsAvailable
     ? "Prediction-market quotes are temporarily unavailable; received market evidence remains below."
@@ -143,30 +144,33 @@ export default function PredictionFrontpage({ variant = "home" }: { variant?: "h
         <header className="of-opening-head">
           <div><span className="of-opening-kicker"><Sparkles size={13} aria-hidden="true" />{result ? `Opening ${opening.id.slice(0, 26)}` : "Opening in progress"}</span>
             <h3>{result?.candidate.title ?? selected?.title ?? "Your opening"}</h3>
-            {result && <p>{result.candidate.subject} · {result.candidate.marketValue} · {stanceLabel[result.astra.stance]}</p>}</div>
+            {result && reading && <p>{result.candidate.subject} · {result.candidate.marketValue} · {stanceLabel[reading.stance]}</p>}</div>
           <button type="button" className="of-icon-button" aria-label="Close opened prediction" onClick={close}><X size={18} aria-hidden="true" /></button>
         </header>
-        {opening.status === "loading" && <div className="of-opening-wait" role="status"><span className="of-thinking-dot" /><div><strong>The engine is opening this.</strong><p>Jev is grading the evidence, then Astra is writing one grounded read. This usually takes a few seconds.</p></div></div>}
+        {opening.status === "loading" && <div className="of-opening-wait" role="status"><span className="of-thinking-dot" /><div><strong>The engine is opening this.</strong><p>Jev is grading the evidence, then Astra is writing one grounded read when Gateway credit is available. This usually takes a few seconds.</p></div></div>}
         {opening.status === "error" && <div className="of-opening-error" role="alert"><strong>No opening returned.</strong><p>{opening.error}</p><button type="button" className="of-empty-action" onClick={() => selected && open(selected)}>Try this opening again</button></div>}
-        {result && <>
-          <div className="of-opening-lead" data-stance={result.astra.stance}>
-            <p className="of-stance">{stanceLabel[result.astra.stance]} <span>· {result.models.jev} → {result.models.astra}</span></p>
-            <h4>{result.astra.headline}</h4>
-            <p className="of-thesis">{result.astra.thesis}</p>
+        {result && reading && <>
+          <div className="of-opening-lead" data-stance={reading.stance}>
+            <p className="of-stance">{stanceLabel[reading.stance]} <span>· {result.synthesis === "astra" ? `${result.models.jev} → ${result.models.astra}` : `${result.models.jev} · Jev-only opening`}</span></p>
+            <h4>{reading.headline}</h4>
+            <p className="of-thesis">{reading.thesis}</p>
           </div>
+          {result.synthesis === "jev_only" && <div className="of-fallback-note" role="status"><strong>GPT-6.3 Astra is unavailable.</strong> This is a deterministic Jev-only opening, not Astra-written analysis. Once Vercel AI Gateway has a positive credit balance, the same button produces the full two-model brief.</div>}
           <div className="of-opening-grid">
-            <article><h5><span>Market</span><small>{result.candidate.marketCaption}</small></h5><strong className="of-opening-value">{result.candidate.marketValue}</strong>{result.candidate.change && <span className="of-opening-change">{result.candidate.change} recently</span>}<p>{result.astra.market_read}</p></article>
-            <article><h5><span>Jev&rsquo;s typed read</span><small>{result.models.jev} · TypeSafe AI</small></h5><div className={`of-jev-verdict ${directionTone(result.jev.direction.value)}`}><span>{result.jev.direction.label}</span><strong>{result.jev.strength.label}</strong></div><p>{result.astra.jev_read}</p><small className="of-jev-note">Semantic evidence judgment — not event odds.</small></article>
-            <article><h5><span>What would change it</span><small>falsification</small></h5><p>{result.astra.wrong_if}</p></article>
-            <article className="of-watch"><h5><span>Watch next</span><small>{result.astra.confidence} writer confidence · not calibrated</small></h5><ol>{result.astra.watch.map(item => <li key={item}><Check size={13} aria-hidden="true" />{item}</li>)}</ol></article>
+            <article><h5><span>Market</span><small>{result.candidate.marketCaption}</small></h5><strong className="of-opening-value">{result.candidate.marketValue}</strong>{result.candidate.change && <span className="of-opening-change">{result.candidate.change} recently</span>}<p>{reading.market_read}</p></article>
+            <article><h5><span>Jev&rsquo;s typed read</span><small>{result.models.jev} · TypeSafe AI</small></h5><div className={`of-jev-verdict ${directionTone(result.jev.direction.value)}`}><span>{result.jev.direction.label}</span><strong>{result.jev.strength.label}</strong></div><p>{reading.jev_read}</p><small className="of-jev-note">Semantic evidence judgment — not event odds.</small></article>
+            <article><h5><span>What would change it</span><small>falsification</small></h5><p>{reading.wrong_if}</p></article>
+            <article className="of-watch"><h5><span>Watch next</span><small>{result.synthesis === "astra" ? `${reading.confidence} writer confidence · not calibrated` : "deterministic Jev-only read"}</small></h5><ol>{reading.watch.map(item => <li key={item}><Check size={13} aria-hidden="true" />{item}</li>)}</ol></article>
           </div>
           <footer className="of-opening-foot">
-            <div className="of-model-pills"><span><i className="of-model-dot" /> Jev · {result.models.jev}</span><span><i className="of-model-dot" /> GPT-6.3 Astra · via Vercel AI Gateway</span><span><Clock3 size={12} aria-hidden="true" /> {time(result.generated_at)}</span><span><ShieldCheck size={12} aria-hidden="true" /> Opening {result.quota.used} / {result.quota.limit} today</span></div>
+            <div className="of-model-pills"><span><i className="of-model-dot" /> Jev · {result.models.jev}</span>{result.synthesis === "astra"
+              ? <span><i className="of-model-dot" /> GPT-6.3 Astra · via Vercel AI Gateway</span>
+              : <span className="of-model-unavailable">GPT-6.3 Astra · unavailable, Jev-only fallback</span>}<span><Clock3 size={12} aria-hidden="true" /> {time(result.generated_at)}</span><span><ShieldCheck size={12} aria-hidden="true" /> Opening {result.quota.used} / {result.quota.limit} today</span></div>
             <details className="of-receipts"><summary>Receipts, typed probabilities &amp; source line</summary>
               <div className="of-receipt-grid">
                 <div><small>Jev evidence direction</small><strong>{result.jev.direction.label} · {pct(result.jev.direction.probabilities[result.jev.direction.value])}</strong><span>Supports {pct(result.jev.direction.probabilities.supports)} · Opposes {pct(result.jev.direction.probabilities.opposes)} · Unclear {pct(result.jev.direction.probabilities.unclear)}</span></div>
                 <div><small>Jev strength &amp; fit</small><strong>{result.jev.strength.label} · fit {pct(result.jev.candidateFit)}</strong><span>Possible surprise in the snapshot {pct(result.jev.possibleSurprise)}. These are evidence judgments, not event probabilities.</span></div>
-                <div><small>Tokens &amp; receipts</small><code>Jev {result.usage.jev_input_tokens} in / {result.usage.jev_output_tokens} out · Astra {result.usage.astra_input_tokens ?? "?"} in / {result.usage.astra_output_tokens ?? "?"} out</code><span>Jev hash {result.receipts.jev_request_hash.slice(0, 20)}… · Astra {result.receipts.astra_response_id ?? "response id unavailable"}</span></div>
+                <div><small>Tokens &amp; receipts</small><code>Jev {result.usage.jev_input_tokens} in / {result.usage.jev_output_tokens} out · Astra {result.usage.astra_input_tokens ?? "not called"} in / {result.usage.astra_output_tokens ?? "not called"} out</code><span>Jev hash {result.receipts.jev_request_hash.slice(0, 20)}… · Astra {result.receipts.astra_response_id ?? "not called · Gateway credit required"}</span></div>
               </div>
               <p className="of-origin">Opened from a {time(result.candidate.observedAt)} observation. This is research analysis built from the named snapshot and typed judgments; it is not a personalized recommendation, a guarantee, a calibrated outcome probability or an instruction to trade.</p>
               <ul className="of-source-list">{result.evidence.map(row => <li key={row.report_id}><a href={row.url} target="_blank" rel="noopener noreferrer">{row.title} <ExternalLink size={11} aria-hidden="true" /></a><span>{row.source} · {time(row.published_at)}</span></li>)}</ul>
