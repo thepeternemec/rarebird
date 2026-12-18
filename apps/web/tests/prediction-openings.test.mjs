@@ -1,0 +1,140 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync, existsSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import * as contracts from "@rarebird/contracts";
+
+const require = createRequire(import.meta.url);
+const root = fileURLToPath(new URL("../", import.meta.url));
+const cache = new Map();
+function resolveLocal(name, from) {
+  const target = name.startsWith("@/") ? path.join(root, name.slice(2)) : path.resolve(path.dirname(from), name);
+  for (const candidate of [target, target + ".ts", target + ".tsx", path.join(target, "index.ts"), path.join(target, "index.tsx")])
+    if (existsSync(candidate) && !candidate.endsWith("/")) return candidate;
+  throw new Error(`Cannot resolve ${name} from ${from}`);
+}
+function load(file) {
+  if (cache.has(file)) return cache.get(file).exports;
+  const module = { exports: {} }; cache.set(file, module);
+  const source = readFileSync(file, "utf8");
+  const output = ts.transpileModule(source, { compilerOptions: {
+    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true,
+  } }).outputText;
+  new Function("module", "exports", "require", output)(module, module.exports, name => {
+    if (name.endsWith(".css")) return {};
+    if (name === "@rarebird/contracts" || name === "@rarebird/contracts/attention-assessment") return contracts;
+    if (name === "lucide-react") return new Proxy({}, { get: () => () => null });
+    if (name.startsWith("@rarebird/api")) return {};
+    if (name.startsWith("@/") || name.startsWith(".")) return load(resolveLocal(name, file));
+    return require(name);
+  });
+  return module.exports;
+}
+
+const openings = load(path.join(root, "lib/prediction-openings.ts"));
+const AT = "2026-11-30T15:00:00.000Z", NOW = Date.parse("2026-11-30T15:00:10Z");
+const row = (asset) => {
+  const crypto = asset === "crypto";
+  return {
+    policy: "combined-asset-attention", version: "1", id: `TEST_ONLY_${asset}`, beat_id: crypto ? "b_06c91290de1c" : "b_bb964843350e",
+    ticker: crypto ? "BTC" : "NVDA", label: crypto ? "Bitcoin" : "NVIDIA", asset,
+    attention_score: 72.5, score_kind: "heuristic_attention_not_probability",
+    what_changed: `TEST ONLY ${asset} measured move with reported demand update.`, why_now: "TEST ONLY fresh market and reporting evidence warrant investigation.",
+    invalidation: "TEST ONLY a corrected report or reversal would change this assessment.", finding: "news_supported_move",
+    created_at: AT, evaluated_at: AT, expires_at: "2026-11-30T15:01:00.000Z", input_hash: "TEST_ONLY_hash",
+    market: { id: "TEST_ONLY_market", observed_at: AT, window_start: "2026-11-30T14:55:00.000Z", window_end: AT, known_at: AT,
+      expires_at: "2026-11-30T15:01:00.000Z", source: "TEST ONLY market", source_url: "https://example.test/market",
+      scope: "TEST ONLY bounded market", direction: "up", return_percent: 1.5, relative_return_percent: 1, residual_z: null,
+      relative_volume: 2, volatility_ratio: null, spread_bps: 5, unusual: true, detector: "TEST_ONLY_detector",
+      baseline_status: "ready", reasons: ["TEST ONLY measured change"] },
+    news: [{ report_id: `TEST_ONLY_${asset}_report`, title: `TEST ONLY ${asset} demand update`, url: `https://example.test/${asset}/report`,
+      source: "TEST ONLY publisher", published_at: "2026-11-30T14:58:00.000Z", known_at: AT, identity: .98, relevance: .95,
+      novelty: .8, materiality: .9, cluster_reports: 1 }],
+    news_coverage: "TEST ONLY partial reporting",
+    jev: { model: "jev-1.14.0", request_hash: "TEST_ONLY_request_hash", request_id: "TEST_ONLY_request",
+      scores: { meaningful: .9, current_attention: .8, news_significance: .8, market_support: .9, contradiction: .1 } },
+    limitations: ["TEST ONLY incomplete coverage; not a forecast."],
+  };
+};
+const feed = () => ({ status: "partial", generated_at: AT, valid_until: "2026-11-30T15:01:00.000Z", policy: "combined-asset-attention", version: "1",
+  ranking: [row("equity"), row("crypto")],
+  coverage: { candidate_assets: 3, evaluated_assets: 2, market_assets: 2, news_assets: 2, excluded_assets: 0, truncated: false,
+    worker_status: "partial", worker_last_success_at: AT },
+  limitations: ["TEST ONLY offline fixture. No providers or models contacted."] });
+const market = () => ({ id: "TEST_ONLY_PM", question: "Will Bitcoin trade above $100,000 by December 2027?",
+  slug: "bitcoin-100k", category: null, end_date: "2027-12-31T00:00:00.000Z", resolution_source: "TEST ONLY",
+  volume_24h: 5000, liquidity: 100, best_bid: .52, best_ask: .54, price_change_1d: .02,
+  description: "Resolves yes if Bitcoin trades above the threshold.", outcomes: [{ name: "Yes", price: .55 }, { name: "No", price: .45 }] });
+const hyper = () => ({
+  version: 1, venue: "hyperliquid", status: "ready", generated_at: AT, valid_until: "2026-11-30T16:00:00.000Z",
+  source: { read_only: true }, notes: [], coverage: { contracts: 1, contexts: 1 }, perps: [], diagnostics: { requests: 0, bytes: 0, duration_ms: 0, dropped_rows: 0 },
+  contracts: [{ venue: "hyperliquid", id: "hyperliquid:1:0", key: "hyperliquid:1:0", outcome_id: 1, side_index: 0, side_label: "Yes",
+    beat_id: "b_06c91290de1c", ticker: "BTC", asset_label: "Bitcoin",
+    question: "Will BTC Hyperliquid perp mark price be above $46000 at expiry?", threshold: "46000", expiry: "2026-12-01T09:30:00.000Z",
+    rule_hash: "TEST_ONLY_hash", rule: { comparison: "above", settlement_kind: "mark", settlement_reference: "TEST ONLY", averaging_seconds: null, period: "1d" },
+    observed_at: AT, book_observed_at: AT, valid_until: "2026-11-30T16:00:00.000Z",
+    quote: { midpoint_cents: 48.9, spread_cents: 7.4, best_bid_cents: 45.2, best_ask_cents: 52.6, best_ask_shares: 40, offered_shares: 116,
+      thin_book: { active: true, spread_above_3_cents: true, offered_below_100_shares: false },
+      fill_estimate: { requested_shares: 100, filled_shares: 100, complete: true, total_cost_usdc: 53.694, average_price_cents: 53.694 } },
+    signals: { near_threshold: { active: true, distance_percent: -.8, reference_price: 46020 },
+      odds_moved: { change_pp: -1.2, elapsed_seconds: 600 }, underlying_move: { change_percent: .6087, elapsed_seconds: 600, aligned: true },
+      worth_reviewing: { active: false, suppressed_by_thin_book: true } } }],
+});
+const marketBody = () => ({ generated_at: AT, markets: [market()], hyperliquid: hyper() });
+
+test("the unified feed joins both asset classes, Polymarket stories and Hyperliquid contracts in one bounded order", () => {
+  const built = openings.buildOpeningFeed(feed(), marketBody(), NOW);
+  assert.equal(built.attentionAvailable, true); assert.equal(built.marketsAvailable, true); assert.equal(built.hyperliquidAvailable, true);
+  assert.deepEqual(new Set(built.candidates.map(row => row.kind)), new Set(["stock", "crypto", "polymarket", "hyperliquid"]));
+  assert.equal(built.totalAvailable, 4); assert.ok(built.candidates.length <= 6);
+  assert.equal(new Set(built.candidates.map(row => row.id)).size, built.candidates.length);
+  for (const candidate of built.candidates) {
+    assert.ok(candidate.guidance.headline && candidate.guidance.why && candidate.guidance.nextCheck && candidate.guidance.risk);
+    assert.ok(candidate.marketValue); assert.ok(candidate.evidence.length <= 4); assert.ok(candidate.href.startsWith("/app/"));
+  }
+  assert.ok(built.candidates.some(row => row.kind === "polymarket" && row.title.startsWith("Will Bitcoin")));
+  assert.ok(built.candidates.some(row => row.kind === "hyperliquid" && row.marketValue === "48.9¢"));
+  assert.equal(built.candidates.filter(row => row.kind === "stock" || row.kind === "crypto").length, 2);
+  assert.equal(openings.openingCandidateById(built, "asset:b_bb964843350e").subject, "NVDA");
+});
+
+test("expired snapshots are withheld and a missing venue never removes healthy candidates", () => {
+  const afterAttention = Date.parse("2026-11-30T15:02:00Z");
+  const stale = openings.buildOpeningFeed(feed(), marketBody(), afterAttention);
+  assert.equal(stale.attentionAvailable, false); assert.equal(stale.hyperliquidAvailable, true);
+  assert.ok(stale.candidates.every(row => row.kind === "hyperliquid"));
+  assert.equal(stale.candidates.length, 1);
+  const noMarket = openings.buildOpeningFeed(feed(), { generated_at: AT, markets: [] }, NOW);
+  assert.equal(noMarket.marketsAvailable, false); assert.equal(noMarket.attentionAvailable, true);
+  assert.ok(noMarket.candidates.some(row => row.kind === "stock"));
+  const afterAll = openings.buildOpeningFeed(feed(), marketBody(), Date.parse("2026-12-02T00:00:00Z"));
+  assert.equal(afterAll.candidates.length, 0);
+});
+
+const Frontpage = load(path.join(root, "components/site/prediction-frontpage.tsx")).default;
+
+test("the unified feed and its explicit opening are rendered as one shared surface", () => {
+  const home = renderToStaticMarkup(React.createElement(Frontpage));
+  assert.match(home, /The prediction engine · one live feed/);
+  assert.match(home, /What deserves <span>an opening\?<\/span>/);
+  assert.match(home, /Jev by TypeSafe AI/); assert.match(home, /GPT-6.3 Astra/);
+  assert.match(home, /Jev 1\.16/); assert.match(home, /<h2[^>]*>What deserves/);
+  assert.match(home, /free early access/);
+  assert.match(home, /id="openings"/);
+  const app = renderToStaticMarkup(React.createElement(Frontpage, { variant: "app" }));
+  assert.match(app, /<h1[^>]*>What deserves/);
+  assert.equal([...home.matchAll(/<h1\b/g)].length, 0);
+});
+
+test("the app entry page now renders the unified opening instead of redirecting to a single market", async () => {
+  const source = readFileSync(new URL("../app/(site)/app/page.tsx", import.meta.url), "utf8");
+  assert.match(source, /PredictionFrontpage variant="app"/);
+  assert.match(source, /legacyResearchHref\(query\)/);
+  const nav = readFileSync(new URL("../components/site/home-navigation.tsx", import.meta.url), "utf8");
+  assert.match(nav, /href="\/app"[^>]*>Openings<\/Link>/);
+});

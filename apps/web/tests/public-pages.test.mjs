@@ -67,6 +67,7 @@ test("the homepage renders genuine Polymarket, stock and crypto loading states a
     }),
     "@/components/site/hero-dots": load(read("components/site/hero-dots.tsx")),
     "@/components/site/home-asset-attention": attention,
+    "@/components/site/prediction-frontpage": { default: () => h("section", { id: "openings" }, h("h2", null, "What deserves an opening?")) },
     "./rarebird-home.css": {},
   });
   const markup = renderToStaticMarkup(h(home.default));
@@ -76,6 +77,7 @@ test("the homepage renders genuine Polymarket, stock and crypto loading states a
   assert.ok(existsSync(new URL("public" + home.metadata.openGraph.images[0].url, base)));
   assert.match(markup, /href="\/app\/markets"[^>]*>Explore signals/);
   assert.match(markup, /href="\/app\/markets"[^>]*>Explore prediction markets/);
+  assert.match(markup, /href="#openings"[^>]*>Open today’s prediction feed/);
   const copy = markup.replace(/<[^>]+>/g, "");
   assert.match(copy, /Questions worth watching\.[\s\S]*Reading Polymarket/);
   assert.match(markup, /shared 5-minute cache/);
@@ -102,6 +104,7 @@ test("the homepage renders genuine Polymarket, stock and crypto loading states a
   assert.equal([...markup.matchAll(/<h1\b/g)].length, 1);
   assert.match(markup, /id="home-title" tabindex="-1"/);
   assert.match(markup, /data-skip-to="home-title"/);
+  assert.match(markup, /id="openings"/);
   assert.doesNotMatch(markup, /Example data|signal-flight|Leans YES|Crypto signals|pm-market-card/);
   assert.doesNotMatch(markup, /<form|<textarea|data-assessment-id/);
 });
@@ -204,6 +207,8 @@ test("agent pricing clearly labels proposed rates and never promises active char
   const html = renderToStaticMarkup(h(Pricing));
   const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
   for (const micro of [billing.PRICE.checkEmpty, billing.PRICE.checkMoved]) assert.ok(text.includes(`$${micro / billing.MICRO_PER_DOLLAR}`));
+  assert.ok(text.includes(`$${billing.OPENING_PRICE / billing.MICRO_PER_DOLLAR} per opening`));
+  for (const expected of ["Jev", "GPT-6.3 Astra", "The feed is free.", "Billing is not enabled", "One explicit click"]) assert.ok(text.includes(expected), expected);
   for (const expected of ["$0.50 per 1,000 requests", "$4.00 per 1,000 requests", "Planned", "not active charges", "Billing is not enabled"]) assert.ok(text.includes(expected), expected);
   assert.match(html, /id="agents"/);
   assert.doesNotMatch(text, /first metered request starts|12000|1,200 requests/);

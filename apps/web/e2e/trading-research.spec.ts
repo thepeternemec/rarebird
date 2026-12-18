@@ -30,7 +30,7 @@ test("predictions show story-first candidates, open the clicked report, and chec
   });
   await page.goto("/app/markets");
   const navigation = page.getByRole("navigation", { name: "Rarebird workspace" });
-  await expect(navigation.getByRole("link")).toHaveText(["Overview", "Stocks", "Crypto", "Prediction markets"]);
+  await expect(navigation.getByRole("link")).toHaveText(["Overview", "Openings", "Stocks", "Crypto", "Prediction markets"]);
   await expect(navigation.getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/");
   await expect(page.getByRole("link", { name: "Open app", exact: true })).toHaveCount(0);
   const attention = page.getByRole("region", { name: "Market attention", exact: true });

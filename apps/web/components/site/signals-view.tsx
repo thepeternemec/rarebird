@@ -221,7 +221,7 @@ function MarketResearch({ market: m, stories, feedState, requestedReport, sideIn
   }
   const matched = judge?.results.headlines.filter(h => h.relevance >= .65 && h.exact_market_match >= .65).length ?? 0;
   const guidance = polymarketGuidance(m, selectedSide, stories, judge ? { summary: judge.summary, linkedCount: matched } : null);
-  return <article ref={research} tabIndex={-1} className="tw-asset-window" aria-label="Selected prediction market">
+  return <article ref={research} id="market-research" tabIndex={-1} className="tw-asset-window" aria-label="Selected prediction market">
     <header className="tw-asset-heading"><div className="tw-asset-monogram" aria-hidden="true">PM</div><div className="prediction-title"><div className="tw-asset-name"><h1>{m.question}</h1><small>Polymarket</small></div><p>{outcome?.name ?? "First outcome"} · Odds snapshot · Not a price forecast</p></div><div className="tw-main-price"><strong>{pct(outcome?.price)}</strong><span className="tw-move" data-direction={selectedSide !== 0 ? "flat" : m.price_change_1d == null || m.price_change_1d === 0 ? "flat" : m.price_change_1d > 0 ? "up" : "down"}>{selectedSide === 0 ? move(m.price_change_1d) : "Unavailable"}</span><small>{selectedSide === 0 ? `${outcome?.name ?? "First outcome"} · past 24h` : "Per-side move · not supplied"}</small></div></header>
     <PredictionEngineCard guidance={guidance} />
     <details className="tw-numbers-details">

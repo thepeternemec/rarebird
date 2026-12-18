@@ -97,6 +97,7 @@ export default function HomeNavigation({ active, contentId = "home-title", insid
     </nav>
     <nav className="rb-app-nav" aria-label="Rarebird workspace">
       <Link href="/" prefetch={false} aria-current={active === "/" ? "page" : undefined}>Overview</Link>
+      <Link href="/app" prefetch={false} aria-current={active === "/app" ? "page" : undefined}>Openings</Link>
       {WORKSPACE_LINKS.map(link => <Link key={link.href} href={link.href} prefetch={false} aria-current={active === link.href ? "page" : undefined}>{link.label}</Link>)}
     </nav>
   </header>;

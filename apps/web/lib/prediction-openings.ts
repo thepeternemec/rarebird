@@ -1,0 +1,201 @@
+import type { AttentionAssessment, AttentionAssessmentFeedResponse } from "@rarebird/contracts/attention-assessment";
+import { assetGuidance, hyperliquidGuidance, polymarketGuidance, type EvidenceQuality, type InvestorGuidance } from "./investor-guidance";
+import { homeAttentionEntries } from "./home-attention";
+import { collectedPredictionEvidence, predictionCandidates, type PredictionEvidence, type PredictionMarket } from "./prediction-evidence";
+import { dedupeEvidence, hyperliquidAt, hyperliquidWorkspaceHref, parseHyperliquidSnapshot, polymarketSelectionKey, venueEvidence } from "./market-workspace";
+import { workspaceAssetHref } from "./workspace-links";
+
+export type OpeningKind = "stock" | "crypto" | "hyperliquid" | "polymarket";
+
+export type OpeningEvidence = {
+  report_id: string;
+  title: string;
+  source: string;
+  url: string;
+  published_at: string;
+  scores: { identity: number; relevance: number; novelty: number; materiality: number } | null;
+  attention: { finding: string; what_changed: string; why_now: string } | null;
+};
+
+/** One normalized, serializable candidate for both the one-feed renderer and the opening endpoint. */
+export type OpeningCandidate = {
+  id: string;
+  kind: OpeningKind;
+  categoryLabel: string;
+  subject: string;
+  subjectName: string;
+  title: string;
+  marketValue: string;
+  marketCaption: string;
+  change: string | null;
+  changeDirection: "up" | "down" | "flat" | null;
+  guidance: InvestorGuidance;
+  href: string;
+  evidence: OpeningEvidence[];
+  observedAt: string | null;
+  expiresAt: string | null;
+  positiveCase: string;
+  jevModel: string | null;
+  /** Internal selection hint only. Never presented as a probability. */
+  priority: number;
+};
+
+export type OpeningFeed = {
+  candidates: OpeningCandidate[];
+  totalAvailable: number;
+  availableKinds: OpeningKind[];
+  generatedAt: string | null;
+  validUntil: string | null;
+  attentionAvailable: boolean;
+  marketsAvailable: boolean;
+  hyperliquidAvailable: boolean;
+};
+
+type OpeningMarketsInput = {
+  generated_at?: string | null;
+  markets?: PredictionMarket[];
+  hyperliquid?: unknown;
+};
+
+const CATEGORY: Record<OpeningKind, string> = { stock: "Stock", crypto: "Crypto", hyperliquid: "Hyperliquid", polymarket: "Polymarket" };
+const QUALITY_ORDER: Record<EvidenceQuality, number> = { clear: 4, developing: 3, unverified: 2, thin: 1 };
+const number = (value: unknown): number | null => typeof value === "number" && Number.isFinite(value) ? value : null;
+const signed = (value: number, digits = 2) => `${value > 0 ? "+" : ""}${value.toFixed(digits)}`;
+const pctCents = (value: number) => `${(value * 100).toFixed(1)}¢`;
+const between = (value: number) => `${Math.max(0, Math.round(value / 60_000))} min`;
+const dir = (value: number | null): "up" | "down" | "flat" | null => value == null ? null : value > 0 ? "up" : value < 0 ? "down" : "flat";
+const parse = (value: string) => Date.parse(value);
+const validDate = (value: string | null | undefined) => !!value && Number.isFinite(parse(value));
+
+function attentionEvidence(row: AttentionAssessment): OpeningEvidence[] {
+  return row.news.slice(0, 4).map(report => ({
+    report_id: report.report_id, title: report.title, source: report.source, url: report.url, published_at: report.published_at,
+    scores: { identity: report.identity, relevance: report.relevance, novelty: report.novelty, materiality: report.materiality },
+    attention: { finding: row.finding, what_changed: row.what_changed, why_now: row.why_now },
+  }));
+}
+
+function predictionEvidence(rows: PredictionEvidence[]): OpeningEvidence[] {
+  return rows.slice(0, 4).map(row => ({ report_id: row.report_id, title: row.title, source: row.source, url: row.url,
+    published_at: row.published_at, scores: row.scores,
+    attention: row.attention ? { finding: row.attention.finding, what_changed: row.attention.what_changed, why_now: row.attention.why_now } : null }));
+}
+
+function candidatePriority(guidance: InvestorGuidance, priority: number) {
+  return QUALITY_ORDER[guidance.quality] * 100 + Math.max(0, Math.min(100, priority));
+}
+
+function addAssetCandidates(candidates: OpeningCandidate[], feed: AttentionAssessmentFeedResponse, asset: "equity" | "crypto", now: number) {
+  for (const entry of homeAttentionEntries(feed, asset, now)) {
+    const row = entry.assessment;
+    if (!row || row.asset !== asset) continue;
+    const guidance = assetGuidance(row, now);
+    if (!guidance) continue;
+    const market = row.market, move = market?.return_percent ?? null;
+    const window = market ? Math.max(0, parse(market.window_end) - parse(market.window_start)) : null;
+    candidates.push({
+      id: `asset:${row.beat_id}`, kind: guidance.kind as "stock" | "crypto", categoryLabel: CATEGORY[guidance.kind as OpeningKind],
+      subject: row.ticker, subjectName: row.label, title: entry.report?.title || guidance.headline,
+      marketValue: move == null ? "No measured move" : `${signed(move)}%`,
+      marketCaption: window == null ? "Measured window unavailable" : `${between(window)} · measured move`,
+      change: move == null ? null : `${signed(move)}%`, changeDirection: dir(move),
+      guidance, href: workspaceAssetHref(row.beat_id) + "#asset-window", evidence: attentionEvidence(row),
+      observedAt: market?.observed_at ?? row.evaluated_at, expiresAt: row.expires_at,
+      positiveCase: `${row.ticker} moving higher`, jevModel: row.jev.model,
+      priority: candidatePriority(guidance, row.discovery_priority ?? row.attention_score),
+    });
+  }
+}
+
+function addPolymarketCandidates(candidates: OpeningCandidate[], feed: AttentionAssessmentFeedResponse | null, markets: PredictionMarket[], now: number) {
+  if (!feed || !markets.length) return;
+  const evidence = collectedPredictionEvidence(feed, now);
+  const rows = markets.map(market => {
+    const stories = dedupeEvidence(predictionCandidates(market, evidence));
+    return { market, stories };
+  }).filter(row => row.stories.length > 0 && (row.market.end_date == null || parse(row.market.end_date) > now));
+  rows.sort((a, b) => Math.max(...b.stories.map(story => story.priority ?? 0)) - Math.max(...a.stories.map(story => story.priority ?? 0))
+    || (b.market.volume_24h ?? 0) - (a.market.volume_24h ?? 0));
+  for (const { market, stories } of rows) {
+    const outcome = market.outcomes[0];
+    if (!outcome || !Number.isFinite(outcome.price)) continue;
+    const guidance = polymarketGuidance(market, 0, stories);
+    const move = market.price_change_1d == null ? null : market.price_change_1d * 100;
+    const topPriority = Math.max(0, ...stories.map(story => story.priority ?? 0));
+    candidates.push({
+      id: `polymarket:${market.id}`, kind: "polymarket", categoryLabel: CATEGORY.polymarket,
+      subject: outcome.name, subjectName: "First outcome", title: market.question,
+      marketValue: pctCents(outcome.price), marketCaption: `${outcome.name} · market-implied odds`,
+      change: move == null ? null : `${signed(move, 1)} pp`, changeDirection: dir(move),
+      guidance, href: "/app/markets?" + new URLSearchParams({ contract: polymarketSelectionKey(market.id), side: "0" }).toString() + "#market-research",
+      evidence: predictionEvidence(stories), observedAt: feed.generated_at, expiresAt: market.end_date ?? feed.valid_until,
+      positiveCase: `the first outcome, ${outcome.name}, resolving true`, jevModel: stories[0]?.model ?? null,
+      priority: candidatePriority(guidance, topPriority),
+    });
+  }
+}
+
+function addHyperliquidCandidates(candidates: OpeningCandidate[], feed: AttentionAssessmentFeedResponse | null, body: OpeningMarketsInput, now: number) {
+  const snapshot = hyperliquidAt(parseHyperliquidSnapshot(body), now);
+  if (!snapshot) return;
+  const evidence = feed ? collectedPredictionEvidence(feed, now) : [];
+  for (const contract of snapshot.contracts) {
+    const guidance = hyperliquidGuidance(contract);
+    const evidenceRows = venueEvidence(contract, evidence);
+    const odds = contract.signals.odds_moved;
+    const quote = contract.quote;
+    const priority = contract.signals.worth_reviewing.active ? 90 : contract.signals.near_threshold.active ? 72
+      : Math.abs(odds?.change_pp ?? 0) >= 2 ? 62 : 40;
+    candidates.push({
+      id: `hyperliquid:${contract.id}`, kind: "hyperliquid", categoryLabel: CATEGORY.hyperliquid,
+      subject: `${contract.ticker} · ${contract.side_label}`, subjectName: "Hyperliquid contract", title: contract.question,
+      marketValue: quote ? `${quote.midpoint_cents.toFixed(1)}¢` : "No valid book", marketCaption: quote ? `${contract.side_label} midpoint · saved book` : "Two-sided quote unavailable",
+      change: odds ? `${signed(odds.change_pp)} pp` : null, changeDirection: odds ? dir(odds.change_pp) : null,
+      guidance, href: hyperliquidWorkspaceHref(contract), evidence: predictionEvidence(evidenceRows),
+      observedAt: contract.book_observed_at ?? contract.observed_at, expiresAt: contract.expiry,
+      positiveCase: `${contract.ticker} perp mark settling above $${contract.threshold} (${contract.side_label})`, jevModel: evidenceRows[0]?.model ?? null,
+      priority: candidatePriority(guidance, priority),
+    });
+  }
+}
+
+/**
+ * One reading order across all four markets. The order is an editorial
+ * research order: evidence quality first, then the saved signal's own priority.
+ * It is not a probability or a claim that different market scales are commensurate.
+ */
+export function buildOpeningFeed(feed: AttentionAssessmentFeedResponse | null, marketBody: unknown, now: number): OpeningFeed {
+  const markets = marketBody && typeof marketBody === "object" ? marketBody as OpeningMarketsInput : {};
+  const all: OpeningCandidate[] = [];
+  const attentionAvailable = !!feed && feed.status !== "unavailable" && feed.status !== "empty" && validDate(feed.valid_until) && parse(feed.valid_until) > now
+    && validDate(feed.generated_at) && parse(feed.generated_at) <= now;
+  if (attentionAvailable) {
+    addAssetCandidates(all, feed!, "equity", now);
+    addAssetCandidates(all, feed!, "crypto", now);
+  }
+  const marketsAvailable = Array.isArray(markets.markets) && markets.markets.length > 0;
+  if (attentionAvailable && marketsAvailable) addPolymarketCandidates(all, feed!, markets.markets!, now);
+  const hyperAvailable = !!hyperliquidAt(parseHyperliquidSnapshot(marketBody), now)?.contracts.length;
+  if (hyperAvailable) addHyperliquidCandidates(all, attentionAvailable ? feed : null, markets, now);
+  const kinds: OpeningKind[] = ["stock", "crypto", "polymarket", "hyperliquid"];
+  const grouped = new Map<OpeningKind, OpeningCandidate[]>(kinds.map(kind => [kind, []]));
+  for (const candidate of all) grouped.get(candidate.kind)!.push(candidate);
+  for (const rows of grouped.values()) rows.sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id));
+  const order = kinds.filter(kind => grouped.get(kind)!.length).sort((a, b) => grouped.get(b)![0]!.priority - grouped.get(a)![0]!.priority);
+  const selected: OpeningCandidate[] = [];
+  while (selected.length < 6 && order.some(kind => grouped.get(kind)!.length)) {
+    for (const kind of order) {
+      const row = grouped.get(kind)!.shift();
+      if (row) selected.push(row);
+      if (selected.length === 6) break;
+    }
+  }
+  return { candidates: selected, totalAvailable: all.length, availableKinds: order,
+    generatedAt: feed?.generated_at ?? markets.generated_at ?? null,
+    validUntil: attentionAvailable ? feed!.valid_until : null,
+    attentionAvailable, marketsAvailable, hyperliquidAvailable: hyperAvailable };
+}
+
+export function openingCandidateById(feed: OpeningFeed, id: string) {
+  return feed.candidates.find(candidate => candidate.id === id);
+}

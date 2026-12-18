@@ -81,8 +81,14 @@ test("legacy market and ticker destinations resolve to the new research route", 
 test("main app and old topic links open the exact stock or crypto window", async () => {
   const page = load("app/(site)/app/page.tsx", {
     "next/navigation": { redirect: href => { throw new Error("redirect:" + href); } },
+    "@/lib/seo": { pageMetadata: (href, title, description) => ({ href, title, description }) },
+    "@/components/site/workspace-shell": { default: ({ children }) => createElement("div", { "data-shell": true }, children) },
+    "@/components/site/prediction-frontpage": { default: () => createElement("div", { "data-frontpage": true }) },
   });
-  await assert.rejects(page.default({ searchParams: Promise.resolve({}) }), /redirect:\/app\/markets$/);
+  const openings = await page.default({ searchParams: Promise.resolve({}) });
+  const markup = renderToStaticMarkup(openings);
+  assert.match(markup, /data-shell="true"/);
+  assert.match(markup, /data-frontpage="true"/);
   await assert.rejects(page.default({ searchParams: Promise.resolve({ topic: "b_bb964843350e" }) }), /redirect:\/app\/stocks\?beat=b_bb964843350e/);
   await assert.rejects(page.default({ searchParams: Promise.resolve({ topic: "b_06c91290de1c" }) }), /redirect:\/app\/crypto\?beat=b_06c91290de1c/);
   await assert.rejects(page.default({ searchParams: Promise.resolve({ market: "crypto", q: "BTC" }) }), /redirect:\/app\/crypto\?market=crypto&q=BTC/);

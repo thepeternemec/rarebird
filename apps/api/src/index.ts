@@ -21,6 +21,7 @@ export { VercelObjectStore } from "./lib/blob-memory.js";
 export { readMemory } from "./lib/blob-memory.js";
 export { hyperliquidWorkspaceSnapshot, HYPERLIQUID_INFO_URL, HYPERLIQUID_OUTCOMES_URL, type HyperliquidWorkspaceSnapshot, type HyperliquidWorkspaceContract, type HyperliquidPublicPerp } from "./lib/hyperliquid.js";
 export { judgeMarketNews, type MarketJudgeInput } from "./lib/markets-judge.js";
+export { openPrediction, buildPredictionOpeningJevInput, readPredictionOpeningJev, PREDICTION_OPENING_JEV_MODEL, PREDICTION_OPENING_ASTRA_MODEL, type OpeningSubject, type OpenedPrediction, type OpeningJevReading } from "./lib/prediction-opening.js";
 export type { ResearchStockQuotes, ResearchStockQuote, ResearchStockPrice } from "./lib/stock-research-quotes.js";
 
 export function createApi(reader: typeof readMemory = readMemory) {
