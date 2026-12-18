@@ -103,6 +103,7 @@
   padding: clamp(16px, 5vh, 64px) clamp(12px, 3vw, 32px); overflow-y: auto; overscroll-behavior: contain;
   background: #030207d9; backdrop-filter: blur(12px);
 }
+.of-front:has(.of-opening-layer) { z-index: 1001; }
 .of-opening-layer .of-opening { flex: 0 0 auto; width: min(100%, 1100px); margin: 0; box-shadow: 0 32px 110px #000b; }
 .of-opening-layer .of-opening:focus { outline: none; }
 @keyframes of-opening-in { from { opacity: 0; transform: translateY(14px) scale(.992); } }
