@@ -18,6 +18,7 @@ import ShareDiscovery from "./share-discovery";
 import { MarketSpotlightPanel } from "./market-spotlight";
 import PredictionEngineCard from "./prediction-engine";
 import { assetGuidance } from "@/lib/investor-guidance";
+import { homeAttentionEntries } from "@/lib/home-attention";
 import "./trader-workspace.css";
 import "./trader-refresh.css";
 
@@ -78,8 +79,8 @@ export default function MarketTerminal({ selection, relatedHyperliquid }: { sele
   const measurement = assessment?.market;
   const freshFeed = !!screen.data && Date.parse(screen.data.generated_at) <= screen.now && Date.parse(screen.data.valid_until) > screen.now;
   const guidance = asset ? assetGuidance(freshFeed ? assessment ?? null : null, screen.now) : null;
-  const topAssessment = freshFeed ? screen.data?.ranking.find(row => Date.parse(row.evaluated_at) <= screen.now && Date.parse(row.expires_at) > screen.now) : undefined;
-  const topSignalGuidance = topAssessment ? assetGuidance(topAssessment, screen.now) : null;
+  const topEntry = freshFeed ? homeAttentionEntries(screen.data, isStock ? "equity" : "crypto", screen.now)[0] : undefined;
+  const topSignalGuidance = topEntry?.assessment ? assetGuidance(topEntry.assessment, screen.now) : null;
   const focusedName = asset?.label ?? coin?.name ?? selection.coinId ?? "Choose an asset";
   const symbol = asset?.ticker ?? coin?.symbol.toUpperCase() ?? "—";
   const currentPrice = isStock ? price?.price : cryptoState === "unavailable" ? null : coin?.price_usd;
@@ -104,8 +105,9 @@ export default function MarketTerminal({ selection, relatedHyperliquid }: { sele
     </div>
     {selection.unavailable && <p className="tw-selection-notice" role="status">That asset is unavailable. Search by its exact name or ticker.</p>}
     {asset && <PredictionEngineCard guidance={guidance} loading={screen.loading} failed={screen.failed} subject={asset.ticker}
-      topSignal={!guidance && topSignalGuidance && topAssessment ? { href: workspaceAssetHref(topAssessment.beat_id),
-        label: `Top ${isStock ? "stock" : "crypto"} signal now: ${topSignalGuidance.subject} — ${topSignalGuidance.verdict}` } : null} />}
+      topSignal={!guidance ? topSignalGuidance && topEntry ? { href: workspaceAssetHref(topEntry.beat_id),
+        label: `Top ${isStock ? "stock" : "crypto"} signal now: ${topSignalGuidance.subject} — ${topSignalGuidance.verdict}` }
+        : topEntry?.report ? { href: workspaceAssetHref(topEntry.beat_id), label: `Top ${isStock ? "stock" : "crypto"} headline to verify: ${topEntry.ticker} — ${topEntry.report.title}` } : null : null} />}
     <MarketSpotlightPanel {...screen} asset={isStock ? "equity" : "crypto"} />
     <div className="tw-layout">
       {assetsOpen && <button className="tw-sheet-backdrop" type="button" tabIndex={-1} aria-label="Close asset list" onClick={() => setAssetsOpen(false)} />}
