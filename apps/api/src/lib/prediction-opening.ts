@@ -175,11 +175,13 @@ export type OpenedPrediction = {
 /** Deterministic, clearly-labelled Jev-only rendering. It never claims to be Astra text. */
 export function buildJevOnlyReading(subject: OpeningSubject, jev: OpeningJevReading): OpeningAstraReading {
   const direction = jev.direction.value;
+  const directionText = direction === "supports" ? "The evidence supports the positive case."
+    : direction === "opposes" ? "The evidence opposes the positive case." : "The evidence has no clear direction.";
   return {
     stance: direction === "supports" ? "constructive" : direction === "opposes" ? "cautious" : "unclear",
     headline: subject.guidance.headline.slice(0, 130),
     thesis: subject.guidance.why.slice(0, 900),
-    jev_read: `Jev's evidence direction is ${jev.direction.label.toLowerCase()}; strength ${jev.strength.label.toLowerCase()}; candidate fit ${jev.candidateFit === null ? "not scored" : `${Math.round(jev.candidateFit * 100)}%`}. These are semantic evidence judgments, not outcome odds.`,
+    jev_read: `${directionText} Jev strength: ${jev.strength.label}. Candidate fit: ${jev.candidateFit === null ? "not scored" : `${Math.round(jev.candidateFit * 100)}%`}. These are semantic evidence judgments, not outcome odds.`,
     market_read: `${subject.marketValue} · ${subject.marketCaption}. The market figure is the supplied snapshot, not a Rarebird forecast.`,
     watch: [subject.guidance.nextCheck.slice(0, 190), "Check whether the next saved snapshot confirms or contradicts this evidence."],
     wrong_if: subject.guidance.risk.slice(0, 520),
