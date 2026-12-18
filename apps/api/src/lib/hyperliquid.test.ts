@@ -110,7 +110,7 @@ test("books reject crossed, missing, malformed, future, stale and nonpositive le
 });
 
 test("selection keeps a first sample for its second observation, then ranks one per asset by absolute distance", () => {
-  const contextMap = (raw = ctxs("46020")) => Object.fromEntries(parseHyperliquidContexts(raw, new Date(now).toISOString())!.contexts.map(row => [row.beat_id, row]));
+  const contextMap = (raw: unknown = ctxs("46020")) => Object.fromEntries(parseHyperliquidContexts(raw, new Date(now).toISOString())!.contexts.map(row => [row.beat_id, row]));
   const catalog = parseHyperliquidCatalog(meta(
     recurring(1, "BTC", "46000"), recurring(2, "BTC", "46001"), recurring(3, "BTC", "45000"),
     recurring(4, "ETH", "1430"), recurring(5, "ETH", "1440"), recurring(6, "SOL", "55.4"),
