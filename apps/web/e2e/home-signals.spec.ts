@@ -101,20 +101,42 @@ test("hero dot waves pause with the keyboard and remain static under reduced mot
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
   const waves = page.locator(".flight-dots");
-  const path = waves.locator("path").first();
+  const canvas = waves.locator("canvas");
+  // Sample a strip through the wave instead of relying on CSS or a "running" flag.
+  const pixels = () => canvas.evaluate((el: HTMLCanvasElement) =>
+    el.getContext("2d")!.getImageData(Math.floor(el.width * .58), 0, 1, el.height).data
+      .reduce((sum, value, i) => sum + value * (i + 1), 0));
+  const settled = async () => {
+    const frozen = await pixels();
+    await page.evaluate(() => new Promise<void>(resolve => {
+      let frames = 6;
+      function step() { if (--frames) requestAnimationFrame(step); else resolve(); }
+      requestAnimationFrame(step);
+    }));
+    expect(await pixels()).toBe(frozen);
+    return frozen;
+  };
   await expect(waves).toHaveAttribute("aria-hidden", "true");
-  await expect(path).not.toHaveCSS("animation-name", "none");
+  await expect(canvas).toHaveCSS("opacity", "1");
+  const firstFrame = await pixels();
+  await expect.poll(pixels).not.toBe(firstFrame);
   const pause = page.getByRole("button", { name: "Pause dot animation", exact: true });
   await pause.focus();
   await page.keyboard.press("Space");
   const resume = page.getByRole("button", { name: "Resume dot animation", exact: true });
   await expect(resume).toHaveAttribute("aria-pressed", "true");
-  await expect(path).toHaveCSS("animation-play-state", "paused");
+  const pausedFrame = await settled();
   await page.keyboard.press("Enter");
   await expect(pause).toHaveAttribute("aria-pressed", "false");
-  await expect(path).toHaveCSS("animation-play-state", "running");
+  await expect.poll(pixels).not.toBe(pausedFrame);
+  await page.locator("#hyperliquid").scrollIntoViewIfNeeded();
+  await expect(canvas).not.toBeInViewport();
+  const offscreenFrame = await settled();
+  await pause.scrollIntoViewIfNeeded();
+  await expect.poll(pixels).not.toBe(offscreenFrame);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(path).toHaveCSS("animation-name", "none");
+  await expect(canvas).toHaveCSS("opacity", "0");
+  await settled();
   await expect(pause).toBeHidden();
   await expect.poll(() => sortedReads(api.reads)).toEqual(homeReads);
   await expectNoHorizontalOverflow(page);

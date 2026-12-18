@@ -20,7 +20,7 @@ export function HomeAssetAttentionPanel({ asset, data, now, loading = false, fai
   const entries = homeAttentionEntries(current, asset, now);
   const state = loading ? "loading" : failed || !current ? "error" : "ready";
   return <section className="home-attention-panel" data-asset={asset} data-state={state} id={crypto ? "crypto-attention" : "stock-attention"} aria-labelledby={`${asset}-attention-title`} aria-busy={loading}>
-    <header className="home-attention-panel-head">
+    <header className="home-attention-panel-head" data-reveal>
       <div className="home-attention-identity"><span className="home-attention-icon">{crypto ? <Orbit size={22} aria-hidden="true" /> : <ChartNoAxesCombined size={22} aria-hidden="true" />}</span><div><span className="home-attention-eyebrow">{crypto ? "Digital assets" : "Public companies"}</span><h3 id={`${asset}-attention-title`}>{name} attention</h3></div></div>
       <a className="home-attention-explore" href={path} aria-label={`Open ${crypto ? "crypto" : "stocks"} workspace`}>Explore <ArrowUpRight size={15} aria-hidden="true" /></a>
     </header>
@@ -48,7 +48,7 @@ function AssetFeed({ asset }: { asset: "equity" | "crypto" }) {
 
 export default function HomeAssetAttention() {
   return <section className="flight-width home-asset-attention" id="asset-attention" aria-labelledby="asset-attention-title">
-    <header className="home-attention-heading"><div><span className="flight-kicker">Beyond the odds</span><h2 id="asset-attention-title">Stocks and crypto <span>in focus.</span></h2><p>Spot unusual moves and open the original reporting for each asset.</p></div><a className="home-attention-method" href="#prediction-engine">How TypeSafe AI works <ArrowUpRight size={16} aria-hidden="true" /></a></header>
+    <header className="home-attention-heading" data-reveal><div><span className="flight-kicker">Beyond the odds</span><h2 id="asset-attention-title">Stocks and crypto <span>in focus.</span></h2><p>Spot unusual moves and open the original reporting for each asset.</p></div><a className="home-attention-method" href="#prediction-engine">How TypeSafe AI works <ArrowUpRight size={16} aria-hidden="true" /></a></header>
     <div className="home-attention-panels"><AssetFeed asset="equity" /><AssetFeed asset="crypto" /></div>
     <p className="home-attention-disclaimer">Attention scores rank findings for research. A headline near a price move may be unrelated. <span>Read-only snapshots · Refresh does not run analysis.</span></p>
   </section>;

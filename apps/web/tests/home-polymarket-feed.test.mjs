@@ -90,9 +90,11 @@ test("unmount aborts in-flight reads and local expiry only changes the status", 
 test("hero dots are decorative, pausable and static for reduced-motion users", () => {
   let paused = false;
   const Component = load("../components/site/hero-dots.tsx", { react: { ...require("react"), useState: () => [paused, fn => { paused = fn(paused); }] } }).HeroDots;
-  let node = Component(); assert.equal(elements(node).filter(n => n.type === "path").length, 2);
+  let node = Component(); assert.match(renderToStaticMarkup(node), /<canvas class="flight-ribbon"/);
   elements(node).find(n => n.type === "button").props.onClick(); node = Component();
   assert.match(renderToStaticMarkup(node), /is-paused/); assert.match(renderToStaticMarkup(node), /Resume dot animation/); assert.match(renderToStaticMarkup(node), /aria-hidden="true"/);
-  const css = read("../app/(site)/rarebird-home.css"); assert.match(css, /stroke-dasharray:/); assert.match(css, /animation-play-state: paused/); assert.match(css, /prefers-reduced-motion: reduce[\s\S]*flight-dot-wave path \{ animation: none/);
+  const css = read("../app/(site)/rarebird-home.css");
+  assert.match(css, /prefers-reduced-motion: no-preference[^{]*\{\s*\.flight-ribbon\[data-active\]/);
+  assert.match(css, /prefers-reduced-motion: reduce[^{]*\{\s*\.flight-motion-toggle \{ display: none/);
   assert.doesNotMatch(read("../components/site/home-polymarket-feed.tsx"), /setInterval|\/api\/markets\/judge|\/api\/markets\/news/);
 });

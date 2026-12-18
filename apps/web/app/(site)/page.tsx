@@ -57,7 +57,7 @@ export default function Home() {
       <section className="flight-hero" aria-labelledby="home-title" data-page-hero>
         <HeroDots />
         <div className="flight-width flight-intro">
-          <h1 id="home-title" tabIndex={-1}>The story behind<br /><span>the odds.</span></h1>
+          <h1 id="home-title" tabIndex={-1}><span>The story behind</span><br /><span>the odds.</span></h1>
           <p>Track Polymarket prices and use TypeSafe AI to see which headlines strengthen the case for Yes or No.</p>
           <div className="flight-actions">
             <a className="flight-button" href={MARKETS_HREF}>Explore prediction markets <ArrowUpRight size={22} aria-hidden="true" /></a>
@@ -85,30 +85,30 @@ export default function Home() {
       <section id="hyperliquid" className="flight-orbit" aria-labelledby="hyperliquid-title">
         <div className="flight-width">
           <header>
-            <div className="flight-kicker">Hyperliquid · Planned integration</div>
-            <h2 id="hyperliquid-title">When Bitcoin moves,<br /> <span>do the odds follow?</span></h2>
-            <p>We’re bringing Hyperliquid perps and HIP-4 markets to Rarebird. You’ll be able to compare a Bitcoin price move with changes in the odds on both Hyperliquid and Polymarket.</p>
+            <div data-reveal className="flight-kicker">Hyperliquid · Planned integration</div>
+            <h2 id="hyperliquid-title" data-reveal data-reveal-delay="1">When Bitcoin moves,<br /> <span>do the odds follow?</span></h2>
+            <p data-reveal data-reveal-delay="2">We’re bringing Hyperliquid perps and HIP-4 markets to Rarebird. You’ll be able to compare a Bitcoin price move with changes in the odds on both Hyperliquid and Polymarket.</p>
             <a className="flight-button" href="https://github.com/thepeternemec/rarebird/blob/main/docs/HYPERLIQUID.md">Read the integration plan <ArrowUpRight size={18} aria-hidden="true" /></a>
           </header>
           <dl>
-            <div><dt>Hyperliquid perps</dt><dd>Track price, funding and open interest across BTC, ETH, SOL and HYPE.</dd></div>
-            <div><dt>HIP-4 prediction markets</dt><dd>See which contracts are close to their target price and how much time is left.</dd></div>
-            <div><dt>Alongside Polymarket</dt><dd>Compare contracts with matching rules. Touching a price and closing above it are different bets.</dd></div>
+            <div data-reveal data-reveal-delay="0"><dt>Hyperliquid perps</dt><dd>Track price, funding and open interest across BTC, ETH, SOL and HYPE.</dd></div>
+            <div data-reveal data-reveal-delay="1"><dt>HIP-4 prediction markets</dt><dd>See which contracts are close to their target price and how much time is left.</dd></div>
+            <div data-reveal data-reveal-delay="2"><dt>Alongside Polymarket</dt><dd>Compare contracts with matching rules. Touching a price and closing above it are different bets.</dd></div>
           </dl>
         </div>
       </section>
 
       <section className="flight-width flight-method" id="prediction-engine" aria-labelledby="attention-process-title">
-        <div id="how-attention-works">
+        <div id="how-attention-works" data-reveal>
           <div className="flight-kicker">TypeSafe AI · How it works</div>
           <h2 id="attention-process-title">Does the news<br /> <span>change the bet?</span></h2>
           <a className="flight-text" href="https://github.com/thepeternemec/rarebird/blob/main/apps/api/src/lib/markets-judge.ts"><CodeXml size={17} aria-hidden="true" />View the scoring logic <ArrowUpRight size={16} aria-hidden="true" /></a>
         </div>
         <div>
           <ol>
-            <li><ScanSearch /><div><h3>Match the story to the rules</h3><p>An exchange announces a listing. Is that enough for Yes, or must trading start before the deadline?</p></div></li>
-            <li><Waypoints /><div><h3>Weigh the evidence</h3><p>Ask Jev from TypeSafe AI to check the reporting against the contract. It can flag when the evidence points neither way.</p></div></li>
-            <li><AudioLines /><div><h3>Check the market reaction</h3><p>Check the odds, volume and 24-hour change. Traders may have priced in the news before you saw the headline.</p></div></li>
+            <li data-reveal data-reveal-delay="0"><ScanSearch /><div><h3>Match the story to the rules</h3><p>An exchange announces a listing. Is that enough for Yes, or must trading start before the deadline?</p></div></li>
+            <li data-reveal data-reveal-delay="1"><Waypoints /><div><h3>Weigh the evidence</h3><p>Ask Jev from TypeSafe AI to check the reporting against the contract. It can flag when the evidence points neither way.</p></div></li>
+            <li data-reveal data-reveal-delay="2"><AudioLines /><div><h3>Check the market reaction</h3><p>Check the odds, volume and 24-hour change. Traders may have priced in the news before you saw the headline.</p></div></li>
           </ol>
         </div>
       </section>
@@ -116,11 +116,11 @@ export default function Home() {
       <HomeAssetAttention />
 
       <section className="flight-width flight-faq" aria-labelledby="questions-title">
-        <h2 id="questions-title">Common <span>questions.</span></h2>
+        <h2 id="questions-title" data-reveal>Common <span>questions.</span></h2>
         <PageFAQ items={questions} />
       </section>
       <section className="flight-end" aria-labelledby="explore-title">
-        <div className="flight-width">
+        <div className="flight-width" data-reveal>
           <h2 id="explore-title">What changed <span>today?</span></h2>
           <OpenSignals />
         </div>
