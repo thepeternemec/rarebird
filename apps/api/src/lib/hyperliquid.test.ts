@@ -15,7 +15,8 @@ const ctxs = (mark: string, overrides: Record<string, unknown> = {}) => [{ unive
   markPx: mark, oraclePx: "44500", funding: "-0.0000037102", openInterest: "10000", dayNtlVlm: "123456789.12", ...overrides,
 }]];
 
-const exampleBook = {
+type TestLevel = { px: string; sz: string; n?: number };
+const exampleBook: { coin: string; time: number; levels: TestLevel[][] } = {
   coin: "#761930", time: now,
   levels: [
     [{ px: "0.452", sz: "100", n: 2 }, { px: "0.450", sz: "50", n: 1 }],
@@ -72,7 +73,7 @@ test("perps are joined by position after full-array length validation and preser
   const parsed = parseHyperliquidContexts(raw, new Date(now).toISOString())!;
   assert.deepEqual(parsed.contexts.map(row => [row.symbol, row.mark]), [["BTC", "46020"], ["ETH", "1442"], ["SOL", "55.3"], ["HYPE", "63.4"]]);
   assert.equal(parsed.contexts[1]!.timestamp_basis, "receipt"); assert.equal(parsed.contexts[1]!.funding_interval_hours, 1);
-  assert.equal(parseHyperliquidContexts([raw[0], raw[1].slice(1)], new Date(now).toISOString()), null);
+  assert.equal(parseHyperliquidContexts([raw[0], (raw[1] as unknown[]).slice(1)], new Date(now).toISOString()), null);
   assert.equal(parseHyperliquidContexts([{ universe: [{ name: "BTC" }, { name: "BTC" }] }, [{ markPx: "1" }, { markPx: "2" }]], new Date(now).toISOString())!.contexts.length, 0);
 });
 
@@ -98,13 +99,13 @@ test("the 100-share example is exact: 7.4¢ spread, 40 shares at 52.6¢, and $53
 });
 
 test("books reject crossed, missing, malformed, future, stale and nonpositive levels and withhold incomplete fills", () => {
-  assert.equal(parseBook({ ...exampleBook, levels: [[{ px: "0.53", sz: "1" }], exampleBook.levels[1]] }), null);
-  assert.equal(parseBook({ ...exampleBook, levels: [exampleBook.levels[0], []] }), null);
-  assert.equal(parseBook({ ...exampleBook, levels: [[{ px: "NaN", sz: "1" }], exampleBook.levels[1]] }), null);
-  assert.equal(parseBook({ ...exampleBook, levels: [[{ px: "0.45", sz: "0" }], exampleBook.levels[1]] }), null);
+  assert.equal(parseBook({ ...exampleBook, levels: [[{ px: "0.53", sz: "1" }], exampleBook.levels[1]!] }), null);
+  assert.equal(parseBook({ ...exampleBook, levels: [exampleBook.levels[0]!, []] }), null);
+  assert.equal(parseBook({ ...exampleBook, levels: [[{ px: "NaN", sz: "1" }], exampleBook.levels[1]!] }), null);
+  assert.equal(parseBook({ ...exampleBook, levels: [[{ px: "0.45", sz: "0" }], exampleBook.levels[1]!] }), null);
   assert.equal(parseHyperliquidBook({ ...exampleBook, time: now + 1 }, "#761930", new Date(now + 1).toISOString(), now), null);
   assert.equal(parseHyperliquidBook({ ...exampleBook, time: now - 13 * 60_000 }, "#761930", new Date(now).toISOString(), now), null);
-  const shallow = parseHyperliquidBook({ ...exampleBook, levels: [exampleBook.levels[0], exampleBook.levels[1].slice(0, 2)] }, "#761930", new Date(now).toISOString(), now)!;
+  const shallow = parseHyperliquidBook({ ...exampleBook, levels: [exampleBook.levels[0]!, exampleBook.levels[1]!.slice(0, 2)] }, "#761930", new Date(now).toISOString(), now)!;
   assert.equal(shallow.asks.reduce((sum, row) => sum + Number(row.size), 0), 66);
 });
 
