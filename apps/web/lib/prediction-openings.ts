@@ -88,7 +88,37 @@ function candidatePriority(guidance: InvestorGuidance, priority: number) {
 function addAssetCandidates(candidates: OpeningCandidate[], feed: AttentionAssessmentFeedResponse, asset: "equity" | "crypto", now: number) {
   for (const entry of homeAttentionEntries(feed, asset, now)) {
     const row = entry.assessment;
-    if (!row || row.asset !== asset) continue;
+    if (!row) {
+      const reportId = entry.id.split(":").slice(2).join(":");
+      const discovery = feed.news_discoveries?.find(item => item.beat_id === entry.beat_id && item.asset === asset
+        && item.report.report_id === reportId);
+      if (!discovery || !validDate(discovery.expires_at) || !(parse(discovery.expires_at) > now)) continue;
+      const report = discovery.report;
+      const guidance: InvestorGuidance = {
+        kind: asset === "crypto" ? "crypto" : "stock", subject: discovery.ticker, verdict: "Headline to verify", tone: "watch",
+        headline: "Fresh reporting worth a closer look",
+        why: `The newest accepted report is “${report.title.slice(0, 220)}”. Its identity, relevance and materiality scores pass Rarebird's evidence gates, but there is no combined attention assessment for this asset yet.`,
+        nextCheck: "Read the original report and wait for a measured market response.",
+        risk: "A relevant headline alone is not a forecast; the market may already reflect it.",
+        quality: "unverified", qualityLabel: "Evidence only · unverified",
+        evidenceNote: `${report.source} · accepted Jev report scores`,
+        method: "This is a headline-only read built from accepted Jev report scores. It is not a combined attention assessment or an outcome probability.",
+      };
+      candidates.push({
+        id: `asset:${discovery.beat_id}`, kind: guidance.kind as "stock" | "crypto", categoryLabel: CATEGORY[guidance.kind as OpeningKind],
+        subject: discovery.ticker, subjectName: discovery.label, title: report.title, marketValue: "No measured move",
+        marketCaption: "Headline-only · no price assessment", change: null, changeDirection: null, guidance,
+        href: workspaceAssetHref(discovery.beat_id) + "#asset-window",
+        evidence: [{ report_id: report.report_id, title: report.title, source: report.source, url: report.url, published_at: report.published_at,
+          scores: { identity: report.identity, relevance: report.relevance, novelty: report.novelty, materiality: report.materiality },
+          attention: null }],
+        observedAt: discovery.known_at ?? report.published_at, expiresAt: discovery.expires_at,
+        positiveCase: `${discovery.ticker} moving higher`, jevModel: report.model ?? null,
+        priority: candidatePriority(guidance, discovery.priority),
+      });
+      continue;
+    }
+    if (row.asset !== asset) continue;
     const guidance = assetGuidance(row, now);
     if (!guidance) continue;
     const market = row.market, move = market?.return_percent ?? null;

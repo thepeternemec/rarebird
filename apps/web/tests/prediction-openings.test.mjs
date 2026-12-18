@@ -116,6 +116,23 @@ test("expired snapshots are withheld and a missing venue never removes healthy c
   assert.equal(afterAll.candidates.length, 0);
 });
 
+test("accepted headline-only discoveries keep an asset class visible when no combined assessment exists", () => {
+  const data = feed(), crypto = row("crypto"), report = crypto.news[0];
+  data.ranking = [row("equity")];
+  data.news_discoveries = [{ beat_id: crypto.beat_id, ticker: crypto.ticker, label: crypto.label, asset: "crypto",
+    known_at: AT, expires_at: "2026-11-30T15:01:00.000Z", priority: 48,
+    score_kind: "heuristic_evidence_priority_not_probability",
+    report: { ...report, model: "jev-1.14.0", request_hash: "TEST_ONLY_hash", scored_at: AT,
+      product: .7, recency_weight: .9, contribution: .6 } }];
+  const built = openings.buildOpeningFeed(data, { generated_at: AT, markets: [] }, NOW);
+  const cryptoRow = built.candidates.find(item => item.kind === "crypto");
+  assert.ok(cryptoRow, "headline-only crypto remains visible");
+  assert.equal(cryptoRow.guidance.verdict, "Headline to verify");
+  assert.equal(cryptoRow.guidance.quality, "unverified");
+  assert.equal(cryptoRow.marketValue, "No measured move");
+  assert.equal(cryptoRow.evidence.length, 1);
+});
+
 const Frontpage = load(path.join(root, "components/site/prediction-frontpage.tsx")).default;
 
 test("the unified feed and its explicit opening are rendered as one shared surface", () => {
