@@ -11,7 +11,7 @@ export const AGENT_SETUP_HREF = "/docs/quickstart";
 export const WORKSPACE_LINKS = [
   { href: STOCKS_HREF, label: "Stocks", description: "Stock signals, emerging events and source-linked news" },
   { href: CRYPTO_HREF, label: "Crypto", description: "Crypto signals, market response and source-linked news" },
-  { href: MARKETS_HREF, label: "Prediction markets", description: "News evidence matched to Polymarket questions and resolution rules" },
+  { href: MARKETS_HREF, label: "Prediction markets", description: "Compare Polymarket and Hyperliquid contracts, prices and evidence" },
 ] as const;
 
 export const SITE_LINKS = [

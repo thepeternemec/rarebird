@@ -159,3 +159,9 @@ body .rb-app.rb-app-terminal {
   from { opacity: .25; transform: translateY(24px); }
   to { opacity: 1; transform: none; }
 }
+
+/* Keep all five workspace destinations visible on compact screens. */
+@media (max-width: 460px) {
+  .rb-app-nav { justify-content: space-between; gap: 4px; }
+  .rb-app-nav a { font-size: clamp(11px, 3.1vw, 14px); }
+}

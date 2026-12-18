@@ -9,6 +9,7 @@ import type { OpenedPrediction } from "@rarebird/api";
 import { OPENING_PRICE, MICRO_PER_DOLLAR } from "@/lib/pricing";
 import { buildOpeningFeed, type OpeningCandidate, type OpeningFeed } from "@/lib/prediction-openings";
 import { publicSnapshotUrl } from "@/lib/public-snapshot-url";
+import { MarketBoard, venueSnapshot } from "./home-polymarket-feed";
 import "./prediction-frontpage.css";
 
 const count = (value: number) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
@@ -33,7 +34,7 @@ function LoadingSketch() {
 
 export default function PredictionFrontpage({ variant = "home" }: { variant?: "home" | "app" }) {
   const [revision, setRevision] = useState(0);
-  const [sources, setSources] = useState<{ attention: AttentionAssessmentFeedResponse | null; markets: unknown } | null>(null);
+  const [sources, setSources] = useState<{ attention: AttentionAssessmentFeedResponse | null; markets: Parameters<typeof venueSnapshot>[0] } | null>(null);
   const [loading, setLoading] = useState(true), [failed, setFailed] = useState(false), [now, setNow] = useState(0);
   const [opening, setOpening] = useState<{ id: string; status: "loading" | "ready" | "error"; result?: OpenedPrediction; error?: string } | null>(null);
   const resultRef = useRef<HTMLElement>(null);
@@ -72,6 +73,7 @@ export default function PredictionFrontpage({ variant = "home" }: { variant?: "h
   }, [opening]);
 
   const feed: OpeningFeed | null = useMemo(() => sources && now ? buildOpeningFeed(sources.attention, sources.markets, now) : null, [sources, now]);
+  const board = useMemo(() => variant === "app" && sources ? venueSnapshot(sources.markets) : null, [sources, variant]);
   const candidates = feed?.candidates ?? [];
   const graphAvailable = feed?.attentionAvailable || feed?.hyperliquidAvailable;
   const refresh = () => { setRevision(value => value + 1); };
@@ -99,7 +101,7 @@ export default function PredictionFrontpage({ variant = "home" }: { variant?: "h
     ? "Prediction-market quotes are temporarily unavailable; received market evidence remains below."
     : feed && feed.attentionAvailable && !feed.hyperliquidAvailable ? "Hyperliquid is unavailable in this snapshot; the rest of the feed is live." : null;
 
-  return <section className={`of-front ${variant === "app" ? "of-front-app" : ""}`} id="openings" aria-labelledby="openings-title" data-state={feedState} aria-busy={loading}>
+  return <><section className={`of-front ${variant === "app" ? "of-front-app" : ""}`} id="openings" aria-labelledby="openings-title" data-state={feedState} aria-busy={loading}>
     <div className="of-shell">
     <header className="of-intro">
       <div className="of-intro-copy">
@@ -112,6 +114,7 @@ export default function PredictionFrontpage({ variant = "home" }: { variant?: "h
           <div className="of-pipeline-step"><span className="of-step-no">02</span><span className="of-step-icon"><BrainCircuit size={16} aria-hidden="true" /></span><span><small>SYNTHESIS</small><strong>GPT-6.3 Astra</strong><em>one falsifiable read</em></span></div>
           <div className="of-price-chip"><small>ONE OPENING</small><strong>{usd}</strong><span>free early access</span></div>
         </div>
+        {variant === "app" && <a className="of-compare" href="#signals">Compare Polymarket &amp; Hyperliquid <ArrowRight size={16} aria-hidden="true" /></a>}
       </div>
       <div className="of-intro-aside" aria-hidden="true">
         <span className="of-orbit orbit-one" /><span className="of-orbit orbit-two" /><span className="of-orbit orbit-three" />
@@ -192,5 +195,7 @@ export default function PredictionFrontpage({ variant = "home" }: { variant?: "h
       <p className="of-footnote">Every feed card is a saved snapshot. Opening is the only action that asks Jev &amp; Astra for a fresh read. One opening is planned at {usd}; openings are free during early access and bounded by a daily allowance.</p>
     </>}
     </div>
-  </section>;
+  </section>
+  {variant === "app" && <MarketBoard workspace snapshot={board} loading={loading} onRefresh={refresh} />}
+  </>;
 }

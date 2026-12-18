@@ -21,16 +21,16 @@ class Clock extends Date { static now() { return now; } }
 const market = (extra = {}) => ({ id: "test-market", slug: "specific", event_slug: "parent", question: "TEST ONLY: Will the test event happen?", active: true, closed: false, archived: false, accepting_orders: true,
   outcomes: [{ name: "Yes", price: .62 }, { name: "No", price: .38 }], end_date: "2027-01-01T00:00:00Z", volume_24h: 12500, price_change_1d: .02, ...extra });
 const elements = node => Array.isArray(node) ? node.flatMap(elements) : node && typeof node === "object" ? [node, ...elements(node.props?.children)] : [];
-function harness(initial = [null, true, false, false, 0], fetcher = async () => { throw new Error("No network in markup tests"); }) {
+function harness(initial = [null, true, 0], fetcher = async () => { throw new Error("No network in markup tests"); }) {
   const states = [...initial], effects = [], timers = [];
   let slot = 0;
   const react = { ...require("react"), useState(value) { const index = slot++; if (!(index in states)) states[index] = value; return [states[index], value => { states[index] = typeof value === "function" ? value(states[index]) : value; }]; }, useEffect(effect) { effects.push(effect); } };
   const Component = load("../components/site/home-polymarket-feed.tsx", { react, "@/lib/market-workspace": workspace, "@/lib/home-polymarket": helpers, "@/lib/prediction-evidence": evidence }, {
-    Date: Clock, fetch: fetcher, window: { setTimeout(fn, delay) { timers.push({ fn, delay }); return timers.length; }, clearTimeout() {} },
+    Date: Clock, document: { addEventListener() {}, removeEventListener() {} }, fetch: fetcher, window: { setTimeout(fn, delay) { timers.push({ fn, delay }); return timers.length; }, clearTimeout() {} },
   }).default;
-  return { states, effects, timers, render() { slot = 0; const node = Component(); return { node, tree: elements(node), html: renderToStaticMarkup(node) }; } };
+  return { states, effects, timers, render() { slot = 0; const wrapper = Component(); const node = wrapper.type(wrapper.props); return { node, tree: elements(node), html: renderToStaticMarkup(node) }; } };
 }
-const loaded = markets => [{ markets, loadedAt: now }, false, false, false, 0];
+const loaded = markets => [{ markets, loadedAt: now, polyFailed: false }, false, 0];
 
 test("landing selection is bounded, deduplicated, volume-ordered and does not mutate source markets", () => {
   const rows = Array.from({ length: 15 }, (_, i) => market({ id: `m-${i}`, volume_24h: i }));
@@ -58,15 +58,15 @@ test("real card links preserve exact event and contract; headings and prices are
 test("loading, unavailable and empty states never substitute fictional odds", () => {
   const loading = harness().render().html;
   assert.match(loading, /Reading Polymarket/); assert.equal((loading.match(/class="pm-market-skeleton"/g) ?? []).length, 4); assert.doesNotMatch(loading, /class="pm-market-card"/);
-  const failed = harness([null, false, true, false, 0]).render().html;
+  const failed = harness([null, false, 0]).render().html;
   assert.match(failed, /Feed unavailable/); assert.match(failed, /no sample odds are shown/); assert.doesNotMatch(failed, /class="pm-market-card"/);
   const empty = harness(loaded([])).render().html;
   assert.match(empty, /No open markets in this snapshot/); assert.match(empty, /not a full-market search/);
 });
 test("refresh is an explicit local action; stale snapshots are visibly labeled", () => {
   const state = harness(loaded([market()])); const button = state.render().tree.find(n => n.type === "button");
-  button.props.onClick(); assert.equal(state.states[4], 1);
-  assert.match(harness([{ markets: [market()], loadedAt: now - 300001 }, false, false, true, 0]).render().html, /Snapshot may be out of date/);
+  button.props.onClick(); assert.equal(state.states[2], 1);
+  assert.match(harness([{ markets: [market()], loadedAt: now - 300001 }, false, 0]).render().html, /Snapshot may be out of date/);
 });
 test("mount reads one bounded public snapshot and never invokes news collection or AI", async () => {
   const calls = [], state = harness(undefined, async (...args) => { calls.push(args); return { ok: true, json: async () => ({ markets: [market()] }) }; });
@@ -79,14 +79,14 @@ test("mount reads one bounded public snapshot and never invokes news collection 
 test("failed reads and malformed responses show unavailability rather than keeping old prices", async () => {
   for (const response of [{ ok: false }, { ok: true, json: async () => ({ wrong: [] }) }]) {
     const state = harness(loaded([market()]), async () => response); state.render(); state.effects[0](); await new Promise(resolve => setImmediate(resolve));
-    assert.equal(state.states[0], null); assert.equal(state.states[2], true); assert.equal(state.states[1], false);
+    assert.equal(state.states[0], null); assert.match(state.render().html, /Feed unavailable/); assert.equal(state.states[1], false);
   }
 });
 test("unmount aborts in-flight reads and local expiry only changes the status", async () => {
   let finish;
   const state = harness(undefined, () => new Promise(resolve => { finish = resolve; })); state.render(); const cleanup = state.effects[0](); cleanup();
   finish({ ok: true, json: async () => ({ markets: [market()] }) }); await new Promise(resolve => setImmediate(resolve)); assert.equal(state.states[0], null);
-  const fresh = harness(loaded([market()])); fresh.render(); const clear = fresh.effects[1](); assert.equal(fresh.timers[0].delay, 300000); fresh.timers[0].fn(); assert.equal(fresh.states[3], true); clear();
+  const fresh = harness(loaded([market()])); fresh.render(); const clear = fresh.effects[1](); assert.equal(fresh.timers[0].delay, 300000); fresh.timers[0].fn(); assert.equal(fresh.states[3], 1); clear();
 });
 test("hero dots are decorative, pausable and static for reduced-motion users", () => {
   let paused = false;

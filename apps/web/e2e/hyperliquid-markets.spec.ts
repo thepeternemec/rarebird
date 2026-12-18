@@ -2,6 +2,9 @@ import { test, expect } from "./fixtures";
 import type { Page } from "@playwright/test";
 import { expectNoHorizontalOverflow } from "./assertions";
 
+// The general fixture defaults to NVDA. Supply BTC evidence for the BTC contract.
+test.use({ scenario: { attentionAsset: "crypto" } });
+
 const hlQuestion = "Will the BTC Hyperliquid perp mark price be above $46000 at expiry?";
 const selected = (page: Page) => page.getByRole("article", { name: "Selected Hyperliquid outcome contract", exact: true });
 const venueFilter = (page: Page) => page.getByRole("group", { name: "Venue filter", exact: true });
@@ -34,6 +37,8 @@ test("venue filters, search and Polymarket side selection share one URL without 
   await filters.getByRole("button", { name: "Polymarket", exact: true }).click();
   await expect(selected(page)).toHaveCount(0);
   await expect(page).toHaveURL(/venue=polymarket/);
+  const chooser = page.getByRole("button", { name: "Choose market" });
+  if (await chooser.isVisible()) await chooser.click();
   await expect(page.locator(".prediction-market-choice").first()).toBeVisible();
   await page.locator(".prediction-market-choice").first().click();
   const outcomes = page.locator(".prediction-outcomes button");
@@ -73,4 +78,34 @@ test("mobile reads the exact question, UTC expiry, spread and headline before th
   await expect(detail).toContainText("Dec 1, 2026, 09:30 UTC");
   await expect(detail).toContainText("TEST ONLY demand update");
   await expectNoHorizontalOverflow(page);
+});
+
+for (const path of ["/app", "/app/markets"]) test(`${path} shares one snapshot across both venues and research`, async ({ page, api }) => {
+  await page.goto(path);
+  const board = page.getByRole("region", { name: "Questions worth watching." });
+  const poly = board.locator("#polymarket"), hyper = board.locator("#hyperliquid");
+  await expect(board).toHaveAttribute("data-state", "ready");
+  await expect(poly.locator(".pm-market-card").first()).toContainText("62%");
+  await expect(hyper.locator(".hip-contract")).toContainText("48.9¢");
+  await expect(board.locator(".perp-strip")).toContainText("$46,020");
+  const a = await poly.boundingBox(), b = await hyper.boundingBox();
+  if (page.viewportSize()!.width > 900) {
+    expect(a!.y).toBe(b!.y);
+    expect(a!.x + a!.width).toBeLessThan(b!.x);
+  } else expect(a!.y + a!.height).toBeLessThan(b!.y);
+  await expectNoHorizontalOverflow(page);
+  await expect(poly.locator(".pm-market-card").first()).toHaveAttribute("href", "/app/markets?venue=polymarket&contract=polymarket%3Atest-prediction-10&side=0#market-research");
+  if (path === "/app/markets") {
+    await hyper.locator(".hip-contract").click();
+    await expect(selected(page)).toContainText(hlQuestion);
+    await expect(page).toHaveURL(/contract=hyperliquid%3A76193%3A0&side=0#hyperliquid-contract/);
+    await page.getByRole("button", { name: "Compare feeds" }).click();
+    await poly.locator(".pm-market-card").first().click();
+    await expect(page.locator("#market-research h1")).toHaveText("TEST ONLY: prediction market 10?");
+    await expect(page).toHaveURL(/contract=polymarket%3Atest-prediction-10&side=0#market-research/);
+  }
+  expect(api.reads.filter(r => r.path === "/api/markets")).toEqual([{ path: "/api/markets", search: "?include=hyperliquid" }]);
+  expect(api.reads.filter(r => r.path === "/api/v2/attention")).toHaveLength(1);
+  expect(api.evaluations).toBe(0);
+  expect(api.blockedWrites).toEqual([]);
 });

@@ -107,3 +107,37 @@
   }
 }
 @media (prefers-reduced-motion: reduce) { .pm-home *, .pm-home *::before, .pm-home *::after { animation: none !important; transition: none !important; } }
+
+/* The app shares the landing cards, with a tighter heading and a shortcut to research. */
+.pm-workspace, #market-desk, #market-research { scroll-margin-top: 114px; }
+.pm-workspace { margin: 0 auto 34px; max-width: 1280px; }
+.of-front-app + .pm-workspace { margin-top: 46px; }
+.pm-workspace .pm-home-heading { align-items: center; margin-bottom: 20px; }
+.pm-workspace .flight-kicker { display: none; }
+.pm-workspace .pm-home-heading h2 { font-size: clamp(30px, 3.6vw, 48px); font-weight: 500; line-height: 1.1; letter-spacing: -.055em; }
+.pm-workspace .pm-home-heading h2 span { color: var(--flight-mint); }
+.pm-workspace .pm-home-heading p { max-width: 65ch; margin-top: 10px; font-size: 15px; line-height: 1.5; color: var(--rb-muted); }
+.pm-workspace .venue-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; flex: none; }
+.venue-actions a, .of-compare, .venue-compare {
+  display: inline-flex; gap: 7px; align-items: center; min-height: 44px; font-size: 14px; font-weight: 500;
+  color: var(--flight-violet); cursor: pointer;
+}
+.venue-compare { background: none; border: 0; padding: 0; }
+.of-compare { margin-top: 16px; color: var(--of-mint); }
+.of-compare svg { transform: rotate(90deg); }
+:is(.of-compare, .venue-actions a, .venue-compare):hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 980px) {
+  .pm-workspace .pm-home-heading { align-items: start; flex-direction: column; gap: 12px; margin-bottom: 6px; }
+  .pm-workspace .venue-actions { width: 100%; justify-content: space-between; gap: 6px; }
+  .pm-workspace .venue-actions :is(a,button) { font-size: 13px; gap: 5px; }
+  .pm-workspace .venue-actions button { padding: 0 12px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pm-workspace .pm-home-grid > li, .pm-workspace .perp-strip li { animation: venue-arrive .36s var(--rb-ease) backwards; }
+  .pm-workspace .pm-home-grid > li:nth-child(2) { animation-delay: .06s; }
+  @keyframes venue-arrive { from { opacity: 0; transform: translateY(8px); } }
+  @media (hover: hover) {
+    .pm-workspace .pm-market-card { transition: transform .24s var(--rb-ease), border-color .2s; }
+    .pm-workspace .pm-market-card:hover { transform: translateY(-3px); }
+  }
+}

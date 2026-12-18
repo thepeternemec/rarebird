@@ -112,6 +112,7 @@ export const originalURL = (beatId: string) => `https://news.google.com/rss/arti
 export const relatedURL = (beatId: string) => `https://news.google.com/rss/articles/fixture-${beatId}-follow-up?oc=5`;
 
 export type Scenario = {
+  attentionAsset?: "crypto" | "equity";
   events?: EventScenario | "http_error";
   engine?: "available" | "unavailable";
   stockQuotes?: "available" | "unavailable" | "empty" | "midpoint-only";
@@ -276,7 +277,7 @@ export const test = base.extend<{ scenario: Scenario; api: ApiHarness }>({
             hyperliquid: { status: "ready", generated_at: AT, notes: [] } } });
         else await json(base);
       } else if (path === "/api/v2/attention") {
-        await json(attentionFixture(url.searchParams.get("asset") === "crypto" ? "crypto" : "equity"));
+        await json(attentionFixture((url.searchParams.get("asset") ?? scenario.attentionAsset) === "crypto" ? "crypto" : "equity"));
       } else if (path === "/api/v2/spotlight") {
         await json(spotlightFixture(url.searchParams.get("asset") === "crypto" ? "crypto" : "equity"));
       } else if (path === "/api/v2/events") {
