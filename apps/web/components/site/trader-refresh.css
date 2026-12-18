@@ -155,19 +155,29 @@
   position: relative; isolation: isolate; display: flex; justify-content: space-between;
   align-items: center; gap: 20px; padding-block: 14px 18px; min-height: 120px;
 }
-.tw-focus::before {
-  content: ""; pointer-events: none; position: absolute; z-index: -1; inset: -10px 0 -4px 33%;
-  background: url("/brand/odds-wave.webp") right 42% / 100% 160% no-repeat;
+.tw-ribbon {
+  pointer-events: none; position: absolute; z-index: -1;
+  overflow: hidden;
+  background: url("/brand/odds-wave.webp") right center / 140% 100% no-repeat;
+  mask-image: linear-gradient(90deg, transparent, #0003 23%, black 47%, black 89%, transparent),
+    linear-gradient(transparent, black 18%, black 82%, transparent);
   mask-composite: intersect;
-  mask-image: linear-gradient(90deg, transparent 10%, #0003 36%, black 70%, transparent), linear-gradient(transparent, black 30%, black 70%, transparent);
 }
-[data-theme="light"] .tw-focus::before { filter: invert(1) hue-rotate(180deg); opacity: .8; }
+.tw-ribbon canvas { position: absolute; inset: 0; display: block; width: 140%; height: 100%; margin-left: -40%; opacity: 0; }
+[data-theme="light"] .tw-ribbon { filter: invert(1) hue-rotate(180deg); opacity: .8; }
+@media (min-width: 901px) {
+  .tw-focus > .tw-ribbon + div { order: -1; max-width: 40%; }
+  .tw-focus .tw-ribbon {
+    position: relative; flex: 1 1 0; min-width: 0; height: clamp(96px, 10vw, 142px);
+    margin: -18px -8px -18px -7%;
+  }
+}
 .tw-terminal .tw-focus h2 {
   margin: 0; color: var(--rb-ink); font-size: clamp(36px, 3.6vw, 56px);
   font-weight: 510; line-height: 1.06; letter-spacing: -.06em;
 }
 .tw-focus h2 span { font-weight: 330; color: var(--flight-violet); }
-.tw-terminal .tw-focus p { max-width: 56ch; color: var(--rb-secondary); margin-top: 10px; font-size: 15px; line-height: 1.45; letter-spacing: -.012em; }
+.tw-terminal .tw-focus p { text-wrap: balance; max-width: 56ch; color: var(--rb-secondary); margin-top: 10px; font-size: 15px; line-height: 1.45; letter-spacing: -.012em; }
 .tw-terminal .tw-focus .ha-controls { flex: 0 1 auto; justify-content: flex-end; max-width: 42%; gap: 8px; }
 .tw-terminal .tw-focus .ha-controls > span, .tw-terminal .ha-motion-toggle {
   border-radius: 50px; padding: 8px 14px; border: 1px solid var(--rb-line-strong);
@@ -217,14 +227,14 @@
   .tw-terminal :is(#asset-window, .tw-asset-window) { scroll-margin-top: 120px; }
   .tw-terminal .tw-focus { align-items: flex-start; flex-direction: column; gap: 12px; }
   .tw-terminal .tw-focus .ha-controls { max-width: 100%; justify-content: flex-start; }
-  .tw-focus::before { inset: -12px 0 auto 34%; height: 90px; opacity: .6; }
+  .tw-ribbon { inset: -4px 0 auto 38%; height: 76px; }
   .tw-terminal .tw-focus p { font-size: 14px; }
 }
 @media (max-width: 760px) {
   .tw-terminal .tw-focus { padding: 10px 0 16px; }
   .tw-terminal .tw-focus h2 { font-size: clamp(30px, 8.5vw, 38px); }
   .tw-terminal .tw-focus .ha-controls > span { font-size: 11px; padding-inline: 10px; }
-  .tw-focus::before { inset: -10px 0 auto 56%; height: 68px; background-size: 148% 150%; }
+  .tw-ribbon { inset: -2px 0 auto auto; width: max(34%, calc(100% - 306px)); height: 56px; }
   .tw-terminal .tw-asset-heading .tw-asset-monogram { width: 36px; height: 36px; }
   .tw-terminal .tw-asset-heading > div:nth-child(2) { flex: 1 1 60%; }
   .tw-terminal .tw-assets-trigger small { display: none; }
@@ -240,4 +250,48 @@
   .tw-terminal .tw-command :is(.prediction-search,.catalog-search-field) { padding-inline: 10px; gap: 6px; }
   .tw-terminal .tw-command :is(.prediction-search,.catalog-search-field) input { font-size: 16px; }
   .tw-terminal .tw-command input::placeholder { font-size: 13px; }
+}
+
+/* Motion stays in the heading, navigation and explicit interactions.
+   Never transform the price window, chart or scrolling card targets. */
+@media (prefers-reduced-motion: no-preference) {
+  .tw-ribbon canvas[data-active] { opacity: 1; transition: opacity .45s ease; }
+  .tw-terminal .tw-focus :is(h2, p), .tw-terminal .tw-workspace-label {
+    animation: flight-arrive .6s var(--rb-ease) backwards;
+  }
+  .tw-terminal .tw-focus h2 { animation-delay: 50ms; }
+  .tw-terminal .tw-focus p { animation-delay: 120ms; }
+
+  @keyframes tw-draw { from { transform: scaleX(0); } }
+  .tw-terminal .tw-live-dot, .tw-terminal .tw-watchlist-tabs button[aria-pressed="true"]::after {
+    transform-origin: left; animation: tw-draw .38s var(--rb-ease);
+  }
+  .tw-terminal .tw-focus::after {
+    content: ""; pointer-events: none; position: absolute; inset: auto 0 0; height: 1px;
+    background: linear-gradient(90deg, var(--flight-violet), var(--flight-mint) 62%, transparent);
+    opacity: .5; transform-origin: left; animation: tw-draw .9s .08s var(--rb-ease) backwards;
+  }
+  .tw-terminal :is(.tw-refresh, .ha-motion-toggle, .tw-assets-trigger, .ha-card,
+    .prediction-venue-tabs button, .prediction-feed-coverage button, .prediction-outcomes button,
+    .tw-command .catalog-search-field, .prediction-search, .tw-list-row) {
+    transition: background-color .2s, color .2s, border-color .2s, transform .28s var(--rb-ease);
+  }
+  .tw-terminal :is(.tw-star, .tw-refresh, .ha-inspect, .rb-share-trigger, .prediction-story-contracts a) svg {
+    transition: transform .32s var(--rb-ease);
+  }
+  .tw-terminal :is(.tw-refresh, .ha-motion-toggle, .tw-assets-trigger):active { transform: scale(.96); }
+  .tw-terminal :is(.ms-method, .prediction-saved-details, .prediction-other-contexts)[open] > :not(summary) {
+    animation: flight-arrive .28s var(--rb-ease);
+  }
+  @media (hover: hover) {
+    .tw-terminal :is(.tw-refresh, .tw-assets-trigger, .ha-motion-toggle):hover { transform: translateY(-2px); }
+    .tw-terminal .tw-refresh:hover svg { transform: rotate(65deg); }
+    .tw-terminal .tw-star:hover svg { transform: scale(1.16); }
+    .tw-terminal :is(.ha-inspect, .prediction-story-contracts a):hover svg { transform: translate(2px, -2px); }
+    .tw-terminal .rb-share-trigger:hover svg { transform: translateY(-2px); }
+    .tw-terminal .ha-card:hover { border-color: var(--flight-violet); }
+  }
+  @media (max-width: 760px) {
+    .tw-terminal .tw-watchlist[data-open] { animation: flight-arrive .26s var(--rb-ease); }
+  }
 }

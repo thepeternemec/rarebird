@@ -265,10 +265,6 @@ a.quote-row:hover { background: var(--rb-surface); }
 .flight noscript a { text-decoration: underline; }
 
 /* Only the ribbon loops. The intro settles once, without waiting for hydration. */
-@keyframes flight-arrive {
-  from { opacity: .25; transform: translateY(24px); }
-  to { opacity: 1; transform: none; }
-}
 @keyframes flight-trace {
   from { stroke-dashoffset: 155; }
   to { stroke-dashoffset: 0; }

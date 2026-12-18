@@ -154,3 +154,8 @@ body .rb-app.rb-app-terminal {
   :is(.flight, .rb-workspace) .rb-app-nav a:hover { color: var(--rb-ink); }
   :is(.flight, .rb-workspace) .rb-home-nav-links { display: none; }
 }
+
+@keyframes flight-arrive {
+  from { opacity: .25; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}

@@ -1,6 +1,6 @@
 import { test, expect, NVDA, AAPL, BTC, ETH } from './fixtures';
 import { attentionFixture, emergingAttentionFixture } from './attention-fixtures';
-import { expectNoHorizontalOverflow } from './assertions';
+import { expectNoHorizontalOverflow, ribbonFrames } from './assertions';
 
 test('workspace uses compact homepage scrolling blocks and inspects stored evidence on demand without chat', async ({ page, api }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -215,5 +215,33 @@ for (const response of ['unknown', 'reaction_underway'] as const) {
     const card = page.locator('[data-assessment-id]').first();
     await expect(card).toContainText('New development'); await expect(card).not.toContainText('Emerging');
     expect(api.evaluations).toBe(0); expect(api.blockedWrites).toEqual([]);
+  });
+}
+
+for (const market of ["stocks", "crypto", "markets"]) {
+  test(`the ${market} workspace shares a bounded ribbon with the feed motion control`, async ({ page, api }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/app/" + market);
+    const header = page.locator(".tw-focus");
+    const canvas = header.locator("canvas");
+    const { pixels, settled } = ribbonFrames(page, canvas);
+    await expect(canvas).toHaveCSS("opacity", "1");
+    await expect(canvas).toHaveAttribute("aria-hidden", "true");
+    expect(await canvas.evaluate((el: HTMLCanvasElement) => el.width * el.height)).toBeLessThan(182000);
+    const first = await pixels();
+    await expect.poll(pixels).not.toBe(first);
+    const toggle = header.getByRole("button", { name: /^Pause / });
+    await toggle.click();
+    await expect(header.getByRole("button", { name: /^Resume / })).toHaveAttribute("aria-pressed", "true");
+    const frozen = await settled();
+    await page.keyboard.press("Enter");
+    await expect.poll(pixels).not.toBe(frozen);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(canvas).toHaveCSS("opacity", "0");
+    await expect(toggle).toBeHidden();
+    await settled();
+    await expectNoHorizontalOverflow(page);
+    expect(api.blockedWrites).toEqual([]);
+    expect(api.evaluations).toBe(0);
   });
 }

@@ -19,6 +19,7 @@ function loadFeed(react = require("react")) {
   const component = { exports: {} };
   const dependencies = name => {
     if (name.endsWith(".css")) return {};
+    if (name === "./hero-dots") return { Wave: () => null };
     if (name === "react") return react;
     if (name === "lucide-react") return { ArrowDown: () => null, ArrowUpRight: () => null, Pause: () => null, Play: () => null };
     if (name === "@/lib/prediction-evidence") return module.exports;
@@ -110,7 +111,7 @@ test("unlinked collected stories produce an honest candidate-empty default, not 
   const render = feedHarness({ stories });
   let state = render();
   assert.match(state.html(), /No Polymarket candidates for these collected stories/);
-  assert.doesNotMatch(state.html(), /No unexpired accepted stories|class="ha-marquee|ha-motion-toggle|data-report-id=/);
+  assert.doesNotMatch(state.html(), /No unexpired accepted stories|class="ha-marquee|Pause attention feed|data-report-id=/);
   assert.equal(coverageButton(state.tree, "With Polymarket candidates (0)").props["aria-pressed"], true);
   coverageButton(state.tree, "All collected stories (2)").props.onClick();
   state = render();
@@ -312,7 +313,8 @@ test("prediction marquee reuses the shared leftward loop, hover pause, keyboard-
 test("empty and unavailable feed states never render substitute stories or contract controls", () => {
   for (const feedState of ["ready", "loading", "error"]) {
     const html = renderFeed({ feedState });
-    assert.doesNotMatch(html, /data-report-id=|Open candidate contract:|ha-marquee|ha-motion-toggle|animation-duration/);
+    assert.doesNotMatch(html, /data-report-id=|Open candidate contract:|ha-marquee|Pause attention feed|animation-duration/);
+    assert.match(html, /aria-label="Pause animation"/);
   }
   assert.match(renderFeed({ feedState: "error" }), /saved news feed is unavailable/);
   assert.match(renderFeed({ feedState: "ready" }), /No unexpired accepted stories/);

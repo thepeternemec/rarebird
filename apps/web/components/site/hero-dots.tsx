@@ -101,7 +101,7 @@ function ribbon(ctx: CanvasRenderingContext2D, strands: number) {
   };
 }
 
-function Wave({ paused }: { paused: boolean }) {
+export function Wave({ paused, compact = false }: { paused: boolean; compact?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const elapsed = useRef(0);
   useEffect(() => {
@@ -131,14 +131,15 @@ function Wave({ paused }: { paused: boolean }) {
       if (!ctx) return;
       // Cap raster work on high-density phones and ultrawide displays.
       const small = height < 400;
-      const scale = Math.min(window.devicePixelRatio, 1.6, Math.sqrt(1_200_000 / (width * height)));
+      const pixels = compact ? 180_000 : 1_200_000;
+      const scale = Math.min(window.devicePixelRatio, 1.6, Math.sqrt(pixels / (width * height)));
       const w = Math.round(width * scale), h = Math.round(height * scale);
       if (!draw || node.width !== w || node.height !== h) {
         node.width = w;
         node.height = h;
         ctx.setTransform(w / 1200, 0, 0, h / 650, 0, 0);
-        draw = ribbon(ctx, small ? 32 : 54);
-        interval = 1000 / (small ? 24 : 30);
+        draw = ribbon(ctx, compact ? 18 : small ? 32 : 54);
+        interval = 1000 / (compact ? 20 : small ? 24 : 30);
         draw(elapsed.current, tilt);
       }
       node.dataset.active = "";
@@ -148,7 +149,7 @@ function Wave({ paused }: { paused: boolean }) {
     const resize = new ResizeObserver(sync);
     observer.observe(node);
     resize.observe(node);
-    const hero = node.closest("section");
+    const hero = node.closest(compact ? "header" : "section");
     const move = (event: PointerEvent) => {
       if (event.pointerType === "mouse" && visible && !reduce.matches)
         target = 48 * (event.clientY / window.innerHeight - .5);
@@ -167,8 +168,8 @@ function Wave({ paused }: { paused: boolean }) {
       reduce.removeEventListener("change", sync);
       document.removeEventListener("visibilitychange", sync);
     };
-  }, [paused]);
-  return <canvas className="flight-ribbon" ref={canvas} />;
+  }, [paused, compact]);
+  return <canvas className="flight-ribbon" aria-hidden="true" ref={canvas} />;
 }
 
 export function HeroDots() {

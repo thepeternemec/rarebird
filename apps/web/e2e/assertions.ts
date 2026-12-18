@@ -123,3 +123,21 @@ export async function expectMainDataAboveFold(page: Page, locator: Locator) {
   }
   expect(row!.y + row!.height, "The first complete market row is visible above the fold on desktop AND mobile").toBeLessThanOrEqual(page.viewportSize()!.height);
 }
+
+export function ribbonFrames(page: Page, canvas: Locator) {
+  // Sample a strip through the wave instead of relying on CSS or a "running" flag.
+  const pixels = () => canvas.evaluate((el: HTMLCanvasElement) =>
+    el.getContext("2d")!.getImageData(Math.floor(el.width * .58), 0, 1, el.height).data
+      .reduce((sum, value, i) => sum + value * (i + 1), 0));
+  const settled = async () => {
+    const frozen = await pixels();
+    await page.evaluate(() => new Promise<void>(resolve => {
+      let frames = 6;
+      function step() { if (--frames) requestAnimationFrame(step); else resolve(); }
+      requestAnimationFrame(step);
+    }));
+    expect(await pixels()).toBe(frozen);
+    return frozen;
+  };
+  return { pixels, settled };
+}

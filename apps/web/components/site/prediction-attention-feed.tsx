@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Wave } from "./hero-dots";
 import { ArrowDown, ArrowUpRight, Pause, Play } from "lucide-react";
 import type { PredictionAttentionStory, PredictionEvidence } from "@/lib/prediction-evidence";
 import { predictionMarketHref } from "@/lib/prediction-evidence";
@@ -57,11 +58,12 @@ export function PredictionAttentionFeed({ stories, feedState, marketState, onOpe
   };
   return <section className="prediction-attention" aria-label="Market attention">
      <header className="tw-focus">
+       <div className="tw-ribbon" aria-hidden="true"><Wave compact paused={paused} /></div>
        <div><h2>Market <span>attention</span></h2>
          <p>Explore related headlines, then check whether the news fits the Polymarket rules.</p>
        </div>
        <div className="ha-controls"><span>{feedState === "loading" ? "Reading saved feed…" : feedState === "error" ? "Feed unavailable" : `${visibleStories.length} stories · ${candidateCount} Polymarket candidates`}</span>
-       {visibleStories.length > 0 && <button type="button" className="ha-motion-toggle" aria-label={paused ? "Resume attention feed" : "Pause attention feed"} aria-pressed={paused} onClick={() => setPaused(value => !value)}>{paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}<span>{paused ? "Resume" : "Pause"}</span></button>}
+       <button type="button" className="ha-motion-toggle" aria-label={visibleStories.length > 0 ? (paused ? "Resume attention feed" : "Pause attention feed") : (paused ? "Resume animation" : "Pause animation")} aria-pressed={paused} onClick={() => setPaused(value => !value)}>{paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}<span>{paused ? "Resume" : "Pause"}</span></button>
      </div></header>
      {stories.length > 0 && <div className="prediction-feed-coverage" role="group" aria-label="News coverage">
        <button type="button" aria-pressed={!showAll} onClick={() => setShowAll(false)}>With Polymarket candidates ({linkedStories.length})</button>

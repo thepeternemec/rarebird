@@ -1,5 +1,5 @@
 import { test, expect, AT, polymarketSnapshot } from "./fixtures";
-import { expectNoHorizontalOverflow, expectWithinViewportX } from "./assertions";
+import { expectNoHorizontalOverflow, expectWithinViewportX, ribbonFrames } from "./assertions";
 
 const feedName = "Questions worth watching.";
 const attentionReads = [
@@ -102,20 +102,7 @@ test("hero dot waves pause with the keyboard and remain static under reduced mot
   await page.goto("/");
   const waves = page.locator(".flight-dots");
   const canvas = waves.locator("canvas");
-  // Sample a strip through the wave instead of relying on CSS or a "running" flag.
-  const pixels = () => canvas.evaluate((el: HTMLCanvasElement) =>
-    el.getContext("2d")!.getImageData(Math.floor(el.width * .58), 0, 1, el.height).data
-      .reduce((sum, value, i) => sum + value * (i + 1), 0));
-  const settled = async () => {
-    const frozen = await pixels();
-    await page.evaluate(() => new Promise<void>(resolve => {
-      let frames = 6;
-      function step() { if (--frames) requestAnimationFrame(step); else resolve(); }
-      requestAnimationFrame(step);
-    }));
-    expect(await pixels()).toBe(frozen);
-    return frozen;
-  };
+  const { pixels, settled } = ribbonFrames(page, canvas);
   await expect(waves).toHaveAttribute("aria-hidden", "true");
   await expect(canvas).toHaveCSS("opacity", "1");
   const firstFrame = await pixels();
