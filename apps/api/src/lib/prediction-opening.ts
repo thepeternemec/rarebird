@@ -247,6 +247,7 @@ export async function callAstraOpening(subject: OpeningSubject, jev: OpeningJevR
     signal: AbortSignal.timeout(25_000),
   });
   if (!response.ok) {
+    console.warn("Prediction opening gateway failed", { status: response.status, body: (await response.text().catch(() => "")).slice(0, 600) });
     if (response.status === 429) throw new NewsError("opening_model_busy", "The synthesis model is busy. No opening was returned; try again shortly.", 503);
     if (response.status === 400 || response.status === 422) throw new NewsError("opening_model_rejected", "The synthesis request was rejected. No opening was returned.", 502);
     throw new NewsError("opening_model_unavailable", "The synthesis model is unavailable. No opening was returned.", 503);
