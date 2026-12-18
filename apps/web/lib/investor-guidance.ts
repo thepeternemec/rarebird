@@ -68,8 +68,8 @@ export function assetGuidance(row: AttentionAssessment | null, now: number): Inv
         risk, quality, qualityLabel, evidenceNote, method };
     case "news_only":
       return { kind: row.asset === "crypto" ? "crypto" : "stock", subject: row.ticker, verdict: "Headline to verify", tone: "watch",
-        headline: "Reporting is relevant, but the market has not moved", why,
-        nextCheck: "Read the original report and wait for a market response.",
+        headline: "Relevant reporting without a confirmed price signal", why,
+        nextCheck: "Read the original report and wait for a clearer market response.",
         risk, quality, qualityLabel, evidenceNote, method };
     case "market_watch":
     default:
