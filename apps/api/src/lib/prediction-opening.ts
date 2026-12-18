@@ -7,6 +7,7 @@ import { evaluateTypeSafeTyped, type TypeSafeTypedInput } from "./typesafe.js";
 export const PREDICTION_OPENING_JEV_MODEL = "jev-1.16.0";
 export const PREDICTION_OPENING_ASTRA_MODEL = "openai/gpt-6.3-astra";
 export const PREDICTION_OPENING_ASTRA_URL = "https://ai-gateway.vercel.sh/v1/responses";
+export const PREDICTION_OPENING_CREDITS_URL = "https://ai-gateway.vercel.sh/v1/credits";
 export const PREDICTION_OPENING_USAGE_PATH = "rarebird/v1/prediction-opening-usage.json";
 const DEFAULT_DAILY_CAP = 60, MAX_DAILY_CAP = 200;
 
@@ -216,6 +217,30 @@ function astraOutputText(value: Record<string, unknown>): string | null {
   return text.length ? text.join("") : null;
 }
 
+/**
+ * Stop a known-empty gateway before reserving or paying for Jev. The credits
+ * endpoint is advisory: an unknown response never blocks an otherwise valid
+ * opening, while a parsed zero balance avoids a wasted two-model attempt.
+ */
+export async function requireOpeningGatewayCredits(gatewayToken: string, fetcher: typeof fetch = fetch): Promise<void> {
+  if (!gatewayToken.trim()) throw new NewsError("opening_gateway_not_configured", "The opening gateway credential is unavailable. No opening was generated.", 503);
+  try {
+    const response = await fetcher(PREDICTION_OPENING_CREDITS_URL, { headers: { Authorization: `Bearer ${gatewayToken}`,
+      Accept: "application/json" }, signal: AbortSignal.timeout(6000) });
+    if (!response.ok) return;
+    const body = A(await response.json());
+    const balance = typeof body.balance === "string" ? Number(body.balance) : typeof body.balance === "number" ? body.balance : NaN;
+    const tokenPass = A(body.token_pass);
+    const passBalance = typeof tokenPass.remaining === "string" ? Number(tokenPass.remaining) : typeof tokenPass.remaining === "number" ? tokenPass.remaining : NaN;
+    if (Number.isFinite(balance) && balance <= 0 && !(Number.isFinite(passBalance) && passBalance > 0))
+      throw new NewsError("opening_gateway_credit_required", "The GPT-6.3 Astra step needs Vercel AI Gateway credit. The feed and Jev evidence remain available.", 503);
+  } catch (error) {
+    if (error instanceof NewsError) throw error;
+    // A failed probe is not proof of an empty balance. The actual gateway call
+    // still has its hard timeout and the durable opening reservation.
+  }
+}
+
 export async function callAstraOpening(subject: OpeningSubject, jev: OpeningJevReading, options: {
   fetcher?: typeof fetch; gatewayToken?: string;
 }) {
@@ -247,8 +272,10 @@ export async function callAstraOpening(subject: OpeningSubject, jev: OpeningJevR
     signal: AbortSignal.timeout(25_000),
   });
   if (!response.ok) {
-    console.warn("Prediction opening gateway failed", { status: response.status, body: (await response.text().catch(() => "")).slice(0, 600) });
+    const body = await response.text().catch(() => "");
+    console.warn("Prediction opening gateway failed", { status: response.status, body: body.slice(0, 600) });
     if (response.status === 429) throw new NewsError("opening_model_busy", "The synthesis model is busy. No opening was returned; try again shortly.", 503);
+    if (response.status === 402) throw new NewsError("opening_gateway_credit_required", "The GPT-6.3 Astra step needs Vercel AI Gateway credit. The feed and Jev evidence remain available.", 503);
     if (response.status === 400 || response.status === 422) throw new NewsError("opening_model_rejected", "The synthesis request was rejected. No opening was returned.", 502);
     throw new NewsError("opening_model_unavailable", "The synthesis model is unavailable. No opening was returned.", 503);
   }

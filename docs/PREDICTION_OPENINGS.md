@@ -35,6 +35,9 @@ market facts from the browser.
 
 The endpoint then, in order:
 
+0. Reads the Gateway credit balance. A known zero balance returns
+   `opening_gateway_credit_required` before any reservation or Jev request. A
+   failed probe is treated as unknown, not as proof of an empty account.
 1. Reserves one conditional durable daily slot in Blob storage
    (`rarebird/v1/prediction-opening-usage.json`). A returned slot is never
    refunded because an upstream outcome is uncertain.
@@ -65,6 +68,9 @@ The opening route reads the per-request `x-vercel-oidc-token` header produced by
 Vercel Functions (or `AI_GATEWAY_API_KEY` / `VERCEL_OIDC_TOKEN` for a local
 deployment). No new secret is required and no credential is sent to the client.
 The Vercel AI Gateway receives the OIDC token as its bearer credential.
+The Gateway needs a positive credit balance for every call, including BYOK.
+If the team balance is empty the opening is rejected before the Jev step; the
+free feed and saved Jev evidence continue to work.
 
 Opening is off unless the production flag `RAREBIRD_PREDICTION_OPEN_ENABLED=true`.
 `RAREBIRD_OPEN_DAILY_CAP` optionally sets the shared daily allowance (1–200,

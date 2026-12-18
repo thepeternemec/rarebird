@@ -18,6 +18,7 @@ const usd = `$${(OPENING_PRICE / MICRO_PER_DOLLAR).toFixed(2)}`;
 const errorText = (code: string | undefined) => code === "opening_daily_cap_reached" ? "Today's opening allowance is full. The feed stays free and resets at 00:00 UTC."
   : code === "opening_not_found" ? "That opening moved with a newer snapshot. Refresh the feed and choose again."
     : code === "opening_disabled" || code === "opening_gateway_not_configured" ? "The opening engine is not enabled for this deployment yet. The evidence feed remains available."
+      : code === "opening_gateway_credit_required" ? "The GPT-6.3 Astra step needs Vercel AI Gateway credit on this deployment. The feed and Jev evidence remain available; add credit and try again."
       : code === "opening_model_busy" ? "Astra is at capacity right now. No opening was used; try again in a moment."
         : "The opening engine could not complete this read. The feed is unchanged; try again.";
 const stanceLabel: Record<OpenedPrediction["astra"]["stance"], string> = {

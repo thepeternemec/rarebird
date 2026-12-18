@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { AttentionAssessmentFeedResponseSchema, type AttentionAssessmentFeedResponse } from "@rarebird/contracts/attention-assessment";
-import { openPrediction, type OpeningSubject } from "@rarebird/api";
+import { openPrediction, requireOpeningGatewayCredits, type OpeningSubject } from "@rarebird/api";
 import { buildOpeningFeed, openingCandidateById } from "@/lib/prediction-openings";
 
 export const runtime = "nodejs";
@@ -55,6 +55,7 @@ export async function POST(request: Request) {
     || process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim();
   if (!gatewayToken) return NextResponse.json({ error: "opening_gateway_not_configured" }, { status: 503 });
   try {
+    await requireOpeningGatewayCredits(gatewayToken);
     const sources = await snapshotSources(new URL(request.url).origin);
     const feed = buildOpeningFeed(sources.attention, sources.markets, Date.now());
     const candidate = openingCandidateById(feed, parsed.data.id);

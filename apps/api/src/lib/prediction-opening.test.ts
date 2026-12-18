@@ -6,7 +6,7 @@ import type { TypeSafeTypedResult } from "./typesafe.js";
 import {
   buildPredictionOpeningJevInput, callAstraOpening, openPrediction, PREDICTION_OPENING_ASTRA_MODEL,
   PREDICTION_OPENING_JEV_MODEL, PREDICTION_OPENING_USAGE_PATH, readPredictionOpeningJev,
-  reservePredictionOpening, type OpeningSubject,
+  reservePredictionOpening, requireOpeningGatewayCredits, type OpeningSubject,
 } from "./prediction-opening.js";
 
 class MemoryStore implements ObjectStore {
@@ -99,6 +99,16 @@ test("durable opening reservation is conditional and refuses beyond the configur
   await assert.rejects(reservePredictionOpening(store, new Date("2026-12-18T09:11:00Z")),
     error => error instanceof NewsError && error.code === "opening_daily_cap_reached" && error.status === 429);
   assert.deepEqual(await reservePredictionOpening(store, new Date("2026-12-19T00:01:00Z")), { used: 1, limit: 3, remaining: 2 });
+});
+
+test("an explicitly empty Gateway balance stops before the Jev reservation, while a funded or unknown balance proceeds", async () => {
+  let called = 0;
+  const zero = async () => { called++; return Response.json({ balance: "0", total_used: "0" }); };
+  await assert.rejects(requireOpeningGatewayCredits("token", zero as typeof fetch),
+    error => error instanceof NewsError && error.code === "opening_gateway_credit_required");
+  assert.equal(called, 1);
+  for (const balance of ["5.50", "not-a-number"]) await requireOpeningGatewayCredits("token", (async () => Response.json({ balance })) as typeof fetch);
+  await assert.rejects(requireOpeningGatewayCredits(" "), error => error instanceof NewsError && error.code === "opening_gateway_not_configured");
 });
 
 test("gateway call is OIDC-gated, bounded, untrusted-text aware and parses structured Astra output", async () => {
