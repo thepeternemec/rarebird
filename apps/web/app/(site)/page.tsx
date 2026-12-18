@@ -3,13 +3,13 @@ import { PublicPage, PageFAQ } from "@/components/site/public-page";
 import { BrandLockup } from "@/components/site/brand-mark";
 import { MARKETS_HREF } from "@/lib/navigation";
 import { pageMetadata } from "@/lib/seo";
-import HomePolymarketFeed from "@/components/site/home-polymarket-feed";
+import HomeMarketFeed from "@/components/site/home-polymarket-feed";
 import HomeAssetAttention from "@/components/site/home-asset-attention";
 import { HeroDots } from "@/components/site/hero-dots";
 import "./rarebird-home.css";
 
 const home = pageMetadata("/", "Rarebird | Prediction Markets, Crypto & Stocks",
-  "Track Polymarket odds, check the evidence with TypeSafe AI and follow crypto and stocks. Preview Rarebird’s plans for Hyperliquid perpetuals and HIP-4 markets.");
+  "Explore Hyperliquid HIP-4 contracts, perpetual futures and Polymarket prices. Check the reporting behind prediction markets, crypto and stocks with TypeSafe AI.");
 const share = { url: "/brand/markets.jpg", width: 1200, height: 630, alt: "Rarebird — Crypto, stocks and prediction markets" };
 export const metadata = {
   ...home,
@@ -18,7 +18,7 @@ export const metadata = {
 };
 
 const questions = [
-  { question: "What does a signal tell me?", answer: "A crypto signal highlights an unusual price move or relevant reporting. A prediction market signal pairs a story with a specific contract. It shows which outcome the news may favor, how strong the evidence is and whether the price appears to reflect it. Always check the source and the market’s closing time." },
+  { question: "What does a signal tell me?", answer: "A crypto signal highlights an unusual price move or relevant reporting. On Polymarket, you can check how a story relates to a specific contract. It shows which outcome the news may favor, how strong the evidence is and whether the price appears to reflect it. Always check the source and the market’s closing time." },
   { question: "Is a high relevance score a high chance of winning?", answer: "No. A headline can be highly relevant and still point either way. Relevance measures how closely the story bears on the question. The YES price shows what traders are currently paying." },
   { question: "Does Rarebird place trades?", answer: "No. Rarebird is a research tool. You can inspect the evidence and open the contract on Polymarket. Odds can move before you act, and you can lose your stake." },
   { question: "Do I need an account?", answer: "You can explore the market feed for free during early access. No sign-in or wallet connection is required. AI analysis is subject to daily limits." },
@@ -58,7 +58,7 @@ export default function Home() {
         <HeroDots />
         <div className="flight-width flight-intro">
           <h1 id="home-title" tabIndex={-1}><span>The story behind</span><br /><span>the odds.</span></h1>
-          <p>Track Polymarket prices and use TypeSafe AI to see which headlines strengthen the case for Yes or No.</p>
+          <p>Follow Hyperliquid and Polymarket prices. Check which headlines support Yes or No with TypeSafe AI.</p>
           <div className="flight-actions">
             <a className="flight-button" href={MARKETS_HREF}>Explore prediction markets <ArrowUpRight size={22} aria-hidden="true" /></a>
             <a className="flight-text" href="/app/crypto">Explore crypto <ArrowUpRight size={16} aria-hidden="true" /></a>
@@ -73,16 +73,17 @@ export default function Home() {
         </div>
       </section>
       <nav className="home-market-nav flight-width" aria-label="Landing feeds">
-        <a href="#signals"><span>01</span><span>Prediction markets</span><ArrowDown size={15} aria-hidden="true" /></a>
-        <a href="#stock-attention"><span>02</span><span>Stock attention</span><ArrowDown size={15} aria-hidden="true" /></a>
-        <a href="#crypto-attention"><span>03</span><span>Crypto attention</span><ArrowDown size={15} aria-hidden="true" /></a>
+        <a href="#polymarket"><span>01</span><span>Polymarket</span><ArrowDown size={15} aria-hidden="true" /></a>
+        <a href="#hyperliquid"><span>02</span><span>Hyperliquid</span><ArrowDown size={15} aria-hidden="true" /></a>
+        <a href="#stock-attention"><span>03</span><span>Stock attention</span><ArrowDown size={15} aria-hidden="true" /></a>
+        <a href="#crypto-attention"><span>04</span><span>Crypto attention</span><ArrowDown size={15} aria-hidden="true" /></a>
       </nav>
       <noscript className="flight-width">
-        Enable JavaScript for the market feeds or <a href="https://polymarket.com">browse Polymarket directly</a>.
+        Enable JavaScript for the feeds or visit <a href="https://polymarket.com">Polymarket</a> and <a href="https://app.hyperliquid.xyz/outcomes">Hyperliquid</a> directly.
       </noscript>
-      <HomePolymarketFeed />
+      <HomeMarketFeed />
 
-      <section id="hyperliquid" className="flight-orbit" aria-labelledby="hyperliquid-title">
+      <section id="hyperliquid-guide" className="flight-orbit" aria-labelledby="hyperliquid-title">
         <div className="flight-width">
           <header>
             <div data-reveal className="flight-kicker">Hyperliquid · Live workspace</div>
@@ -93,7 +94,7 @@ export default function Home() {
           <dl>
             <div data-reveal data-reveal-delay="0"><dt>Hyperliquid perps</dt><dd>Track price, funding and open interest across BTC, ETH, SOL and HYPE.</dd></div>
             <div data-reveal data-reveal-delay="1"><dt>HIP-4 prediction markets</dt><dd>See which contracts are close to their target price and how much time is left.</dd></div>
-            <div data-reveal data-reveal-delay="2"><dt>Alongside Polymarket</dt><dd>Compare contracts with matching rules. Touching a price and closing above it are different bets.</dd></div>
+            <div data-reveal data-reveal-delay="2"><dt>Alongside Polymarket</dt><dd>Check the settlement rules on both venues. Touching a price and closing above it are different bets.</dd></div>
           </dl>
         </div>
       </section>

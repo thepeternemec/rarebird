@@ -15,6 +15,7 @@ function load(path, dependencies = {}, globals = {}) {
 }
 const evidence = load("../lib/prediction-evidence.ts");
 const helpers = load("../lib/home-polymarket.ts", { "./prediction-evidence": evidence });
+const workspace = load("../lib/market-workspace.ts", { "./prediction-evidence": evidence });
 const now = Date.parse("2026-12-17T19:00:00Z");
 class Clock extends Date { static now() { return now; } }
 const market = (extra = {}) => ({ id: "test-market", slug: "specific", event_slug: "parent", question: "TEST ONLY: Will the test event happen?", active: true, closed: false, archived: false, accepting_orders: true,
@@ -24,7 +25,7 @@ function harness(initial = [null, true, false, false, 0], fetcher = async () => 
   const states = [...initial], effects = [], timers = [];
   let slot = 0;
   const react = { ...require("react"), useState(value) { const index = slot++; if (!(index in states)) states[index] = value; return [states[index], value => { states[index] = typeof value === "function" ? value(states[index]) : value; }]; }, useEffect(effect) { effects.push(effect); } };
-  const Component = load("../components/site/home-polymarket-feed.tsx", { react, "@/lib/home-polymarket": helpers, "@/lib/prediction-evidence": evidence }, {
+  const Component = load("../components/site/home-polymarket-feed.tsx", { react, "@/lib/market-workspace": workspace, "@/lib/home-polymarket": helpers, "@/lib/prediction-evidence": evidence }, {
     Date: Clock, fetch: fetcher, window: { setTimeout(fn, delay) { timers.push({ fn, delay }); return timers.length; }, clearTimeout() {} },
   }).default;
   return { states, effects, timers, render() { slot = 0; const node = Component(); return { node, tree: elements(node), html: renderToStaticMarkup(node) }; } };
@@ -52,11 +53,11 @@ test("real card links preserve exact event and contract; headings and prices are
   const { html } = harness(loaded([market({ question: "TEST <script>not trusted</script>" })])).render();
   assert.match(html, /https:\/\/polymarket.com\/event\/parent\/specific/); assert.match(html, /target="_blank" rel="noopener noreferrer"/);
   assert.match(html, /&lt;script&gt;/); assert.doesNotMatch(html, /<script>/); assert.match(html, /62<span>%/); assert.match(html, /\+2.0 pp/);
-  assert.match(html, /Shared 5-minute cache, not streaming quotes/); assert.match(html, /Snapshot loaded/); assert.match(html, /19:00 UTC/);
+  assert.match(html, /shared 5-minute cache/); assert.match(html, /Snapshot loaded/); assert.match(html, /19:00 UTC/);
 });
 test("loading, unavailable and empty states never substitute fictional odds", () => {
   const loading = harness().render().html;
-  assert.match(loading, /Reading Polymarket/); assert.equal((loading.match(/class="pm-market-skeleton"/g) ?? []).length, 8); assert.doesNotMatch(loading, /class="pm-market-card"/);
+  assert.match(loading, /Reading Polymarket/); assert.equal((loading.match(/class="pm-market-skeleton"/g) ?? []).length, 4); assert.doesNotMatch(loading, /class="pm-market-card"/);
   const failed = harness([null, false, true, false, 0]).render().html;
   assert.match(failed, /Feed unavailable/); assert.match(failed, /no sample odds are shown/); assert.doesNotMatch(failed, /class="pm-market-card"/);
   const empty = harness(loaded([])).render().html;
@@ -71,7 +72,7 @@ test("mount reads one bounded public snapshot and never invokes news collection 
   const calls = [], state = harness(undefined, async (...args) => { calls.push(args); return { ok: true, json: async () => ({ markets: [market()] }) }; });
   state.render(); const cleanup = state.effects[0]();
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(calls.length, 1); assert.equal(calls[0][0], "/api/markets"); assert.ok(calls[0][1].signal instanceof AbortSignal);
+  assert.equal(calls.length, 1); assert.equal(calls[0][0], "/api/markets?include=hyperliquid&view=home"); assert.ok(calls[0][1].signal instanceof AbortSignal);
   assert.equal(state.states[1], false); assert.equal(state.states[0].markets.length, 1); assert.match(state.render().html, /Snapshot loaded/);
   cleanup(); assert.equal(calls[0][1].signal.aborted, true);
 });

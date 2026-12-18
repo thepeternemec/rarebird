@@ -1,3 +1,4 @@
+import { homePolymarketMarkets } from "@/lib/home-polymarket";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
@@ -25,7 +26,7 @@ function num(value: unknown): number | null {
 }
 function bool(value: unknown): boolean | null { return typeof value === "boolean" ? value : null; }
 
-async function polymarketMarkets() {
+async function polymarketMarkets(home: boolean) {
   try {
     // One shared cached read, not one provider search per asset or visitor.
     const url = `${GAMMA}?limit=200&closed=false&order=volume24hr&ascending=false`;
@@ -40,7 +41,7 @@ async function polymarketMarkets() {
       event_slug: Array.isArray(market.events) ? market.events.find((event: { slug?: unknown }) => typeof event?.slug === "string" && event.slug.trim())?.slug ?? null : null,
       category: market.groupItemTitle ?? market.category ?? null,
       start_date: market.startDate ?? null,
-      end_date: market.endDate ?? null,
+      end_date: typeof market.endDate === "string" ? market.endDate : null,
       resolution_source: market.resolutionSource ?? null,
       volume_24h: num(market.volume24hr ?? market.volume),
       volume: num(market.volume),
@@ -70,23 +71,30 @@ async function polymarketMarkets() {
       created_at: market.createdAt ?? null,
       updated_at: market.updatedAt ?? null,
     })).filter(market => market.id && market.question && market.outcomes.length >= 2);
+    // A public landing page needs only eight ranked cards, not the workspace's
+    // descriptions, token IDs, raw outcome arrays or historical price fields.
+    const rows = home ? homePolymarketMarkets(markets, Date.now()).map(({
+      id, question, slug, event_slug, end_date, volume_24h, price_change_1d, outcomes, active, closed, archived, accepting_orders,
+    }) => ({ id, question, slug, event_slug, end_date, volume_24h, price_change_1d, outcomes, active, closed, archived, accepting_orders })) : markets;
     return {
       generated_at: new Date().toISOString(),
       source: "Polymarket gamma public feed",
       source_url: url,
-      count: markets.length,
-      markets,
+      count: rows.length,
+      markets: rows,
     };
   } catch { return null; }
 }
 
 export async function GET(request: Request) {
-  const requested = new URL(request.url).searchParams.get("include");
+  const params = new URL(request.url).searchParams;
+  const requested = params.get("include");
+  const home = params.get("view") === "home";
   const combined = requested === "hyperliquid" && process.env.RAREBIRD_HYPERLIQUID_UI === "true";
-  const gamma = polymarketMarkets();
+  const gamma = polymarketMarkets(home);
   if (!combined) {
     const body = await gamma;
-    return body ? NextResponse.json(body) : NextResponse.json({ error: "polymarket_unavailable" }, { status: 502 });
+    return body ? NextResponse.json(body, home ? { headers: { "Cache-Control": "public, max-age=0, s-maxage=60, must-revalidate" } } : undefined) : NextResponse.json({ error: "polymarket_unavailable" }, { status: 502 });
   }
   let hyperliquid: unknown = null;
   try {
@@ -106,7 +114,7 @@ export async function GET(request: Request) {
       generated_at: (hyperliquid as { generated_at?: string }).generated_at ?? null, notes: venue.notes ?? [] },
   };
   if (!polymarket && venue.status === "unavailable") return NextResponse.json({ error: "markets_unavailable", sources }, { status: 502 });
-  const ttl = venue.status === "unavailable" ? 0 : Math.max(0, Math.min(30, Math.floor((Date.parse(venue.valid_until) - Date.now()) / 1000)));
+  const ttl = venue.status === "unavailable" ? (home ? 30 : 0) : Math.max(0, Math.min(home ? 60 : 30, Math.floor((Date.parse(venue.valid_until) - Date.now()) / 1000)));
   const headers = { "Cache-Control": ttl ? `public, max-age=0, s-maxage=${ttl}, must-revalidate` : "no-store" };
   return NextResponse.json({
     generated_at: polymarket?.generated_at ?? now, source: polymarket?.source ?? "Polymarket gamma public feed",

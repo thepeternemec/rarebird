@@ -4,16 +4,55 @@ import { useEffect, useState } from "react";
 import { ArrowUpRight, RefreshCw } from "lucide-react";
 import { homePolymarketMarkets, marketChange, marketVolume, type HomeMarket } from "@/lib/home-polymarket";
 import { predictionMarketHref } from "@/lib/prediction-evidence";
+import { hyperliquidAt, hyperliquidWorkspaceHref, parseHyperliquidSnapshot } from "@/lib/market-workspace";
+import type { HyperliquidWorkspaceContract, HyperliquidWorkspaceSnapshot } from "@rarebird/api";
 import "./home-polymarket-feed.css";
 
-type Snapshot = { markets: HomeMarket[]; loadedAt: number };
+type Snapshot = { markets: HomeMarket[]; loadedAt: number; hyperliquid: HyperliquidWorkspaceSnapshot | null };
 
-export default function HomePolymarketFeed() {
+const utc = (value: string) => new Date(value).toLocaleString("en-US", {
+  month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC",
+}) + " UTC";
+const cents = (price: number) => Number.isFinite(price) && price >= 0 && price <= 100 ? Number(price.toFixed(2)) + "¢" : "—";
+
+function PolymarketCards({ markets }: { markets: HomeMarket[] }) {
+  return <ol className="pm-home-grid" aria-label="Polymarket markets, ordered by 24-hour volume">{markets.map(market => {
+        const outcome = market.outcomes[0], price = outcome.price * 100;
+        const change = market.price_change_1d;
+        return <li key={market.id}><a className="pm-market-card" href={predictionMarketHref(market)!} target="_blank" rel="noopener noreferrer" aria-label={`${market.question} — Open on Polymarket`}>
+          <h3>{market.question}</h3>
+          <div className="pm-market-price"><span className="pm-outcome-name">{outcome.name}</span><strong>{Number(price.toFixed(1))}<span>%</span></strong></div>
+          <div className="pm-market-metrics"><span><small>24h change</small><b className={change != null && Math.abs(change) <= 1 ? change > 0 ? "gain" : change < 0 ? "loss" : "" : ""}>{marketChange(change)}</b></span><span><small>24h volume</small><b>{marketVolume(market.volume_24h)}</b></span></div>
+          <div className="pm-market-bottom"><span>{market.end_date ? `Closes ${new Date(market.end_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })} · UTC` : "Close time not supplied"}</span><span>Polymarket <ArrowUpRight size={11} aria-hidden="true" /></span></div>
+        </a></li>;
+  })}</ol>;
+}
+
+function OutcomeCard({ contract }: { contract: HyperliquidWorkspaceContract }) {
+  const quote = contract.quote;
+  return <li><a className="pm-market-card hip-contract" href={hyperliquidWorkspaceHref(contract)}>
+    <h3>{contract.question}</h3>
+    <div className="pm-market-price"><span className="pm-outcome-name">Yes midpoint</span>
+      <strong>{quote ? cents(quote.midpoint_cents) : "—"}</strong>
+    </div>
+    <div className="pm-market-metrics">
+      {quote ? <><span><small>Bid</small><b>{cents(quote.best_bid_cents)}</b></span>
+        <span><small>Ask</small><b>{cents(quote.best_ask_cents)}</b></span></> : <span>Quote unavailable</span>}
+    </div>
+    <div className="pm-market-bottom">
+      <time dateTime={contract.expiry}>Expires {utc(contract.expiry)}</time>
+      <span>Open contract <ArrowUpRight size={12} aria-hidden="true" /></span>
+    </div>
+  </a></li>;
+}
+
+export default function HomeMarketFeed() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [stale, setStale] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [, updateClock] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     let alive = true;
@@ -21,11 +60,20 @@ export default function HomePolymarketFeed() {
     const timeout = window.setTimeout(() => controller.abort(), 18000);
     void (async () => {
       try {
-        const response = await fetch("/api/markets", { signal: controller.signal });
+        const response = await fetch("/api/markets?include=hyperliquid&view=home", { signal: controller.signal });
         if (!response.ok) throw new Error("unavailable");
         const body = await response.json();
-        if (!Array.isArray(body.markets)) throw new Error("invalid_snapshot");
-        if (alive) { setSnapshot({ markets: body.markets.slice(0, 200), loadedAt: Date.now() }); setStale(false); }
+        const hyperliquid = parseHyperliquidSnapshot(body);
+        const polyOK = Array.isArray(body?.markets) && body.polymarket?.status !== "unavailable";
+        if (!polyOK && !hyperliquid) throw new Error("invalid_snapshot");
+        if (alive) {
+          const loadedAt = Date.now();
+          const generated = Date.parse(body.polymarket?.generated_at);
+          setSnapshot({ markets: polyOK ? body.markets.slice(0, 200) : [], hyperliquid,
+            loadedAt: Number.isFinite(generated) ? Math.min(generated, loadedAt) : loadedAt });
+          setFailed(!polyOK);
+          setStale(false);
+        }
       } catch { if (alive) { setFailed(true); setSnapshot(null); } }
       finally { window.clearTimeout(timeout); if (alive) setLoading(false); }
     })();
@@ -38,29 +86,79 @@ export default function HomePolymarketFeed() {
     return () => window.clearTimeout(timeout);
   }, [snapshot]);
 
-  const markets = snapshot ? homePolymarketMarkets(snapshot.markets, Date.now()) : [];
+  const now = Date.now();
+  const markets = snapshot ? homePolymarketMarkets(snapshot.markets, now) : [];
+  const hyper = hyperliquidAt(snapshot?.hyperliquid ?? null, now);
+  const contracts = hyper?.contracts.filter(row => /^hyperliquid:\d+:0$/.test(row.id) && row.side_index === 0
+    && row.side_label === "Yes" && row.question.trim() && Date.parse(row.observed_at) <= now
+    && (!row.quote || Date.parse(row.book_observed_at) <= now)) ?? [];
+  const perps = hyper?.perps.filter(row => row?.venue === "hyperliquid" && typeof row.ticker === "string"
+    && Date.parse(row.observed_at) <= now && Number.isFinite(row.mark_price) && row.mark_price > 0) ?? [];
+
+  // Re-render at the next actual deadline, without rereading either venue.
+  const deadline = Math.min(hyper ? Date.parse(hyper.valid_until) : Infinity,
+    ...contracts.map(row => Math.min(Date.parse(row.valid_until), Date.parse(row.expiry))),
+    ...markets.map(row => row.end_date ? Date.parse(row.end_date) : Infinity));
+  useEffect(() => {
+    if (!Number.isFinite(deadline)) return;
+    const expire = () => updateClock(value => value + 1);
+    const remaining = deadline - Date.now();
+    const timer = remaining < 2_147_483_647 ? window.setTimeout(expire, Math.max(0, remaining) + 1) : undefined;
+    const check = () => { if (!document.hidden && Date.now() >= deadline) expire(); };
+    document.addEventListener("visibilitychange", check);
+    return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", check); };
+  }, [deadline]);
+
   const status = loading ? "Reading Polymarket…" : failed ? "Feed unavailable" : stale ? "Snapshot may be out of date" : "Snapshot loaded";
+  const hlStatus = loading ? "Reading Hyperliquid…" : !hyper ? "Snapshot unavailable" : hyper.status === "partial" ? "Partial coverage" : "Snapshot";
+  const initial = loading && !snapshot;
   return <section id="signals" className="flight-width pm-home" aria-labelledby="signals-title" aria-busy={loading} data-state={loading ? "loading" : failed ? "error" : stale ? "stale" : "ready"}>
     <header className="pm-home-heading" data-reveal>
-      <div><div className="flight-kicker">Polymarket feed</div><h2 id="signals-title">Questions <span>worth watching.</span></h2><p>Ranked by 24-hour volume. Open a market to check its rules on Polymarket.</p></div>
-      <a href="/app/markets">Explore markets <ArrowUpRight size={16} aria-hidden="true" /></a>
+      <div><div className="flight-kicker">Prediction markets</div><h2 id="signals-title">Questions <span>worth watching.</span></h2>
+        <p>Polymarket’s most traded questions and Hyperliquid’s HIP-4 contracts. Each settles under its own rules.</p></div>
+      <button type="button" disabled={loading} onClick={() => setRevision(value => value + 1)} aria-label="Refresh both market feeds">
+        <RefreshCw size={15} aria-hidden="true" />Refresh feeds
+      </button>
     </header>
-    <div className="pm-home-toolbar">
-      <span className="pm-home-source">Outcome prices</span>
-      <span className="pm-home-status" role="status"><i aria-hidden="true" />{status}{snapshot && !loading && <> · <time dateTime={new Date(snapshot.loadedAt).toISOString()}>{new Date(snapshot.loadedAt).toISOString().slice(11, 16)} UTC</time></>}</span>
-      <button type="button" disabled={loading} onClick={() => setRevision(value => value + 1)} aria-label="Refresh Polymarket feed"><RefreshCw size={13} aria-hidden="true" />Refresh</button>
+    <div className="venue-pair">
+      <section id="polymarket" aria-labelledby="poly-heading">
+        <div className="venue-heading">
+          <h3 id="poly-heading"><a href="/app/markets?venue=polymarket">Polymarket <ArrowUpRight aria-hidden="true" size={18}/></a></h3>
+          <span className="pm-home-status" role="status">{status}{snapshot && !failed && !loading && <> · <time dateTime={new Date(snapshot.loadedAt).toISOString()}>{new Date(snapshot.loadedAt).toISOString().slice(11, 16)} UTC</time></>}</span>
+        </div>
+        {initial ? <Skeleton /> : markets.length ? <PolymarketCards markets={markets.slice(0, 2)} />
+          : <div className="pm-home-empty"><h3>{failed ? "The feed is taking a break." : "No open markets in this snapshot."}</h3>
+            <p>{failed ? "We couldn’t load Polymarket. Refresh to try again — no sample odds are shown." : "No markets in the loaded snapshot meet the display criteria. This is not a full-market search."}</p>
+            <a href="https://polymarket.com" target="_blank" rel="noopener noreferrer">Open Polymarket <ArrowUpRight size={14} aria-hidden="true" /></a></div>}
+      </section>
+      <section id="hyperliquid" aria-labelledby="hyper-heading">
+        <div className="venue-heading">
+          <h3 id="hyper-heading"><a href="/app/markets?venue=hyperliquid">Hyperliquid <ArrowUpRight aria-hidden="true" size={18}/></a></h3>
+          <span className="pm-home-status" role="status">{hlStatus}{hyper && !loading && <> · <time dateTime={hyper.generated_at}>{new Date(hyper.generated_at).toISOString().slice(11, 16)} UTC</time></>}</span>
+        </div>
+        {initial ? <Skeleton /> : contracts.length
+          ? <ol className="pm-home-grid" aria-label="Hyperliquid HIP-4 contracts">{contracts.map(contract => <OutcomeCard key={contract.id} contract={contract} />)}</ol>
+          : <div className="pm-home-empty"><h3>No current HIP-4 contracts</h3>
+            <p>{perps.length ? "Perpetual prices are available below." : "Refresh the feeds to check for a new snapshot."}</p>
+            <a href="/app/markets?venue=hyperliquid">Open Hyperliquid markets <ArrowUpRight size={14} aria-hidden="true" /></a></div>}
+      </section>
     </div>
-    {loading && !snapshot ? <div className="pm-home-grid" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <div className="pm-market-skeleton" key={i}><span /><span /><span /><span /></div>)}</div>
-      : markets.length ? <ol className="pm-home-grid" aria-label="Polymarket markets, ordered by 24-hour volume">{markets.map(market => {
-        const outcome = market.outcomes[0], price = outcome.price * 100;
-        const change = market.price_change_1d;
-        return <li key={market.id}><a className="pm-market-card" href={predictionMarketHref(market)!} target="_blank" rel="noopener noreferrer" aria-label={`${market.question} — Open on Polymarket`}>
-          <h3>{market.question}</h3>
-          <div className="pm-market-price"><span className="pm-outcome-name">{outcome.name}</span><strong>{Number(price.toFixed(1))}<span>%</span></strong></div>
-          <div className="pm-market-metrics"><span><small>24h change</small><b className={change != null && Math.abs(change) <= 1 ? change > 0 ? "gain" : change < 0 ? "loss" : "" : ""}>{marketChange(change)}</b></span><span><small>24h volume</small><b>{marketVolume(market.volume_24h)}</b></span></div>
-          <div className="pm-market-bottom"><span>{market.end_date ? `Closes ${new Date(market.end_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })} · UTC` : "Close time not supplied"}</span><span>Polymarket <ArrowUpRight size={11} aria-hidden="true" /></span></div>
-        </a></li>;
-      })}</ol> : <div className="pm-home-empty"><span className="pm-source-mark" aria-hidden="true">P</span><h3>{failed ? "The feed is taking a break." : "No open markets in this snapshot."}</h3><p>{failed ? "We couldn’t load Polymarket. Refresh to try again — no sample odds are shown." : "No markets in the loaded snapshot meet the display criteria. This is not a full-market search."}</p><a href="https://polymarket.com" target="_blank" rel="noopener noreferrer">Open Polymarket <ArrowUpRight size={14} aria-hidden="true" /></a></div>}
-    <footer className="pm-home-footnote"><span>First outcome shown · 24h changes in percentage points (pp)</span><span>Shared 5-minute cache, not streaming quotes. Prices can move before you act.</span></footer>
+    {perps.length > 0 && <section className="perp-strip" aria-label="Hyperliquid perpetual futures">
+      <h3>Hyperliquid <span>perpetuals</span></h3>
+      <ul>{perps.map(row => <li key={row.beat_id}>
+        <div><b>{row.ticker}</b><span>Mark price</span></div>
+        <strong>{row.mark_price.toLocaleString("en-US", { style: "currency", currency: "USD", maximumSignificantDigits: 7 })}</strong>
+        <span>Hourly funding <b>{Number.isFinite(row.funding_rate) ? (row.funding_rate * 100).toFixed(4) + "%" : "—"}</b></span>
+      </li>)}</ul>
+    </section>}
+    {markets.length > 2 && <details className="venue-more"><summary>More Polymarket questions ({markets.length - 2})</summary>
+      <PolymarketCards markets={markets.slice(2)} /></details>}
+    <footer className="pm-home-footnote"><span>Polymarket · First outcome by 24h volume · Changes in percentage points</span>
+      <span>Hyperliquid · Yes midpoint in cents · Limited coverage</span></footer>
+    <p className="venue-note">Polymarket uses a shared 5-minute cache. Hyperliquid prices are saved snapshots. Refresh to check for updates.</p>
   </section>;
+}
+
+function Skeleton() {
+  return <div className="pm-home-grid" aria-hidden="true">{[0, 1].map(i => <div className="pm-market-skeleton" key={i}><span /><span /><span /><span /></div>)}</div>;
 }

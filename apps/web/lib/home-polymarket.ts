@@ -1,6 +1,6 @@
 import { predictionMarketHref, type PredictionMarket } from "./prediction-evidence";
 
-export type HomeMarket = PredictionMarket & { active?: boolean | null; closed?: boolean | null; archived?: boolean | null; accepting_orders?: boolean | null };
+export type HomeMarket = Pick<PredictionMarket, "id" | "question" | "slug" | "event_slug" | "end_date" | "volume_24h" | "price_change_1d" | "outcomes"> & { active?: boolean | null; closed?: boolean | null; archived?: boolean | null; accepting_orders?: boolean | null };
 
 /** A bounded view of the public market snapshot, not an AI/news relevance rank. */
 export function homePolymarketMarkets(markets: HomeMarket[], now: number): HomeMarket[] {

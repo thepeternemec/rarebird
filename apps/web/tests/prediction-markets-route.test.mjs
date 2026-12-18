@@ -2,12 +2,21 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+function loadLib(name, dependencies = {}) {
+  const text = readFileSync(new URL("../lib/" + name + ".ts", import.meta.url), "utf8");
+  const exports = {};
+  const code = ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  new Function("exports", "require", code)(exports, key => dependencies[key]);
+  return exports;
+}
+const home = loadLib("home-polymarket", { "./prediction-evidence": loadLib("prediction-evidence") });
 
 const source = readFileSync(new URL("../app/api/markets/route.ts", import.meta.url), "utf8");
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 let apiStub = null;
 const component = { exports: {} };
 new Function("module", "exports", "require", compiled)(component, component.exports, name => {
+  if (name === "@/lib/home-polymarket") return home;
   if (name === "next/server") return { NextResponse: { json: (body, init) => init?.headers ? { body, status: init?.status ?? 200, headers: init.headers } : { body, status: init?.status ?? 200 } } };
   if (name === "@rarebird/api" && apiStub) return apiStub;
   assert.fail(`Unexpected runtime import: ${name}`);
@@ -97,5 +106,29 @@ test("the UI flag gates the combined block and baseline responses keep their exa
     const baseline = await component.exports.GET(request(""));
     assert.deepEqual(Object.keys(baseline.body).sort(), ["count", "generated_at", "markets", "source", "source_url"]);
     assert.equal(snapshots, 0);
+  } finally { global.fetch = original.fetch; if (original.ui === undefined) delete process.env.RAREBIRD_HYPERLIQUID_UI; else process.env.RAREBIRD_HYPERLIQUID_UI = original.ui; apiStub = null; }
+});
+
+test("home projection keeps one cached Gamma read, caps the cards and expires with the saved venue", async () => {
+  const original = { fetch: global.fetch, ui: process.env.RAREBIRD_HYPERLIQUID_UI };
+  let reads = 0, calls = 0;
+  try {
+    process.env.RAREBIRD_HYPERLIQUID_UI = "true";
+    const snapshot = { ...saved(), valid_until: new Date(Date.now() + 18000).toISOString() };
+    apiStub = { readMemory: async () => { reads++; return {}; }, hyperliquidWorkspaceSnapshot: () => snapshot };
+    global.fetch = async () => {
+      calls++;
+      return { ok: true, json: async () => Array.from({ length: 200 }, (_, id) => ({
+        id, question: "Test", slug: "test-" + id, active: true, closed: id === 199, volume24hr: id,
+        description: "Not needed on the homepage", outcomes: ["Yes", "No"], outcomePrices: [.1, .9],
+      })) };
+    };
+    const result = await component.exports.GET(request("?include=hyperliquid&view=home"));
+    assert.deepEqual(result.body.markets.map(row => row.id), ["198", "197", "196", "195", "194", "193", "192", "191"]);
+    assert.equal(result.body.count, 8);
+    assert.equal(result.body.hyperliquid, snapshot);
+    assert.equal("description" in result.body.markets[0], false);
+    assert.ok(Number(result.headers["Cache-Control"].match(/s-maxage=(\d+)/)[1]) <= 18);
+    assert.equal(reads, 1); assert.equal(calls, 1);
   } finally { global.fetch = original.fetch; if (original.ui === undefined) delete process.env.RAREBIRD_HYPERLIQUID_UI; else process.env.RAREBIRD_HYPERLIQUID_UI = original.ui; apiStub = null; }
 });

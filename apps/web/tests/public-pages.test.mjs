@@ -61,6 +61,7 @@ test("the homepage renders genuine Polymarket, stock and crypto loading states a
     "@/components/site/brand-mark": load(read("components/site/brand-mark.tsx")),
     "@/components/site/home-polymarket-feed": load(read("components/site/home-polymarket-feed.tsx"), {
       "@/lib/home-polymarket": markets,
+      "@/lib/market-workspace": load(read("lib/market-workspace.ts"), { "./prediction-evidence": evidence }),
       "@/lib/prediction-evidence": evidence,
       "./home-polymarket-feed.css": {},
     }),
@@ -77,14 +78,17 @@ test("the homepage renders genuine Polymarket, stock and crypto loading states a
   assert.match(markup, /href="\/app\/markets"[^>]*>Explore prediction markets/);
   const copy = markup.replace(/<[^>]+>/g, "");
   assert.match(copy, /Questions worth watching\.[\s\S]*Reading Polymarket/);
-  assert.match(markup, /Shared 5-minute cache, not streaming quotes/);
-  assert.match(markup, /aria-label="Refresh Polymarket feed"/);
+  assert.match(markup, /shared 5-minute cache/);
+  assert.match(markup, /aria-label="Refresh both market feeds"/);
   assert.match(markup, /id="asset-attention"/);
   assert.match(copy, /Stocks and crypto in focus/);
   assert.match(copy, /When Bitcoin moves, do the odds follow\?/);
   assert.doesNotMatch(copy, /100 shares|best ask|average price before fees/i);
   assert.match(markup, /href="#hyperliquid"[^>]*>[\s\S]*Live workspace[\s\S]*Hyperliquid perps/);
   assert.match(markup, /id="hyperliquid"[\s\S]*Hyperliquid · Live workspace[\s\S]*Open Hyperliquid markets/);
+  assert.match(markup, /id="hyperliquid"[\s\S]*Reading Hyperliquid/);
+  assert.match(markup, /href="\/app\/markets\?venue=hyperliquid"/);
+  assert.doesNotMatch(markup + home.metadata.description, /Coming next|Planned integration|plans for Hyperliquid|Read the integration plan/i);
   assert.match(markup, /TypeSafe AI[\s\S]*HIP-4 prediction markets/);
   for (const [asset, label] of [["equity", "Stock"], ["crypto", "Crypto"]]) {
     assert.match(markup, new RegExp(`data-asset="${asset}" data-state="loading"`));
