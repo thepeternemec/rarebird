@@ -1,18 +1,19 @@
 import { createHash } from "node:crypto";
 import { SEED_BEATS, type AttentionCandidate, type AttentionMarketObservation } from "@rarebird/contracts";
 import { MemoryRepository } from "./blob-memory.js";
-import { iso, pruneMemory, RETENTION_MS, REFRESH_MS, useful, type Memory, type Quote, type Report } from "./memory.js";
+import { iso, pruneMemory, RETENTION_MS, REFRESH_MS, MAX_SNAPSHOT_BYTES, useful, type Memory, type Quote, type Report } from "./memory.js";
 import { collectProviders, type Collection } from "./providers.js";
 import { eventQuestions, jobId, pairJob, candidateSimilarity, type EventJob } from "./event-flow.js";
 import { TYPESAFE_MODEL, evaluateTypeSafeTyped, type TypeSafeTypedInput, type TypeSafeTypedResult } from "./typesafe.js";
 import { buildAttentionInput, candidateFingerprint, composeAttentionAssessment, prepareAttentionCandidate, rankAttentionAssessments } from "./attention-assessment.js";
 import { trackAttentionDiscovery } from "./attention-discovery.js";
 import type { TypeSafeUsageLedger } from "./typesafe-usage.js";
+import { collectHyperliquid, HYPERLIQUID_MAX_BYTES, type HyperliquidMemory } from "./hyperliquid.js";
 
 const assets = new Map(SEED_BEATS.map(b => [b.beat_id, b]));
 const titleKey = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").trim();
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
-export type BatchConfig = { scoring: boolean; questionCap: number; callCap: number; lowUsage?: boolean };
+export type BatchConfig = { scoring: boolean; questionCap: number; callCap: number; lowUsage?: boolean; hyperliquid?: boolean };
 export type Evaluate = (input: TypeSafeTypedInput, ledger: TypeSafeUsageLedger) => Promise<TypeSafeTypedResult>;
 
 /** Price returns are percentages throughout, never basis points. Sparse snapshots cannot establish a statistical baseline. */
@@ -121,13 +122,30 @@ function pairQueue(memory: Memory, attempted: Set<string>): EventJob[] {
 }
 const original = (r: Report) => ({ report_id: r.id, title: r.title, url: r.url, source: r.source, published_at: r.published_at, first_seen_at: r.first_seen_at });
 export async function refreshMemory(repo: MemoryRepository, config: BatchConfig, dependencies: {
-  collect?: typeof collectProviders; evaluate?: Evaluate;
+  collect?: typeof collectProviders; evaluate?: Evaluate; collectHyperliquid?: (previous: HyperliquidMemory | undefined, now: number) => Promise<HyperliquidMemory>;
 } = {}) {
   const lease = await repo.acquire(); if (!lease) return { status: "skipped", reason: "Already attempted this interval or another batch owns the lease." };
   await repo.repairPublicPointer();
   const start = repo.clock(), previous = await repo.workingRead();
   const collection = await (dependencies.collect ?? collectProviders)(previous, start);
   const memory = mergeCollection(previous, collection, repo.clock());
+  let hyperliquidResult: { status: string; [key: string]: unknown } = { status: "disabled" };
+  if (config.hyperliquid) {
+    if (repo.clock() - start > 100_000) hyperliquidResult = { status: "skipped", reason: "time_budget" };
+    else if (MAX_SNAPSHOT_BYTES - Buffer.byteLength(JSON.stringify(memory)) < HYPERLIQUID_MAX_BYTES) hyperliquidResult = { status: "skipped", reason: "snapshot_space" };
+    else {
+      const prior = memory.hyperliquid;
+      try {
+        const block = await (dependencies.collectHyperliquid ?? ((before, now) => collectHyperliquid({ previous: before, now, dependencies: { clock: repo.clock } })))(prior, repo.clock());
+        memory.hyperliquid = block;
+        hyperliquidResult = { status: block.status, ...block.stats };
+      } catch {
+        if (prior) memory.hyperliquid = prior;
+        hyperliquidResult = { status: "failed" };
+        memory.coverage.notes = [...memory.coverage.notes.slice(0, 19), "Hyperliquid collection failed without replacing existing coverage; no immediate retry."];
+      }
+    }
+  } else delete memory.hyperliquid;
   const attempted = new Set((await repo.control()).value.attempts.flatMap(a => a.jobs));
   const evaluate = dependencies.evaluate ?? ((input, ledger) => evaluateTypeSafeTyped(input, fetch, { scope: "events", ledger }));
   let questions = 0, calls = 0;
@@ -195,7 +213,7 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
   const published = await lease.publish(memory);
   return { status: "published", generated_at: published.generated_at, reports: published.reports.length, quotes: Object.keys(published.quotes).length,
     assessments: published.assessments.filter(a => Date.parse(a.expires_at) > repo.clock()).length, model_calls: calls, questions,
-    scoring: published.coverage.scoring };
+    scoring: published.coverage.scoring, hyperliquid: hyperliquidResult };
 }
 
 export async function runRefresh() {
@@ -204,5 +222,6 @@ export async function runRefresh() {
   const integer = (name: string, fallback: number, max: number) => { const value = Number(process.env[name] ?? fallback); if (!Number.isSafeInteger(value) || value < 1 || value > max) throw new Error("invalid_pipeline_budget"); return value; };
   return refreshMemory(new MemoryRepository(), { lowUsage: process.env.RAREBIRD_LOW_USAGE === "true",
     scoring: process.env.RAREBIRD_SCORING_ENABLED === "true" && !!process.env.TYPESAFE_API_KEY,
-    questionCap: integer("RAREBIRD_DAILY_QUESTION_CAP", 30000, 50000), callCap: integer("RAREBIRD_DAILY_MODEL_CALL_CAP", 480, 480) });
+    questionCap: integer("RAREBIRD_DAILY_QUESTION_CAP", 30000, 50000), callCap: integer("RAREBIRD_DAILY_MODEL_CALL_CAP", 480, 480),
+    hyperliquid: process.env.RAREBIRD_HYPERLIQUID_ENABLED === "true" });
 }

@@ -5,10 +5,12 @@ import ts from "typescript";
 
 const source = readFileSync(new URL("../app/api/markets/route.ts", import.meta.url), "utf8");
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+let apiStub = null;
 const component = { exports: {} };
 new Function("module", "exports", "require", compiled)(component, component.exports, name => {
-  assert.equal(name, "next/server");
-  return { NextResponse: { json: (body, init) => ({ body, status: init?.status ?? 200 }) } };
+  if (name === "next/server") return { NextResponse: { json: (body, init) => init?.headers ? { body, status: init?.status ?? 200, headers: init.headers } : { body, status: init?.status ?? 200 } } };
+  if (name === "@rarebird/api" && apiStub) return apiStub;
+  assert.fail(`Unexpected runtime import: ${name}`);
 });
 
 test("cached bounded Gamma response retains parent event identity without per-contract lookups", async () => {
@@ -38,4 +40,62 @@ test("unavailable Gamma response remains an honest error, not fabricated links",
     global.fetch = async () => ({ ok: false });
     assert.deepEqual(await component.exports.GET(), { status: 502, body: { error: "polymarket_unavailable" } });
   } finally { global.fetch = original; }
+});
+
+const request = query => new Request("https://www.rarebird.network/api/markets" + query);
+const saved = (now = Date.now()) => ({ version: 1, venue: "hyperliquid", status: "ready", generated_at: new Date(now).toISOString(),
+  valid_until: new Date(now + 60_000).toISOString(), source: { name: "Hyperliquid public info API", url: "https://api.hyperliquid.xyz/info",
+    outcomes_url: "https://app.hyperliquid.xyz/outcomes", documentation_url: "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint", read_only: true },
+  notes: [], coverage: { scope: "TEST ONLY", bounded: true, contracts: 0, contexts: 0 }, perps: [], contracts: [],
+  diagnostics: { requests: 2, bytes: 100, duration_ms: 5, dropped_rows: 0 } });
+
+test("combined opt-in read keeps one shared Gamma request and isolates Hyperliquid data and status", async () => {
+  const original = { fetch: global.fetch, ui: process.env.RAREBIRD_HYPERLIQUID_UI };
+  const calls = [], now = Date.now();
+  try {
+    process.env.RAREBIRD_HYPERLIQUID_UI = "true";
+    apiStub = { readMemory: async () => ({}), hyperliquidWorkspaceSnapshot: () => saved(now) };
+    global.fetch = async (...args) => { calls.push(args); return { ok: true, json: async () => [{ id: "m1", question: "TEST ONLY question", slug: "m1", outcomes: '["Yes","No"]', outcomePrices: '["0.5","0.5"]' }] }; };
+    const result = await component.exports.GET(request("?include=hyperliquid"));
+    assert.equal(result.status, 200); assert.equal(calls.length, 1); assert.equal(calls[0][0].includes("limit=200&closed=false"), true);
+    assert.equal(calls[0][1].next.revalidate, 300); assert.equal(result.body.markets.length, 1);
+    assert.equal(result.body.hyperliquid.status, "ready"); assert.equal(result.body.sources.hyperliquid.status, "ready");
+    assert.match(result.headers["Cache-Control"], /s-maxage=30/);
+    assert.equal(result.body.source_url, calls[0][0]);
+  } finally { global.fetch = original.fetch; if (original.ui === undefined) delete process.env.RAREBIRD_HYPERLIQUID_UI; else process.env.RAREBIRD_HYPERLIQUID_UI = original.ui; apiStub = null; }
+});
+
+test("combined reads preserve the healthy venue through either upstream failure", async () => {
+  const original = { fetch: global.fetch, ui: process.env.RAREBIRD_HYPERLIQUID_UI };
+  try {
+    process.env.RAREBIRD_HYPERLIQUID_UI = "true";
+    apiStub = { readMemory: async () => ({}), hyperliquidWorkspaceSnapshot: () => saved() };
+    global.fetch = async () => { throw new Error("gamma unavailable"); };
+    const hyperOnly = await component.exports.GET(request("?include=hyperliquid"));
+    assert.equal(hyperOnly.status, 200); assert.deepEqual(hyperOnly.body.markets, []); assert.equal(hyperOnly.body.sources.polymarket.status, "unavailable");
+    assert.equal(hyperOnly.body.hyperliquid.status, "ready");
+    apiStub = { readMemory: async () => ({}), hyperliquidWorkspaceSnapshot: () => null };
+    global.fetch = async () => ({ ok: true, json: async () => [{ id: "m1", question: "TEST ONLY question", slug: "m1", outcomes: '["Yes","No"]', outcomePrices: '["0.5","0.5"]' }] });
+    const polyOnly = await component.exports.GET(request("?include=hyperliquid"));
+    assert.equal(polyOnly.status, 200); assert.equal(polyOnly.body.markets.length, 1); assert.equal(polyOnly.body.sources.polymarket.status, "ready");
+    assert.equal(polyOnly.body.hyperliquid.status, "unavailable"); assert.equal(polyOnly.body.sources.hyperliquid.status, "unavailable");
+    assert.match(polyOnly.body.hyperliquid.notes[0], /No provider was called/);
+  } finally { global.fetch = original.fetch; if (original.ui === undefined) delete process.env.RAREBIRD_HYPERLIQUID_UI; else process.env.RAREBIRD_HYPERLIQUID_UI = original.ui; apiStub = null; }
+});
+
+test("the UI flag gates the combined block and baseline responses keep their exact shape", async () => {
+  const original = { fetch: global.fetch, ui: process.env.RAREBIRD_HYPERLIQUID_UI };
+  let snapshots = 0;
+  try {
+    delete process.env.RAREBIRD_HYPERLIQUID_UI;
+    apiStub = { readMemory: async () => { snapshots++; return {}; }, hyperliquidWorkspaceSnapshot: () => saved() };
+    global.fetch = async () => ({ ok: true, json: async () => [] });
+    const off = await component.exports.GET(request("?include=hyperliquid"));
+    assert.deepEqual(Object.keys(off.body).sort(), ["count", "generated_at", "markets", "source", "source_url"]);
+    assert.equal(snapshots, 0);
+    process.env.RAREBIRD_HYPERLIQUID_UI = "true";
+    const baseline = await component.exports.GET(request(""));
+    assert.deepEqual(Object.keys(baseline.body).sort(), ["count", "generated_at", "markets", "source", "source_url"]);
+    assert.equal(snapshots, 0);
+  } finally { global.fetch = original.fetch; if (original.ui === undefined) delete process.env.RAREBIRD_HYPERLIQUID_UI; else process.env.RAREBIRD_HYPERLIQUID_UI = original.ui; apiStub = null; }
 });

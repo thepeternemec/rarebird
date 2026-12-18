@@ -18,6 +18,8 @@ export { evaluateTypeSafeTyped, TYPESAFE_MODEL } from "./lib/typesafe.js";
 export type { TypeSafeTypedInput, TypeSafeTypedResult } from "./lib/typesafe.js";
 export type { TypeSafeUsageLedger, TypeSafeUsageScope } from "./lib/typesafe-usage.js";
 export { VercelObjectStore } from "./lib/blob-memory.js";
+export { readMemory } from "./lib/blob-memory.js";
+export { hyperliquidWorkspaceSnapshot, HYPERLIQUID_INFO_URL, HYPERLIQUID_OUTCOMES_URL, type HyperliquidWorkspaceSnapshot, type HyperliquidWorkspaceContract, type HyperliquidPublicPerp } from "./lib/hyperliquid.js";
 export { judgeMarketNews, type MarketJudgeInput } from "./lib/markets-judge.js";
 export type { ResearchStockQuotes, ResearchStockQuote, ResearchStockPrice } from "./lib/stock-research-quotes.js";
 

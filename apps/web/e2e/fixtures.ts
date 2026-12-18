@@ -57,6 +57,51 @@ export function polymarketSnapshot() {
   return { generated_at: AT, source: "TEST ONLY: Polymarket fixture", markets: [...markets, ...excluded, { ...markets[9]!, volume_24h: 1e10 }] };
 }
 
+/** TEST ONLY: bounded Hyperliquid snapshot with the proposal's 100-share example. */
+export function hyperliquidFixture() {
+  const observed = AT, expiry = "2026-12-01T09:30:00.000Z", valid_until = "2026-11-30T16:00:00.000Z";
+  const rule = { kind: "recurring_price_binary", comparison: "above", settlement_kind: "mark",
+    settlement_reference: "BTC Hyperliquid perp mark price at expiry", averaging_seconds: null, period: "1d",
+    verified_against: "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint" };
+  const underlying = {
+    venue: "hyperliquid", beat_id: BTC.beat_id, ticker: "BTC", label: "Bitcoin", observed_at: observed, timestamp_basis: "receipt",
+    mark_price: 46020, oracle_price: 44500, funding_rate: -0.0000037102, funding_interval_hours: 1,
+    open_interest: 10000, open_interest_unit: "base_asset", day_notional_volume: 123456789.12, day_notional_volume_unit: "USD",
+    source_url: "https://api.hyperliquid.xyz/info", move_percent: .6087, move_window_seconds: 600,
+    positioning_changed: true, open_interest_change_percent: 3.2, open_interest_window_seconds: 600,
+    open_interest_baseline_at: "2026-11-30T14:50:00.000Z",
+  };
+  const levels = {
+    bids: [{ price_cents: 45.2, shares: 100, orders: 2 }, { price_cents: 45, shares: 50, orders: 1 }],
+    asks: [{ price_cents: 52.6, shares: 40, orders: 1 }, { price_cents: 53.8, shares: 26, orders: 1 }, { price_cents: 54.9, shares: 50, orders: 4 }],
+  };
+  return {
+    version: 1, venue: "hyperliquid", status: "ready", generated_at: observed, valid_until,
+    source: { name: "Hyperliquid public info API", url: "https://api.hyperliquid.xyz/info", outcomes_url: "https://app.hyperliquid.xyz/outcomes",
+      documentation_url: "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint", read_only: true },
+    notes: [], coverage: { scope: "TEST ONLY bounded preview", bounded: true, contracts: 1, contexts: 1 }, perps: [underlying],
+    diagnostics: { requests: 3, bytes: 5000, duration_ms: 80, dropped_rows: 1 },
+    contracts: [{
+      venue: "hyperliquid", key: "hyperliquid:76193:0", id: "hyperliquid:76193:0", outcome_id: 76193, side_index: 0, side_label: "Yes",
+      coin: "#761930", asset_id: 100761930, underlying_symbol: "BTC", beat_id: BTC.beat_id, ticker: "BTC", asset_label: "Bitcoin",
+      question: "Will the BTC Hyperliquid perp mark price be above $46000 at expiry?", threshold: "46000", expiry,
+      side_labels: ["Yes", "No"], rule_hash: "TEST_ONLY_rule_hash", rule, venue_name: null, deployer: null, venue_url: null,
+      source_url: "https://api.hyperliquid.xyz/info", observed_at: observed, book_observed_at: observed, valid_until, underlying, book: levels,
+      quote: { best_bid_cents: 45.2, best_ask_cents: 52.6, midpoint_cents: 48.9, spread_cents: 7.4, best_bid_shares: 100, best_ask_shares: 40,
+        offered_shares: 116, offered_unit: "shares", thin_book: { active: true, spread_above_3_cents: true, offered_below_100_shares: false },
+        fill_estimate: { requested_shares: 100, filled_shares: 100, complete: true, total_cost_usdc: 53.694, average_price_cents: 53.694 } },
+      signals: {
+        near_threshold: { active: true, distance_percent: -.8, reference_price: 46020 },
+        odds_moved: { change_pp: -1.2, from_midpoint_cents: 50.1, to_midpoint_cents: 48.9, elapsed_seconds: 600,
+          from_observed_at: "2026-11-30T14:50:00.000Z", to_observed_at: observed },
+        underlying_move: { change_percent: .6087, elapsed_seconds: 600, from_observed_at: "2026-11-30T14:50:00.000Z", to_observed_at: observed,
+          from_mark_observed_at: "2026-11-30T14:50:00.000Z", to_mark_observed_at: observed, aligned: true },
+        worth_reviewing: { active: false, suppressed_by_thin_book: true },
+      },
+    }],
+  };
+}
+
 export const HEADLINES = {
   [NVDA.beat_id]: "Fixture report: NVIDIA expands its developer program",
   [AAPL.beat_id]: "Fixture report: Apple announces a supplier update",
@@ -224,7 +269,12 @@ export const test = base.extend<{ scenario: Scenario; api: ApiHarness }>({
       }
       api.reads.push({ path, search: url.search });
       if (path === "/api/markets") {
-        await json(polymarketSnapshot());
+        const base = polymarketSnapshot();
+        if (url.searchParams.get("include") === "hyperliquid") await json({ ...base, hyperliquid: hyperliquidFixture(),
+          polymarket: { status: "ready", source: base.source, generated_at: base.generated_at, notes: [] },
+          sources: { polymarket: { status: "ready", generated_at: base.generated_at, notes: [] },
+            hyperliquid: { status: "ready", generated_at: AT, notes: [] } } });
+        else await json(base);
       } else if (path === "/api/v2/attention") {
         await json(attentionFixture(url.searchParams.get("asset") === "crypto" ? "crypto" : "equity"));
       } else if (path === "/api/v2/spotlight") {

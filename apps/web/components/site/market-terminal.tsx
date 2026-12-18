@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { ArrowDownRight, ArrowUpRight, RefreshCw, Star, ChevronDown, ListFilter, X } from "lucide-react";
 import { SEED_BEATS, type CryptoMarketRow } from "@rarebird/contracts";
 import type { workspaceSelection } from "@/lib/workspace-selection";
@@ -39,7 +39,7 @@ function RecordedHistory({ coin }: { coin?: CryptoMarketRow }) {
   return <figure className="tw-price-history"><svg viewBox="0 0 200 48" role="img" aria-label={`${coin?.name} recorded seven-day prices`}><polyline points={line} fill="none" stroke="currentColor" strokeWidth="1.3" vectorEffect="non-scaling-stroke" /></svg><figcaption>Recorded 7-day price history</figcaption></figure>;
 }
 
-export default function MarketTerminal({ selection }: { selection: ReturnType<typeof workspaceSelection> }) {
+export default function MarketTerminal({ selection, relatedHyperliquid }: { selection: ReturnType<typeof workspaceSelection>; relatedHyperliquid?: ReactNode }) {
   const router = useRouter(), searchId = useId();
   const [pending, transition] = useTransition(), [revision, setRevision] = useState(0);
   const [listMode, setListMode] = useState<"all" | "saved">("all"), [limit, setLimit] = useState(50);
@@ -130,6 +130,7 @@ export default function MarketTerminal({ selection }: { selection: ReturnType<ty
         </>}</dl>
         {isStock && <div className="tw-measurement-note"><span>{assessment?.what_changed ?? "New reporting and clearly labeled snapshot moves appear in Market attention."}</span><span>{measurement ? `Measured ${traderTime(measurement.observed_at)}` : "Market response not established"}</span></div>}
         {asset ? <TraderEvidencePanel key={asset.beat_id} asset={asset} revision={revision} /> : <div className="tw-empty">{selection.coinId && !crypto.snapshot ? "Loading this coin’s exact identity…" : "No exact news-catalog identity matches this coin. Prices remain visible; no other asset’s reporting or judgments are substituted."}</div>}
+        {relatedHyperliquid}
       </article>
     </div>
     <footer className="tw-statusbar"><span><i /> Source-linked market workspace</span><span>{asset?.beat_id ?? "Identity unresolved"}</span><span>Prices are observations · TypeSafe scores are semantic judgments</span></footer>

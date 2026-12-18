@@ -11,6 +11,7 @@ import { evaluateTypeSafeTyped, type TypeSafeAnswer, type TypeSafeTypedInput } f
 import { attentionFor, callCoreTool, feedFor, research, acceptedReports, assetOverview } from "./read-model.js";
 import { createApi } from "../index.js";
 import { createDiscoveryShare, readSharedDiscovery } from "./discovery-shares.js";
+import type { HyperliquidMemory } from "./hyperliquid.js";
 
 const asset = (ticker: string, kind: string) => SEED_BEATS.find(b => b.ticker === ticker && (b.asset ?? "equity") === kind)!;
 const apple = asset("AAPL", "equity"), sol = asset("SOL", "crypto"), btc = asset("BTC", "crypto"), eth = asset("ETH", "crypto");
@@ -236,4 +237,27 @@ test("low usage maps a bounded mixed queue and reserves a request for fresh atte
   const tasks = (requests[0]!.state as { tasks: unknown[] }).tasks;
   assert.ok(tasks.length <= 10);
   assert.ok((await repo.read()).assessments.length > 0);
+});
+
+test("Hyperliquid is an opt-in secondary addition and a disabled release clears it without touching primary coverage", async () => {
+  const store = new TestStore(); let clock = base;
+  const repo = new MemoryRepository(store, () => clock);
+  const block: HyperliquidMemory = { version: 1, generated_at: iso(clock), status: "ready", notes: [],
+    stats: { requests: 2, bytes: 100, duration_ms: 10, dropped_rows: 0, catalog_outcomes: 0, eligible_contracts: 0,
+      selected_contracts: 0, books_requested: 0, books_ok: 0 }, contexts: {}, context_series: {}, contracts: {}, books: {}, observations: {} };
+  let calls = 0;
+  const mixed = await refreshMemory(repo, { scoring: false, questionCap: 10, callCap: 2, hyperliquid: true }, {
+    collect: async () => fixture(clock), collectHyperliquid: async () => { calls++; return block; },
+  });
+  assert.equal(mixed.status, "published"); assert.equal(calls, 1);
+  let published = await repo.read();
+  assert.equal(published.hyperliquid?.status, "ready"); assert.ok(published.reports.length > 0); assert.ok(Object.keys(published.quotes).length > 0);
+  assert.equal(mixed.hyperliquid?.requests, 2);
+  clock += REFRESH_MS;
+  const disabled = await refreshMemory(repo, { scoring: false, questionCap: 10, callCap: 2 }, {
+    collect: async () => fixture(clock), collectHyperliquid: async () => { calls++; return block; },
+  });
+  assert.equal(disabled.status, "published"); assert.equal(calls, 1);
+  published = await repo.read();
+  assert.equal(published.hyperliquid, undefined); assert.ok(published.reports.length > 0); assert.ok(Object.keys(published.quotes).length > 0);
 });

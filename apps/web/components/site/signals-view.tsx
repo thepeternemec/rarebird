@@ -3,10 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, ListFilter, RefreshCw, Search, Sparkles, X } from "lucide-react";
 import { AttentionAssessmentFeedResponseSchema, type AttentionAssessmentFeedResponse } from "@rarebird/contracts/attention-assessment";
+import type { HyperliquidWorkspaceSnapshot } from "@rarebird/api";
 import { publicSnapshotUrl } from "@/lib/public-snapshot-url";
 import { workspaceAssetHref } from "@/lib/workspace-links";
 import { collectedPredictionEvidence, predictionAttentionStories, predictionCandidates, predictionMarketHref, type PredictionEvidence, type PredictionMarket } from "@/lib/prediction-evidence";
+import { asPolymarketMarket, dedupeEvidence, filterVenueRows, hyperliquidAt, marketSelectionKey, marketUrlSearch, matchesMarketQuery, parseHyperliquidSnapshot, parseMarketUrl, polymarketSelectionKey, polymarketSide, venueEvidence, type MarketVenueFilter, type PolymarketVenueMarket } from "@/lib/market-workspace";
 import { PredictionAttentionFeed } from "./prediction-attention-feed";
+import HyperliquidMarketResearch from "./hyperliquid-market-research";
 import { traderTime } from "./trader-evidence-panel";
 import "./trader-workspace.css";
 import "./trader-refresh.css";
@@ -28,31 +31,56 @@ const move = (value: number | null) => value == null ? "Unavailable" : `${value 
 const storyKey = (row: PredictionEvidence) => `${row.beat_id}:${row.report_id}`;
 const analysisKey = (market: PredictionMarket, stories: PredictionEvidence[]) => JSON.stringify([market, stories]);
 
-export default function SignalsView() {
+export default function SignalsView({ hyperliquidEnabled = false }: { hyperliquidEnabled?: boolean }) {
   const [markets, setMarkets] = useState<PredictionMarket[]>([]);
   const [feed, setFeed] = useState<AttentionAssessmentFeedResponse | null>(null);
   const [marketState, setMarketState] = useState("loading");
   const [feedState, setFeedState] = useState("loading");
+  const [hyperliquid, setHyperliquid] = useState<HyperliquidWorkspaceSnapshot | null>(null);
+  const [hyperState, setHyperState] = useState(hyperliquidEnabled ? "loading" : "disabled");
   const [now, setNow] = useState(0);
   const [revision, setRevision] = useState(0);
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState("auto");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [venueFilter, setVenueFilter] = useState<MarketVenueFilter>("all");
+  const [sideIndex, setSideIndex] = useState(0);
+  const [selectionNotice, setSelectionNotice] = useState<string | null>(null);
+  const [urlReady, setUrlReady] = useState(false);
   const [requestedReport, setRequestedReport] = useState<{ id: string; request: number } | null>(null);
   const [assetsOpen, setAssetsOpen] = useState(false);
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search).get("q")?.trim().slice(0, 80);
-    if (q) { setQuery(q); setMode("all"); }
+    const take = () => {
+      const state = parseMarketUrl(window.location.search);
+      if (state.q) { setQuery(state.q); setMode("all"); }
+      setVenueFilter(!hyperliquidEnabled && state.venue === "hyperliquid" ? "all" : state.venue);
+      setSelectedId(state.contract); setSideIndex(state.side ?? 0);
+    };
+    take(); setUrlReady(true);
+    window.addEventListener("popstate", take);
+    return () => window.removeEventListener("popstate", take);
+  }, [hyperliquidEnabled]);
+  useEffect(() => {
+    if (!assetsOpen) return;
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setAssetsOpen(false); };
+    document.addEventListener("keydown", escape); return () => document.removeEventListener("keydown", escape);
   }, []);
   useEffect(() => {
     const controller = new AbortController();
-    setMarketState("loading"); setFeedState("loading"); setNow(Date.now());
-    fetch("/api/markets", { signal: controller.signal }).then(async response => {
+    setMarketState("loading"); setFeedState("loading"); setNow(Date.now()); if (hyperliquidEnabled) setHyperState("loading");
+    fetch(hyperliquidEnabled ? "/api/markets?include=hyperliquid" : "/api/markets", { signal: controller.signal }).then(async response => {
       if (!response.ok) throw new Error();
       const body = await response.json();
       if (!Array.isArray(body.markets)) throw new Error();
-      setMarkets(body.markets); setMarketState("ready");
-    }).catch(() => { if (!controller.signal.aborted) { setMarkets([]); setMarketState("error"); } });
+      setMarkets(body.markets);
+      if (hyperliquidEnabled) {
+        const snapshot = parseHyperliquidSnapshot(body);
+        setHyperliquid(snapshot);
+        setMarketState(body.polymarket?.status === "unavailable" ? "error" : "ready");
+        setHyperState(snapshot && snapshot.status !== "unavailable" ? "ready" : "error");
+      } else { setHyperliquid(null); setMarketState("ready"); setHyperState("disabled"); }
+      setNow(Date.now());
+    }).catch(() => { if (!controller.signal.aborted) { setMarkets([]); setMarketState("error"); setHyperliquid(null); if (hyperliquidEnabled) setHyperState("error"); } });
     // This is the same persisted attention + accepted reporting used by stocks/crypto.
     // One cached read on entry/manual refresh; never a crawl or model request.
     fetch(publicSnapshotUrl("/api", "/v2/attention?limit=50"), { signal: controller.signal, credentials: "omit" }).then(async response => {
@@ -64,28 +92,49 @@ export default function SignalsView() {
   }, [revision]);
   // Re-render at expiry without polling the server or leaving expired scores visible.
   useEffect(() => {
-    if (!feed) return;
-    const deadlines = [feed.valid_until, ...feed.ranking.flatMap(row => [row.expires_at, ...row.news.map(n => new Date(Date.parse(n.published_at) + 43_200_000).toISOString())]), ...(feed.news_discoveries ?? []).flatMap(row => [row.expires_at, new Date(Date.parse(row.report.published_at) + 43_200_000).toISOString()])];
+    if (!feed && !hyperliquid) return;
+    const deadlines = [
+      ...(feed ? [feed.valid_until, ...feed.ranking.flatMap(row => [row.expires_at, ...row.news.map(n => new Date(Date.parse(n.published_at) + 43_200_000).toISOString())]), ...(feed.news_discoveries ?? []).flatMap(row => [row.expires_at, new Date(Date.parse(row.report.published_at) + 43_200_000).toISOString()])] : []),
+      ...(hyperliquid ? [hyperliquid.valid_until, ...hyperliquid.contracts.flatMap(row => [row.expiry, row.valid_until])] : []),
+    ];
     const next = Math.min(...deadlines.map(Date.parse).filter(at => at > now));
     if (!Number.isFinite(next)) return;
     const timer = window.setTimeout(() => setNow(Date.now()), Math.max(0, next - Date.now() + 1));
     return () => window.clearTimeout(timer);
-  }, [feed, now]);
-  useEffect(() => {
-    if (!assetsOpen) return;
-    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setAssetsOpen(false); };
-    document.addEventListener("keydown", escape); return () => document.removeEventListener("keydown", escape);
-  }, [assetsOpen]);
-  const evidence = useMemo(() => collectedPredictionEvidence(feed, now || Date.now()), [feed, now]);
-  const rows = useMemo(() => markets.map(market => ({ market, stories: predictionCandidates(market, evidence) })).sort((a, b) => Number(b.stories.length > 0) - Number(a.stories.length > 0) || Math.max(0, ...b.stories.map(s => s.attention?.score ?? 0)) - Math.max(0, ...a.stories.map(s => s.attention?.score ?? 0)) || (b.market.volume_24h ?? 0) - (a.market.volume_24h ?? 0)), [markets, evidence]);
-  const newsRows = rows.filter(row => row.stories.length);
-  const attentionStories = useMemo(() => predictionAttentionStories(rows, evidence), [rows, evidence]);
+  }, [feed, hyperliquid, now]);
+  const currentTime = now || Date.now();
+  const evidence = useMemo(() => collectedPredictionEvidence(feed, currentTime), [feed, currentTime]);
+  const activeHyperliquid = useMemo(() => hyperliquidAt(hyperliquid, currentTime), [hyperliquid, currentTime]);
+  const polymarketRows = useMemo(() => markets.map(market => ({ market: asPolymarketMarket(market), stories: dedupeEvidence(predictionCandidates(market, evidence)) }))
+    .sort((a, b) => Number(b.stories.length > 0) - Number(a.stories.length > 0) || Math.max(0, ...b.stories.map(s => s.attention?.score ?? 0)) - Math.max(0, ...a.stories.map(s => s.attention?.score ?? 0)) || (b.market.volume_24h ?? 0) - (a.market.volume_24h ?? 0)), [markets, evidence]);
+  const hyperliquidRows = useMemo(() => (activeHyperliquid?.contracts ?? []).map(contract => ({ market: contract, stories: venueEvidence(contract, evidence) })), [activeHyperliquid, evidence]);
+  const rows = useMemo(() => [...polymarketRows, ...hyperliquidRows], [polymarketRows, hyperliquidRows]);
+  const venueRows = filterVenueRows(rows, venueFilter);
+  const newsRows = venueRows.filter(row => row.stories.length);
+  const attentionStories = useMemo(() => predictionAttentionStories(polymarketRows, evidence), [polymarketRows, evidence]);
   const activeMode = mode === "auto" ? newsRows.length ? "news" : "all" : mode;
-  const visible = rows.filter(row => (activeMode === "all" || row.stories.length) && `${row.market.question} ${row.stories.map(s => s.title).join(" ")}`.toLowerCase().includes(query.toLowerCase()));
-  const selected = rows.find(row => row.market.id === selectedId) ?? newsRows[0] ?? rows[0];
-  const choose = (id: string) => { setSelectedId(id); setAssetsOpen(false); setRequestedReport(null); };
+  const visible = venueRows.filter(row => (activeMode === "all" || row.stories.length) && matchesMarketQuery(row.market, query, row.stories));
+  const selected = visible.find(row => marketSelectionKey(row.market) === selectedId) ?? visible[0];
+  const selectedKey = selected ? marketSelectionKey(selected.market) : null;
+  const effectiveSide = !selected ? 0 : selected.market.venue === "polymarket"
+    ? polymarketSide(selected.market.outcomes, sideIndex) : selected.market.side_index;
+  const rowsReady = marketState !== "loading" && (!hyperliquidEnabled || hyperState !== "loading");
+  useEffect(() => {
+    if (!rowsReady) return;
+    if (selectedId && !rows.some(row => marketSelectionKey(row.market) === selectedId)) setSelectionNotice("That saved contract is not in this current snapshot. It may have expired or coverage may be limited; showing another available market.");
+    if (selected && selectedKey && selectedId !== selectedKey) { setSelectedId(selectedKey); setSideIndex(effectiveSide); }
+  }, [rowsReady, selectedId, rows, selected, selectedKey, effectiveSide]);
+  useEffect(() => {
+    if (!urlReady || !rowsReady) return;
+    const search = marketUrlSearch({ venue: venueFilter, contract: selectedKey, side: selectedKey ? effectiveSide : null, q: query });
+    const next = window.location.pathname + (search ? `?${search}` : "") + window.location.hash;
+    if (window.location.pathname + window.location.search + window.location.hash !== next) window.history.replaceState(window.history.state, "", next);
+  }, [urlReady, rowsReady, venueFilter, selectedKey, effectiveSide, query]);
+  const hyperExpired = !!hyperliquid && hyperliquid.status !== "unavailable" && currentTime >= Date.parse(hyperliquid.valid_until);
+  const choose = (id: string) => { setSelectedId(id); setSideIndex(0); setSelectionNotice(null); setAssetsOpen(false); setRequestedReport(null); };
   const openCandidate = (id: string, reportId: string) => {
-    setSelectedId(id); setAssetsOpen(false);
+    setSelectedId(polymarketSelectionKey(id)); setSideIndex(0); setSelectionNotice(null); setAssetsOpen(false);
+    if (venueFilter === "hyperliquid") setVenueFilter("all");
     setRequestedReport(previous => ({ id: reportId, request: (previous?.request ?? 0) + 1 }));
   };
   return <div className="tw-terminal prediction-terminal">
@@ -95,24 +144,36 @@ export default function SignalsView() {
       <button className="tw-assets-trigger" aria-label="Choose market" aria-expanded={assetsOpen} aria-controls="prediction-market-list" onClick={() => setAssetsOpen(!assetsOpen)}><ListFilter size={14} /><span>Markets</span></button>
       <button className="tw-refresh" onClick={() => setRevision(r => r + 1)} aria-label="Refresh"><RefreshCw size={14} /><span>Refresh</span></button>
     </div>
+    {hyperliquidEnabled && <div className="prediction-venue-bar">
+      <div className="prediction-venue-tabs" role="group" aria-label="Venue filter">
+        {([["all", "All venues"], ["polymarket", "Polymarket"], ["hyperliquid", "Hyperliquid"]] as [MarketVenueFilter, string][]).map(([value, label]) =>
+          <button type="button" key={value} aria-pressed={venueFilter === value} onClick={() => setVenueFilter(value)}>{label}</button>)}
+      </div>
+      <span role="status">{hyperExpired ? "Hyperliquid observations expired · Refresh for a fresh book" : hyperState === "loading" ? "Reading saved venue snapshot…" : hyperState === "error" ? "Hyperliquid snapshot unavailable · Polymarket remains independent" : hyperState === "ready" && hyperliquid ? `${hyperliquid.contracts.length} Hyperliquid contracts · ${hyperliquid.coverage.contexts} perp contexts · bounded snapshot` : "Venue snapshots are read independently"}</span>
+    </div>}
+    {selectionNotice && <p className="tw-selection-notice" role="status">{selectionNotice}</p>}
     <PredictionAttentionFeed stories={attentionStories} feedState={feedState} marketState={marketState} onOpen={openCandidate} />
     <div className="tw-layout">
       {assetsOpen && <button className="tw-sheet-backdrop" aria-label="Close market list" onClick={() => setAssetsOpen(false)} />}
       <aside id="prediction-market-list" className="tw-watchlist" data-open={assetsOpen || undefined} aria-label="Prediction market list">
         <div className="tw-watchlist-tabs"><button className="tw-sheet-close" aria-label="Close market list" onClick={() => setAssetsOpen(false)}><X size={14} /></button><button aria-pressed={activeMode === "news"} onClick={() => setMode("news")}>With news</button><button aria-pressed={activeMode === "all"} onClick={() => setMode("all")}>All markets</button></div>
         <div className="tw-list-label"><span>QUESTION</span><span>FIRST OUTCOME</span></div>
-        <div className="tw-list" data-lenis-prevent>{visible.map(({ market: m, stories }) => <div className="tw-list-row" data-selected={selected?.market.id === m.id} key={m.id}><button className="prediction-market-choice" aria-pressed={selected?.market.id === m.id} onClick={() => choose(m.id)}><span><strong>{m.question}</strong><small>{stories.length ? `${stories.length} collected report candidates` : "No collected news candidate"}</small></span><span><b>{pct(m.outcomes[0]?.price)}</b><small>{m.outcomes[0]?.name}</small></span></button></div>)}
-          {!visible.length && <div className="tw-empty">{marketState === "loading" ? "Loading markets…" : marketState === "error" ? "Markets unavailable. Refresh to retry." : activeMode === "news" ? "No collected-news candidates in this snapshot. Browse All markets; we do not fill gaps with unrelated RSS headlines." : "No markets match this search."}</div>}
-        </div><div className="tw-watchlist-foot">{newsRows.length} with news / {markets.length} markets · Topic matches only</div>
+        <div className="tw-list" data-lenis-prevent>{visible.map(({ market: m, stories }) => <div className="tw-list-row" data-selected={selectedKey === marketSelectionKey(m)} key={marketSelectionKey(m)}><button className="prediction-market-choice" aria-pressed={selectedKey === marketSelectionKey(m)} onClick={() => choose(marketSelectionKey(m))}><span><strong>{m.question}</strong><small>{m.venue === "hyperliquid" ? <>{m.ticker} · {m.side_label} · {stories.length ? `${stories.length} accepted asset report${stories.length === 1 ? "" : "s"}` : "No matched headline"}</> : stories.length ? `${stories.length} collected report candidates` : "No collected news candidate"}</small></span><span>{m.venue === "hyperliquid" ? <><b>{m.quote ? `${m.quote.midpoint_cents.toFixed(1)}¢` : "—"}</b><small>{m.side_label} midpoint</small></> : <><b>{pct(m.outcomes[0]?.price)}</b><small>{m.outcomes[0]?.name}</small></>}</span></button></div>)}
+          {!visible.length && <div className="tw-empty">{marketState === "loading" ? "Loading markets…" : venueFilter === "hyperliquid" && hyperState === "error" ? "Hyperliquid snapshot unavailable. Polymarket remains independent." : venueFilter === "polymarket" && marketState === "error" ? "Polymarket snapshot unavailable. Hyperliquid remains independent." : marketState === "error" && hyperState !== "ready" ? "Markets unavailable. Refresh to retry." : activeMode === "news" ? "No collected-news candidates in this snapshot. Browse All markets; we do not fill gaps with unrelated RSS headlines." : query || venueFilter !== "all" ? "No markets match this search or venue filter." : "No markets in this snapshot."}</div>}
+        </div><div className="tw-watchlist-foot">{newsRows.length} with news / {venueRows.length} markets · Topic matches only</div>
       </aside>
-      {selected ? <MarketResearch key={analysisKey(selected.market, selected.stories)} market={selected.market} stories={selected.stories} feedState={feedState} requestedReport={requestedReport} /> : <div className="tw-asset-window"><div className="tw-empty">{marketState === "error" ? "Polymarket is unavailable. Stored news remains independent." : <span className="rb-loading-mark">Loading prediction market workspace…</span>}</div></div>}
+      {selected ? selected.market.venue === "hyperliquid"
+        ? <HyperliquidMarketResearch key={marketSelectionKey(selected.market)} contract={selected.market} evidence={selected.stories} feedState={feedState} />
+        : <MarketResearch key={analysisKey(selected.market, selected.stories)} market={selected.market} stories={selected.stories} feedState={feedState} requestedReport={requestedReport} sideIndex={effectiveSide} onSideChange={index => { setSideIndex(index); setRequestedReport(null); }} />
+        : <div className="tw-asset-window"><div className="tw-empty">{marketState === "error" && hyperState !== "ready" ? "Polymarket is unavailable. Stored news remains independent." : <span className="rb-loading-mark">Loading prediction market workspace…</span>}</div></div>}
     </div>
     <footer className="tw-statusbar"><span>Source-linked reporting</span><span>Reading and selecting never runs AI</span><span>A price move alone cannot confirm a story’s impact</span></footer>
   </div>;
 }
 
-function MarketResearch({ market: m, stories, feedState, requestedReport }: { market: PredictionMarket; stories: PredictionEvidence[]; feedState: string; requestedReport: { id: string; request: number } | null }) {
+function MarketResearch({ market: m, stories, feedState, requestedReport, sideIndex, onSideChange }: { market: PolymarketVenueMarket; stories: PredictionEvidence[]; feedState: string; requestedReport: { id: string; request: number } | null; sideIndex: number; onSideChange: (index: number) => void }) {
   const key = analysisKey(m, stories);
+  const selectedSide = polymarketSide(m.outcomes, sideIndex), outcome = m.outcomes[selectedSide];
   const [judge, setJudge] = useState<Judge | null>(() => analyses.get(key) ?? null);
   const [selectedStory, setSelectedStory] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -149,9 +210,9 @@ function MarketResearch({ market: m, stories, feedState, requestedReport }: { ma
   }
   const matched = judge?.results.headlines.filter(h => h.relevance >= .65 && h.exact_market_match >= .65).length ?? 0;
   return <article ref={research} tabIndex={-1} className="tw-asset-window" aria-label="Selected prediction market">
-    <header className="tw-asset-heading"><div className="tw-asset-monogram" aria-hidden="true">PM</div><div className="prediction-title"><div className="tw-asset-name"><h1>{m.question}</h1><small>Polymarket</small></div><p>{m.outcomes[0]?.name ?? "First outcome"} · Odds snapshot · Not a price forecast</p></div><div className="tw-main-price"><strong>{pct(m.outcomes[0]?.price)}</strong><span className="tw-move" data-direction={m.price_change_1d == null || m.price_change_1d === 0 ? "flat" : m.price_change_1d > 0 ? "up" : "down"}>{move(m.price_change_1d)}</span><small>First outcome · past 24h</small></div></header>
+    <header className="tw-asset-heading"><div className="tw-asset-monogram" aria-hidden="true">PM</div><div className="prediction-title"><div className="tw-asset-name"><h1>{m.question}</h1><small>Polymarket</small></div><p>{outcome?.name ?? "First outcome"} · Odds snapshot · Not a price forecast</p></div><div className="tw-main-price"><strong>{pct(outcome?.price)}</strong><span className="tw-move" data-direction={selectedSide !== 0 ? "flat" : m.price_change_1d == null || m.price_change_1d === 0 ? "flat" : m.price_change_1d > 0 ? "up" : "down"}>{selectedSide === 0 ? move(m.price_change_1d) : "Unavailable"}</span><small>{selectedSide === 0 ? `${outcome?.name ?? "First outcome"} · past 24h` : "Per-side move · not supplied"}</small></div></header>
     <dl className="tw-market-stats">
-      <Stat label="Volume · 24h" value={money(m.volume_24h)} note="Polymarket turnover" /><Stat label="Bid / ask" value={`${pct(m.best_bid)} / ${pct(m.best_ask)}`} note="First-outcome range" /><Stat label="Collected reports" value={String(stories.length)} note="Accepted asset evidence candidates" /><Stat label="Exact market fit" value={judge ? `${matched} AI-linked` : "Not checked"} note="Separate from asset attention" /><Stat label="News response" value="Not measured" note="Needs timestamped before/after odds" />
+      <Stat label="Volume · 24h" value={money(m.volume_24h)} note="Polymarket turnover" /><Stat label="Bid / ask" value={`${pct(m.best_bid)} / ${pct(m.best_ask)}`} note="Contract-level range" /><Stat label="Collected reports" value={String(stories.length)} note="Accepted asset evidence candidates" /><Stat label="Exact market fit" value={judge ? `${matched} AI-linked` : "Not checked"} note="Separate from asset attention" /><Stat label="News response" value="Not measured" note="Needs timestamped before/after odds" />
     </dl>
     <div className="tw-measurement-note"><span>{judge?.summary ?? (stories.length ? "Stories match the topic. Use “Check market fit” to compare them with the resolution rules." : "No related reports for this question. Check the resolution rules below.")}</span></div>
     <div className="tw-evidence-grid">
@@ -162,7 +223,7 @@ function MarketResearch({ market: m, stories, feedState, requestedReport }: { ma
         <div className="tw-headlines">{stories.map(row => { const result = fit(row); const linked = result && result.relevance >= .65 && result.exact_market_match >= .65; return <button className="tw-headline prediction-headline" key={storyKey(row)} aria-pressed={storyKey(story ?? row) === storyKey(row)} onClick={() => setSelectedStory(storyKey(row))}><span><span className="tw-headline-meta">{row.source} · {row.ticker} · {traderTime(row.published_at)}</span><strong>{row.title}</strong><small>{result ? linked ? "AI-linked to this resolution" : "Not a resolution match" : "Asset-scored candidate · market fit not checked"}</small></span><span>{pct(result?.relevance)}</span><span>{pct(row.scores.novelty)}</span><span>{pct(row.scores.materiality)}</span></button>; })}{!stories.length && <div className="tw-empty"><strong>{feedState === "error" ? "Collected news is unavailable" : feedState === "loading" ? "Loading stored reporting…" : "No current collected evidence for this market"}</strong><p>No unrelated headlines or invented signals are substituted. Try another market or refresh the saved feed.</p></div>}</div>
         {error && <p className="tw-small-note" role="status">{error}</p>}
         <div className="tw-processing"><span>Novelty/materiality are stored asset judgments, not prediction fit.</span><span>One bounded AI batch only when requested.</span></div>
-        <section className="prediction-rules"><h2>Resolution rules</h2><p>{m.description ?? "Not supplied by Polymarket. Check the contract directly."}</p><small>Resolution source: {m.resolution_source ?? "Not supplied"}</small><div className="prediction-outcomes">{m.outcomes.map(outcome => <span key={outcome.name}>{outcome.name}<strong>{pct(outcome.price)}</strong></span>)}</div>{predictionMarketHref(m) && <a className="tw-source-link" href={predictionMarketHref(m)!} target="_blank" rel="noreferrer">Open contract <ArrowUpRight size={13} /></a>}</section>
+        <section className="prediction-rules"><h2>Resolution rules</h2><p>{m.description ?? "Not supplied by Polymarket. Check the contract directly."}</p><small>Resolution source: {m.resolution_source ?? "Not supplied"}</small><div className="prediction-outcomes" role="group" aria-label="Selected outcome">{m.outcomes.map((option, index) => <button type="button" key={option.name} aria-pressed={selectedSide === index} onClick={() => onSideChange(index)}>{option.name}<strong>{pct(option.price)}</strong></button>)}</div>{predictionMarketHref(m) && <a className="tw-source-link" href={predictionMarketHref(m)!} target="_blank" rel="noreferrer">Open contract <ArrowUpRight size={13} /></a>}</section>
       </section>
       <aside className="tw-inspector" aria-label="Report intelligence and attention provenance">
         <div className="tw-section-title"><h2>Report intelligence</h2><span>{story ? "Stored evidence" : "No report"}</span></div>

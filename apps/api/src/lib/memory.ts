@@ -2,6 +2,7 @@ import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { AttentionAssessmentSchema } from "@rarebird/contracts";
 import type { TypeSafeTypedInput, TypeSafeTypedResult } from "./typesafe.js";
+import { HyperliquidMemorySchema, pruneHyperliquid } from "./hyperliquid.js";
 
 export const RETENTION_MS = 12 * 3600_000;
 export const REFRESH_MS = 10 * 60_000;
@@ -29,6 +30,7 @@ export const MemorySchema = z.object({ version: z.literal(1), epoch: z.string(),
   assessments: z.array(AttentionAssessmentSchema).max(64),
   comparisons: z.array(z.object({ left: z.string(), right: z.string(), same_event: score, duplicate: score, model: z.string(), request_hash: z.string(), scored_at: at })).max(160),
   traces: z.array(z.object({ input: z.custom<TypeSafeTypedInput>(v => !!v && typeof v === "object"), output: z.custom<TypeSafeTypedResult>(v => !!v && typeof v === "object"), at })).max(8),
+  hyperliquid: HyperliquidMemorySchema.optional(),
   coverage: z.object({ stock_quotes: z.number().int(), crypto_quotes: z.number().int(), news_sources: z.number().int(),
     notes: z.array(z.string()).max(20), scoring: z.enum(["ready", "partial", "disabled", "unavailable"]) }) });
 export type Memory = Omit<z.infer<typeof MemorySchema>, "traces"> & { traces: Trace[] };
@@ -40,7 +42,9 @@ export function pruneMemory(input: Memory, now: number): Memory {
   const reports = input.reports.filter(r => current(r.published_at, now) && current(r.first_seen_at, now));
   const ids = new Set(reports.map(r => r.id));
   const quotes = Object.fromEntries(Object.entries(input.quotes).filter(([, q]) => current(q.collected_at, now)));
-  return { ...input, reports, quotes,
+  const hyperliquid = pruneHyperliquid(input.hyperliquid, now);
+  const base = { ...input }; delete base.hyperliquid;
+  return { ...base, reports, quotes, ...(hyperliquid ? { hyperliquid } : {}),
     samples: Object.fromEntries(Object.entries(input.samples).filter(([id]) => id in quotes).map(([id, rows]) => [id, rows.filter(([at]) => at <= now && at > now - 70 * 60_000).slice(-8)])),
     // Keep an expired assessment as context only; public attention filters its expiry separately.
     assessments: input.assessments.filter(a => current(a.evaluated_at, now) && a.news.every(n => ids.has(n.report_id))),
@@ -59,7 +63,8 @@ export const useful = (j: Judgment | undefined): j is Judgment => !!j && j.ident
 export function fitMemory(input: Memory, now: number): Memory {
   let memory = pruneMemory(structuredClone(input), now), dropped = 0;
   while (Buffer.byteLength(JSON.stringify(memory)) > MAX_SNAPSHOT_BYTES) {
-    if (memory.traces.length) memory.traces.shift();
+    if (memory.hyperliquid) { delete memory.hyperliquid; memory.coverage.notes = [...memory.coverage.notes.slice(0, 19), "Hyperliquid additions were omitted to protect existing coverage inside the 2 MB snapshot limit."]; }
+    else if (memory.traces.length) memory.traces.shift();
     else if (memory.reports.length) { memory.reports.pop(); dropped++; memory = pruneMemory(memory, now); }
     else if (Object.values(memory.samples).some(rows => rows.length > 2)) memory.samples = Object.fromEntries(Object.entries(memory.samples).map(([id, rows]) => [id, rows.slice(-2)]));
     else throw new Error("snapshot_too_large");

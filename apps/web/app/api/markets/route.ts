@@ -25,12 +25,12 @@ function num(value: unknown): number | null {
 }
 function bool(value: unknown): boolean | null { return typeof value === "boolean" ? value : null; }
 
-export async function GET() {
+async function polymarketMarkets() {
   try {
     // One shared cached read, not one provider search per asset or visitor.
     const url = `${GAMMA}?limit=200&closed=false&order=volume24hr&ascending=false`;
     const response = await fetch(url, { next: { revalidate: 300 }, signal: AbortSignal.timeout(15000), headers: { accept: "application/json" } });
-    if (!response.ok) return NextResponse.json({ error: "polymarket_unavailable" }, { status: 502 });
+    if (!response.ok) return null;
     const raw = (await response.json()) as Record<string, unknown>[];
     const markets = raw.slice(0, 200).map(market => ({
       id: String(market.id ?? market.conditionId ?? ""),
@@ -70,14 +70,47 @@ export async function GET() {
       created_at: market.createdAt ?? null,
       updated_at: market.updatedAt ?? null,
     })).filter(market => market.id && market.question && market.outcomes.length >= 2);
-    return NextResponse.json({
+    return {
       generated_at: new Date().toISOString(),
       source: "Polymarket gamma public feed",
       source_url: url,
       count: markets.length,
       markets,
-    });
-  } catch {
-    return NextResponse.json({ error: "polymarket_unavailable" }, { status: 502 });
+    };
+  } catch { return null; }
+}
+
+export async function GET(request?: Request) {
+  const requested = request ? new URL(request.url).searchParams.get("include") : null;
+  const combined = requested === "hyperliquid" && process.env.RAREBIRD_HYPERLIQUID_UI === "true";
+  const gamma = polymarketMarkets();
+  if (!combined) {
+    const body = await gamma;
+    return body ? NextResponse.json(body) : NextResponse.json({ error: "polymarket_unavailable" }, { status: 502 });
   }
+  let hyperliquid: unknown = null;
+  try {
+    const api = await import("@rarebird/api");
+    hyperliquid = api.hyperliquidWorkspaceSnapshot((await api.readMemory()).hyperliquid, Date.now());
+  } catch { hyperliquid = null; }
+  const now = new Date().toISOString();
+  if (!hyperliquid) hyperliquid = { version: 1, venue: "hyperliquid", status: "unavailable", generated_at: now, valid_until: now,
+    source: { name: "Hyperliquid public info API", url: "https://api.hyperliquid.xyz/info", outcomes_url: "https://app.hyperliquid.xyz/outcomes", documentation_url: "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint", read_only: true },
+    notes: ["No fresh Hyperliquid observations are available. No provider was called by this read."], coverage: { scope: "Bounded read-only preview", bounded: true, contracts: 0, contexts: 0 }, perps: [], contracts: [], diagnostics: { requests: 0, bytes: 0, duration_ms: 0, dropped_rows: 0 } };
+  const polymarket = await gamma;
+  const venue = hyperliquid as { status: string; valid_until: string; notes?: string[] };
+  const sources = {
+    polymarket: { status: polymarket ? "ready" : "unavailable", source: "Polymarket gamma public feed",
+      generated_at: polymarket?.generated_at ?? null, notes: polymarket ? [] : ["Gamma was unavailable; no Polymarket rows are fabricated."] },
+    hyperliquid: { status: venue.status, source: "Hyperliquid public info API",
+      generated_at: (hyperliquid as { generated_at?: string }).generated_at ?? null, notes: venue.notes ?? [] },
+  };
+  if (!polymarket && venue.status === "unavailable") return NextResponse.json({ error: "markets_unavailable", sources }, { status: 502 });
+  const ttl = venue.status === "unavailable" ? 0 : Math.max(0, Math.min(30, Math.floor((Date.parse(venue.valid_until) - Date.now()) / 1000)));
+  const headers = { "Cache-Control": ttl ? `public, max-age=0, s-maxage=${ttl}, must-revalidate` : "no-store" };
+  return NextResponse.json({
+    generated_at: polymarket?.generated_at ?? now, source: polymarket?.source ?? "Polymarket gamma public feed",
+    source_url: polymarket?.source_url ?? GAMMA, count: polymarket?.markets.length ?? 0, markets: polymarket?.markets ?? [],
+    polymarket: sources.polymarket, hyperliquid, sources,
+  }, { headers });
 }
