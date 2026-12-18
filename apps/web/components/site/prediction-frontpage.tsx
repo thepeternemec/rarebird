@@ -88,7 +88,8 @@ export default function PredictionFrontpage({ variant = "home" }: { variant?: "h
       const response = await fetch("/api/predictions/open", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: candidate.id }) });
       const body = await response.json().catch(() => ({})) as { error?: string } & Partial<OpenedPrediction>;
-      if (!response.ok || !body.astra || !body.jev) setOpening({ id: candidate.id, status: "error", error: errorText(body.error) });
+      const validFallback = body.synthesis === "jev_only" && !!body.jev_only_brief;
+      if (!response.ok || !body.jev || (!body.astra && !validFallback)) setOpening({ id: candidate.id, status: "error", error: errorText(body.error) });
       else setOpening({ id: candidate.id, status: "ready", result: body as OpenedPrediction });
     } catch { setOpening({ id: candidate.id, status: "error", error: errorText(undefined) }); }
   }
