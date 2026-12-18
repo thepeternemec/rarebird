@@ -81,7 +81,7 @@ export function assetGuidance(row: AttentionAssessment | null, now: number): Inv
 }
 
 function duration(seconds: number | null | undefined) {
-  if (!Number.isFinite(seconds) || seconds <= 0) return "the measured window";
+  if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds <= 0) return "the measured window";
   return seconds >= 120 ? `${Math.round(seconds / 60)} minutes` : `${Math.round(seconds)} seconds`;
 }
 function liquidity(contract: HyperliquidWorkspaceContract) {
