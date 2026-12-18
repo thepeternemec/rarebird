@@ -6,7 +6,7 @@ export const SITE_DESCRIPTION = "Rarebird runs TypeSafe AI technology to find em
 
 /** Actual public pages only: exclude redirects, private account flows and API routes. */
 export const INDEXABLE_PATHS = [
-  "/", "/app/stocks", "/app/crypto", "/app/markets", "/connect", "/tokens", "/market-checks", "/for-agents",
+  "/", "/app", "/app/stocks", "/app/crypto", "/app/markets", "/connect", "/tokens", "/market-checks", "/for-agents",
   "/docs", "/docs/connect", "/docs/data", "/docs/intelligence", "/docs/quickstart", "/docs/try",
   "/faq", "/keys", "/legal/cookies", "/legal/privacy", "/legal/terms", "/llms", "/pricing", "/status",
 ] as const;

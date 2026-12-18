@@ -19,8 +19,8 @@ test("search canonicals and social URL identities agree on the preferred HTTPS h
     assert.equal(metadata.twitter.description,metadata.description);
   }
   assert.equal(new Set(INDEXABLE_PATHS).size,INDEXABLE_PATHS.length);
-  for (const path of ["/app","/app/engine","/feeds","/account","/sign-in","/api/mcp"]) assert.ok(!INDEXABLE_PATHS.includes(path));
-  for (const path of ["/docs/intelligence","/legal/privacy","/app/stocks","/app/crypto"]) assert.ok(INDEXABLE_PATHS.includes(path));
+  for (const path of ["/app/engine","/feeds","/account","/sign-in","/api/mcp"]) assert.ok(!INDEXABLE_PATHS.includes(path));
+  for (const path of ["/docs/intelligence","/legal/privacy","/app","/app/stocks","/app/crypto"]) assert.ok(INDEXABLE_PATHS.includes(path));
 });
 test("structured data round-trips text without embedding a script terminator", () => {
   const value = { name: '</script><script>alert("source text")</script>' };
