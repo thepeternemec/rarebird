@@ -194,3 +194,28 @@ test("a shared perp opens the specified chart without running an analysis", asyn
   expect(api.evaluations).toBe(0);
   expect(api.blockedWrites).toEqual([]);
 });
+
+test("directory links stay aligned after late market cards replace the loading view", async ({ page, api }) => {
+  for (const [path, target] of [["/app", "#signals"], ["/", "#prediction-engine"]] as const) {
+    let finish!: () => void;
+    const gate = new Promise<void>(resolve => { finish = resolve; });
+    const requested = page.waitForRequest("**/api/markets?include=hyperliquid");
+    await page.route("**/api/markets?include=hyperliquid", async route => {
+      await gate;
+      await route.fulfill({ json: { ...polymarketSnapshot(), generated_at: AT, hyperliquid: hyperliquidFixture() } });
+    }, { times: 1 });
+    await page.goto(path + target);
+    await requested;
+    finish();
+    if (path === "/app") await expect(page.locator("#signals")).toHaveAttribute("aria-busy", "false");
+    else await expect(page.getByRole("button", { name: "Refresh market feed" })).toBeEnabled();
+    const section = page.locator(target);
+    const top = path === "/app" ? (await page.locator(".rb-home-header").boundingBox())!.height : 0;
+    await expect.poll(async () => {
+      const y = (await section.boundingBox())!.y;
+      return y >= top && y < 160;
+    }).toBe(true);
+  }
+  expect(api.evaluations).toBe(0);
+  expect(api.blockedWrites).toEqual([]);
+});

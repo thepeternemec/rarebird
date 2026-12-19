@@ -100,3 +100,6 @@ body .rb-workspace header.rb-home-header { display:block; top:0; width:100%; pad
   .rb-workspace:has(.tw-watchlist[data-open]) header.rb-home-header nav.rb-app-nav { display: none; }
 }
 @media (max-width: 370px) { .rb-workspace .desk-watch-link span { display: none; } }
+
+/* The document already reserves 104px for fragment navigation. */
+.rb-workspace :is(#signals, #openings, #watching) { scroll-margin-top: calc(28px + env(safe-area-inset-top)); }

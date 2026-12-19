@@ -68,7 +68,7 @@
   display: grid; place-items: center; color: #fff; cursor: pointer; width: 37px; height: 37px;
 }
 .flight :is(button,a):focus-visible { outline: 2px solid var(--flight-mint); outline-offset: 3px; }
-.flight-main section[id] { scroll-margin-top: 114px; }
+.flight-main section[id] { scroll-margin-top: 12px; }
 .flight-kicker, .story-label {
   display: flex; align-items: center; gap: 9px; font: 500 12px/1.45 var(--font-mono);
   color: var(--flight-mint); text-transform: uppercase; letter-spacing: .065em;
