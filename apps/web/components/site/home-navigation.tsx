@@ -1,31 +1,32 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { WORKSPACE_LINKS, MARKETS_HREF } from "@/lib/navigation";
+import { NAVIGATION_LINKS, WORKSPACE_LINKS, MARKETS_HREF } from "@/lib/navigation";
 import Link from "next/link";
-import { Star, Flame, ChartNoAxesCombined, Coins, Columns2, Landmark, Search, ArrowRight, BookOpen, CircleHelp, Code2, GitFork, Layers3 } from "lucide-react";
+import { Star, Flame, ChartNoAxesCombined, Coins, Columns2, Landmark, Search, ArrowRight, BookOpen, CircleHelp, Code2, MapIcon, Layers3, Terminal } from "lucide-react";
 import { BrandLockup } from "./brand-mark";
 import { PixelArrowUpRight, PixelChevronDown } from "./interface-icons";
 import MobileNavigation from "./mobile-navigation";
 import ThemeToggle from "./theme-toggle";
 import "./mobile-navigation.css";
 
-const REPO = "https://github.com/thepeternemec/rarebird";
 const GROUPS = [
-  { label: "Developers", eyebrow: "Build on the same evidence", description: "Open source. Typed answers. Your workflow.", links: [
+  { label: "Developers", eyebrow: "Connect to Rarebird", description: "Use market prices and scored news in your agent or app.", links: [
     { href: "/docs/quickstart", label: "Connect your agent", description: "Read news and market evidence over MCP", icon: Code2 },
     { href: "/docs", label: "Documentation", description: "Guides, coverage and API examples", icon: BookOpen },
+    { href: "/docs/connect", label: "API & MCP reference", description: "Tool names, parameters and responses", icon: Terminal },
+    { href: "/for-agents", label: "For agents", description: "Explore what agents can ask Rarebird", icon: Layers3 },
   ] },
-  { label: "Resources", eyebrow: "Look under the hood", description: "Know what is available, and what is still being built.", links: [
-    { href: "/faq", label: "Help & FAQ", description: "Answers to a few good questions", icon: CircleHelp },
-    { href: REPO + "/commits/main/", label: "Build history", description: "Follow the latest changes", icon: GitFork },
+  { label: "Resources", eyebrow: "Using Rarebird", description: "Find a market or learn how to read a signal.", links: [
+    { href: "/faq", label: "Help & FAQ", description: "Common questions about Rarebird", icon: CircleHelp },
+    { href: "/sitemap", label: "Site map", description: "Browse the full directory", icon: MapIcon },
     { href: "/docs/data", label: "Data coverage", description: "Providers, assets and evidence boundaries", icon: Layers3 },
   ] },
 ];
-const MOBILE_LINKS = [
-  ...GROUPS[0]!.links,
-  { href: "/pricing", label: "Pricing", description: "Early access and planned membership" },
-];
+// Market tabs and Open app are already directly accessible in the header.
+const MOBILE_LINKS = NAVIGATION_LINKS.filter(link =>
+  ["/docs", "/docs/quickstart", "/pricing", "/faq", "/status", "/sitemap"].includes(link.href)
+);
 
 /** `insideApp` hides the redundant "Open app" entry: the visitor is already there. */
 export default function HomeNavigation({ active, contentId = "home-title", insideApp = false }: { active?: string; contentId?: string; insideApp?: boolean }) {
@@ -117,19 +118,25 @@ export default function HomeNavigation({ active, contentId = "home-title", insid
           : <a className="desk-watch-link" href="/app#watching" aria-label="Watchlist"><Star size={16} aria-hidden="true" /><span>Watchlist</span></a>)}
         {!insideApp && <a className="rb-home-nav-open" href="/app">Open app <PixelArrowUpRight size={14} /></a>}
       </div>
-      <MobileNavigation links={MOBILE_LINKS} variant="landing" active={active} showAppLink={!insideApp} />
+      <MobileNavigation links={MOBILE_LINKS} variant="landing" insideApp={insideApp} active={active} showAppLink={!insideApp} />
     </nav>
     {insideApp ? <nav className="rb-app-nav" aria-label="Rarebird workspace">
       <Link href="/app" prefetch={false} aria-current={active === "/app" ? "page" : undefined}><Flame size={17} />Discover</Link>
       <Link href="/app/crypto" prefetch={false} aria-current={active === "/app/crypto" ? "page" : undefined}><Coins size={17} />Crypto</Link>
       <Link href="/app/stocks" prefetch={false} aria-current={active === "/app/stocks" ? "page" : undefined}><Landmark size={17} />Stocks</Link>
-      <Link href="/app/markets" prefetch={false} aria-current={active === "/app/markets" ? "page" : undefined}><ChartNoAxesCombined size={17} />Prediction markets</Link>
+      <Link href={MARKETS_HREF} prefetch={false} aria-current={active === MARKETS_HREF ? "page" : undefined} aria-label="Prediction markets">
+        <ChartNoAxesCombined size={17} /><span className="desk-full-label">Prediction markets</span><span className="desk-phone-label">Markets</span>
+      </Link>
       <a href="/app#signals"><Columns2 size={16} />Compare venues</a>
       {active === "/app" && <div id="desk-freshness" />}
     </nav> : <nav className="rb-app-nav" aria-label="Rarebird workspace">
-      <Link href="/" prefetch={false} aria-current={active === "/" ? "page" : undefined}>Overview</Link>
-      <Link href="/app" prefetch={false} aria-current={active === "/app" ? "page" : undefined}>Openings</Link>
-      {WORKSPACE_LINKS.map(link => <Link key={link.href} href={link.href} prefetch={false} aria-current={active === link.href ? "page" : undefined}>{link.label}</Link>)}
+      <Link href="/" prefetch={false} aria-current={active === "/" ? "page" : undefined} aria-label="Overview">
+        <span className="desk-full-label">Overview</span><span className="desk-phone-label">Home</span>
+      </Link>
+      <Link href="/app" prefetch={false} aria-current={active === "/app" ? "page" : undefined}>Discover</Link>
+      {WORKSPACE_LINKS.map(link => <Link key={link.href} href={link.href} prefetch={false} aria-label={link.label} aria-current={active === link.href ? "page" : undefined}>
+        {link.href === MARKETS_HREF ? <><span className="desk-full-label">{link.label}</span><span className="desk-phone-label">Markets</span></> : link.label}
+      </Link>)}
     </nav>}
   </header>;
 }

@@ -4,13 +4,39 @@ export const SITE_ORIGIN = "https://www.rarebird.network";
 export const SITE_TITLE = "Rarebird | TypeSafe AI Research for Prediction Markets";
 export const SITE_DESCRIPTION = "Rarebird links Polymarket questions to news, prices and settlement rules. Check the evidence with TypeSafe AI and compare signals across crypto, stocks and Hyperliquid.";
 
-/** Actual public pages only: exclude redirects, private account flows and API routes. */
-export const INDEXABLE_PATHS = [
-  "/", "/app", "/app/stocks", "/app/crypto", "/app/markets", "/connect", "/tokens", "/market-checks", "/for-agents",
-  "/docs", "/docs/connect", "/docs/data", "/docs/intelligence", "/docs/quickstart", "/docs/try",
-  "/faq", "/keys", "/legal/cookies", "/legal/privacy", "/legal/terms", "/llms", "/pricing", "/status",
+/** One directory for the human-readable site map and sitemap.xml.
+ * Keep filtered views, redirect aliases, private pages and APIs out of search. */
+export const SITE_DIRECTORY = [
+  { title: "Markets", pages: [
+    ["/app", "Discover signals"], ["/app/markets", "Prediction markets"],
+    ["/app/crypto", "Crypto"], ["/app/stocks", "Stocks"],
+  ] },
+  { title: "Rarebird", pages: [
+    ["/", "Home"], ["/market-checks", "Market checks"],
+    ["/pricing", "Pricing"], ["/faq", "Help & FAQ"], ["/status", "Service status"],
+  ] },
+  { title: "AI agents", pages: [
+    ["/for-agents", "Rarebird for agents"], ["/connect", "Integration options"],
+    ["/docs/quickstart", "Connect an agent"], ["/docs/try", "Example questions"], ["/llms", "Agent guide"],
+  ] },
+  { title: "Developers", pages: [
+    ["/docs", "Documentation"], ["/docs/connect", "API & MCP reference"],
+    ["/keys", "API access"], ["/docs/data", "Data coverage"], ["/docs/intelligence", "How signals are scored"],
+  ] },
+  { title: "Legal", pages: [
+    ["/legal/privacy", "Privacy"], ["/legal/terms", "Terms"], ["/legal/cookies", "Cookies"],
+  ] },
 ] as const;
-export type IndexablePath = typeof INDEXABLE_PATHS[number];
+export type IndexablePath = typeof SITE_DIRECTORY[number]["pages"][number][0] | "/sitemap";
+export const INDEXABLE_PATHS: readonly IndexablePath[] = [
+  ...SITE_DIRECTORY.flatMap(group => group.pages.map(([path]) => path)), "/sitemap",
+];
+export const PROFILES = {
+  GitHub: "https://github.com/thepeternemec/rarebird",
+  X: "https://x.com/rarebird___",
+  Telegram: "https://t.me/rarebirdnetwork",
+  Instagram: "https://www.instagram.com/rarebird.network",
+} as const;
 
 /** Use the same truthful description and identity in search results and shared links. */
 export function pageMetadata(path: IndexablePath, title: string, description: string): Metadata {
@@ -32,8 +58,7 @@ export const SITE_SCHEMA = {
       "@type": "Organization", "@id": `${SITE_ORIGIN}/#organization`,
       name: "Rarebird", url: SITE_ORIGIN,
       logo: { "@type": "ImageObject", url: `${SITE_ORIGIN}/icon.png` },
-      sameAs: ["https://github.com/thepeternemec/rarebird", "https://x.com/rarebird___",
-        "https://www.linkedin.com/company/in-rarebird/", "https://www.instagram.com/rarebird.network", "https://t.me/rarebirdnetwork"],
+      sameAs: Object.values(PROFILES),
     },
     {
       "@type": "WebSite", "@id": `${SITE_ORIGIN}/#website`,

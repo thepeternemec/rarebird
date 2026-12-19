@@ -5,12 +5,12 @@ import { PixelArrowUpRight, PixelChevronDown } from "./interface-icons";
 import FeatureStrip from "./feature-strip";
 
 /** The landing page's composition primitives, shared by every public page. */
-export function PublicPage({ active, children, className = "", skipTo = "main-content", footer, strip = true }: {
-  active: string; children: ReactNode; className?: string; skipTo?: string; footer?: ReactNode; strip?: boolean;
+export function PublicPage({ active, children, className = "", skipTo = "main-content", strip = true }: {
+  active: string; children: ReactNode; className?: string; skipTo?: string; strip?: boolean;
 }) {
   return <><HomeNavigation active={active} contentId={skipTo} />
     <main id="main-content" tabIndex={-1} className={`rb-public ${className}`} data-page-design="enterprise">{children}{strip && <FeatureStrip />}</main>
-    {footer === undefined ? <SiteFooter /> : footer}</>;
+    <SiteFooter active={active} /></>;
 }
 
 export function PageEyebrow({ children, className = "" }: { children: ReactNode; className?: string }) {

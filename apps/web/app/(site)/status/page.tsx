@@ -8,7 +8,7 @@ export default function StatusPage() {
   return <PublicPage active="/status" className="status-page">
     <PageHero eyebrow="Rarebird operations" title="Service status."
       description="The latest published market and news snapshot, with its coverage and collection time."
-      actions={<><PageButton href="/app/stocks">Open the app</PageButton><PageButton href="/api/status" variant="secondary">JSON status</PageButton></>}
+      actions={<><PageButton href="/app">Open the app</PageButton><PageButton href="/api/status" variant="secondary">JSON status</PageButton></>}
       note="Saved observations, not an independent uptime guarantee." />
     <PageSection aria-label="Current snapshot status">
       <noscript><InsetPanel><p>Open the <a href="/api/status">JSON status</a> to inspect the saved snapshot.</p></InsetPanel></noscript>

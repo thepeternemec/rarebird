@@ -98,13 +98,13 @@ test("main app and old topic links open the exact stock or crypto window", async
 test("desktop, mobile and footer destinations are distinct current pages", () => {
   assert.equal(navigation.SCREENER_HREF, "/app/stocks");
   assert.equal(navigation.RESEARCH_HREF, "/app/stocks");
-  assert.deepEqual(navigation.WORKSPACE_LINKS.map(link => link.label), ["Stocks", "Crypto", "Prediction markets"]);
-  assert.deepEqual(navigation.WORKSPACE_LINKS.map(link => link.href), ["/app/stocks", "/app/crypto", "/app/markets"]);
+  assert.deepEqual(navigation.WORKSPACE_LINKS.map(link => link.label), ["Crypto", "Stocks", "Prediction markets"]);
+  assert.deepEqual(navigation.WORKSPACE_LINKS.map(link => link.href), ["/app/crypto", "/app/stocks", "/app/markets"]);
   const hrefs = navigation.NAVIGATION_LINKS.map(link => link.href);
   assert.equal(new Set(hrefs).size, hrefs.length);
   assert.ok(hrefs.includes("/docs/quickstart"));
   assert.ok(hrefs.includes("/status"));
-  assert.ok(!hrefs.some(href => ["/ask", "/dashboard", "/tokens", "/app/forecasts"].includes(href)));
+  assert.ok(!hrefs.some(href => ["/ask", "/dashboard", "/tokens", "/app/forecasts", "/account"].includes(href)));
 });
 
 

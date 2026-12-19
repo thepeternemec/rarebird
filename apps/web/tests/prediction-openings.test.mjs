@@ -168,7 +168,7 @@ test("the app entry page now renders the unified opening instead of redirecting 
   assert.match(source, /PredictionFrontpage \/>/);
   assert.match(source, /legacyResearchHref\(query\)/);
   const nav = readFileSync(new URL("../components/site/home-navigation.tsx", import.meta.url), "utf8");
-  assert.match(nav, /href="\/app"[^>]*>Openings<\/Link>/);
+  assert.match(nav, /href="\/app"[^>]*>Discover<\/Link>/);
 });
 
 test("openings use only the latest accepted reports for the exact asset, even when the assessment still lists older headlines", () => {

@@ -14,10 +14,11 @@ test("the API reference and quickstart expose five readable core capabilities", 
   await page.goto("/docs/connect#jev-predictions");
   await expect(page.locator("#jev-predictions")).toBeVisible();
 });
-test("landing explains the five capabilities and the mounted API serves the same catalog", async ({page,request})=>{
+test("landing links to agent setup and the mounted API serves five capabilities", async ({page,request})=>{
   await page.goto("/");
   const connect=page.locator("#connect-agent");
-  await expect(connect).toContainText("Five capabilities over MCP and REST: search, attention, asset overview, feed and research.");
+  await expect(connect).toHaveAttribute("href", "/docs/quickstart");
+  await expect(page.locator("footer.rb-site-footer a[href='/docs/connect']")).toHaveText("API & MCP reference");
   await expectNoHorizontalOverflow(page);
   const root=await request.get("/api");
   expect(root.status()).toBe(200);expect((await root.json()).operations).toHaveLength(5);

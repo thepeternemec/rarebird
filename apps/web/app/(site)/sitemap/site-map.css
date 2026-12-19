@@ -1,0 +1,30 @@
+.rb-directory { width: var(--market-width); margin-inline: auto; padding-block: calc(106px + env(safe-area-inset-top) + clamp(32px, 3.8vw, 56px)) clamp(36px, 5vw, 72px); }
+.rb-directory header, .rb-directory a, .rb-directory h2 { display: flex; align-items: center; gap: 9px; }
+.rb-directory header { flex-wrap: wrap; justify-content: space-between; margin-bottom: clamp(26px, 3.5vw, 46px); }
+.rb-directory h1 { font: 590 clamp(36px, 4vw, 56px)/1.1 var(--font-sans); letter-spacing: -.05em; }
+.rb-directory a { font: 470 15px/1.45 var(--font-sans); color: var(--rb-secondary); text-decoration: none; min-height: 42px; }
+.rb-directory header a { font-size: 13px; color: var(--rb-muted); }
+.rb-directory-groups { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 36px clamp(24px, 6vw, 88px); }
+.rb-directory-groups nav { border-top: 1px solid var(--rb-line); padding-top: 20px; }
+.rb-directory h2 { font: 600 19px/1.35 var(--font-sans); letter-spacing: -.025em; }
+.rb-directory h2 svg { color: var(--rb-muted); }
+.rb-directory ul { list-style: none; padding: 0; margin: 12px 0 0; }
+.rb-directory li a { justify-content: space-between; }
+.rb-directory li a svg { color: var(--rb-muted); opacity: .6; }
+.rb-directory a:is(:hover, :focus-visible), .rb-directory a:is(:hover, :focus-visible) svg { opacity: 1; color: var(--rb-ink); text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 860px) {
+  .rb-directory-groups { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .rb-directory a { min-height: 44px; }
+}
+@media (max-width: 560px) {
+  .rb-directory-groups { grid-template-columns: 1fr; gap: 14px; }
+  .rb-directory { padding-block: calc(124px + env(safe-area-inset-top)) 28px; }
+  .rb-directory header { margin-bottom: 18px; }
+  .rb-directory-groups nav { border: 1px solid var(--rb-line); background: var(--rb-surface); border-radius: 16px; padding: 16px 16px 4px; }
+  .rb-directory h2 { font-size: 18px; }
+  .rb-directory h2 svg { color: var(--rb-ink); }
+  .rb-directory ul { margin-top: 10px; }
+  .rb-directory li { border-top: 1px solid var(--rb-line); }
+  .rb-directory li a { min-height: 48px; font-size: 15px; }
+  .rb-directory li a:active { background: var(--rb-wash); }
+}

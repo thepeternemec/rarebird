@@ -8,7 +8,7 @@ const REQUEST = 'curl -s "https://www.rarebird.network/api/v3/asset?asset=b_bb96
 export default function IntelligenceDocs() {
   return <DocsArticle eyebrow="Rarebird / Intelligence" title={<>Understand<br />the finding.</>}
     description="Measured activity and relevant reporting in one view. Inspect what changed, why it may matter and where the evidence is incomplete."
-    actions={<><PageButton href="/app/stocks">Explore the app</PageButton><PageButton href="/docs/quickstart" variant="secondary">Connect your agent</PageButton></>}>
+    actions={<><PageButton href="/app">Explore the app</PageButton><PageButton href="/docs/quickstart" variant="secondary">Connect your agent</PageButton></>}>
     <DocsSection id="agent-value" title="One saved view for people and agents">
       <p>The ten-minute production batch collects prices and reporting, checks exact asset identity, evaluates relevance and materiality, and assesses selected candidates together with Jev. Reading a result does not start collection or inference. Evidence is served within twelve hours of its original timestamps.</p>
       <p>Market attention and independent news discoveries share one frame for stocks and crypto. Material reporting can deserve investigation without a price move. An unusual measured move can remain unexplained when no useful reporting matches.</p>

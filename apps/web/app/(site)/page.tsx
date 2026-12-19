@@ -1,7 +1,5 @@
 import { ArrowDown, ArrowUpRight, ChevronRight, Snowflake } from "lucide-react";
 import { PublicPage, PageFAQ } from "@/components/site/public-page";
-import { BrandLockup } from "@/components/site/brand-mark";
-import { MARKETS_HREF } from "@/lib/navigation";
 import { APP_MONTHLY_PRICE } from "@/lib/pricing";
 import { pageMetadata } from "@/lib/seo";
 import { HeroDots } from "@/components/site/hero-dots";
@@ -25,34 +23,9 @@ const questions = [
   { question: "How do I follow the Christmas airdrops?", answer: "Follow Rarebird on X or Telegram for the token announcement. There’s no claim form here and you don’t need to connect a wallet." },
 ];
 
-function Footer() {
-  return <footer className="flight-footer">
-    <div className="flight-width">
-      <div className="flight-footer-main">
-        <a href="/" aria-label="Rarebird home"><BrandLockup /></a>
-        <nav aria-label="Product links">
-          <a href={MARKETS_HREF}>Markets</a><a href="/pricing">Pricing</a><a href="/docs">Docs</a><a href="/docs/quickstart" id="connect-agent">Connect an agent</a>
-          <a href="/status">Status</a><a href="mailto:hello@rarebird.network">Contact</a>
-        </nav>
-        <nav aria-label="Community">
-          <a href="https://x.com/rarebird___">X <ArrowUpRight /></a>
-          <a href="https://t.me/rarebirdnetwork">Telegram <ArrowUpRight /></a>
-          <a href="https://www.linkedin.com/company/in-rarebird/">LinkedIn <ArrowUpRight /></a>
-          <a href="https://www.instagram.com/rarebird.network">Instagram <ArrowUpRight /></a>
-          <a href="https://github.com/thepeternemec/rarebird">GitHub <ArrowUpRight /></a>
-        </nav>
-      </div>
-      <div className="flight-footer-base">
-        <p>© Rarebird · For research only. Trading involves risk.</p>
-        <nav aria-label="Legal"><a href="/legal/terms">Terms</a><a href="/legal/privacy">Privacy</a><a href="/legal/cookies">Cookies</a></nav>
-      </div>
-    </div>
-  </footer>;
-}
-
 export default function Home() {
   return <div className="flight">
-    <PublicPage active="/" strip={false} className="flight-main" skipTo="home-title" footer={<Footer />}>
+    <PublicPage active="/" strip={false} className="flight-main" skipTo="home-title">
       <section className="flight-hero" aria-labelledby="home-title" data-page-hero>
         <div className="flight-width flight-stage">
           <div className="flight-intro">

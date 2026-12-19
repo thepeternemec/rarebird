@@ -1,9 +1,9 @@
-import { pageMetadata } from "@/lib/seo";
 import WorkspaceShell, { WorkspaceEvidence } from "@/components/site/workspace-shell";
 import TokenLookup from "@/components/site/token-lookup";
 import { parseTokenAsset } from "@rarebird/contracts";
 
-export const metadata = pageMetadata('/tokens', 'Token Contract & DEX Pool Intelligence | Rarebird', 'Look up a token by chain and contract. Compare DEX pools and inspect issuer records and company reporting for supported tokenized stocks.');
+// Keep legacy bookmarks working without advertising the retired lookup in search.
+export const metadata = { title: "Token contracts | Rarebird", robots: { index: false, follow: true } };
 
 export default async function TokensPage({ searchParams }: { searchParams: Promise<{ asset?: string }> }) {
   const { asset } = await searchParams;

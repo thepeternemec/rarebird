@@ -151,16 +151,11 @@
 .flight-faq h2 { margin: 0; font-size: clamp(32px,3.65vw,56px); }
 .flight-faq .rb-page-faq summary { font-size: clamp(17px, 1.5vw, 21px); font-weight: 500; letter-spacing: -.02em; }
 .flight-faq summary svg { color: var(--flight-mint); }
-.flight-footer { border-top: 1px solid var(--rb-line); color: var(--rb-muted); }
-.flight-footer-main, .flight-footer-base, .flight-footer nav, .flight-footer a { display: flex; align-items: center; flex-wrap: wrap; }
-.flight-footer-main, .flight-footer-base { justify-content: space-between; gap: 24px; padding-block: 50px; font-size: 15px; }
-.flight-footer-base { border-top: 1px solid var(--rb-line); font-size: 13px; padding-block: 22px; }
-.flight-footer nav { gap: 0 22px; }
-.flight-footer a { gap: 5px; min-height: 44px; }
-.flight-footer a:hover { color: var(--flight-violet); }
-.flight-footer a svg { width: 14px; height: 14px; }
-.flight-footer .brand-wordmark-img { height: clamp(18px, 2.2vw, 31px); }
 
+@media (min-width: 1220px) {
+  .flight .rb-home-header .rb-home-nav-links { display: flex; }
+  .flight .rb-home-header .rb-home-nav-links > :not(:first-child) { display: none; }
+}
 @media (min-width: 901px) and (max-width: 1120px) {
   .flight .rb-home-nav-docs, .flight .flight-plan-link { display: none; }
   .flight .rb-app-nav { gap: 16px; }
@@ -171,8 +166,6 @@
   .flight-feed-head { column-gap: 16px; }
   .flight-feed-tools { order: 2; }
   .flight-switch { order: 3; width: 100%; }
-  .flight-footer-main, .flight-footer-base { flex-wrap: wrap; gap: 14px; }
-  .flight-footer nav { flex-wrap: wrap; }
 }
 @media (max-width: 760px) {
   .flight-stage { display: flex; flex-direction: column; }
@@ -203,8 +196,6 @@
   .flight-method li { gap: 17px; }
   .flight-updates { gap: 16px; }
   .flight-faq { gap: 25px; }
-  .flight-footer-main, .flight-footer-base { align-items: flex-start; flex-direction: column; }
-  .flight-footer nav { font-size: 14px; gap: 0 16px; }
   .flight .flight-plan-link { display: none; }
 }
 @media (max-width: 370px) {

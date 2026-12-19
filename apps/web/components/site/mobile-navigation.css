@@ -10,6 +10,15 @@
 .mobile-nav-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .nav-menu-close { display: inline-flex; margin-left: auto; }
 .mobile-nav-links { display: grid; min-height: 0; padding: 12px; overflow-y: auto; overscroll-behavior: contain; }
+.mobile-nav-venues { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 8px; }
+.mobile-nav-venues a {
+  display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px;
+  color: var(--rb-ink); background: var(--rb-wash); border: 1px solid var(--rb-line);
+  border-radius: 12px; font-size: 14px; font-weight: 580;
+}
+.mobile-nav-venues a::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #6997ff; }
+.mobile-nav-venues a:last-child::before { background: #27cfa0; }
+.mobile-nav-venues a:active { background: var(--rb-hover); }
 .mobile-nav-links > a { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 72px; padding: 14px 16px; border-radius: 16px; color: var(--rb-ink); transition: background .18s; }
 .mobile-nav-links > a:hover { background: var(--rb-wash); }
 .mobile-nav-links > a[aria-current="page"] { background: var(--rb-brand-soft); }
@@ -21,6 +30,18 @@
 .mobile-nav-primary:hover { background: var(--rb-action-hover); }
 .mobile-nav-appearance { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 12px; color: var(--rb-muted); font-size: 14px; }
 .mobile-nav-appearance:only-child { margin-top: 0; }
+@media (max-width: 680px) {
+  .mobile-nav-heading { min-height: 56px; padding: 6px 12px 6px 20px; }
+  .mobile-nav-links > a { min-height: 58px; padding: 10px 8px; gap: 12px; border-radius: 10px; }
+  .mobile-nav-links strong { font-size: 16px; font-weight: 580; }
+  .mobile-nav-links > a > span > span { margin-top: 1px; }
+  .mobile-nav-bottom { padding: 10px 20px; }
+  .mobile-nav-appearance { margin-top: 6px; }
+}
+@media (max-height: 660px) {
+  .mobile-nav-links > a > span > span { display: none; }
+  .mobile-nav-links > a { min-height: 46px; padding-block: 8px; }
+}
 @media (max-width: 900px) { .rb-home-nav > .nav-menu-toggle { display: inline-flex; } }
 @media (prefers-reduced-motion: no-preference) {
   .mobile-nav-dialog[open] .mobile-nav-panel { animation: rb-mobile-enter .2s var(--rb-ease); }

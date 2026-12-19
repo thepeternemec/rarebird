@@ -90,7 +90,7 @@ test(`desktop navigation dropdown is keyboard reachable and Escape restores the 
   const panel = page.locator(`[id='${panelId}']`);
   await expect(panel.getByRole("link", { name: /Connect your agent/ })).toHaveAttribute("href", "/docs/quickstart");
   await expect(panel.getByRole("link", { name: /Documentation/ })).toHaveAttribute("href", "/docs");
-  await expect(nav.getByRole("link", { name: /^(Prediction engine|How it works|Stocks|Crypto|Source code|Jev API|Service status)(?:\s|$)/, includeHidden: true })).toHaveCount(0);
+  await expect(nav.locator(".rb-home-nav-links").getByRole("link", { name: /^(Prediction engine|How it works|Stocks|Crypto|Source code|Jev API|Service status)(?:\s|$)/, includeHidden: true })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Rarebird on GitHub", exact: true, includeHidden: true })).toHaveCount(0);
   if (navigationPath === "/") await expect(nav.locator(".rb-home-nav-actions").getByRole("link", { name: "Open app", exact: true })).toHaveAttribute("href", "/app");
   else await expect(nav.locator(".rb-home-nav-actions").getByRole("link", { name: "Open app", exact: true })).toHaveCount(0);
@@ -116,7 +116,9 @@ test(`mobile navigation is a real keyboard-trapped dialog with Escape, scroll lo
   await expect(page.locator("body")).toHaveCSS("overflow", "hidden");
   await expect(dialog.getByRole("button", { name: "Close navigation menu", exact: true })).toBeFocused();
   await expectWithinViewportX(dialog);
-  await expect(dialog.getByRole("link", { name: /^(Prediction engine|How it works|Stocks|Crypto|Source code|Jev API|Service status)(?:\s|$)/, includeHidden: true })).toHaveCount(0);
+  await expect(dialog.getByRole("link", { name: /^(Prediction engine|How it works|Stocks|Crypto|Source code|Jev API)(?:\s|$)/, includeHidden: true })).toHaveCount(0);
+  await expect(dialog.getByRole("link", { name: /^Service status/ })).toHaveAttribute("href", "/status");
+  await expect(dialog.getByRole("link", { name: /^Site map/ })).toHaveAttribute("href", "/sitemap");
   if (navigationPath === "/") {
     await expect(dialog.getByRole("link", { name: "Open app", exact: true })).toHaveAttribute("href", "/app");
     await expect(dialog.locator('a[href="/app"]')).toHaveCount(1);

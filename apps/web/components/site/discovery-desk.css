@@ -102,7 +102,11 @@
   .dd-heading h2{font-size:22px}
   .dd-heading > a > span{font-size:14px}
   .dd-heading .crypto-mark{width:33px;height:33px}
-  .dd-controls{gap:4px}
+  .dd-controls{gap:3px}
+  .dd-controls button:not(dialog *){width:44px;height:44px;border-radius:12px}
+  .dd-heading > a{min-width:0;margin-right:6px;min-height:44px}
+  .dd-heading h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dd-range button{min-height:44px;padding-inline:12px;font-size:13px}
   .dd-chart{margin:0}
   .dd-chart:has(.dd-wait) .dd-range{display:none}
   .dd-chart .dd-wait{display:flex;align-items:center;justify-content:flex-start;gap:6px;margin:4px 0 8px;min-height:0}
@@ -132,7 +136,6 @@
   .dd-plot{margin-right:56px}
   .dd-gridline span{left:calc(100% + 8px);font-size:10px}
   .dd-contracts strong{font-size:13px}
-  .dd-controls button:not(dialog *){width:30px;height:30px}
 }
 
 @media(max-width:680px){

@@ -273,7 +273,11 @@
   .prediction-terminal .tw-layout .tw-watchlist[data-open] { z-index: 81; }
 }
 @media (max-width: 680px) {
-  .prediction-terminal { --pd-offset: calc(160px + env(safe-area-inset-top)); }
+  .prediction-terminal { --pd-offset: calc(120px + env(safe-area-inset-top)); }
+  .prediction-terminal .tw-command :is(.tw-assets-trigger, .tw-refresh),
+  .prediction-terminal :is(.pd-path,.contract-path) .rb-share-trigger { min-height: 44px; min-width: 44px; }
+  .prediction-terminal .prediction-venue-tabs button, .prediction-terminal .prediction-venue-bar .venue-compare { min-height: 44px; }
+  .prediction-terminal .venue-pair .venue-heading h3 a { min-height: 44px; }
   .prediction-terminal .desk-perps { gap: 8px; padding: 0; scrollbar-width: none; }
   .prediction-terminal .desk-perps a {
     flex-basis: calc(50% - 4px); display: grid; align-items: center;

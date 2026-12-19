@@ -37,7 +37,11 @@ test("discovery files list successful canonical pages and keep API/auth flows ou
   const urls = [...(await sitemap.text()).matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1]);
   expect(urls).toEqual(INDEXABLE_PATHS.map(path => new URL(path, SITE_ORIGIN).href));
   expect(new Set(urls).size).toBe(urls.length);
-  expect(urls).not.toContain(`${SITE_ORIGIN}/app`);
+  expect(urls).toContain(`${SITE_ORIGIN}/app`);
+  expect(urls).toContain(`${SITE_ORIGIN}/app/markets`);
+  expect(urls).toContain(`${SITE_ORIGIN}/sitemap`);
+  expect(urls).not.toContain(`${SITE_ORIGIN}/tokens`);
+  expect(urls.some(url => /[?#]/.test(url))).toBe(false);
   expect(urls).not.toContain(`${SITE_ORIGIN}/app/engine`);
   expect(urls).toContain(`${SITE_ORIGIN}/docs/intelligence`);
   expect(urls).toContain(`${SITE_ORIGIN}/legal/privacy`);

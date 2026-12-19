@@ -21,7 +21,7 @@ export default function Page() {
       description="Ask your AI assistant what is happening with a company. Rarebird brings the latest available headlines and sources into the answer."
       actions={<>
         <PageButton href="/docs/quickstart">Set up your assistant</PageButton>
-        <PageButton href="/app/research#news" variant="secondary">Explore news first</PageButton>
+        <PageButton href="/app#openings" variant="secondary">Explore news first</PageButton>
       </>}
     />
 

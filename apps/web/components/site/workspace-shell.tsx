@@ -23,7 +23,7 @@ export default function WorkspaceShell({ active, title, description, children, t
         {children}
       </main>
     </div>
-    {!terminal && <SiteFooter workspace />}
+    <SiteFooter active={active} />
   </div>;
 }
 

@@ -4,16 +4,17 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { BrandLockup } from "./brand-mark";
 import ThemeToggle from "./theme-toggle";
-import { EVENTS_HREF } from "@/lib/navigation";
+import { EVENTS_HREF, VENUE_LINKS } from "@/lib/navigation";
 
 type NavigationLink = { href: string; label: string; description: string };
 
 /** Native modality plus a Tab boundary loop keep the mobile menu self-contained. */
-export default function MobileNavigation({ links, active, variant = "site", showAppLink = true }: {
+export default function MobileNavigation({ links, active, variant = "site", showAppLink = true, insideApp = false }: {
   links: readonly NavigationLink[];
   active?: string;
   variant?: "site" | "workspace" | "landing";
   showAppLink?: boolean;
+  insideApp?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -24,7 +25,7 @@ export default function MobileNavigation({ links, active, variant = "site", show
   useEffect(() => {
     const panel = dialog.current;
     if (!open || !panel) return;
-    const desktop = window.matchMedia("(min-width: 901px)");
+    const desktop = window.matchMedia(insideApp ? "(min-width: 1051px)" : "(min-width: 901px)");
     if (!workspace && desktop.matches) { setOpen(false); return; }
     const previousOverflow = document.body.style.overflow;
     panel.showModal();
@@ -61,7 +62,7 @@ export default function MobileNavigation({ links, active, variant = "site", show
       panel.close();
       if (workspace || !desktop.matches) trigger.current?.focus({ preventScroll: true });
     };
-  }, [open, workspace]);
+  }, [open, workspace, insideApp]);
 
   return (
     <>
@@ -78,6 +79,9 @@ export default function MobileNavigation({ links, active, variant = "site", show
             <button type="button" className="nav-menu-close" aria-label="Close navigation menu" onClick={() => setOpen(false)} autoFocus><X size={20} aria-hidden="true" /></button>
           </div>
           <nav className="mobile-nav-links" aria-label="Mobile navigation">
+            {variant === "landing" && <div className="mobile-nav-venues" role="group" aria-label="Prediction venues">
+              {VENUE_LINKS.map(({ href, label }) => <a key={href} href={href} onClick={() => setOpen(false)}>{label}</a>)}
+            </div>}
             {links.map(link => (
               <a key={link.href} href={link.href} aria-current={active === link.href ? "page" : undefined} onClick={() => setOpen(false)}>
                 <span><strong>{link.label}</strong><span>{link.description}</span></span><ArrowRight size={16} aria-hidden="true" />

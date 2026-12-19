@@ -64,10 +64,11 @@
   .desk-feed-status>span{display:none}
   .desk-feed-status small{font-size:11px;padding-left:0;border:0}
   .desk-mobile-refresh{display:block}
-  .desk-mobile-refresh button{background:none;color:var(--desk-muted);display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--desk-line);border-radius:8px}
+  .desk-mobile-refresh button{background:none;color:var(--desk-muted);display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--desk-line);border-radius:8px}
   .of-front-app .of-shell .of-card{padding:15px}
   .of-front-app .of-filters{margin-top:11px}
-  .of-front-app .of-filters button{font-size:13px;min-height:36px;padding-inline:12px}
+  .of-front-app .of-filters button{font-size:13px;min-height:44px;padding-inline:12px}
+  .of-shell .of-card-top :is(.rb-share-trigger,.of-save){min-width:44px;min-height:44px}
   .of-shell .of-grid{margin-top:14px;gap:12px}
 }
 @media(max-width:390px){.desk-feed-status small{display:none}}
