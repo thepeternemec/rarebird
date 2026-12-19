@@ -248,3 +248,14 @@ test("a fresh filing can lead a full page of movers, then lose promotion without
   assert.equal(openings.searchOpeningCandidates(later.allCandidates, "What's developing?").length, 0);
   assert.ok(later.allCandidates.some(x => x.title === report.title));
 });
+
+test("moves rounding to zero have no directional sign or color in cards or evidence", () => {
+  for (const [move, value, direction] of [[-.00113, "0.00%", "flat"], [.00113, "0.00%", "flat"], [-.012, "-0.01%", "down"], [.012, "+0.01%", "up"]]) {
+    const snapshot = feed();
+    snapshot.ranking[1].market.return_percent = move;
+    const card = openings.buildOpeningFeed(snapshot, null, NOW).candidates.find(c => c.kind === "crypto");
+    assert.equal(card.marketValue, value);
+    assert.equal(card.changeDirection, direction);
+    assert.ok(card.guidance.evidenceNote.endsWith(`move ${value}`));
+  }
+});

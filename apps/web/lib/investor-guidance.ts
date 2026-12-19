@@ -21,7 +21,11 @@ export type InvestorGuidance = {
 };
 
 const clean = (value: string, limit = 520) => value.replace(/\s+/g, " ").trim().slice(0, limit);
-const signed = (value: number, digits = 2) => `${value > 0 ? "+" : ""}${value.toFixed(digits)}`;
+// Keep the sign and direction in sync with what is visible at this precision.
+export function signed(value: number, digits = 2) {
+  const magnitude = Math.abs(value).toFixed(digits);
+  return Number(magnitude) === 0 ? magnitude : (value < 0 ? "-" : "+") + magnitude;
+}
 const minutes = (start: string, end: string) => Math.max(0, Math.round((Date.parse(end) - Date.parse(start)) / 60_000));
 const reportCount = (row: AttentionAssessment) => new Set(row.news.map(report => report.report_id)).size;
 const usableMarket = (row: AttentionAssessment, now: number) => row.market && Date.parse(row.market.expires_at) > now

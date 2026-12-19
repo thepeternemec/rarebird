@@ -1,7 +1,7 @@
 import type { OpeningSubject, HyperliquidWorkspaceSnapshot } from "@rarebird/api";
 import { openPolymarketMarkets, POLYMARKET_SNAPSHOT_MS } from "./home-polymarket";
 import { developmentScope, type Development, type AttentionAssessmentFeedResponse } from "@rarebird/contracts/attention-assessment";
-import { assetGuidance, hyperliquidGuidance, polymarketGuidance, type EvidenceQuality, type InvestorGuidance } from "./investor-guidance";
+import { signed, assetGuidance, hyperliquidGuidance, polymarketGuidance, type EvidenceQuality, type InvestorGuidance } from "./investor-guidance";
 import { developmentPriority, homeAttentionEntries } from "./home-attention";
 import { collectedPredictionEvidence, predictionCandidates, type PredictionEvidence, type PredictionMarket } from "./prediction-evidence";
 import { dedupeEvidence, hyperliquidAt, hyperliquidWorkspaceHref, parseHyperliquidSnapshot, polymarketSelectionKey, venueEvidence } from "./market-workspace";
@@ -41,10 +41,13 @@ type OpeningMarketsInput = {
 
 const CATEGORY: Record<OpeningKind, string> = { stock: "Stock", crypto: "Crypto", hyperliquid: "Hyperliquid", polymarket: "Polymarket" };
 const QUALITY_ORDER: Record<EvidenceQuality, number> = { clear: 4, developing: 3, unverified: 2, thin: 1 };
-const signed = (value: number, digits = 2) => `${value > 0 ? "+" : ""}${value.toFixed(digits)}`;
 const pctCents = (value: number) => `${(value * 100).toFixed(1)}¢`;
 const between = (value: number) => `${Math.max(0, Math.round(value / 60_000))} min`;
-const dir = (value: number | null): "up" | "down" | "flat" | null => value == null ? null : value > 0 ? "up" : value < 0 ? "down" : "flat";
+function dir(value: number | null, digits = 2) {
+  if (value === null) return null;
+  const rounded = Number(signed(value, digits));
+  return rounded > 0 ? "up" : rounded < 0 ? "down" : "flat";
+}
 const parse = (value: string) => Date.parse(value);
 const validDate = (value: string | null | undefined) => !!value && Number.isFinite(parse(value));
 
@@ -147,7 +150,7 @@ function addPolymarketCandidates(candidates: OpeningCandidate[], evidence: Predi
       id: `polymarket:${market.id}`, kind: "polymarket", categoryLabel: CATEGORY.polymarket,
       subject: outcome.name, subjectName: "First outcome", title: market.question,
       marketValue: pctCents(outcome.price), marketCaption: `${outcome.name} · market-implied odds`,
-      change: move == null ? null : `${signed(move, 1)} pp`, changeDirection: dir(move),
+      change: move == null ? null : `${signed(move, 1)} pp`, changeDirection: dir(move, 1),
       guidance, href: "/app/markets?" + new URLSearchParams({ contract: polymarketSelectionKey(market.id), side: "0" }).toString() + "#market-research",
       evidence: predictionEvidence(stories), observedAt,
       resolution: {

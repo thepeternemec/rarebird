@@ -41,7 +41,10 @@ export async function saveSignalImage(signal: OpeningCandidate) {
 
   ctx.fillStyle = "#82f6d2";
   ctx.font = "bold 28px Arial, sans-serif";
-  ctx.fillText(lines(`${signal.categoryLabel}  /  ${signal.subject}`, 1)[0]!, 66, 169, 1068);
+  const phase = signal.development?.phase;
+  const tag = phase === "developing" ? "Developing" : phase === "follow_up" ? "Follow-up"
+    : phase === "moving" ? "Move observed" : "";
+  ctx.fillText(lines(`${signal.categoryLabel}  /  ${signal.subject}${tag ? `  /  ${tag}` : ""}`, 1)[0]!, 66, 169, 1068);
   ctx.fillStyle = "#fff";
   ctx.font = "bold 54px Arial, sans-serif";
   const headline = lines(signal.title, 4);
