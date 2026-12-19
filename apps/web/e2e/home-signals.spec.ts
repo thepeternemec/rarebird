@@ -1,16 +1,16 @@
 import { test, expect, AT, polymarketSnapshot, hyperliquidFixture } from "./fixtures";
-import { expectNoHorizontalOverflow, expectWithinViewportX, ribbonFrames } from "./assertions";
+import { expectNoHorizontalOverflow, expectWithinViewportX } from "./assertions";
 
 const feedName = "Questions worth watching.";
 const attentionReads = [
-  { path: "/api/v2/attention", search: "?asset=crypto&limit=10" },
-  { path: "/api/v2/attention", search: "?asset=equity&limit=10" },
+  { path: "/api/v2/attention", search: "?limit=50" },
 ];
 const sortedReads = (reads: typeof attentionReads) => [...reads].sort((a, b) => `${a.path}${a.search}`.localeCompare(`${b.path}${b.search}`));
-const homeReads = sortedReads([{ path: "/api/markets", search: "?include=hyperliquid&view=home" }, ...attentionReads]);
+const homeReads = sortedReads([{ path: "/api/markets", search: "?include=hyperliquid" }, ...attentionReads]);
 
 test("home reads one snapshot per feed, ranks valid contracts, preserves actual prices and exact external links", async ({ page, api }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Compare venues" }).click();
   const feed = page.getByRole("region", { name: feedName, exact: true });
   await expect(feed).toHaveAttribute("data-state", "ready");
   const cards = feed.locator(".pm-market-card:not(.hip-contract)");
@@ -51,13 +51,16 @@ test("loading stays honest; expiry and focus do not fetch, and only explicit Ref
   await page.clock.install({ time: new Date(AT) });
   let calls = 0, release!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });
-  await page.route("**/api/markets?include=hyperliquid&view=home", async route => {
+  await page.route("**/api/markets?include=hyperliquid", async route => {
     calls++;
     if (calls === 1) await held;
-    await route.fulfill({ json: polymarketSnapshot() });
+    // A refresh is current only when the upstream snapshot really advanced.
+    const generated_at = calls === 1 ? AT : new Date(Date.parse(AT) + 360_000).toISOString();
+    await route.fulfill({ json: { ...polymarketSnapshot(), generated_at } });
   });
   try {
     await page.goto("/");
+    await page.getByRole("button", { name: "Compare venues" }).click();
     const feed = page.getByRole("region", { name: feedName, exact: true });
     await expect(feed.locator("#polymarket").getByRole("status")).toContainText("Reading Polymarket");
     await expect(feed.locator(".pm-market-card:not(.hip-contract)")).toHaveCount(0);
@@ -65,22 +68,24 @@ test("loading stays honest; expiry and focus do not fetch, and only explicit Ref
     expect(calls).toBe(1);
     release();
     await expect(feed).toHaveAttribute("data-state", "ready");
+    await page.getByRole("button", { name: "Stocks & crypto" }).click();
     for (const name of ["Stock attention", "Crypto attention"]) {
       await expect(page.getByRole("region", { name, exact: true })).toHaveAttribute("data-state", "ready");
     }
+    await page.getByRole("button", { name: "Compare venues" }).click();
     await page.clock.fastForward(360_000);
     await expect(feed.locator("#polymarket").getByRole("status")).toContainText("Snapshot may be out of date");
     await page.evaluate(() => {
       window.dispatchEvent(new Event("focus"));
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    await page.getByRole("button", { name: "Pause dot animation" }).click();
+    await page.getByRole("button", { name: "Pause animation" }).click();
     expect(calls).toBe(1);
     await feed.getByRole("button", { name: "Refresh both market feeds" }).click();
     await expect(feed).toHaveAttribute("data-state", "ready");
     await expect(feed.locator("#polymarket").getByRole("status")).toContainText("Snapshot loaded");
     expect(calls).toBe(2);
-    // This page route handles Polymarket; asset readers independently reread at their saved expiry.
+    // The mocked venue route is separate. Only the explicit refresh reads attention again.
     await expect.poll(() => sortedReads(api.reads)).toEqual(sortedReads([...attentionReads, ...attentionReads]));
     expect(api.evaluations).toBe(0);
   } finally { release(); }
@@ -89,11 +94,12 @@ test("loading stays honest; expiry and focus do not fetch, and only explicit Ref
 for (const mode of ["http-error", "malformed", "empty"] as const) {
   test(`home ${mode} is not replaced with invented odds and can be refreshed`, async ({ page }) => {
     let recovered = false;
-    await page.route("**/api/markets?include=hyperliquid&view=home", route => recovered
+    await page.route("**/api/markets?include=hyperliquid", route => recovered
       ? route.fulfill({ json: polymarketSnapshot() })
       : mode === "http-error" ? route.fulfill({ status: 502, json: { error: "TEST_ONLY_unavailable" } })
         : route.fulfill({ json: mode === "malformed" ? { markets: null } : { markets: [] } }));
     await page.goto("/");
+    await page.getByRole("button", { name: "Compare venues" }).click();
     const feed = page.getByRole("region", { name: feedName, exact: true });
     await expect(feed).toHaveAttribute("data-state", mode === "empty" ? "ready" : "error");
     await expect(feed.locator(".pm-market-card:not(.hip-contract)")).toHaveCount(0);
@@ -107,36 +113,48 @@ for (const mode of ["http-error", "malformed", "empty"] as const) {
   });
 }
 
-test("hero dot waves pause with the keyboard and remain static under reduced motion", async ({ page, api }) => {
+test("the branded coin supports keyboard pause and reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
-  const waves = page.locator(".flight-dots");
-  const canvas = waves.locator("canvas");
-  const { pixels, settled } = ribbonFrames(page, canvas);
-  await expect(waves).toHaveAttribute("aria-hidden", "true");
-  await expect(canvas).toHaveCSS("opacity", "1");
-  const firstFrame = await pixels();
-  await expect.poll(pixels).not.toBe(firstFrame);
-  const pause = page.getByRole("button", { name: "Pause dot animation", exact: true });
+  const coin = page.locator(".flight-coin");
+  const pause = page.getByRole("button", { name: "Pause animation" });
+  await expect(coin).toHaveCSS("animation-name", "rb-token-float");
   await pause.focus();
-  await page.keyboard.press("Space");
-  const resume = page.getByRole("button", { name: "Resume dot animation", exact: true });
-  await expect(resume).toHaveAttribute("aria-pressed", "true");
-  const pausedFrame = await settled();
   await page.keyboard.press("Enter");
-  await expect(pause).toHaveAttribute("aria-pressed", "false");
-  await expect.poll(pixels).not.toBe(pausedFrame);
-  await page.locator("#hyperliquid").scrollIntoViewIfNeeded();
-  await expect(canvas).not.toBeInViewport();
-  const offscreenFrame = await settled();
-  await pause.scrollIntoViewIfNeeded();
-  await expect.poll(pixels).not.toBe(offscreenFrame);
+  await expect(coin).toHaveCSS("animation-play-state", "paused");
+  await page.getByRole("button", { name: "Resume animation" }).click();
+  await expect(coin).toHaveCSS("animation-play-state", "running");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(canvas).toHaveCSS("opacity", "0");
-  await settled();
+  await expect(coin).toHaveCSS("animation-name", "none");
   await expect(pause).toBeHidden();
-  await expect.poll(() => sortedReads(api.reads)).toEqual(homeReads);
+});
+
+test("Polymarket pairs one report with a real outcome and preserves the exact contract without inference", async ({ page, api }) => {
+  const snapshot = polymarketSnapshot();
+  const question = "Will NVIDIA reach the target by Friday?";
+  const contract = { ...snapshot.markets[9]!, question, description: "TEST ONLY: use the closing price on Friday." };
+  await page.route("**/api/markets?include=hyperliquid", route => route.fulfill({ json: { ...snapshot, markets: [contract] } }));
+  await page.goto("/");
+  await page.getByRole("link", { name: "Explore the feed" }).click();
+  const story = page.locator(".story-card");
+  await expect(story).toContainText(question);
+  await expect(story).toContainText("Team A price");
+  await expect(story).toContainText("62.0¢");
+  await expect(story).toContainText("+2.0 pp");
+  await expect(story.locator(".story-link")).toHaveAttribute("href", "https://example.test/report");
+  await expect(story.getByRole("link", { name: "Review this market" })).toHaveAttribute("href", "/app/markets?contract=polymarket%3Atest-prediction-10&side=0#market-research");
+  await story.locator("summary").click();
+  await expect(story.getByText("TEST ONLY: use the closing price on Friday.")).toBeVisible();
+  await story.getByRole("button", { name: "Share Team A signal" }).click();
+  await expect(page.getByRole("dialog")).toContainText(question);
+  await page.keyboard.press("Escape");
+  await page.locator(".flight-alert").click();
+  await expect(page.locator("#airdrop")).toBeInViewport();
+  await expect(page.locator("#pricing")).toContainText("$3.99");
+  await expect(page.locator("#airdrop")).toContainText("Christmas 2026");
   await expectNoHorizontalOverflow(page);
+  expect(api.evaluations).toBe(0);
+  expect(api.blockedWrites).toEqual([]);
 });
 
 test("server HTML keeps hero navigation and native FAQs usable without scripts, not fake market examples", async ({ browser, baseURL }) => {
@@ -144,24 +162,25 @@ test("server HTML keeps hero navigation and native FAQs usable without scripts, 
   try {
     await page.goto("/");
     await expect(page.locator("h1")).toHaveCount(1);
-    await expect(page.getByRole("link", { name: "Explore prediction markets", exact: true })).toHaveAttribute("href", "/app/markets");
-    const question = page.locator("summary").filter({ hasText: "chance of winning" });
+    await expect(page.getByRole("link", { name: "Explore Polymarket", exact: true })).toHaveAttribute("href", "/app/markets?venue=polymarket");
+    const question = page.locator("summary").filter({ hasText: "60¢" });
     await question.click();
-    await expect(page.getByText(/Relevance measures/)).toBeVisible();
+    await expect(page.getByText(/TypeSafe AI evaluates/)).toBeVisible();
     await expect(page.locator(".pm-market-card")).toHaveCount(0);
-    await expect(page.getByRole("region", { name: feedName, exact: true })).not.toContainText("Example data");
+    await expect(page.getByRole("region", { name: "Market feed", exact: true })).not.toContainText("Example data");
   } finally { await page.close(); }
 });
 
 test("Hyperliquid stays usable through Polymarket failure then expires without polling", async ({ page }) => {
   await page.clock.install({ time: new Date(AT) });
   let calls = 0;
-  await page.route("**/api/markets?include=hyperliquid&view=home", route => {
+  await page.route("**/api/markets?include=hyperliquid", route => {
     calls++;
     const hyperliquid = { ...hyperliquidFixture(), valid_until: new Date(Date.parse(AT) + 60000).toISOString() };
     return route.fulfill({ json: { markets: [], polymarket: { status: "unavailable" }, hyperliquid } });
   });
   await page.goto("/");
+  await page.getByRole("button", { name: "Compare venues" }).click();
   await expect(page.locator("#polymarket")).toContainText("Feed unavailable");
   await expect(page.locator(".hip-contract")).toBeVisible();
   await expect(page.locator(".perp-strip")).toBeVisible();

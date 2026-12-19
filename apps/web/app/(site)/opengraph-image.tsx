@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { BrandWordmark } from "@/components/site/brand-mark";
 
-export const alt = "Rarebird — Stock and crypto intelligence for AI agents";
+export const alt = "Rarebird — Prediction markets, crypto and stocks";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -23,16 +23,16 @@ export default function OpenGraphImage() {
 
       <div style={{ display: "flex", flexDirection: "column", marginTop: 60 }}>
         <span style={{ fontSize: 18, color: "#bbbbbb", letterSpacing: 2 }}>
-          STOCK + CRYPTO INTELLIGENCE FOR AI AGENTS
+          PREDICTION MARKETS · CRYPTO · STOCKS
         </span>
         <span style={{ marginTop: 22, fontSize: 56, fontWeight: 700, letterSpacing: -2, lineHeight: 1.09 }}>
-          Your agent’s eyes
+          The news behind
         </span>
         <span style={{ fontSize: 56, fontWeight: 700, letterSpacing: -2, lineHeight: 1.09 }}>
-          on financial markets.
+          Polymarket odds.
         </span>
         <span style={{ marginTop: 26, fontSize: 24, color: "#bbbbbb" }}>
-          Market activity. Relevant news. Traceable evidence.
+          Compare prices. Read the sources. Check the rules.
         </span>
       </div>
 

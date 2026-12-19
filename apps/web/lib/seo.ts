@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const SITE_ORIGIN = "https://www.rarebird.network";
 export const SITE_TITLE = "Rarebird | TypeSafe AI Research for Prediction Markets";
-export const SITE_DESCRIPTION = "Rarebird runs TypeSafe AI technology to find empirical edge in prediction markets: fast multilingual crawlers, source credibility, event-to-market mapping and timestamped probability with calibration.";
+export const SITE_DESCRIPTION = "Rarebird links Polymarket questions to news, prices and settlement rules. Check the evidence with TypeSafe AI and compare signals across crypto, stocks and Hyperliquid.";
 
 /** Actual public pages only: exclude redirects, private account flows and API routes. */
 export const INDEXABLE_PATHS = [
@@ -19,7 +19,7 @@ export function pageMetadata(path: IndexablePath, title: string, description: st
     title, description,
     alternates: { canonical: url },
     openGraph: { type: "website", url, siteName: "Rarebird", title, description, locale: "en_US",
-      images: [{ url: `${SITE_ORIGIN}/share-card`, width: 1200, height: 630, alt: "Rarebird — Stock and crypto intelligence for AI agents" }] },
+      images: [{ url: `${SITE_ORIGIN}/share-card`, width: 1200, height: 630, alt: "Rarebird — Prediction markets, crypto and stocks" }] },
     twitter: { card: "summary_large_image", site: "@rarebird___", title, description, images: [`${SITE_ORIGIN}/share-card`] },
   };
 }

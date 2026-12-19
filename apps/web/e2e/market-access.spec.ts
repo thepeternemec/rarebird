@@ -35,8 +35,11 @@ test("the public market bar opens each workspace without starting a live run", a
   expect(api.evaluations).toBe(0);
 });
 
+test.describe("crypto preview", () => {
+test.use({ scenario: { attentionAsset: "crypto" } });
 test("homepage renders a saved crypto finding, then clears it on expiry", async ({ page, api }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Stocks & crypto" }).click();
   const board = page.getByRole("region", { name: "Crypto attention", exact: true });
   const bitcoin = board.getByRole("article").filter({ hasText: "BTC" });
   await expect(bitcoin.getByRole("link", { name: "Inspect BTC evidence" })).toHaveAttribute("href", "/app/crypto?beat=b_06c91290de1c#asset-window");
@@ -44,7 +47,9 @@ test("homepage renders a saved crypto finding, then clears it on expiry", async 
   await expect(board).toContainText("Partial coverage");
   await page.clock.setFixedTime(new Date("2026-11-30T15:02:00Z"));
   await page.reload();
+  await page.getByRole("button", { name: "Stocks & crypto" }).click();
   await expect(board).toContainText("Snapshot unavailable");
   await expect(bitcoin).toHaveCount(0);
   expect(api.evaluations).toBe(0);
+});
 });

@@ -72,7 +72,7 @@ test("the chosen theme changes rendered surfaces and persists across reload and 
   await page.goto("/pricing");
   await expect(page.locator("html")).toHaveAttribute("data-theme", next);
   await expect(body).toHaveCSS("background-color", expectedCanvas[next]);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Market intelligence.");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("$3.99 a month in 2027.");
   await expectNoHorizontalOverflow(page);
 });
 
@@ -144,18 +144,21 @@ test(`mobile navigation is a real keyboard-trapped dialog with Escape, scroll lo
 
 test("planned per-request pricing is readable and cannot start checkout", async ({ page }) => {
   await page.goto("/pricing");
-  await expect(page.locator("[data-page-hero]")).toContainText("Billing is not enabled");
+  await expect(page.locator(".rb-app-plans")).toContainText("Billing is not enabled");
+  await expect(page.locator(".rb-app-plans")).toContainText("Unlimited app usage");
+  await expect(page.locator(".rb-app-plans")).toContainText("$3.99");
+  await expect(page.locator(".rb-app-plans button")).toHaveCount(0);
   const agents = page.locator("#agents");
   for (const [price, example] of [["$0.0005", "$0.50 per 1,000 requests"], ["$0.004", "$4.00 per 1,000 requests"]]) {
-    const card = agents.locator(".rb-feature-card").filter({ hasText: price });
+    const card = agents.locator(".rb-price-card").filter({ hasText: price });
     await expect(card).toContainText(example);
     await expectReadable(card.getByRole("heading"));
     await expectWithinViewportX(card);
   }
-  await expect(agents).toContainText("planned prices, not active charges");
+  await expect(agents).toContainText("planned rates, not active charges");
   await expect(agents.getByRole("button")).toHaveCount(0);
-  const question = page.getByText("Does reading a finding call a model?", { exact: true });
+  const question = page.getByText("Can I subscribe now?", { exact: true });
   await question.focus(); await page.keyboard.press("Enter");
-  await expect(page.locator("details[open]")).toContainText("same saved evidence as the app");
+  await expect(page.locator("details[open]")).toContainText("does not start a subscription");
   await expectNoHorizontalOverflow(page);
 });

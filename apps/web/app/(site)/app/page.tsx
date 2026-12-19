@@ -12,5 +12,5 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
   if (typeof query.topic === "string" && /^b_[0-9a-f]{12}$/.test(query.topic)) redirect(workspaceAssetHref(query.topic));
   const legacy = legacyResearchHref(query);
   if (legacy) redirect(legacy);
-  return <WorkspaceShell active="/app"><PredictionFrontpage variant="app" /></WorkspaceShell>;
+  return <WorkspaceShell active="/app"><PredictionFrontpage /></WorkspaceShell>;
 }

@@ -88,14 +88,14 @@ test("unmount aborts in-flight reads and local expiry only changes the status", 
   finish({ ok: true, json: async () => ({ markets: [market()] }) }); await new Promise(resolve => setImmediate(resolve)); assert.equal(state.states[0], null);
   const fresh = harness(loaded([market()])); fresh.render(); const clear = fresh.effects[1](); assert.equal(fresh.timers[0].delay, 300000); fresh.timers[0].fn(); assert.equal(fresh.states[3], 1); clear();
 });
-test("hero dots are decorative, pausable and static for reduced-motion users", () => {
+test("hero graphics are decorative, pausable and static for reduced-motion users", () => {
   let paused = false;
   const Component = load("../components/site/hero-dots.tsx", { react: { ...require("react"), useState: () => [paused, fn => { paused = fn(paused); }] } }).HeroDots;
-  let node = Component(); assert.match(renderToStaticMarkup(node), /<canvas class="flight-ribbon"/);
+  let node = Component(); assert.match(renderToStaticMarkup(node), /rarebird-prism\.webp/);
   elements(node).find(n => n.type === "button").props.onClick(); node = Component();
-  assert.match(renderToStaticMarkup(node), /is-paused/); assert.match(renderToStaticMarkup(node), /Resume dot animation/); assert.match(renderToStaticMarkup(node), /aria-hidden="true"/);
+  assert.match(renderToStaticMarkup(node), /is-paused/); assert.match(renderToStaticMarkup(node), /Resume animation/); assert.match(renderToStaticMarkup(node), /aria-hidden="true"/);
   const css = read("../app/(site)/rarebird-home.css");
-  assert.match(css, /prefers-reduced-motion: no-preference[^{]*\{\s*\.flight-ribbon\[data-active\]/);
+  assert.match(css, /prefers-reduced-motion: no-preference[\s\S]*\.flight-coin \{ animation: rb-token-float/);
   assert.match(css, /prefers-reduced-motion: reduce[^{]*\{\s*\.flight-motion-toggle \{ display: none/);
   assert.doesNotMatch(read("../components/site/home-polymarket-feed.tsx"), /setInterval|\/api\/markets\/judge|\/api\/markets\/news/);
 });

@@ -51,23 +51,15 @@ test("the landing and every public page family compose the same real page primit
   assert.match(read("components/site/ui-motion.tsx"), /\[pathname\]/);
 });
 
-test("the homepage renders genuine Polymarket, stock and crypto loading states and useful links in initial HTML", () => {
-  const evidence = load(read("lib/prediction-evidence.ts"));
-  const markets = load(read("lib/home-polymarket.ts"), { "./prediction-evidence": evidence });
+test("the homepage leads with the Polymarket use case, transparent pricing and an announcement only", () => {
   const home = load(read("app/(site)/page.tsx"), {
     "@/lib/seo": seo,
+    "@/lib/pricing": load(read("lib/pricing.ts")),
     "@/lib/navigation": load(read("lib/navigation.ts")),
     "@/components/site/public-page": ui,
     "@/components/site/brand-mark": load(read("components/site/brand-mark.tsx")),
-    "@/components/site/home-polymarket-feed": load(read("components/site/home-polymarket-feed.tsx"), {
-      "@/lib/home-polymarket": markets,
-      "@/lib/market-workspace": load(read("lib/market-workspace.ts"), { "./prediction-evidence": evidence }),
-      "@/lib/prediction-evidence": evidence,
-      "./home-polymarket-feed.css": {},
-    }),
     "@/components/site/hero-dots": load(read("components/site/hero-dots.tsx")),
-    "@/components/site/home-asset-attention": attention,
-    "@/components/site/prediction-frontpage": { default: () => h("section", { id: "openings" }, h("h2", null, "What’s developing?")) },
+    "@/components/site/home-signals": { default: () => h("section", { id: "openings" }) },
     "./rarebird-home.css": {},
   });
   const markup = renderToStaticMarkup(h(home.default));
@@ -75,32 +67,17 @@ test("the homepage renders genuine Polymarket, stock and crypto loading states a
   assert.match(home.metadata.description, /TypeSafe AI/);
   assert.equal(home.metadata.openGraph.images[0].url, home.metadata.twitter.images[0].url);
   assert.ok(existsSync(new URL("public" + home.metadata.openGraph.images[0].url, base)));
-  assert.match(markup, /href="\/app\/markets"[^>]*>Explore signals/);
-  assert.match(markup, /href="\/app\/markets"[^>]*>Explore prediction markets/);
-  assert.match(markup, /href="#openings"[^>]*>Open today’s prediction feed/);
-  const copy = markup.replace(/<[^>]+>/g, "");
-  assert.match(copy, /Questions worth watching\.[\s\S]*Reading Polymarket/);
-  assert.match(markup, /shared 5-minute cache/);
-  assert.match(markup, /aria-label="Refresh both market feeds"/);
-  assert.match(markup, /id="asset-attention"/);
-  assert.match(copy, /Stocks and crypto in focus/);
-  assert.match(copy, /When Bitcoin moves, do the odds follow\?/);
-  assert.doesNotMatch(copy, /100 shares|best ask|average price before fees/i);
-  assert.match(markup, /href="#hyperliquid"[^>]*>[\s\S]*Live workspace[\s\S]*Hyperliquid perps/);
-  assert.match(markup, /id="hyperliquid"[\s\S]*Hyperliquid · Live workspace[\s\S]*Open Hyperliquid markets/);
-  assert.match(markup, /id="hyperliquid"[\s\S]*Reading Hyperliquid/);
-  assert.match(markup, /href="\/app\/markets\?venue=hyperliquid"/);
-  assert.doesNotMatch(markup + home.metadata.description, /Coming next|Planned integration|plans for Hyperliquid|Read the integration plan/i);
-  assert.match(markup, /TypeSafe AI[\s\S]*HIP-4 prediction markets/);
-  for (const [asset, label] of [["equity", "Stock"], ["crypto", "Crypto"]]) {
-    assert.match(markup, new RegExp(`data-asset="${asset}" data-state="loading"`));
-    assert.match(markup, new RegExp(`<h3 id="${asset}-attention-title">${label} attention</h3>`));
-    assert.match(markup, new RegExp(`aria-label="Refresh ${label.toLowerCase()} attention"`));
-  }
-  assert.equal([...markup.matchAll(/Reading feed…/g)].length, 2);
-  assert.doesNotMatch(markup, /class="home-attention-card"/);
-  assert.match(markup, /href="\/app\/crypto"[^>]*>Explore crypto/);
-  assert.match(markup, /aria-label="Pause dot animation" aria-pressed="false"/);
+  const copy = markup.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  assert.match(markup, /href="#openings"[^>]*>Explore the feed/);
+  assert.match(markup, /href="\/app\/markets\?venue=polymarket"/);
+  assert.match(markup, /href="#airdrop"/);
+  assert.match(markup, /id="airdrop"/);
+  assert.match(markup, /aria-label="Pause animation" aria-pressed="false"/);
+  assert.match(copy, /The news behind Polymarket odds/);
+  assert.match(copy, /Check market fit/);
+  assert.match(copy, /Christmas 2026/);
+  assert.match(copy, /Unlimited.*\$3\.99.*2027/);
+  assert.doesNotMatch(copy, /per opening|\$0\.25|one opening|claim now/i);
   assert.equal([...markup.matchAll(/<h1\b/g)].length, 1);
   assert.match(markup, /id="home-title" tabindex="-1"/);
   assert.match(markup, /data-skip-to="home-title"/);
@@ -165,12 +142,14 @@ test("real asset panels label independent reporting news-only without borrowing 
   assert.doesNotMatch(html, /72\.5|40<small>|\+1\.50%|data-assessment-id|\$/);
 });
 
-test("homepage uses separate expiry-mode saved-feed readers and never asks for inference or collection", () => {
-  assert.match(attentionSource, /useAttentionFeed\(asset, revision, "expiry"\)/);
-  assert.match(attentionSource, /<AssetFeed asset="equity"\s*\/><AssetFeed asset="crypto"\s*\/>/);
-  assert.match(attentionSource, /setRevision\(value => value \+ 1\)/);
-  assert.doesNotMatch(attentionSource, /method:\s*["']POST|evaluateTypeSafe|\/cron\/|\/collection/);
-  assert.match(read("components/site/use-attention-feed.ts"), /intervalMs: 600_000/);
+test("landing tabs read the same two public snapshots without inference or collection", () => {
+  const source = read("components/site/home-signals.tsx");
+  const hook = read("components/site/use-opening-snapshot.ts");
+  assert.match(source, /useOpeningSnapshot\(revision\)/);
+  assert.match(source, /HomeAssetAttentionPanel/);
+  assert.match(hook, /include=hyperliquid/);
+  assert.match(hook, /attention\?limit=50/);
+  assert.doesNotMatch(source + hook, /method:\s*["']POST|evaluateTypeSafe|\/cron\/|\/collection|setInterval/);
   const root = postcss.parse(read("components/site/home-asset-attention.css"));
   assert.ok(root.nodes.length > 0);
 });
@@ -206,8 +185,9 @@ test("agent pricing clearly labels proposed rates and never promises active char
   const html = renderToStaticMarkup(h(Pricing));
   const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
   for (const micro of [billing.PRICE.checkEmpty, billing.PRICE.checkMoved]) assert.ok(text.includes(`$${micro / billing.MICRO_PER_DOLLAR}`));
-  assert.ok(text.includes(`$${billing.OPENING_PRICE / billing.MICRO_PER_DOLLAR} per opening`));
-  for (const expected of ["Jev", "GPT-6.3 Astra", "The feed is free.", "Billing is not enabled", "One explicit click"]) assert.ok(text.includes(expected), expected);
+  assert.equal(billing.APP_MONTHLY_PRICE, "$3.99");
+  for (const expected of ["$3.99 per month", "Unlimited app usage", "Starting in 2027", "shared daily allowance", "Billing is not enabled"]) assert.ok(text.includes(expected), expected);
+  assert.doesNotMatch(text, /\$0\.25|per opening|No subscription/);
   for (const expected of ["$0.50 per 1,000 requests", "$4.00 per 1,000 requests", "Planned", "not active charges", "Billing is not enabled"]) assert.ok(text.includes(expected), expected);
   assert.match(html, /id="agents"/);
   assert.doesNotMatch(text, /first metered request starts|12000|1,200 requests/);

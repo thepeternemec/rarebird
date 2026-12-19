@@ -146,22 +146,26 @@ test("the live candidate index answers user questions by ticker, market title an
 
 const Frontpage = load(path.join(root, "components/site/prediction-frontpage.tsx")).default;
 
-test("the unified feed and its explicit opening are rendered as one shared surface", () => {
-  const home = renderToStaticMarkup(React.createElement(Frontpage));
-  assert.match(home, /Rarebird · Market signals/);
-  assert.match(home, /What’s <span>developing\?<\/span>/);
-  assert.match(home, /Jev by TypeSafe AI/); assert.match(home, /GPT-6.3 Astra/);
-  assert.match(home, /Jev 1\.16/); assert.match(home, /<h2[^>]*>What’s/);
-  assert.match(home, /free early access/);
+test("homepage previews markets and the app keeps its full signal search", () => {
+  const Landing = load(path.join(root, "components/site/home-signals.tsx"));
+  const home = renderToStaticMarkup(React.createElement(Landing.default));
+  assert.match(home, /Market feed/);
+  assert.match(home, /Matching reports to markets/);
+  assert.match(home, /Compare venues/);
+  assert.match(home, /Stocks &amp; crypto/);
   assert.match(home, /id="openings"/);
-  const app = renderToStaticMarkup(React.createElement(Frontpage, { variant: "app" }));
+  assert.doesNotMatch(home, /<h1|of-pipeline|of-orbit|One opening|Astra|<form/);
+  const app = renderToStaticMarkup(React.createElement(Frontpage));
   assert.match(app, /<h1[^>]*>What’s/);
-  assert.equal([...home.matchAll(/<h1\b/g)].length, 0);
+  assert.match(app, /Ask your own question/);
+  const [card] = openings.buildOpeningFeed(feed(), marketBody(), NOW).allCandidates.filter(c => c.kind === "polymarket");
+  const second = { ...card, id: "same-story" };
+  assert.deepEqual(Landing.distinctMarkets([card, second]), [card]);
 });
 
 test("the app entry page now renders the unified opening instead of redirecting to a single market", async () => {
   const source = readFileSync(new URL("../app/(site)/app/page.tsx", import.meta.url), "utf8");
-  assert.match(source, /PredictionFrontpage variant="app"/);
+  assert.match(source, /PredictionFrontpage \/>/);
   assert.match(source, /legacyResearchHref\(query\)/);
   const nav = readFileSync(new URL("../components/site/home-navigation.tsx", import.meta.url), "utf8");
   assert.match(nav, /href="\/app"[^>]*>Openings<\/Link>/);

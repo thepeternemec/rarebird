@@ -174,12 +174,36 @@ export function Wave({ paused, compact = false }: { paused: boolean; compact?: b
 
 export function HeroDots() {
   const [paused, setPaused] = useState(false);
-  return <>
-    <div className={`flight-dots${paused ? " is-paused" : ""}`} aria-hidden="true">
-      <Wave paused={paused} />
+  return <div className={`flight-art${paused ? " is-paused" : ""}`}>
+    <div className="flight-halo" aria-hidden="true" />
+    <svg className="flight-silk" aria-hidden="true" viewBox="0 0 960 640" fill="none">
+      <defs>
+        <linearGradient id="silk" x1="0" x2="960" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#9b69ff" stopOpacity="0" />
+          <stop offset=".25" stopColor="#ab6aff" />
+          <stop offset=".57" stopColor="#8c9aff" />
+          <stop offset=".8" stopColor="#5dffe0" />
+          <stop offset="1" stopColor="#36ecad" stopOpacity=".1" />
+        </linearGradient>
+      </defs>
+      <g stroke="url(#silk)" strokeWidth="1">
+        {Array.from({ length: 44 }, (_, i) =>
+          <path key={i} opacity={.13 + .23 * (1 - i / 44)}
+            d={`M0 ${575 - i * 6} C280 ${610 - i * 10} 315 ${80 + i * 8} 555 ${232 + i * 3} S790 ${530 - i * 8} 995 ${30 + i * 4}`} />)}
+      </g>
+    </svg>
+    <div className="flight-coin" aria-hidden="true">
+      <img alt="" src="/brand/rarebird-prism.webp" width="1180" height="1180" fetchPriority="high" />
+      <i /><i />
     </div>
-    <button className="flight-motion-toggle" type="button" aria-label={paused ? "Resume dot animation" : "Pause dot animation"} aria-pressed={paused} onClick={() => setPaused(value => !value)}>
+    <div className="flight-stars" aria-hidden="true">
+      {Array.from({ length: 46 }, (_, i) => <i key={i} style={{
+        left: `${(i * 197 + 61) % 103}%`, top: `${(i * i * 3 + i * 71 + 17) % 99}%`,
+        animationDelay: `-${i % 7}s`,
+      }} />)}
+    </div>
+    <button className="flight-motion-toggle" type="button" aria-label={paused ? "Resume animation" : "Pause animation"} aria-pressed={paused} onClick={() => setPaused(value => !value)}>
       {paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
     </button>
-  </>;
+  </div>;
 }

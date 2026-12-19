@@ -89,7 +89,7 @@ export default function HomeNavigation({ active, contentId = "home-title", insid
           {WORKSPACE_LINKS.map(link => <option key={link.href} value={link.href}>{link.href === MARKETS_HREF ? "Odds" : link.label}</option>)}
         </select>
       </form>}
-      <div className="rb-home-nav-actions"><a className="rb-home-nav-docs" href="/docs" aria-current={active?.startsWith("/docs") ? "page" : undefined}>Docs</a><ThemeToggle />{!insideApp && <a className="rb-home-nav-open" href="/app">Open app <PixelArrowUpRight size={14} /></a>}</div>
+      <div className="rb-home-nav-actions">{active === "/" && <a className="flight-plan-link" href="#pricing">Pricing</a>}<a className="rb-home-nav-docs" href="/docs" aria-current={active?.startsWith("/docs") ? "page" : undefined}>Docs</a><ThemeToggle />{!insideApp && <a className="rb-home-nav-open" href="/app">Open app <PixelArrowUpRight size={14} /></a>}</div>
       <MobileNavigation links={MOBILE_LINKS} variant="landing" active={active} showAppLink={!insideApp} />
     </nav>
     <nav className="rb-app-nav" aria-label="Rarebird workspace">

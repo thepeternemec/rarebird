@@ -2,13 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
-  ArrowRight, ArrowUpRight, BrainCircuit, Check, Clock3, ExternalLink, Gauge, RefreshCw, Search, ShieldCheck, Sparkles, Star, X,
+  ArrowRight, ArrowUpRight, Check, Clock3, ExternalLink, RefreshCw, Search, ShieldCheck, Sparkles, Star, X,
 } from "lucide-react";
-import { developmentScope, AttentionAssessmentFeedResponseSchema, type AttentionAssessmentFeedResponse } from "@rarebird/contracts/attention-assessment";
+import { developmentScope } from "@rarebird/contracts/attention-assessment";
 import type { OpenedPrediction } from "@rarebird/api";
-import { OPENING_PRICE, MICRO_PER_DOLLAR } from "@/lib/pricing";
 import { buildOpeningFeed, searchOpeningCandidates, type OpeningCandidate, type OpeningFeed } from "@/lib/prediction-openings";
-import { publicSnapshotUrl } from "@/lib/public-snapshot-url";
+import { useOpeningSnapshot } from "./use-opening-snapshot";
 import ShareDiscovery from "./share-discovery";
 import CryptoMark from "./crypto-mark";
 import { MarketBoard, venueSnapshot } from "./home-polymarket-feed";
@@ -17,7 +16,6 @@ import "./prediction-frontpage.css";
 const count = (value: number) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
 const time = (value: string | null | undefined) => !value || !Number.isFinite(Date.parse(value)) ? "time unavailable"
   : new Date(value).toISOString().slice(11, 16) + " UTC";
-const usd = `$${(OPENING_PRICE / MICRO_PER_DOLLAR).toFixed(2)}`;
 const errorText = (code: string | undefined) => code === "opening_daily_cap_reached" ? "Today's opening allowance is full. The feed stays free and resets at 00:00 UTC."
   : code === "opening_not_found" ? "That opening moved with a newer snapshot. Refresh the feed and choose again."
     : code === "opening_disabled" || code === "typesafe_not_configured" || code === "opening_gateway_not_configured" ? "The opening engine is not enabled for this deployment yet. The evidence feed remains available."
@@ -78,10 +76,9 @@ function LoadingSketch() {
   return <div className="of-skeletons" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map(index => <div className="of-skeleton" key={index}><span /><span /><span /><span /></div>)}</div>;
 }
 
-export default function PredictionFrontpage({ variant = "home" }: { variant?: "home" | "app" }) {
+export default function PredictionFrontpage() {
   const [revision, setRevision] = useState(0);
-  const [sources, setSources] = useState<{ attention: AttentionAssessmentFeedResponse | null; markets: Parameters<typeof venueSnapshot>[0] } | null>(null);
-  const [loading, setLoading] = useState(true), [failed, setFailed] = useState(false), [now, setNow] = useState(0);
+  const { sources, loading, failed, now, setNow } = useOpeningSnapshot(revision);
   const [opening, setOpening] = useState<{ id: string; status: "loading" | "ready" | "error"; result?: OpenedPrediction;
     until: number; error?: string; question?: string | null } | null>(null);
   const [question, setQuestion] = useState("");
@@ -89,11 +86,10 @@ export default function PredictionFrontpage({ variant = "home" }: { variant?: "h
   const [filter, setFilter] = useState<Filter>("top");
   const [shared, setShared] = useState<{ id: string; report: string | null } | null>(null);
   useEffect(() => {
-    if (variant !== "app") return;
     const params = new URLSearchParams(window.location.search);
     const id = params.get("signal");
     if (id) setShared({ id, report: params.get("report") });
-  }, [variant]);
+  }, []);
   const [lastVisit, setLastVisit] = useState<number | null>(null);
   const [watchlist, setWatchlist] = useState<WatchedOpening[]>([]);
   const [watchLoaded, setWatchLoaded] = useState(false);
@@ -101,31 +97,6 @@ export default function PredictionFrontpage({ variant = "home" }: { variant?: "h
   const openerRef = useRef<HTMLElement | null>(null);
   const requestRef = useRef(0);
   const reads = useRef(new Map<string, CachedRead>());
-  const Heading = variant === "app" ? "h1" : "h2";
-
-  useEffect(() => {
-    const controller = new AbortController();
-    let alive = true;
-    requestRef.current += 1;
-    reads.current.clear();
-    setLoading(true); setFailed(false); setOpening(null);
-    const get = (url: string) => fetch(url, { signal: controller.signal, credentials: "omit", headers: { Accept: "application/json" } });
-    void Promise.allSettled([
-      get("/api/markets?include=hyperliquid").then(async response => { if (!response.ok) throw new Error("markets"); return response.json(); }),
-      get(publicSnapshotUrl("/api", "/v2/attention?limit=50")).then(async response => { if (!response.ok) throw new Error("attention"); return response.json(); }),
-    ]).then(([marketResult, attentionResult]) => {
-      if (!alive) return;
-      let attention: AttentionAssessmentFeedResponse | null = null;
-      if (attentionResult.status === "fulfilled") {
-        const parsed = AttentionAssessmentFeedResponseSchema.safeParse(attentionResult.value);
-        if (parsed.success) attention = parsed.data;
-      }
-      const markets = marketResult.status === "fulfilled" ? marketResult.value : null;
-      setSources({ attention, markets }); setNow(Date.now()); setLoading(false);
-      setFailed(!attention && !markets);
-    }).catch(() => { if (alive) { setLoading(false); setFailed(true); } });
-    return () => { alive = false; controller.abort(); };
-  }, [revision]);
   useEffect(() => { setWatchlist(storedWatches()); setWatchLoaded(true); }, []);
   useEffect(() => {
     if (!watchLoaded) return;
@@ -157,7 +128,7 @@ export default function PredictionFrontpage({ variant = "home" }: { variant?: "h
   }, [isOpening]);
 
   const feed: OpeningFeed | null = useMemo(() => sources && now ? buildOpeningFeed(sources.attention, sources.markets, now) : null, [sources, now]);
-  const board = useMemo(() => variant === "app" && sources ? venueSnapshot(sources.markets) : null, [sources, variant]);
+  const board = useMemo(() => sources ? venueSnapshot(sources.markets) : null, [sources]);
   const allCandidates = feed?.allCandidates ?? [];
   const developments = allCandidates.filter(c => c.development && c.development.phase !== "moving");
   const latest = allCandidates.filter(c => (c.kind === "stock" || c.kind === "crypto") && c.evidence[0])
@@ -203,7 +174,12 @@ export default function PredictionFrontpage({ variant = "home" }: { variant?: "h
     } catch { /* Private browsing keeps the same feed without visit markers. */ }
   }, [sources, feed?.attentionAvailable]);
   const matches = useMemo(() => searchOpeningCandidates(allCandidates, question, 5), [allCandidates, question]);
-  const refresh = () => { setRevision(value => value + 1); };
+  const refresh = () => {
+    requestRef.current += 1;
+    reads.current.clear();
+    setOpening(null);
+    setRevision(value => value + 1);
+  };
 
   // One wake-up at the next expiry. No feed requests or model retries on a timer.
   const nextExpiry = Math.min(Date.parse(feed?.validUntil ?? "") || Infinity,
@@ -275,21 +251,14 @@ export default function PredictionFrontpage({ variant = "home" }: { variant?: "h
     : feed && feed.attentionAvailable && !feed.hyperliquidAvailable ? "Hyperliquid is unavailable in this snapshot."
     : feed && !feed.attentionAvailable && allCandidates.length ? "Stock and crypto reporting is unavailable in this snapshot." : null;
 
-  return <><section className={`of-front ${variant === "app" ? "of-front-app" : ""}`} id="openings" aria-labelledby="openings-title" data-state={feedState} aria-busy={loading}>
+  return <><section className="of-front of-front-app" id="openings" aria-labelledby="openings-title" data-state={feedState} aria-busy={loading}>
     <div className="of-shell">
     <header className="of-intro">
       <div className="of-intro-copy">
         <div className="of-heading">
           <div className="of-kicker"><span /> Rarebird · Market signals</div>
-          <Heading id="openings-title" className="of-title">What’s <span>developing?</span></Heading>
+          <h1 id="openings-title" className="of-title">What’s <span>developing?</span></h1>
         </div>
-        {variant === "home" && <><p className="of-lede">See fresh reports across stocks and crypto, then check the odds on Polymarket and Hyperliquid. <strong>Jev by TypeSafe AI</strong> scores the evidence. Open a signal for a closer look with <strong>GPT-6.3 Astra</strong> when the evidence supports it.</p>
-        <div className="of-pipeline" aria-label="How a Rarebird opening works">
-          <div className="of-pipeline-step"><span className="of-step-no">01</span><span className="of-step-icon"><Gauge size={16} aria-hidden="true" /></span><span><small>EVIDENCE</small><strong>Jev 1.16</strong><em>TypeSafe AI · typed judgment</em></span></div>
-          <ArrowRight className="of-pipeline-arrow" size={18} aria-hidden="true" />
-          <div className="of-pipeline-step"><span className="of-step-no">02</span><span className="of-step-icon"><BrainCircuit size={16} aria-hidden="true" /></span><span><small>SYNTHESIS</small><strong>GPT-6.3 Astra</strong><em>one falsifiable read</em></span></div>
-          <div className="of-price-chip"><small>ONE OPENING</small><strong>{usd}</strong><span>free early access</span></div>
-        </div></>}
         <form className="of-ask" role="search" onSubmit={ask}>
           <label htmlFor="of-question">Ask your own question</label>
           <div className="of-ask-field">
@@ -302,17 +271,12 @@ export default function PredictionFrontpage({ variant = "home" }: { variant?: "h
           <p id="of-ask-hint">Search a ticker or paste a market link. A single match opens a brief.</p>
         </form>
       </div>
-      {variant === "home" && <div className="of-intro-aside" aria-hidden="true">
-        <span className="of-orbit orbit-one" /><span className="of-orbit orbit-two" /><span className="of-orbit orbit-three" />
-        <span className="of-orbit-core"><Sparkles size={21} /></span>
-        <span className="of-orbit-label label-top">PRICE</span><span className="of-orbit-label label-right">EVIDENCE</span><span className="of-orbit-label label-left">JUDGMENT</span>
-      </div>}
     </header>
 
     <div className="of-statusbar">
       <span role="status" className="of-status"><i aria-hidden="true" />{feedLabel}</span>
       <span className="of-status-meta">{feed ? `${time(feed.generatedAt)} · ${count(allCandidates.length)} signals${sources?.attention?.coverage.worker_status === "partial" ? " · Partial coverage" : ""}` : "One snapshot · no new model calls while reading."}</span>
-      {variant === "app" && <a className="of-compare" href="#signals">Compare Polymarket &amp; Hyperliquid <ArrowRight size={16} aria-hidden="true" /></a>}
+      <a className="of-compare" href="#signals">Compare Polymarket &amp; Hyperliquid <ArrowRight size={16} aria-hidden="true" /></a>
       <button className="of-refresh" type="button" aria-label="Refresh prediction feed" disabled={loading} onClick={refresh}><RefreshCw size={13} aria-hidden="true" />Refresh</button>
     </div>
 
@@ -467,6 +431,6 @@ export default function PredictionFrontpage({ variant = "home" }: { variant?: "h
     </>}
     </div>
   </section>
-  {variant === "app" && <MarketBoard workspace snapshot={board} loading={loading} onRefresh={refresh} />}
+  <MarketBoard workspace snapshot={board} loading={loading} onRefresh={refresh} />
   </>;
 }

@@ -133,16 +133,14 @@ default 60). The existing `TYPESAFE_API_KEY` is required. The route has a
 adapter's existing 20-second deadline. Failed or ambiguous attempts consume
 their reserved slot; the endpoint does not blindly retry.
 
-The `/pricing` page makes the opening the unit of value:
+The app is free during early access. AI briefs draw from the shared daily
+allowance above. Starting in 2027, Rarebird plans to offer unlimited app
+usage, including AI briefs, for **$3.99 per month** (`APP_MONTHLY_PRICE` in
+`apps/web/lib/pricing.ts`). The separate planned API and MCP request rates
+are listed on the [pricing page](https://www.rarebird.network/pricing#agents).
 
-- browsing the one feed and reading saved evidence are free;
-- one explicit opening is planned at **$0.25** (`OPENING_PRICE` in
-  `apps/web/lib/pricing.ts`) and includes a Jev request and an Astra brief when eligible;
-- billing remains disabled, so early-access openings are free within the
-  daily allowance; and the page labels the price as planned, never as an
-  active charge.
-
-No subscription, checkout, account key or new scheduled job is introduced.
+Billing remains disabled. Publishing the planned price does not start a
+subscription or change the current model budget, access rules or schedule.
 
 ## Verification
 
