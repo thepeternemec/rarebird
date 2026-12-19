@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { emptyMemory, iso } from "./memory.js";
+import { newsWindow } from "./news-window.js";
 import { HyperliquidMemorySchema, collectHyperliquid, hyperliquidWorkspaceSnapshot, parseHyperliquidBook, parseHyperliquidCatalog,
   parseHyperliquidContexts, pruneHyperliquid, selectHyperliquidContracts } from "./hyperliquid.js";
 
@@ -222,4 +224,73 @@ test("quote history keeps only distinct synchronized pairs for the current rule 
   block.observations[contract.rule_hash] = [point(0)];
   block.books = {};
   assert.deepEqual(pairs(), []);
+});
+
+test("first-hour ranking requires the exact fresh contract and catches odds reversals", async () => {
+  const memory = emptyMemory();
+  const id = oneContext().beat_id, published = iso(now + tenMinutes / 2);
+  let clock = now, mid = 50;
+  const fetcher: typeof fetch = async (_url, init) => {
+    const { type } = JSON.parse(String(init?.body));
+    if (type === "outcomeMeta") return Response.json(meta(recurring(76193, "BTC", "46000")));
+    if (type === "metaAndAssetCtxs") return Response.json(ctxs("46020"));
+    assert.equal(type, "l2Book");
+    return Response.json({ ...exampleBook, time: clock, levels: [
+      [{ px: String((mid - 1) / 100), sz: "200", n: 1 }],
+      [{ px: String((mid + 1) / 100), sz: "200", n: 1 }],
+    ] });
+  };
+  const collect = async () => {
+    memory.hyperliquid = await collectHyperliquid({ previous: memory.hyperliquid, now: clock, dependencies: { fetcher, clock: () => clock } });
+  };
+  await collect();
+  clock += tenMinutes;
+  mid = 51;
+  await collect();
+  const check = () => newsWindow(memory, clock)(id, published);
+  assert.equal(check(), "paired");
+  assert.equal(newsWindow(memory, clock)("unrelated", published), "unknown");
+  assert.equal(newsWindow(memory, clock)(id, iso(now - 1)), "unknown", "no baseline at publication");
+  assert.equal(newsWindow(memory, clock)(id, iso(clock - 1)), "unknown", "too soon to confirm a quiet interval");
+  const block = memory.hyperliquid!, first = Object.values(block.observations)[0]![0]!;
+  const hash = first.rule_hash;
+  const earlier = iso(now - tenMinutes);
+  const history = block.observations[hash]!;
+  history.unshift({ ...first, observed_at: earlier, received_at: earlier, mark_observed_at: earlier, ask: "0.55", bid: "0.45" });
+  assert.equal(check(), "paired", "an old spread before the baseline cannot invalidate the new window");
+  history.shift();
+  first.rule_hash = "f".repeat(64);
+  assert.equal(check(), "price_only");
+  first.rule_hash = hash;
+  first.mark_observed_at = iso(now + 61_000);
+  assert.equal(check(), "price_only");
+  first.mark_observed_at = iso(now);
+  first.ask = "0.55"; first.bid = "0.45";
+  assert.equal(check(), "price_only", "wide historical spread");
+  first.ask = "0.51"; first.bid = "0.49";
+  const ask = Object.values(block.books)[0]!.asks[0]!;
+  ask.size = "1";
+  assert.equal(check(), "price_only", "thin current book");
+  ask.size = "200";
+  assert.equal(newsWindow(memory, clock + 12 * 60_000)(id, published), "unknown", "stale book and mark");
+  clock += tenMinutes; mid = 52;
+  await collect();
+  assert.equal(check(), "moved");
+  clock += tenMinutes; mid = 50;
+  await collect();
+  assert.equal(check(), "moved", "a reversal is not a quiet market");
+});
+
+test("incomplete or stale price samples do not certify a quiet window", () => {
+  const memory = emptyMemory(), id = oneContext().beat_id;
+  const check = () => newsWindow(memory, now)(id, iso(now - 5 * 60_000));
+  assert.equal(check(), "unknown");
+  memory.samples[id] = [[now - 70_000, 100], [now, 100]];
+  assert.equal(check(), "unknown");
+  memory.samples[id] = [[now - tenMinutes, 100], [now, 100.1]];
+  assert.equal(check(), "price_only");
+  memory.samples[id] = [[now - tenMinutes, 100], [now, 99.5]];
+  assert.equal(check(), "moved");
+  memory.samples[id] = [[now - 16 * 60_000, 100], [now, 100]];
+  assert.equal(check(), "unknown", "gap longer than a sampling interval plus grace");
 });

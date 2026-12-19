@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { SEED_BEATS, type AttentionCandidate, type AttentionMarketObservation } from "@rarebird/contracts";
+import { newsWindow, type NewsWindow } from "./news-window.js";
 import { screenReports, headlineKey } from "./news-screen.js";
 import { MemoryRepository } from "./blob-memory.js";
 import { iso, pruneMemory, REFRESH_MS, MAX_SNAPSHOT_BYTES, useful, type Memory, type Quote, type Report } from "./memory.js";
@@ -81,14 +82,14 @@ export function attentionCandidates(memory: Memory, now: number): AttentionCandi
       market, news, news_coverage: "Rolling 12-hour publisher and rotating-topic batch; partial headline coverage. No full article verification." }, iso(now))];
   });
 }
-function mergeCollection(previous: Memory, collection: Collection, now: number, attempted: Set<string>): Memory {
+function mergeCollection(previous: Memory, collection: Collection, now: number, attempted: Set<string>, freshOnly = false): Memory {
   const memory = pruneMemory(previous, now), byReport = new Map(memory.reports.map(r => [r.id, r]));
   for (const row of collection.reports) {
     const existing = byReport.get(row.id);
     byReport.set(row.id, existing ? { ...existing, candidates: [...new Set([...existing.candidates, ...row.candidates])].slice(0, 4) } : row);
   }
   // Keep the newest evidence within a strict size bound. A bounded scan is disclosed, never described as exhaustive.
-  const screen = screenReports([...byReport.values()], memory.comparisons, attempted, now);
+  const screen = screenReports([...byReport.values()], memory.comparisons, attempted, now, freshOnly);
   memory.reports = screen.reports.slice(0, 500);
   for (const quote of collection.quotes) {
     const old = memory.quotes[quote.beat_id];
@@ -104,8 +105,8 @@ function mergeCollection(previous: Memory, collection: Collection, now: number, 
     crypto_quotes: collection.quotes.filter(q => q.provider === "coingecko").length, news_sources: collection.news_sources,
     news_requests: collection.stats?.news_requests, reports_truncated: screen.reports.length > memory.reports.length,
     notes: collection.notes.slice(0, 15), scoring: "partial" };
-  if (screen.duplicates || screen.irrelevant) {
-    memory.coverage.notes.push(`Of ${screen.candidates} unscored matches checked this run, Rarebird skipped ${screen.duplicates} copies and ${screen.irrelevant} weak matches or recaps before AI scoring.`);
+  if (screen.duplicates || screen.irrelevant || screen.older) {
+    memory.coverage.notes.push(`Of ${screen.candidates} unscored matches checked this run, Rarebird skipped ${screen.duplicates} copies, ${screen.irrelevant} weak matches or recaps and ${screen.older} older matches before AI scoring.`);
   }
   return pruneMemory(memory, now);
 }
@@ -132,10 +133,35 @@ export function pendingMappingCount(memory: Memory, beatId?: string, asset?: "cr
   return pendingMappings(memory, beatId, asset).size;
 }
 
-function mappingQueue(memory: Memory, attempted: Set<string>, now: number, lowUsage = false): EventJob[] {
+// Evaluate after collecting this run's books. A moved asset must leave both
+// inference paths, even if a different asset on the same report is eligible.
+function screenMoves(memory: Memory, reaction: NewsWindow, now: number) {
+  let moved = 0;
+  memory.reports = memory.reports.flatMap(report => {
+    const seen = new Set(report.moved_assets);
+    const candidates = report.candidates.filter(id => {
+      if (now - Date.parse(report.published_at) >= 3600_000) return !!report.scores[id];
+      if (!seen.has(id) && reaction(id, report.published_at) !== "moved") return true;
+      if (report.scores[id]) {
+        seen.add(id);
+        return true;
+      }
+      moved++;
+      return false;
+    });
+    return candidates.length ? [{ ...report, candidates, ...(seen.size ? { moved_assets: [...seen] } : {}) }] : [];
+  });
+  if (moved) memory.coverage.notes.push(`Skipped ${moved} ${moved === 1 ? "match" : "matches"} after a price swing of at least 0.5% or an odds swing of at least 2 percentage points.`);
+}
+
+function mappingQueue(memory: Memory, attempted: Set<string>, now: number, reaction?: NewsWindow): EventJob[] {
+  const lowUsage = !!reaction;
   const ranked = [...pendingMappings(memory).values()].map(({ report, id }) => ({
     id, report, priority: mappingPriority(id, report.title, report.published_at, now),
-  })).sort((a, b) => b.priority - a.priority || Date.parse(b.report.published_at) - Date.parse(a.report.published_at));
+    state: reaction?.(id, report.published_at),
+  })).sort((a, b) => Number(b.state === "paired") - Number(a.state === "paired")
+    || b.priority - a.priority || Number(b.state === "price_only") - Number(a.state === "price_only")
+    || Date.parse(b.report.published_at) - Date.parse(a.report.published_at));
   // Within a freshness band, give each asset one turn before a second
   // story about the same asset. Reserve equal shares for stocks and crypto,
   // then fill unused low-usage slots before considering older reports.
@@ -197,6 +223,40 @@ function pairQueue(memory: Memory, mappings: EventJob[], attempted: Set<string>,
   }
   return result;
 }
+function standardAssessments(candidates: AttentionCandidate[], memory: Memory, attempted: Set<string>, now: number) {
+  const priority = (c: AttentionCandidate) => Math.max(c.market?.unusual ? Math.min(20, Math.abs(c.market.return_percent ?? 0) * 2) : 0,
+    ...c.news.map(n => developmentRank({ development: developmentFor(c, n, now, memory) })
+      || n.novelty * n.materiality * 100 * 2 ** (-(now - Date.parse(n.published_at)) / 3600_000)));
+  return ["equity", "crypto"].flatMap(kind => candidates.filter(c => c.asset === kind)
+    .map(candidate => ({ candidate, keys: [`attention:${candidateFingerprint(candidate)}`] }))
+    .filter(row => !attempted.has(row.keys[0]!))
+    .map(row => ({ ...row, priority: priority(row.candidate) }))
+    .sort((a, b) => b.priority - a.priority || a.candidate.beat_id.localeCompare(b.candidate.beat_id))
+    .slice(0, 3));
+}
+
+// An assessment reservation follows the asset and story, not the next quote.
+// Keep reporting independently available even when no assessment is purchased.
+function developingAssessments(candidates: AttentionCandidate[], memory: Memory, reaction: NewsWindow, attempted: Set<string>, now: number) {
+  const plans = candidates.flatMap(candidate => {
+    const fresh = candidate.news.flatMap(item => {
+      const key = jobId("attention-news", item.report_id, candidate.beat_id);
+      if (attempted.has(key)) return [];
+      const development = developmentFor(candidate, item, now, memory);
+      if (!development || development.phase === "moving") return [];
+      const state = reaction(candidate.beat_id, item.published_at);
+      if (state === "moved") return [];
+      const priority = development.priority + (state === "paired" ? 200 : state === "price_only" ? 10 : 0);
+      return [{ item, key, priority }];
+    }).sort((a, b) => b.priority - a.priority).slice(0, 3);
+    if (!fresh.length) return [];
+    return [{ candidate: { ...candidate, news: fresh.map(row => row.item) },
+      priority: fresh[0]!.priority, keys: fresh.map(row => row.key) }];
+  });
+  return ["equity", "crypto"].flatMap(kind => plans.filter(row => row.candidate.asset === kind)
+    .sort((a, b) => b.priority - a.priority).slice(0, 3));
+}
+
 const original = (r: Report) => ({ report_id: r.id, title: r.title, url: r.url, source: r.source, published_at: r.published_at, first_seen_at: r.first_seen_at });
 export async function refreshMemory(repo: MemoryRepository, config: BatchConfig, dependencies: {
   collect?: typeof collectProviders; evaluate?: Evaluate; collectHyperliquid?: (previous: HyperliquidMemory | undefined, now: number) => Promise<HyperliquidMemory>;
@@ -206,7 +266,7 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
   const start = repo.clock(), previous = await repo.workingRead();
   const collection = await (dependencies.collect ?? collectProviders)(previous, start);
   const attempted = new Set((await repo.control()).value.attempts.flatMap(a => a.jobs));
-  const memory = mergeCollection(previous, collection, repo.clock(), attempted);
+  const memory = mergeCollection(previous, collection, repo.clock(), attempted, config.lowUsage);
   let hyperliquidResult: { status: string; [key: string]: unknown } = { status: "disabled" };
   if (config.hyperliquid) {
     if (repo.clock() - start > 100_000) hyperliquidResult = { status: "skipped", reason: "time_budget" };
@@ -242,7 +302,17 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
   let failed = false;
   if (config.scoring) {
     // One small mapping/comparison request leaves the second request for combined attention.
-    const mappings = mappingQueue(memory, attempted, repo.clock(), config.lowUsage);
+    const checkTime = repo.clock();
+    const reaction = config.lowUsage ? newsWindow(memory, checkTime) : undefined;
+    if (reaction) screenMoves(memory, reaction, checkTime);
+    const mappings = mappingQueue(memory, attempted, checkTime, reaction);
+    if (reaction && mappings.length) {
+      const byId = new Map(memory.reports.map(r => [r.id, r]));
+      const states = mappings.map(j => reaction(j.beat_id!, byId.get(j.left_report_id)!.published_at));
+      const paired = states.filter(s => s === "paired").length;
+      const prices = states.filter(s => s === "price_only").length;
+      memory.coverage.notes.push(`First-hour picks · ${paired} below 0.5% in price and 2 points in odds · ${prices} with price only · ${states.length - prices - paired} without comparable samples.`);
+    }
     const queue = [...mappings, ...pairQueue(memory, mappings, attempted, config.lowUsage ? 2 : 8)];
     const batches: EventJob[][] = [];
     for (const job of queue) {
@@ -276,17 +346,11 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
       } catch { failed = true; memory.coverage.notes.push("Some mappings or comparisons were not completed; reserved or ambiguous requests are not retried automatically."); }
     }
     const now = repo.clock(), candidates = attentionCandidates(memory, now);
-    // Spend the existing six slots on new developments first. Price-only watches still fill open slots.
-    const priority = (c: AttentionCandidate) => Math.max(c.market?.unusual ? Math.min(20, Math.abs(c.market.return_percent ?? 0) * 2) : 0,
-      ...c.news.map(n => developmentRank({ development: developmentFor(c, n, now, memory) })
-        || n.novelty * n.materiality * 100 * 2 ** (-(now - Date.parse(n.published_at)) / 3600_000)));
-    const selected = ["equity", "crypto"].flatMap(kind => candidates.filter(c => c.asset === kind)
-      .filter(c => !attempted.has(`attention:${candidateFingerprint(c)}`))
-      .map(candidate => ({ candidate, priority: priority(candidate) }))
-      .sort((a, b) => b.priority - a.priority || a.candidate.beat_id.localeCompare(b.candidate.beat_id))
-      .slice(0, 3).map(row => row.candidate));
+    const planned = reaction ? developingAssessments(candidates, memory, reaction, attempted, now)
+      : standardAssessments(candidates, memory, attempted, now);
+    const selected = planned.map(row => row.candidate);
     if (selected.length) try {
-      const input = buildAttentionInput(selected, iso(now)), output = await judge(input, selected.map(c => `attention:${candidateFingerprint(c)}`));
+      const input = buildAttentionInput(selected, iso(now)), output = await judge(input, planned.flatMap(row => row.keys));
       for (let i = 0; i < selected.length; i++) {
         const assessment = composeAttentionAssessment(selected[i]!, output, i, iso(repo.clock()));
         if (!assessment) continue;

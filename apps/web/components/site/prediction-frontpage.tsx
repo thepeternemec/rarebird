@@ -368,8 +368,8 @@ export default function PredictionFrontpage() {
     {health && <div id="news-health" hidden={!showCoverage}>
       <strong>Last news check · {time(health.worker_last_success_at)}</strong>
       <p>{hasCounts ? `${succeeded} of ${attempts} news requests succeeded.` : "Request counts unavailable."}
-        {" "}Rarebird checks selected feeds every 10 minutes. A successful check can return no new articles.</p>
-      {!!health.pending_mappings && <p>{health.pending_mappings} headline and asset matches remain unscored in the 12-hour window. Fresh developments get priority.</p>}
+        {" "}Feeds are checked every 10 minutes. A successful check can return no new articles.</p>
+      {!!health.pending_mappings && <p>{health.pending_mappings} headline and asset {health.pending_mappings === 1 ? "match awaits" : "matches await"} scoring. Fresh developments get priority.</p>}
       {health.worker_status==="partial" && !health.pending_mappings && <p>Some scoring is incomplete.</p>}
       {health.truncated && <p>Only a selection of available results fits this snapshot.</p>}
       {health.notes?.map((note,i)=><p key={i}>{note}</p>)}

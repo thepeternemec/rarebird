@@ -39,7 +39,7 @@ export function headlineKey(report: Pick<Report, "title" | "source">): string {
 
 /** Run once on the bounded union of incoming and retained reports, before
  * spending any questions. Never transfer a score or refresh a publication time. */
-export function screenReports(input: Report[], comparisons: Memory["comparisons"], attempted: Set<string>, now: number) {
+export function screenReports(input: Report[], comparisons: Memory["comparisons"], attempted: Set<string>, now: number, freshOnly = false) {
   const keys = new Map(input.map(r => [r.id, headlineKey(r)]));
   const owner = new Map<string, Report>();
   const byId = new Map(input.map(r => [r.id, r]));
@@ -73,9 +73,17 @@ export function screenReports(input: Report[], comparisons: Memory["comparisons"
     }
     owner.set(key, r);
   }
+  // Apply the window after finding the earliest owner. A fresh syndicated
+  // headline cannot reset its age. Prior judgments retain their full lifetime.
+  let older = 0;
   const reports = ordered.flatMap(r => {
-    const ids = r.candidates.filter(id => r.scores[id] || owner.get(id + ":" + keys.get(r.id)) === r);
+    const ids = r.candidates.filter(id => {
+      if (r.scores[id]) return true;
+      if (owner.get(id + ":" + keys.get(r.id)) !== r) return false;
+      if (freshOnly && now - Date.parse(r.published_at) >= 3600_000) { older++; return false; }
+      return true;
+    });
     return ids.length ? [{ ...r, candidates: ids }] : [];
   }).reverse();
-  return { reports, candidates, irrelevant, duplicates };
+  return { reports, candidates, irrelevant, duplicates, older };
 }

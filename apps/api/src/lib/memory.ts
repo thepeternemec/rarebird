@@ -14,7 +14,7 @@ export const JudgmentSchema = z.object({ identity: score, relevance: score, nove
   favorable: score, adverse: score, model: z.string(), request_hash: z.string(), scored_at: at, sequence: z.number().int().nonnegative() });
 export type Judgment = z.infer<typeof JudgmentSchema>;
 export const ReportSchema = z.object({ id: z.string(), title: z.string().max(500), url: z.string().url().max(1000), source: z.string().max(120),
-  published_at: at, first_seen_at: at, candidates: z.array(z.string()).max(4), scores: z.record(JudgmentSchema) });
+  published_at: at, first_seen_at: at, candidates: z.array(z.string()).max(4), moved_assets: z.array(z.string()).max(4).optional(), scores: z.record(JudgmentSchema) });
 export type Report = z.infer<typeof ReportSchema>;
 export const QuoteSchema = z.object({ beat_id: z.string(), symbol: z.string(), price: z.number().finite().positive(), observed_at: at, collected_at: at,
   provider: z.enum(["alpaca", "coingecko"]), source_url: z.string().url(), kind: z.enum(["trade", "minute_close", "daily_close", "reference_price", "midpoint"]),

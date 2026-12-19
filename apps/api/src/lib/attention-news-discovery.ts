@@ -59,7 +59,8 @@ export function developmentFor(candidate: Pick<AttentionCandidate, "beat_id" | "
   // a post-report move. Keep the separate near-publication excursion guard.
   const subsequentMove = candidate.market?.unusual === true && Date.parse(candidate.market.window_start) >= published
     && Date.parse(candidate.market.window_end) <= now;
-  const moved = subsequentMove || !!anchor && samples.some(([at, price]) =>
+  const moved = memory?.reports.find(row => row.id === report.report_id)?.moved_assets?.includes(candidate.beat_id)
+    || subsequentMove || !!anchor && samples.some(([at, price]) =>
     at >= published && Math.abs(price / anchor[1] - 1) >= .01);
   const phase = moved ? "moving" : prior ? "follow_up" : "developing";
   const quality = report.identity * report.relevance * report.novelty * report.materiality;

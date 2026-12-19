@@ -12,7 +12,7 @@ import { evaluateTypeSafeTyped, type TypeSafeAnswer, type TypeSafeTypedInput } f
 import { attentionFor, eventFlow, callCoreTool, feedFor, research, acceptedReports, assetOverview } from "./read-model.js";
 import { createApi } from "../index.js";
 import { createDiscoveryShare, readSharedDiscovery } from "./discovery-shares.js";
-import type { HyperliquidMemory } from "./hyperliquid.js";
+import { collectHyperliquid, type HyperliquidMemory } from "./hyperliquid.js";
 
 const asset = (ticker: string, kind: string) => SEED_BEATS.find(b => b.ticker === ticker && (b.asset ?? "equity") === kind)!;
 const apple = asset("AAPL", "equity"), sol = asset("SOL", "crypto"), btc = asset("BTC", "crypto"), eth = asset("ETH", "crypto");
@@ -343,7 +343,8 @@ test("low usage maps recent catalysts before recaps, borrowing vacant slots with
   const memory = await repo.read();
   assert.equal(memory.coverage.scoring, "partial");
   assert.equal(attentionFor(memory, { asset: "equity" }, base).coverage.pending_mappings, 0);
-  assert.equal(attentionFor(memory, { asset: "crypto" }, base).coverage.pending_mappings, 14);
+  assert.equal(attentionFor(memory, { asset: "crypto" }, base).coverage.pending_mappings, 5);
+  assert.ok(memory.coverage.notes.some(n => n.includes("9 older")));
   assert.ok(attentionFor(memory, {}, base).news_discoveries!.some(row =>
     row.development?.phase === "developing" && row.report.report_id === catalyst.id));
 });
@@ -469,4 +470,118 @@ test("syndication keys retain negation, amounts, signs, timing and uncertainty",
     assert.notEqual(key(headline), key(update));
   }
   assert.notEqual(key("Bitcoin ETF net flows +$10M"), key("Bitcoin ETF net flows -$10M"));
+});
+
+test("low usage retires old unscored matches after syndication grouping without losing saved evidence", async () => {
+  let now = base;
+  const repo = new MemoryRepository(new TestStore(), () => now);
+  const old = report("Solana approves a validator grant", "old", sol, base - 59 * 60_000);
+  const alias = report("Breaking: Solana approves a validator grant!", "repeat", sol);
+  const current = report("Bitcoin ETF issuer files updated terms", "new", btc);
+  const run = (reports: typeof old[], quotes: Quote[] = []) => refreshMemory(repo, { ...config, lowUsage: true }, {
+    collect: async () => ({ reports, quotes, news_sources: 2, notes: [] }), evaluate,
+  });
+  const start = await run([old, alias, current], [quote(btc, now, 100)]);
+  assert.equal(start.model_calls, 2);
+  assert.deepEqual((await repo.read()).reports.map(r => r.id), [current.id]);
+  now += REFRESH_MS;
+  const next = await run([current], [quote(btc, now, 100.1)]);
+  assert.equal(next.model_calls, 0, "a different price window must not buy another assessment");
+  now += 60 * 60_000;
+  const inactive = await run([current], [quote(btc, now, 101, 2)]);
+  assert.equal(inactive.model_calls, 0);
+  assert.equal(acceptedReports(await repo.read(), btc.beat_id).length, 1);
+});
+
+test("low usage skips an already repriced match without losing the same story on a different asset", async () => {
+  let now = base;
+  const repo = new MemoryRepository(new TestStore(), () => now);
+  const run = (reports: ReturnType<typeof report>[], p: number) => refreshMemory(repo, { ...config, lowUsage: true }, {
+    collect: async () => ({ reports, quotes: [quote(btc, now, p), quote(eth, now, 80)], news_sources: 2, notes: [] }), evaluate,
+  });
+  await run([], 100);
+  now += REFRESH_MS;
+  const shared = { ...report("Bitcoin and Ethereum funds file for approval", "shared", btc, now - 4 * 60_000),
+    candidates: [btc.beat_id, eth.beat_id] };
+  await run([shared], 100.5);
+  const saved = await repo.read();
+  assert.deepEqual(saved.reports[0]?.candidates, [eth.beat_id]);
+  assert.ok(saved.reports[0]?.scores[eth.beat_id]);
+  assert.ok(saved.coverage.notes.some(n => n.includes("Skipped 1 match after")));
+  now += REFRESH_MS;
+  const reversal = await run([shared], 100);
+  assert.equal(reversal.model_calls, 0);
+  assert.equal(feedFor(await repo.read(), btc.beat_id, now).coverage.pending, 0);
+});
+
+test("a pure price move cannot start low-usage AI scoring", async () => {
+  const repo = new MemoryRepository(new TestStore(), () => base);
+  const result = await refreshMemory(repo, { ...config, lowUsage: true }, {
+    collect: async () => ({ reports: [], quotes: [quote(btc, base, 100, 4)], news_sources: 2, notes: [] }), evaluate,
+  });
+  assert.equal(result.model_calls, 0);
+  assert.equal((await repo.read()).quotes[btc.beat_id]?.price, 100);
+});
+
+test("a later move changes the developing phase without another AI request or loss of the source", async () => {
+  let now = base;
+  const repo = new MemoryRepository(new TestStore(), () => now);
+  const run = (p: number, reports: ReturnType<typeof report>[]) => refreshMemory(repo, { ...config, lowUsage: true }, {
+    collect: async () => ({ reports, quotes: [quote(btc, now, p)], news_sources: 2, notes: [] }), evaluate,
+  });
+  const phase = async () => attentionFor(await repo.read(), { beat_id: btc.beat_id }, now).news_discoveries?.[0]?.development?.phase;
+  await run(100, []);
+  now += REFRESH_MS;
+  const story = report("Bitcoin fund issuer files for approval", "file", btc, now - 4 * 60_000);
+  await run(100, [story]);
+  assert.equal(await phase(), "developing");
+  for (const price of [100.6, 100]) {
+    now += REFRESH_MS;
+    assert.equal((await run(price, [story])).model_calls, 0);
+    assert.equal(await phase(), "moving");
+    assert.equal(acceptedReports(await repo.read(), btc.beat_id).length, 1);
+  }
+});
+
+test("an older quiet HIP-4 match leads both queues and a later odds-only move prevents a new judgment", async () => {
+  let now = base, mid = 50;
+  const repo = new MemoryRepository(new TestStore(), () => now);
+  const fetcher: typeof fetch = async (_url, init) => {
+    const { type } = JSON.parse(String(init?.body));
+    if (type === "outcomeMeta") return Response.json({ outcomes: [{ outcome: 76193, name: "Recurring", quoteToken: "USDC",
+      sideSpecs: [{ name: "Yes" }, { name: "No" }],
+      description: "class:priceBinary|underlying:BTC|expiry:20261213-0000|targetPrice:46000|period:1d" }],
+      questions: [], deployers: [], feeScale: "1.0" });
+    if (type === "metaAndAssetCtxs") return Response.json([{ universe: [{ name: "BTC" }] }, [{
+      markPx: "46020", oraclePx: "46020", funding: "0", openInterest: "500", dayNtlVlm: "5000",
+    }]]);
+    assert.equal(type, "l2Book");
+    return Response.json({ coin: "#761930", time: now, levels: [
+      [{ px: String((mid - 1) / 100), sz: "200", n: 1 }], [{ px: String((mid + 1) / 100), sz: "200", n: 1 }],
+    ] });
+  };
+  const requests: TypeSafeTypedInput[] = [];
+  const run = (reports: ReturnType<typeof report>[]) => refreshMemory(repo, { ...config, lowUsage: true, hyperliquid: true }, {
+    collect: async () => ({ reports, quotes: [], news_sources: 2, notes: [] }),
+    collectHyperliquid: async (previous, time) => collectHyperliquid({ previous, now: time, dependencies: { fetcher, clock: () => now } }),
+    evaluate: async (input, ledger) => { requests.push(input); return evaluate!(input, ledger); },
+  });
+  await run([]);
+  now += REFRESH_MS;
+  const btcNews = report("Bitcoin fund publishes updated rules", "terms", btc, now - 4 * 60_000);
+  const others = ["SOL", "ETH", "DOGE", "ADA", "LINK", "ZEC", "HYPE"].map(ticker => {
+    const coin = asset(ticker, "crypto");
+    return { ...report(coin.label + " confirms an emergency upgrade", ticker, coin, now), candidates: [coin.beat_id] };
+  });
+  await run([...others, btcNews]);
+  assert.equal(requests.length, 2);
+  assert.equal((requests[0]!.state as any).tasks[0].left.report_id, btcNews.id);
+  assert.equal((requests[1]!.state as any).candidates[0].beat_id, btc.beat_id);
+  now += REFRESH_MS; mid = 53; requests.length = 0;
+  const update = report("Bitcoin fund files revised terms", "update", btc, now - 4 * 60_000);
+  await run([update]);
+  const saved = await repo.read();
+  assert.ok(!saved.reports.some(r => r.id === update.id));
+  assert.ok(requests.every(input => !JSON.stringify(input.state).includes(update.id)));
+  assert.equal(attentionFor(saved, { beat_id: btc.beat_id }, now).news_discoveries?.[0]?.development?.phase, "moving");
 });
