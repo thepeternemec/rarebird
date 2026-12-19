@@ -5,13 +5,10 @@ import ts from "typescript";
 import { NextRequest, NextResponse } from "next/server.js";
 
 const source = readFileSync(new URL("../middleware.ts", import.meta.url), "utf8");
-function middlewareFor(landingOnly, authEnabled = false) {
+function middlewareFor(landingOnly) {
   const module = { exports: {} };
   const stubs = {
-    "next/server": { NextResponse }, "../../deployment-mode.json": { landingOnly, authEnabled, launchMessage: "Coming early 2027." },
-    "@supabase/ssr": { createServerClient() { throw new Error("must not refresh auth"); } },
-    "./lib/auth/config": { authConfig() { throw new Error("must not read auth configuration"); } },
-    "./lib/auth/policy": { PRIVATE_AUTH_HEADERS: {} },
+    "next/server": { NextResponse }, "../../deployment-mode.json": { landingOnly, launchMessage: "Coming early 2027." },
   };
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } });
   new Function("require", "module", "exports", outputText)(id => { assert.ok(id in stubs, id); return stubs[id]; }, module, module.exports);
@@ -67,7 +64,16 @@ test("relaunch opens market and agent reads while sign-in stays disabled without
     const response = await middleware(new NextRequest("https://www.rarebird.network" + path));
     assert.equal(response.headers.get("location"), "https://www.rarebird.network/app/stocks");
   }
-  const response = await middleware(new NextRequest("https://www.rarebird.network/auth/session"));
-  assert.equal(response.status, 503);
-  assert.equal((await response.json()).error.code, "authentication_disabled");
+  for (const [path, method] of [["/auth/session", "GET"], ["/auth/callback?code=private-code", "GET"], ["/account", "POST"]]) {
+    const response = await middleware(new NextRequest("https://www.rarebird.network" + path, {
+      method, headers: { cookie: "sb-test-auth-token=saved" },
+    }));
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get("set-cookie"), null);
+    assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+    assert.match(response.headers.get("cache-control"), /no-store/);
+    const body = await response.text();
+    assert.doesNotMatch(body, /private-code|saved/);
+    assert.equal(JSON.parse(body).error.code, "authentication_disabled");
+  }
 });

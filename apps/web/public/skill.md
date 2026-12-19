@@ -22,6 +22,6 @@ Use research for a person's actual question, leading with its answer and materia
 
 The market runtime uses Vercel Functions, private Blob and caches, not PostgreSQL. There is one bounded ten-minute schedule, no heartbeat polling, and no DB writes/metering on reads. New provider/model work requires explicit operator flags, a production environment, a verified cron secret, a conditional lease and a durable spend reservation. Do not enable live collection, paid scoring, public access or scheduled background work merely to run tests. Preview cannot run the pipeline.
 
-Build and test with `npm run check`. The system suite uses deterministic offline transports and a fake object store. Optional OAuth remains dormant; account-credit/key ledgers and billing are not active. No dataset migration is required.
+Build and test with `npm run check`. The system suite uses deterministic offline transports and a fake object store. Public access is anonymous. Account-credit and key ledgers and billing are disabled. No dataset migration is required.
 
 See [the interface contract](docs/CORE_API.md), [architecture and retention limits](docs/VERCEL_SNAPSHOTS.md), [development](docs/DEVELOPMENT.md), and [retired implementation manifest](docs/RETIRED_CODE.txt).

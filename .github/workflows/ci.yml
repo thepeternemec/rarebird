@@ -33,7 +33,6 @@ jobs:
       - name: Verify rendered desktop and mobile interfaces
         env:
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:3012
-          RAREBIRD_AUTH_ORIGIN: http://127.0.0.1:3012
           PLAYWRIGHT_OUTPUT_DIR: ${{ runner.temp }}/rarebird-playwright-results
         run: |
           npm run start -w rarebird-web -- --hostname 127.0.0.1 --port 3012 > "$RUNNER_TEMP/rarebird-web.log" 2>&1 &

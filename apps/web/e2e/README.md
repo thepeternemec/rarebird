@@ -64,7 +64,4 @@ Motion verification on 1 December 2026: the scroll-reveal engine (`[data-reveal]
 
 Always rebuild/restart the intended existing preview and rerun against that bundle after changes; declaration discovery is not proof of a rendered pass.
 
-Auth route tests require the local server to start with `RAREBIRD_AUTH_ORIGIN`
-set to the same origin as `PLAYWRIGHT_BASE_URL` (including port). Do not point
-this suite at live provider apps. The default unconfigured build intentionally
-shows disabled social-provider buttons.
+Legacy sign-in tests cover redirects, disabled callbacks and anonymous navigation without provider credentials.

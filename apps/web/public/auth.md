@@ -4,7 +4,7 @@ The app, MCP and API are open in free early access without an account. Sign-in r
 
 The snapshot runtime's five agent capabilities are read-only and do not require an account key. API-key issuance, metered account credits and billing are not enabled. Planned pricing is not an active charge.
 
-Google, Apple and X OAuth adapters are retained for future sign-in. They are separate from the Vercel-only financial intelligence runtime. No SQL account/profile provisioning is required.
+Rarebird serves market snapshots through Vercel without an authentication service or SQL account database.
 
 | Capability | MCP tool |
 | --- | --- |

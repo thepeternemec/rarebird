@@ -1,12 +1,19 @@
-import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { authConfig } from "./lib/auth/config";
-import { PRIVATE_AUTH_HEADERS } from "./lib/auth/policy";
 import deploymentMode from "../../deployment-mode.json";
 
-export async function middleware(request: NextRequest) {
+// Keep legacy callback parameters out of redirects, caches and referrers.
+const PRIVATE_AUTH_HEADERS = {
+  "Cache-Control": "private, no-store, max-age=0, must-revalidate",
+  "Vercel-CDN-Cache-Control": "no-store",
+  "CDN-Cache-Control": "no-store",
+  "Pragma": "no-cache",
+  "Expires": "0",
+  "Referrer-Policy": "no-referrer",
+};
+
+export function middleware(request: NextRequest) {
   // Keep the public website available while every application/backend entry
-  // point is stopped. This runs before auth, route handlers or database reads.
+  // point is stopped. This runs before route handlers or snapshot reads.
   if (deploymentMode.landingOnly) {
     const path = request.nextUrl.pathname;
     // Operator-only private trials can run while public access stays paused.
@@ -27,11 +34,11 @@ export async function middleware(request: NextRequest) {
     }
     return NextResponse.next();
   }
-  if (!deploymentMode.authEnabled && /^\/(?:auth|account|sign-in)(?:\/|$)/.test(request.nextUrl.pathname)) {
+  if (/^\/(?:auth|account|sign-in)(?:\/|$)/.test(request.nextUrl.pathname)) {
     if (request.nextUrl.pathname.startsWith("/auth/") || !["GET", "HEAD"].includes(request.method)) {
       return NextResponse.json({ error: { code: "authentication_disabled", message: "Public Rarebird access does not require sign-in." } }, { status: 503, headers: PRIVATE_AUTH_HEADERS });
     }
-    return NextResponse.redirect(new URL("/app/stocks", request.url));
+    return NextResponse.redirect(new URL("/app/stocks", request.url), { headers: PRIVATE_AUTH_HEADERS });
   }
   if (request.nextUrl.pathname === "/" && (request.nextUrl.searchParams.has("beat") || request.nextUrl.searchParams.has("market"))) {
     const destination = request.nextUrl.clone(), beat = destination.searchParams.get("beat");
@@ -40,27 +47,7 @@ export async function middleware(request: NextRequest) {
     else destination.pathname = market === "crypto" ? "/app/crypto" : "/app/stocks";
     return NextResponse.redirect(destination);
   }
-  if (!/^\/(?:account|auth)(?:\/|$)/.test(request.nextUrl.pathname) && request.nextUrl.pathname !== "/sign-in") return NextResponse.next();
-  const writes: { name: string; value: string; options: CookieOptions }[] = [];
-  const cacheHeaders: Record<string, string> = {};
-  const config = authConfig();
-  if (config && request.cookies.getAll().some(cookie => /^sb-.*-auth-token(?:\.\d+)?$/.test(cookie.name))) {
-    const client = createServerClient(config.url, config.key, {
-      cookieOptions: { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/" },
-      cookies: {
-        getAll: () => request.cookies.getAll(),
-        setAll(values, headers) {
-          values.forEach(cookie => { request.cookies.set(cookie.name, cookie.value); writes.push(cookie); });
-          Object.assign(cacheHeaders, headers);
-        },
-      },
-    });
-    try { await client.auth.getClaims(); } catch { /* Protected handlers still verify getUser(). */ }
-  }
-  const response = NextResponse.next({ request });
-  writes.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
-  Object.entries({ ...cacheHeaders, ...PRIVATE_AUTH_HEADERS }).forEach(([name, value]) => response.headers.set(name, value));
-  return response;
+  return NextResponse.next();
 }
 // Public market pages and shared feed snapshots remain anonymous and cacheable.
 export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };

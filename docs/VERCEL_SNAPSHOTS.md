@@ -51,7 +51,7 @@ Create a private Blob store in `iad1` and connect it to the Rarebird Vercel proj
 
 Production uses the connected private Blob store and existing provider credentials. Public access is controlled by `deployment-mode.json`; background work is controlled separately by the single Vercel cron and two pipeline switches. Turning off `RAREBIRD_PIPELINE_ENABLED` stops all provider/model work on the next authenticated invocation. Never enable preview pipelines or restore the removed minute schedules.
 
-OAuth remains an optional, dormant integration. The app does not read or write Supabase application tables. No old dataset is migrated. The Supabase project is not deleted or paused by this code change.
+The deployed app runs without Supabase or OAuth credentials. Earlier account records remain separate from the Vercel snapshot store.
 
 ## Validation
 

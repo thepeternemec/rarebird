@@ -22,8 +22,7 @@ client receives canonical and social tags in the initial head. Metadata is stati
 and performs no database reads; this avoids depending on JavaScript relocation.
 
 `robots.txt` allows public content and required rendering assets and excludes
-API/auth handler crawling. Sign-in/account pages retain their noindex directives;
-they are crawlable so those directives can be read. Robots rules do not provide
+API/auth handler crawling. Legacy sign-in and account URLs redirect to the public stock workspace. Robots rules do not provide
 access control; account and API authorization remain server responsibilities.
 
 ## Checks

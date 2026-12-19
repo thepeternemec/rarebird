@@ -7,8 +7,6 @@ import { Search, ArrowRight, BookOpen, CircleHelp, Code2, GitFork, Layers3 } fro
 import { BrandLockup } from "./brand-mark";
 import { PixelArrowUpRight, PixelChevronDown } from "./interface-icons";
 import MobileNavigation from "./mobile-navigation";
-import AccountNav from "../auth/account-nav";
-import deploymentMode from "../../../../deployment-mode.json";
 import ThemeToggle from "./theme-toggle";
 import "./mobile-navigation.css";
 
@@ -25,7 +23,6 @@ const GROUPS = [
   ] },
 ];
 const MOBILE_LINKS = [
-  ...(deploymentMode.authEnabled && !deploymentMode.landingOnly ? [{ href: "/account", label: "Your account", description: "Sign in and manage agent access" }] : []),
   ...GROUPS[0]!.links,
   { href: "/pricing", label: "Pricing", description: "Early access and planned membership" },
 ];
@@ -92,7 +89,7 @@ export default function HomeNavigation({ active, contentId = "home-title", insid
           {WORKSPACE_LINKS.map(link => <option key={link.href} value={link.href}>{link.href === MARKETS_HREF ? "Odds" : link.label}</option>)}
         </select>
       </form>}
-      <div className="rb-home-nav-actions">{deploymentMode.authEnabled && !deploymentMode.landingOnly && <AccountNav />}<a className="rb-home-nav-docs" href="/docs" aria-current={active?.startsWith("/docs") ? "page" : undefined}>Docs</a><ThemeToggle />{!insideApp && <a className="rb-home-nav-open" href="/app">Open app <PixelArrowUpRight size={14} /></a>}</div>
+      <div className="rb-home-nav-actions"><a className="rb-home-nav-docs" href="/docs" aria-current={active?.startsWith("/docs") ? "page" : undefined}>Docs</a><ThemeToggle />{!insideApp && <a className="rb-home-nav-open" href="/app">Open app <PixelArrowUpRight size={14} /></a>}</div>
       <MobileNavigation links={MOBILE_LINKS} variant="landing" active={active} showAppLink={!insideApp} />
     </nav>
     <nav className="rb-app-nav" aria-label="Rarebird workspace">

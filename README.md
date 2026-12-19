@@ -57,6 +57,6 @@ The new engine uses measured snapshot returns and provider-supplied 24-hour cont
 
 Twelve hours is the **serving window**. Active batches prune and replace current evidence. Vercel Blob's minimum native TTL is one day, so stopped-worker/provisional/share files can physically remain until native cleanup; they cannot be served after their application cutoff. Tiny coordination/spend receipts contain no original article or price history and are retained across UTC budget boundaries. [Retention and cost details](docs/VERCEL_SNAPSHOTS.md#retention).
 
-Optional Supabase OAuth code remains dormant for future sign-in. It has no SQL profile, API-key, credit or billing writes, and the financial intelligence runtime does not depend on it. No Stripe billing is active.
+The app and agent endpoints are public. The build has no Supabase dependency. Sign-in, API-key issuance, account credits and Stripe billing are disabled.
 
 MIT licensed. Contributions improving identity precision, evidence quality and bounded resource use are welcome. [Retired implementation](docs/RETIRED_CODE.txt) remains recoverable from Git history.
