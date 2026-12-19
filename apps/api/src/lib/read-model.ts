@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SEED_BEATS, CORE_REQUEST_SCHEMAS, SearchRequestSchema, AssetRequestSchema, FeedRequestSchema, AttentionAssessmentQuerySchema,
+import { SEED_BEATS, developmentScope, CORE_REQUEST_SCHEMAS, SearchRequestSchema, AssetRequestSchema, FeedRequestSchema, AttentionAssessmentQuerySchema,
   ResearchRequestSchema, type Beat, type AttentionAssessmentFeedResponse, type AssetEngineResponse, type EventFlowResponse,
   type ResearchResponse, type ResearchEvidence, type CoreToolName } from "@rarebird/contracts";
 import { assetView, resolveResearchAssets } from "./research-core.js";
@@ -7,7 +7,7 @@ import { NewsError } from "./env.js";
 import { readMemory } from "./blob-memory.js";
 import { RETENTION_MS, REFRESH_MS, useful, iso, pruneMemory, type Memory, type Quote, type Report } from "./memory.js";
 import { attentionCandidates } from "./refresh.js";
-import { newsDiscoveries } from "./attention-news-discovery.js";
+import { newsDiscoveries, developmentRank } from "./attention-news-discovery.js";
 import { rankAttentionAssessments } from "./attention-assessment.js";
 import { typeSafeAssetIds } from "./typesafe.js";
 
@@ -82,11 +82,20 @@ export function feedFor(memory: Memory, id: string, now: number, cursor?: string
 export function attentionFor(memory: Memory, raw: unknown, now: number): AttentionAssessmentFeedResponse {
   const input = AttentionAssessmentQuerySchema.parse(raw);
   const matches = (row: { asset: string; beat_id: string }) => (!input.asset || row.asset === input.asset) && (!input.beat_id || row.beat_id === input.beat_id);
-  const ranking = rankAttentionAssessments(memory.assessments.filter(a => matches(a) && Date.parse(a.expires_at) > now && Date.parse(a.evaluated_at) <= now), now).slice(0, input.limit);
-  const discoveries = newsDiscoveries(attentionCandidates(memory, now), now).filter(matches).slice(0, input.limit);
+  const discoveries = newsDiscoveries(attentionCandidates(memory, now).filter(matches), now, memory)
+    .sort((a, b) => developmentRank(b) - developmentRank(a));
+  const developments = new Map(discoveries.map(d => [d.beat_id, d.development]));
+  const ranking = rankAttentionAssessments(memory.assessments.filter(a => matches(a) && Date.parse(a.expires_at) > now && Date.parse(a.evaluated_at) <= now), now)
+    .map(row => {
+      const development = developments.get(row.beat_id);
+      const lead = row.lead_report_id === undefined ? row.news[0]?.report_id : row.lead_report_id;
+      return development && development.report_id === lead && row.finding !== "conflicting_evidence"
+        ? { ...row, development } : row;
+    }).sort((a, b) => developmentRank(b) - developmentRank(a)).slice(0, input.limit);
+  const visibleDiscoveries = discoveries.slice(0, input.limit);
   return { status: !memory.generated_at ? "unavailable" : ranking.length || discoveries.length ? "partial" : "empty", generated_at: memory.generated_at ?? iso(now),
-    valid_until: iso(Math.min(now + REFRESH_MS, ...ranking.map(a => Date.parse(a.expires_at)), ...discoveries.map(d => Date.parse(d.expires_at)))),
-    policy: "combined-asset-attention", version: "1", ranking, news_discoveries: discoveries,
+    valid_until: iso(Math.min(now + REFRESH_MS, ...ranking.map(a => Date.parse(a.expires_at)), ...visibleDiscoveries.map(d => Date.parse(d.expires_at)))),
+    policy: "combined-asset-attention", version: "1", ranking, news_discoveries: visibleDiscoveries,
     coverage: { candidate_assets: new Set(memory.reports.flatMap(r => r.candidates)).size, evaluated_assets: ranking.length,
       market_assets: Object.keys(memory.quotes).length, news_assets: new Set(memory.reports.flatMap(r => Object.keys(r.scores))).size,
       excluded_assets: 0, truncated: true, worker_status: memory.generated_at && now - Date.parse(memory.generated_at) < REFRESH_MS + 120_000 ? memory.coverage.scoring : "stale",
@@ -99,30 +108,46 @@ export function assetOverview(memory: Memory, raw: unknown, now: number) {
     coverage: { quote: quote.status, news: news.coverage.status, attention: attention.status }, limitations: LIMITATIONS };
 }
 export function research(memory: Memory, raw: unknown, now: number): ResearchResponse {
-  const request = ResearchRequestSchema.parse(raw), resolved = resolveResearchAssets(request.question, request.beat_ids);
-  const attention = attentionFor(memory, { limit: 3 }, now);
-  const broad = !resolved.assets.length && !resolved.issue && /attention|discover|opportunit|unusual|emerging|gainer|loser|spotlight/i.test(request.question);
-  const selected = broad ? [...new Set([...attention.ranking.map(a => a.beat_id), ...(attention.news_discoveries ?? []).map(a => a.beat_id)])].slice(0, 3).map(id => byId.get(id)!) : resolved.assets.slice(0, 3);
+  const request = ResearchRequestSchema.parse(raw);
+  const scope = request.beat_ids?.length ? null : developmentScope(request.question);
+  const resolved = scope ? { assets: [], candidates: [], issue: null } : resolveResearchAssets(request.question, request.beat_ids);
+  const broad = !!scope || (!resolved.assets.length && !resolved.candidates.length && !request.beat_ids?.length
+    && /attention|discover|opportunit|unusual|emerging|gainer|loser|spotlight/i.test(request.question));
+  const attention = broad ? attentionFor(memory, { limit: 3, asset: scope === "all" ? undefined : scope ?? undefined }, now) : null;
+  const fresh = new Map((attention?.news_discoveries ?? []).filter(row => developmentRank(row) > 0).map(row => [row.beat_id, row]));
+  const otherFindings = attention && !scope ? [...attention.ranking, ...(attention.news_discoveries ?? [])] : [];
+  const ids = [...fresh.keys(), ...otherFindings.map(row => row.beat_id)];
+  const selected = broad ? [...new Set(ids)].slice(0, 3).map(id => byId.get(id)!) : resolved.assets.slice(0, 3);
   const evidence: ResearchEvidence[] = [], text: string[] = [], assessments = memory.assessments.filter(a => selected.some(b => b.beat_id === a.beat_id) && Date.parse(a.expires_at) > now);
   const priceQuestion = /\bprice\b|\bquote\b|trading at|how much.*worth/i.test(request.question), forecast = /probabilit|chance|will .*?(rise|fall|up|down)|next hour|next \d+ (?:minute|hour)/i.test(request.question);
   for (const asset of selected) {
-    const q = memory.quotes[asset.beat_id], stories = acceptedReports(memory, asset.beat_id).sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
+    const discovery = fresh.get(asset.beat_id);
+    const q = memory.quotes[asset.beat_id], stories = acceptedReports(memory, asset.beat_id).sort((a, b) =>
+      Number(b.id === discovery?.report.report_id) - Number(a.id === discovery?.report.report_id) || Date.parse(b.published_at) - Date.parse(a.published_at));
     if (q) evidence.push({ id: `price:${asset.beat_id}`, beat_id: asset.beat_id, kind: "measurement", text: `${asset.ticker}: $${q.price} at ${q.observed_at}${q.change_percent !== null ? `; ${q.change_percent.toFixed(2)}% over ${q.change_horizon}` : ""}.`, source: q.provider, url: q.source_url, observed_at: q.observed_at, freshness: quoteFresh(q, now) ? "fresh" : "stale" });
     for (const r of stories.slice(0, 3)) { const j = r.scores[asset.beat_id]!; evidence.push({ id: r.id, beat_id: asset.beat_id, kind: "report", text: r.title, source: r.source, url: r.url, observed_at: r.published_at, freshness: "fresh",
       judgments: { identity: j.identity, relevance: j.relevance, novelty: j.novelty, materiality: j.materiality, favorable: j.favorable, adverse: j.adverse, model: j.model, scored_at: j.scored_at } }); }
     const assessment = assessments.find(a => a.beat_id === asset.beat_id), lead = stories[0];
     if (priceQuestion) text.push(q ? `${asset.label}’s ${quoteFresh(q, now) ? "latest saved" : "last available, stale"} price is $${q.price.toLocaleString("en-US", { maximumSignificantDigits: 7 })}, observed ${q.observed_at}.` : `${asset.label}’s current price is unavailable in the saved market feed.`);
+    else if (discovery?.development && lead?.id === discovery.report.report_id) {
+      text.push(`${asset.ticker} · ${lead.source} reports “${lead.title}”. ${discovery.development.next_check}`);
+    }
     else if (assessment) text.push(`${asset.ticker}: ${assessment.what_changed} ${assessment.why_now}`);
     else if (lead) text.push(`${asset.ticker}: ${lead.source} reports “${lead.title}”. This is relevant reporting to investigate; ${quoteFresh(q, now) ? "the saved price alone cannot show whether it is already reflected in the market" : "a timely market response has not been established"}.`);
     else text.push(`${asset.ticker}: there is no useful scored reporting or current attention assessment in the 12-hour snapshot. That does not establish that nothing has happened.`);
   }
   if (forecast) text.unshift("Rarebird has no calibrated probability for that future price target. Jev’s relevance and attention scores cannot be turned into a percentage chance of a return.");
-  const issue = !selected.length ? resolved.issue ?? (broad ? "No current findings are available. The next completed batch may identify new developments." : "Name a stock or cryptocurrency, or ask which assets currently deserve attention.") : null;
+  const issue = selected.length ? null
+    : scope ? "No developing reports passed the checks in the last hour. Coverage is partial."
+    : broad ? "No current findings are available. The next completed batch may identify new developments."
+    : resolved.issue ?? "Name a stock or cryptocurrency, or ask which assets currently deserve attention.";
+  const support = fresh.size ? evidence.filter(e => e.kind === "report" && fresh.get(e.beat_id)?.report.report_id === e.id) : [];
+  const reasons = support.length ? support : evidence.slice(0, 1);
   const answerText = (text.join(" ") || issue || "Evidence is unavailable.").slice(0, 900);
   return { version: "question-research-v1", question: request.question, generated_at: iso(now), status: issue && !broad ? "needs_clarification" : evidence.length ? "partial" : "unavailable",
     method: priceQuestion ? "measured" : "evidence_only", context: request.context,
-    answer: evidence.length ? { answer: answerText, reasoning: [{ kind: "observation", claim: evidence[0]!.text.slice(0, 500), evidence_ids: [evidence[0]!.id] }],
-      unknowns: ["Coverage is partial. A price move and nearby reporting do not establish cause or predict the next move."], next_checks: ["Check the next saved snapshot and the original source before acting."] } : null,
+    answer: evidence.length ? { answer: answerText, reasoning: reasons.map(e => ({ kind: "observation" as const, claim: e.text.slice(0, 500), evidence_ids: [e.id] })),
+      unknowns: ["Coverage is partial. A price move and nearby reporting do not establish cause or predict the next move."], next_checks: fresh.size ? [...new Set([...fresh.values()].map(row => row.development!.next_check))] : ["Check the next saved snapshot and the original source before acting."] } : null,
     message: evidence.length ? null : answerText, generation_error: null,
     assets: selected.map(a => ({ ...assetView(a), news_status: acceptedReports(memory, a.beat_id).length ? "partial" : "unavailable", market_status: assetQuote(memory, a.beat_id, now).status, coverage_truncated: true, reports_scanned: memory.reports.filter(r => r.candidates.includes(a.beat_id)).length, limitations: LIMITATIONS })),
     candidates: resolved.candidates, evidence, limitations: LIMITATIONS, attention_assessments: assessments,

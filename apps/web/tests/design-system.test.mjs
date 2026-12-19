@@ -118,7 +118,7 @@ test("the public chrome is shared and the removed promotional branding stays rem
   // Inside the app the header must not offer to open the app again.
   assert.match(read("components/site/workspace-shell.tsx"), /<HomeNavigation[^>]*insideApp/);
   assert.match(read("components/site/mobile-navigation.tsx"), /\{!workspace && showAppLink && <a className="mobile-nav-primary"/);
-  for (const file of ["components/site/site-footer.tsx", "components/site/site-footer.css", "components/site/market-terminal.css"]) {
+  for (const file of ["components/site/site-footer.tsx", "components/site/site-footer.css", "components/site/trader-workspace.css", "components/site/trader-refresh.css"]) {
     assert.doesNotMatch(read(file), /rb-footer-banner|rb-footer-workspace-banner|FooterSignalMark|MADE FOR YOUR AGENT|rb-footer-art/);
   }
   const home = read("app/(site)/rarebird-home.css");

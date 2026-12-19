@@ -96,7 +96,13 @@ export function summarizeMarketJudgment(input: MarketJudgeInput, output: TypeSaf
     : `TypeSafe found no exact-question, resolution-relevant headline among the ${headlines.length} supplied. This does not establish that nothing happened or that the market is correctly priced. Market response and whether news is priced in are not measured.`;
   return {
     model: output.model, request_hash: output.request_hash, request_id: output.request_id, cached: output.cached, usage: output.usage, generated_at: new Date().toISOString(), response_assessment: "not_measured" as const,
-    results: { materiality: materiality != null ? { index: materiality, label: MATERIALITY[materiality] ?? "unknown" } : null, direction: direction ? { value: direction, confidence: null, outcome } : null, confidence: confidence != null ? { index: confidence, label: CONFIDENCE[confidence] ?? "unknown" } : null, response_assessment: "not_measured" as const, headlines: headlineResults, relevant }, summary,
+    results: {
+      // A topic match alone cannot justify a directional call for a particular contract.
+      materiality: relevant.length && materiality != null ? { index: materiality, label: MATERIALITY[materiality] ?? "unknown" } : null,
+      direction: relevant.length && direction ? { value: direction, confidence: null, outcome } : null,
+      confidence: relevant.length && confidence != null ? { index: confidence, label: CONFIDENCE[confidence] ?? "unknown" } : null,
+      response_assessment: "not_measured" as const, headlines: headlineResults, relevant,
+    }, summary,
   };
 }
 

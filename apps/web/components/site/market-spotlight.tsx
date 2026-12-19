@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import ShareDiscovery from "./share-discovery";
 import type { AttentionAssessment, AttentionAssessmentFeedResponse } from "@rarebird/contracts";
 import { HomeAttentionPreviewPanel, emergingStatus, marketResponseLabel } from "./home-attention-preview";
-import { useAttentionFeed } from "./use-attention-feed";
 import "./market-spotlight.css";
 const time = (value: string) => new Date(value).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
 
@@ -106,7 +105,4 @@ export function MarketSpotlightPanel({ data, now, failed = false, loading = fals
       <details className="ms-method"><summary>Coverage and limitations</summary><p>A heuristic investigation ranking, not a probability, forecast or trading recommendation. The workspace and rarebird_attention read the same persisted assessments. Reading never runs Jev.</p>{usable.limitations.map(text => <p key={text}>{text}</p>)}</details>
     </>}
   </section>;
-}
-export default function MarketSpotlight({ asset, revision }: { asset: "equity" | "crypto"; revision: number }) {
-  return <MarketSpotlightPanel {...useAttentionFeed(asset, revision)} asset={asset} />;
 }

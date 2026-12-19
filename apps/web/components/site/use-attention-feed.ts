@@ -37,7 +37,8 @@ export function useAttentionFeed(asset?: "equity" | "crypto", revision = 0, cloc
     if (clockMode !== "expiry" || !data) return;
     const deadlines = [data.valid_until, ...data.ranking.flatMap(row =>
       row.market ? [row.expires_at, row.market.expires_at] : [row.expires_at]),
-      ...(data.news_discoveries ?? []).map(row => row.expires_at)];
+      ...(data.news_discoveries ?? []).map(row => row.expires_at),
+      ...[...data.ranking, ...(data.news_discoveries ?? [])].flatMap(row => row.development ? [row.development.valid_until] : [])];
     const next = Math.min(...deadlines.map(value => Date.parse(value)).filter(at => at > now));
     if (!Number.isFinite(next)) return;
     const timer = window.setTimeout(() => setNow(Date.now()), Math.max(0, next - Date.now() + 1));

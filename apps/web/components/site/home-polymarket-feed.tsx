@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ArrowUpRight, RefreshCw } from "lucide-react";
-import { homePolymarketMarkets, marketChange, marketVolume, type HomeMarket } from "@/lib/home-polymarket";
+import { POLYMARKET_SNAPSHOT_MS, homePolymarketMarkets, marketChange, marketVolume, type HomeMarket } from "@/lib/home-polymarket";
 import { predictionMarketHref } from "@/lib/prediction-evidence";
 import { hyperliquidAt, hyperliquidWorkspaceHref, marketUrlSearch, parseHyperliquidSnapshot, polymarketSelectionKey } from "@/lib/market-workspace";
 import type { HyperliquidWorkspaceContract, HyperliquidWorkspaceSnapshot } from "@rarebird/api";
@@ -83,13 +83,14 @@ export default function HomeMarketFeed() {
 }
 
 // App pages pass the same snapshot used for research and openings. This component never fetches.
-export function MarketBoard({ snapshot, loading, onRefresh, workspace = false, terminal = false }: {
+export function MarketBoard({ snapshot, loading, onRefresh, workspace = false, terminal = false, perpLinks }: {
   snapshot: VenueSnapshot | null; loading: boolean; onRefresh: () => void; workspace?: boolean; terminal?: boolean;
+  perpLinks?: (rows: HyperliquidWorkspaceSnapshot["perps"]) => React.ReactNode;
 }) {
   const [, updateClock] = useState(0);
   const failed = !snapshot || snapshot.polyFailed;
   const now = Date.now();
-  const staleAt = snapshot ? snapshot.loadedAt + 300000 : Infinity;
+  const staleAt = snapshot ? snapshot.loadedAt + POLYMARKET_SNAPSHOT_MS : Infinity;
   const stale = now >= staleAt;
   const markets = snapshot ? homePolymarketMarkets(snapshot.markets, now) : [];
   const hyper = hyperliquidAt(snapshot?.hyperliquid ?? null, now);
@@ -117,16 +118,18 @@ export function MarketBoard({ snapshot, loading, onRefresh, workspace = false, t
   const hlStatus = loading ? "Reading Hyperliquid…" : !hyper ? "Snapshot unavailable" : hyper.status === "partial" ? "Partial coverage" : "Snapshot";
   const initial = loading && !snapshot;
   return <section id="signals" tabIndex={workspace ? -1 : undefined} className={workspace ? "pm-home pm-workspace" : "flight-width pm-home"} aria-labelledby="signals-title" aria-busy={loading} data-state={loading ? "loading" : failed ? "error" : stale ? "stale" : "ready"}>
-    <header className="pm-home-heading" data-reveal={workspace ? undefined : true}>
+    {terminal ? <>
+      <h2 className="desk-sr" id="signals-title">Questions worth watching.</h2>
+      {perps.length > 0 && perpLinks?.(perps)}
+    </> : <header className="pm-home-heading" data-reveal={workspace ? undefined : true}>
       <div><div className="flight-kicker">Prediction markets</div><h2 id="signals-title">Questions <span>worth watching.</span></h2>
         <p>Polymarket’s most traded questions and Hyperliquid’s HIP-4 contracts. Each settles under its own rules.</p></div>
       <div className="venue-actions">
-      {terminal && <a href="#market-desk">Browse all markets <ArrowUpRight size={15} aria-hidden="true" /></a>}
       <button type="button" disabled={loading} onClick={onRefresh} aria-label="Refresh both market feeds">
         <RefreshCw size={15} aria-hidden="true" />Refresh feeds
       </button>
       </div>
-    </header>
+    </header>}
     <div className="venue-pair">
       <section id="polymarket" aria-labelledby="poly-heading">
         <div className="venue-heading">
@@ -146,11 +149,11 @@ export function MarketBoard({ snapshot, loading, onRefresh, workspace = false, t
         {initial ? <Skeleton /> : contracts.length
           ? <ol className="pm-home-grid" aria-label="Hyperliquid HIP-4 contracts">{contracts.map(contract => <OutcomeCard key={contract.id} contract={contract} />)}</ol>
           : <div className="pm-home-empty"><h3>No current HIP-4 contracts</h3>
-            <p>{perps.length ? "Perpetual prices are available below." : "Refresh the feeds to check for a new snapshot."}</p>
+            <p>{perps.length ? "Perpetual prices are available separately." : "Refresh the feeds to check for a new snapshot."}</p>
             <a href="/app/markets?venue=hyperliquid">Open Hyperliquid markets <ArrowUpRight size={14} aria-hidden="true" /></a></div>}
       </section>
     </div>
-    {perps.length > 0 && <section className="perp-strip" aria-label="Hyperliquid perpetual futures">
+    {!terminal && <>{perps.length > 0 && <section className="perp-strip" aria-label="Hyperliquid perpetual futures">
       <h3>Hyperliquid <span>perpetuals</span></h3>
       <ul>{perps.map(row => <li key={row.beat_id}>
         <div><b>{row.ticker}</b><span>Mark price</span></div>
@@ -162,7 +165,7 @@ export function MarketBoard({ snapshot, loading, onRefresh, workspace = false, t
       <PolymarketCards workspace={workspace} markets={markets.slice(2)} /></details>}
     <footer className="pm-home-footnote"><span>Polymarket · First outcome by 24h volume · Changes in percentage points</span>
       <span>Hyperliquid · Yes midpoint in cents · Limited coverage</span></footer>
-    <p className="venue-note">Polymarket uses a shared 5-minute cache. Hyperliquid prices are saved snapshots. Refresh to check for updates.</p>
+    <p className="venue-note">Polymarket uses a shared 5-minute cache. Hyperliquid prices are saved snapshots. Refresh to check for updates.</p></>}
   </section>;
 }
 

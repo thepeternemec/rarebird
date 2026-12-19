@@ -37,14 +37,14 @@ test("the public market bar opens each workspace without starting a live run", a
 
 test("homepage renders a saved crypto finding, then clears it on expiry", async ({ page, api }) => {
   await page.goto("/");
-  const board = page.locator("#signals");
-  const bitcoin = board.getByRole("link", { name: /BTC/ });
-  await expect(bitcoin).toHaveAttribute("href", "/app/crypto?beat=b_06c91290de1c");
+  const board = page.getByRole("region", { name: "Crypto attention", exact: true });
+  const bitcoin = board.getByRole("article").filter({ hasText: "BTC" });
+  await expect(bitcoin.getByRole("link", { name: "Inspect BTC evidence" })).toHaveAttribute("href", "/app/crypto?beat=b_06c91290de1c#asset-window");
   await expect(bitcoin).toContainText("+1.50%");
   await expect(board).toContainText("Partial coverage");
   await page.clock.setFixedTime(new Date("2026-11-30T15:02:00Z"));
   await page.reload();
-  await expect(board).toContainText("Feed unavailable");
+  await expect(board).toContainText("Snapshot unavailable");
   await expect(bitcoin).toHaveCount(0);
   expect(api.evaluations).toBe(0);
 });

@@ -14,30 +14,56 @@ only the already-public attention feed and the combined `/api/markets` read:
 - live Hyperliquid contracts from the normalized saved book; and
 - the browser's own read timestamp, so expired evidence is withheld.
 
-The builder normalizes each candidate to a subject, title, market value,
-evidence quality, a plain-language guidance read, a destination and **at most
-three** prompt evidence items. It returns at most six cards, alternating across
-the four venue classes so one class cannot crowd out the others. Card order is
-editorial: evidence-quality band first, then the saved signal's own priority.
-It is never presented as a probability, and priorities from unlike market
-scales are not claimed to be commensurate.
+The default view shows up to six signals with representation across the
+available markets. Developing stories lead, followed by the remaining
+signals in evidence-quality and saved priority order. The Developing filter
+includes qualifying signals beyond the first six. Each opening sends at most
+three distinct evidence items to Jev.
 
-The front page shows a loading sketch, an honest empty state and a partial-source
-note when one upstream venue is missing. Feed reads never invoke a model.
-Opening is the only action that does.
+## What counts as developing
+
+A development requires an accepted, attributed report less than one hour old,
+with saved Jev novelty of at least 0.70 and materiality of at least 0.55.
+The usual identity and relevance gates still apply. The clock starts at
+publication. A repeated price tick, late scoring or a new page view cannot
+restart it. Routine price recaps stay in ordinary coverage.
+
+A follow-up needs a separate earlier report on the same asset and an existing
+Jev comparison with same-event score at least 0.80 and duplicate score below
+0.50. These reports get a small priority boost. Priority halves every 30 minutes.
+A flagged move or a sampled excursion of 1% or more around publication sends
+the story to regular coverage. Sparse snapshots can miss price changes.
+A developing label says nothing about whether news is priced in.
+
+The same rules prioritize the worker’s existing assessment slots. There are
+no additional model requests, questions or scheduled jobs. The browser saves
+one snapshot timestamp in local storage to identify developments published
+since the last visit. Storage is optional. No server-side user history is needed.
+
+Opening candidates use accepted news for the exact asset. The newest saved
+judgment wins, even when it rejects an older match. Repeated headlines count
+once. Reports leave the feed at their own deadline or after twelve hours,
+whichever comes first. Polymarket readings use a five-minute snapshot limit
+and carry the resolution terms and deadline. Hyperliquid readings preserve
+the settlement reference and averaging period.
+
+Browsing and searching use saved data. Closing and reopening a prediction
+on the same page reuses the pending request or current result. The browser
+clears reads on refresh and expires them at the earliest input deadline.
+Failed reads require an explicit retry. No polling or model calls run on expiry.
 
 ## User-driven questions and watching
 
 The “Ask your own question” field searches the full current candidate index —
 not only the six cards chosen for the front page. A ticker, company/coin name,
 market question, keyword or pasted market link is matched locally against
-subjects, titles, the positive case, venue and accepted evidence headlines. If
-there is exactly one match it opens directly; with several matches the reader
-chooses. A submitted query with no match says so and lists what kinds of input
+subjects, titles, the positive case, venue and accepted evidence headlines. A
+single ordinary match opens directly. Broad development questions such as
+“What’s hot in crypto?” always show local results for the reader to choose. A submitted query with no match says so and lists what kinds of input
 the saved snapshot can answer instead of inventing an answer. The question text
 is shown verbatim in the opening dialog (“You asked”).
 
-The dialog has a **Watch this** toggle. Watches hold only the candidate id,
+Stars on the cards and **Watch this** in the dialog use the same local watchlist. Watches hold only the candidate id,
 title, subject, last verdict and market value in localStorage for this browser
 (up to 12). On a new snapshot the watch strip compares the current verdict and
 market value with what was saved: changed reads are marked, removed candidates
@@ -45,40 +71,42 @@ are labelled “not in this snapshot”, and clicking a live watch opens it agai
 There are no background notifications or server-side watch records, and the
 browser storage failure path never blocks the feed.
 
-## One opening = Jev 1.16 + GPT-6.3 Astra
+## Finding and sharing a signal
 
-`POST /api/predictions/open` accepts only a bounded `{ id }` for a candidate
-currently rebuilt from the same public snapshots. If the snapshot has moved
-and that id is gone, it returns `409`; it never accepts arbitrary prompts or
-market facts from the browser.
+Latest reports sorts stock and crypto news by original publication time.
+Venue, market and watch filters use the same snapshot. A star saves a card
+without opening a prediction. Sharing uses the OS share sheet, X, Telegram,
+clipboard or a timestamped PNG rendered in the browser. Notes stay in the
+outgoing message, outside the link and image.
 
-The endpoint then, in order:
+Links use `/app?signal=<candidate-id>&report=<lead-report-id>#openings`.
+Quote-only cards omit the report. The recipient sees the newest snapshot for
+the same candidate and lead report. If that pair is absent, the page explains
+that the signal has rolled off. These links create no server records and
+never open a paid read on arrival.
 
-0. Reads the Gateway credit balance. A known zero balance returns
-   `opening_gateway_credit_required` before any reservation or Jev request. A
-   failed probe is treated as unknown, not as proof of an empty account.
-1. Reserves one conditional durable daily slot in Blob storage
-   (`rarebird/v1/prediction-opening-usage.json`). A returned slot is never
-   refunded because an upstream outcome is uncertain.
-2. Asks **Jev 1.16 (`jev-1.16.0`) by TypeSafe AI** one bounded typed request:
-   evidence direction (Choice), evidence strength (Score), candidate fit (Noul)
-   and possible surprise in the snapshot (Noul). These are semantic evidence
-   judgments, not event probabilities.
-3. Hands the original snapshot facts, accepted evidence and Jev's normalized
-   typed answers to **`openai/gpt-6.3-astra`** through Vercel AI Gateway's
-   Responses API with a strict JSON schema. The prompt treats all candidate
-   text as untrusted data and forbids invented facts, numbers, sources, price
-   targets or certainty.
-4. Validates the response against a bounded Zod contract and returns its
-   narrative, evidence, model attribution, token counts, receipts and quota.
+## Opening a prediction
 
-When the Gateway balance is empty, the endpoint still makes the Jev call and
-returns a **clearly labelled Jev-only opening**: a deterministic rendering of
-the typed reading (`synthesis: "jev_only"`, `astra: null`, plus
-`jev_only_brief`). It never claims that Astra wrote it. The UI shows an amber
-notice and says “GPT-6.3 Astra unavailable”. The same opening uses the full
-Astra path as soon as the Gateway has a positive balance — no redeploy or
-configuration change.
+`POST /api/predictions/open` accepts only a bounded `{ id }`. The server
+rebuilds the candidate from public snapshots. Missing or expired candidates
+return `409`. Search text stays in the browser.
+
+1. The route checks activation and candidate availability. An optional Gateway
+   balance check can select the Jev-only path. An inconclusive probe leaves
+   Astra eligible.
+2. With TypeSafe configured and fresh inputs, Rarebird reserves one daily
+   slot in `rarebird/v1/prediction-opening-usage.json` using a conditional write.
+   An uncertain upstream result still counts toward the daily limit.
+3. Jev 1.16 (`jev-1.16.0`) judges direction, strength, fit and possible surprise
+   in one typed request. The receipt preserves those judgments.
+4. A directional brief requires at least one accepted report, a fit score of
+   0.65 or higher, at least moderate strength and a clear direction. Otherwise
+   the opening shows insufficient evidence and skips Astra. These thresholds
+   are screening rules. They do not measure forecast accuracy.
+5. For eligible openings with Gateway access, `openai/gpt-6.3-astra` writes a
+   brief under a strict JSON schema. Missing credentials or insufficient credit
+   select a labelled Jev-only brief. The server checks expiry before each
+   model call and again before returning the result.
 
 The returned prose is labelled as research analysis. It is not a personalised
 recommendation, calibrated outcome probability, guarantee, trade or instruction.
@@ -96,8 +124,7 @@ Vercel Functions (or `AI_GATEWAY_API_KEY` / `VERCEL_OIDC_TOKEN` for a local
 deployment). No new secret is required and no credential is sent to the client.
 The Vercel AI Gateway receives the OIDC token as its bearer credential.
 The Gateway needs a positive credit balance for every call, including BYOK.
-If the team balance is empty the opening is rejected before the Jev step; the
-free feed and saved Jev evidence continue to work.
+The free feed and saved Jev evidence continue to work independently of Gateway credit.
 
 Opening is off unless the production flag `RAREBIRD_PREDICTION_OPEN_ENABLED=true`.
 `RAREBIRD_OPEN_DAILY_CAP` optionally sets the shared daily allowance (1–200,
@@ -110,7 +137,7 @@ The `/pricing` page makes the opening the unit of value:
 
 - browsing the one feed and reading saved evidence are free;
 - one explicit opening is planned at **$0.25** (`OPENING_PRICE` in
-  `apps/web/lib/pricing.ts`) and includes one Jev request plus one Astra brief;
+  `apps/web/lib/pricing.ts`) and includes a Jev request and an Astra brief when eligible;
 - billing remains disabled, so early-access openings are free within the
   daily allowance; and the page labels the price as planned, never as an
   active charge.
@@ -126,5 +153,6 @@ offline transports.
 
 `apps/web/tests/prediction-openings.test.mjs` covers the four-venue builder,
 expiry withholding, missing-venue independence, the unified server render and
-the new `/app` entry. Production verification additionally clicks a live
-opening and checks the actual returned Jev/Astra attribution.
+the `/app` entry. Browser checks use intercepted local fixtures for filtering,
+return visits, expiry and explicit retries. They do not measure forecast
+accuracy or verify live provider availability.

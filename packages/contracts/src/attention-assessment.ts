@@ -57,6 +57,15 @@ export const AttentionJevScoresSchema = z.object({
   meaningful: probability.nullable(), current_attention: probability.nullable(), news_significance: probability.nullable(),
   market_support: probability.nullable(), contradiction: probability.nullable(),
 });
+/** A read-time discovery label, scoped to a single saved report and asset. */
+export const DevelopmentSchema = z.object({
+  report_id: z.string(), published_at: time, valid_until: time,
+  phase: z.enum(["developing", "follow_up", "moving"]),
+  prior_report_id: z.string().nullable(), next_check: z.string().max(200),
+  priority: finite.min(0).max(100),
+});
+export type Development = z.infer<typeof DevelopmentSchema>;
+
 export const AttentionAssessmentSchema = z.object({
   policy: z.literal("combined-asset-attention"), version: z.literal("1"), id: z.string(),
   beat_id: z.string(), ticker: z.string(), label: z.string(), asset: AttentionAssetSchema,
@@ -72,6 +81,7 @@ export const AttentionAssessmentSchema = z.object({
     report_keys: z.array(z.string()).max(64), anchor: AttentionMarketObservationSchema.nullable(),
   }).optional(),
   discovery_priority: finite.min(0).max(100).optional(),
+  development: DevelopmentSchema.optional(),
   emerging: EmergingEventSchema.optional(),
   limitations: z.array(z.string()),
 });
@@ -79,6 +89,7 @@ export const AttentionAssessmentQuerySchema = z.object({
   asset: AttentionAssetSchema.optional(), beat_id: z.string().regex(/^b_[0-9a-f]{12}$/).optional(), limit: z.coerce.number().int().min(1).max(50).default(20),
 }).strict();
 export const AttentionNewsDiscoverySchema = z.object({
+  development: DevelopmentSchema.optional(),
   beat_id: z.string(), ticker: z.string(), label: z.string(), asset: AttentionAssetSchema,
   report: StockAttentionEvidenceSchema, known_at: time.nullable(), expires_at: time,
   priority: finite.min(0).max(100), score_kind: z.literal("heuristic_evidence_priority_not_probability"),
@@ -112,3 +123,10 @@ export type AttentionJevScores = z.infer<typeof AttentionJevScoresSchema>;
 export type AttentionAssessment = z.infer<typeof AttentionAssessmentSchema>;
 export type AttentionAssessmentQuery = z.infer<typeof AttentionAssessmentQuerySchema>;
 export type AttentionAssessmentFeedResponse = z.infer<typeof AttentionAssessmentFeedResponseSchema>;
+
+/** A broad discovery request never guesses a ticker from ordinary words like "hot". */
+export function developmentScope(query: string): "all" | "equity" | "crypto" | null {
+  const text = query.toLowerCase().trim().replace(/[’']/g, "").replace(/[?!.,]+$/, "").replace(/\s+/g, " ");
+  const match = /^(?:(?:whats|what is|what is currently) (?:developing|hot|new|heating up|emerging)|(?:show (?:me )?)?(?:developing|emerging|fresh) (?:signals|stories|events))(?: (?:in|for) (crypto|stocks|equities|the markets))?(?: right now| now| today)?$/.exec(text);
+  return !match ? null : match[1] === "crypto" ? "crypto" : match[1] === "stocks" || match[1] === "equities" ? "equity" : "all";
+}

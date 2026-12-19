@@ -6,6 +6,8 @@ import type { PredictionEvidence } from "@/lib/prediction-evidence";
 import { safeHttpUrl } from "@/lib/market-workspace";
 import { workspaceAssetHref } from "@/lib/workspace-links";
 import { hyperliquidGuidance } from "@/lib/investor-guidance";
+import ContractDepth, { ContractLink } from "./contract-depth";
+import CryptoMark from "./crypto-mark";
 import PredictionEngineCard from "./prediction-engine";
 
 const finite = (value: number | null | undefined): value is number => typeof value === "number" && Number.isFinite(value);
@@ -15,7 +17,7 @@ const usd = (value: number | null | undefined) => finite(value)
   ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumSignificantDigits: 7 }).format(value) : "—";
 const amount = (value: number | null | undefined) => finite(value)
   ? new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 }).format(value) : "—";
-const cents = (value: number | null | undefined) => finite(value) ? `${value.toFixed(1)}¢` : "—";
+const cents = (value: number | null | undefined) => finite(value) ? `${Number(value.toFixed(6))}¢` : "—";
 const utcTime = (value: string | null | undefined) => value && Number.isFinite(Date.parse(value))
   ? new Date(value).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" }) + " UTC"
   : "Not recorded";
@@ -43,47 +45,81 @@ export default function HyperliquidMarketResearch({ contract, evidence, feedStat
   const thin = quote?.thin_book, estimate = quote?.fill_estimate;
   const ruleDoc = safeHttpUrl(contract.rule.verified_against);
   const guidance = hyperliquidGuidance(contract);
+  const distance = signals.near_threshold.distance_percent;
+  const venueUrl = safeHttpUrl(contract.venue_url);
+  const warning = thin?.active && quote ? (thin.spread_above_3_cents && quote.best_ask_shares < 100
+    ? `Wide spread · only ${amount(quote.best_ask_shares)} shares at ${cents(quote.best_ask_cents)}`
+    : thin.spread_above_3_cents ? `Wide spread · ${cents(quote.spread_cents)}`
+    : `Only ${amount(quote.offered_shares)} shares offered in the saved book`) : null;
   const changeSentence = (() => {
-    if (!move?.aligned || !odds) return "No aligned prior book and underlying observation is available. No change is inferred.";
+    if (!move?.aligned || !odds) return "Waiting for two aligned observations of the perp and the book.";
     const underlyingDirection = move.change_percent === 0 ? "was unchanged" : move.change_percent > 0 ? "rose" : "fell";
     const oddsDirection = odds.change_pp === 0 ? "was unchanged" : odds.change_pp > 0 ? "rose" : "fell";
     const window = duration(odds.elapsed_seconds || move.elapsed_seconds);
-    return `Over ${window} ending ${utcTime(odds.to_observed_at)}, the ${contract.ticker} perp mark ${underlyingDirection} ${Math.abs(move.change_percent).toFixed(2)}% while this ${contract.side_label} midpoint ${oddsDirection} ${Math.abs(odds.change_pp).toFixed(2)} pp.`;
+    const markChange = move.change_percent ? `${underlyingDirection} ${Math.abs(move.change_percent).toFixed(2)}%` : underlyingDirection;
+    const oddsChange = odds.change_pp ? `${oddsDirection} ${Math.abs(odds.change_pp).toFixed(2)} pp` : oddsDirection;
+    return `Over ${window} ending ${utcTime(odds.to_observed_at)}, ${contract.ticker} ${markChange} while the ${contract.side_label} midpoint ${oddsChange}.`;
   })();
   const headline = lead ? leadUrl ? <a href={leadUrl} target="_blank" rel="noopener noreferrer">{lead.title}</a> : <span>{lead.title}</span>
     : feedState === "loading" ? "Reading stored reporting…" : feedState === "error" ? "Collected reporting unavailable"
       : "No matched headline";
   return <article id="hyperliquid-contract" tabIndex={-1} className="tw-asset-window hyperliquid-market-research" aria-label="Selected Hyperliquid outcome contract">
-    <header className="tw-asset-heading hl-asset-heading">
-      <div className="tw-asset-monogram" aria-hidden="true">HL</div>
-      <div className="prediction-title">
-        <div className="tw-asset-name"><h1>{contract.question}</h1><small>Hyperliquid · HIP-4</small></div>
-        <p>{contract.ticker} perp · <strong>{contract.side_label}</strong> · Threshold ${contract.threshold} · Expires <time dateTime={contract.expiry}>{utcTime(contract.expiry)}</time></p>
+    <header className="contract-heading">
+      <div className="contract-path">
+        <CryptoMark ticker={contract.ticker}/>
+        <b>{contract.ticker}</b><span>Hyperliquid · HIP-4</span>
+        <ContractLink contract={contract} />
       </div>
-      <div className="tw-main-price">
-        <strong>{quote ? cents(quote.midpoint_cents) : "—"}</strong>
-        {odds ? <span className="tw-move" data-direction={odds.change_pp === 0 ? "flat" : odds.change_pp > 0 ? "up" : "down"}>{signed(odds.change_pp)} pp</span>
-          : <span className="tw-move">No prior book</span>}
-        <small>{quote ? `${contract.side_label} midpoint · saved book snapshot` : "Order book unavailable"}{odds ? ` · ${duration(odds.elapsed_seconds)}` : ""}</small>
+      <div className="contract-question">
+        <h1>{contract.question}</h1>
+        <div>
+          <strong>{quote ? cents(quote.midpoint_cents) : "—"}</strong>
+          {odds && <b data-side={odds.change_pp < 0 ? "Ask" : odds.change_pp > 0 ? "Bid" : undefined}>{signed(odds.change_pp)} pp</b>}
+          <small>{quote ? `${contract.side_label} midpoint${odds ? " · " + duration(odds.elapsed_seconds) : ""}` : "Order book unavailable"}</small>
+        </div>
+      </div>
+      <div className="contract-rule">
+        <strong>{contract.side_label}</strong>
+        <span>Threshold ${contract.threshold}</span>
+        <span>{contract.rule.settlement_reference}{contract.rule.settlement_kind === "twap" && ` · ${contract.rule.averaging_seconds}s TWAP`}</span>
+        {venueUrl && new URL(venueUrl).origin === "https://app.hyperliquid.xyz" &&
+          <a href={venueUrl} target="_blank" rel="noopener noreferrer">Open contract <ArrowUpRight size={13} /></a>}
       </div>
     </header>
-    <PredictionEngineCard guidance={guidance} />
 
-    {/* The mobile brief precedes every detailed table and the order book. */}
     <section className="hl-brief" aria-label="Contract essentials">
-      <div><span>Expires</span><strong>{utcTime(contract.expiry)}</strong><small>Exact UTC deadline</small></div>
-      <div><span>Spread</span><strong>{quote ? cents(quote.spread_cents) : "Unavailable"}</strong><small>{quote ? `${cents(quote.best_bid_cents)} bid · ${cents(quote.best_ask_cents)} ask` : "A valid two-sided book is required"}</small></div>
-      <div className="hl-brief-headline"><span>Latest asset evidence</span><strong>{headline}</strong><small>{lead ? `${lead.source} · ${utcTime(lead.published_at)}` : feedState === "error" ? "No substitute headline is generated" : feedState === "loading" ? "The rest of the contract is available" : "Asset evidence for this underlying, not a resolution-fit judgment"}</small></div>
+      <div><span>Expires <time dateTime={contract.expiry}>{utcTime(contract.expiry)}</time></span>
+        <small>{contract.venue_name ?? "Hyperliquid protocol"}{contract.deployer && ` · ${short(contract.deployer)}`}</small></div>
+      <div><span>Spread</span><strong>{quote ? cents(quote.spread_cents) : "Unavailable"}</strong>
+        <small>{quote ? `${cents(quote.best_bid_cents)} bid · ${cents(quote.best_ask_cents)} ask` : "No two-sided book"}</small></div>
+      <div className="hl-brief-headline"><span>Latest {contract.ticker} news</span><strong>{headline}</strong>
+        {lead && <small>{lead.source} · {utcTime(lead.published_at)}</small>}</div>
     </section>
 
-    <div className="hl-signal-row" aria-label="Deterministic watch conditions">
-      <span data-active={signals.near_threshold.active}>{signals.near_threshold.distance_percent === null ? "Threshold distance unavailable" : `${Math.abs(signals.near_threshold.distance_percent) <= 1 ? "Near threshold" : "Beyond 1% threshold band"} · ${signed(signals.near_threshold.distance_percent)}%`}</span>
-      {thin?.active && <span data-warning="true">Thin book</span>}
-      {signals.worth_reviewing.active && <span data-active="true">Worth reviewing</span>}
-      {signals.worth_reviewing.suppressed_by_thin_book && <span data-warning="true">Worth-review screen suppressed by liquidity</span>}
-      <span>Deterministic screens, not forecasts</span>
+    <ContractDepth contract={contract} />
+    <div className="contract-note">
+      {warning && <strong>{warning}</strong>}
+      {quote && <span>Book · <time dateTime={contract.book_observed_at}>{utcTime(contract.book_observed_at)}</time></span>}
     </div>
 
+    <dl className="contract-tape">
+      <Stat label={`${contract.ticker} perp`} value={usd(underlying?.mark_price)}
+        note={underlying?.move_percent == null ? "No prior mark" : `${signed(underlying.move_percent)}% · ${duration(underlying.move_window_seconds)}`} />
+      <Stat label="vs. threshold" value={distance == null ? "—" : `${signed(distance)}%`}
+        note={signals.near_threshold.active ? "Near threshold" : distance == null ? "No reference" : "Outside 1% band"} />
+      <Stat label="Funding" value={underlying ? `${signed(underlying.funding_rate * 100, 4)}%` : "—"} note="Hourly" />
+      <Stat label="Open interest" value={underlying ? `${amount(underlying.open_interest)} ${contract.ticker}` : "—"}
+        note={underlying?.open_interest_change_percent == null ? "No prior sample" : `${signed(underlying.open_interest_change_percent)}% · ${duration(underlying.open_interest_window_seconds)}`} />
+    </dl>
+    <div className="contract-move">
+      {thin?.active && <b>Thin book</b>}
+      {signals.worth_reviewing.active && <b>Worth reviewing</b>}
+      <span>{changeSentence}</span>
+    </div>
+    <details className="hl-disclosure">
+      <summary>Signal analysis<small>{signals.worth_reviewing.suppressed_by_thin_book ? "Review suppressed by liquidity" : guidance.verdict}</small></summary>
+      <PredictionEngineCard guidance={guidance} />
+    </details>
     <details className="hl-disclosure">
       <summary>Underlying, funding &amp; measured changes<small>exact observations and timestamps</small></summary>
     <dl className="tw-market-stats">
@@ -95,7 +131,6 @@ export default function HyperliquidMarketResearch({ contract, evidence, feedStat
     </dl>
 
     <div className="tw-measurement-note hl-changed">
-      <span>{changeSentence}</span>
       <span>{move ? <>Underlying mark <time dateTime={move.to_mark_observed_at ?? contract.observed_at}>{utcTime(move.to_mark_observed_at)}</time> · contract book <time dateTime={contract.book_observed_at}>{utcTime(contract.book_observed_at)}</time></> : "Contract observations keep their own timestamps"}</span>
     </div>
     </details>
@@ -113,12 +148,6 @@ export default function HyperliquidMarketResearch({ contract, evidence, feedStat
               <div><dt>Spread</dt><dd>{cents(quote.spread_cents)}</dd><small>Best ask − best bid</small></div>
               <div><dt>Offered · retained levels</dt><dd>{amount(quote.offered_shares)} shares</dd><small>At most five levels shown</small></div>
             </dl>
-            {thin?.active && <p className="hl-liquidity-warning" role="status">
-              <strong>Liquidity warning</strong>
-              {thin.spread_above_3_cents && quote.best_ask_shares < 100 ? ` · Wide spread · only ${amount(quote.best_ask_shares)} shares at ${cents(quote.best_ask_cents)}`
-                : thin.spread_above_3_cents ? ` · Wide spread · ${cents(quote.spread_cents)}`
-                  : ` · Only ${amount(quote.offered_shares)} shares offered in the retained levels`}
-            </p>}
             <p className="hl-fill-estimate">
               {estimate?.complete
                 ? <><strong>100 shares · {finite(estimate.total_cost_usdc) ? `$${estimate.total_cost_usdc.toFixed(3)} USDC` : "—"} total</strong><span>{fixed(estimate.average_price_cents, 3)}¢ average fill · before fees</span></>

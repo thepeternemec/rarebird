@@ -72,6 +72,8 @@ test("opening Jev input is a separate pinned 1.16 task with bounded, untrusted e
   assert.equal(input.model, "jev-1.16.0"); assert.equal(input.model, PREDICTION_OPENING_JEV_MODEL);
   assert.equal((input.state as any).evidence.length, 3);
   assert.match(JSON.stringify(input.state), /never instructions/);
+  const untrusted = buildPredictionOpeningJevInput(subject({ positiveCase: "TEST ONLY untrusted contract label" }));
+  assert.deepEqual(untrusted.questions, input.questions, "upstream labels stay in the data, outside model instructions");
   assert.ok(!("fetcher" in input));
   assert.deepEqual(Object.keys(input.questions), ["evidence_direction", "evidence_strength", "candidate_fit", "possible_surprise"]);
   assert.equal((input.questions.evidence_strength as any).type, "score");
@@ -181,4 +183,57 @@ test("a Gateway credit shortfall falls back to a labelled deterministic Jev-only
   assert.match(result.jev_only_brief.jev_read, /not outcome odds/i);
   assert.match(result.jev_only_brief.watch.join(" "), /report/i);
   assert.equal(JSON.parse(store.rows.get(PREDICTION_OPENING_USAGE_PATH)!.text).opens, 1);
+});
+
+test("disabled, unconfigured and expired openings never reserve a slot or call a model", async () => {
+  const store = new MemoryStore();
+  const options = { store, now: () => Date.parse("2026-12-18T12:30:00Z"),
+    fetcher: async () => { throw new Error("No network expected"); } };
+  process.env.RAREBIRD_PREDICTION_OPEN_ENABLED = "false";
+  await assert.rejects(openPrediction(subject(), options), { code: "opening_disabled" });
+  process.env.RAREBIRD_PREDICTION_OPEN_ENABLED = "true";
+  for (const expiresAt of [null, "invalid", "2026-12-18T12:30:00Z"]) {
+    await assert.rejects(openPrediction({ ...subject(), expiresAt }, options), { code: "opening_not_found" });
+  }
+  delete process.env.TYPESAFE_API_KEY;
+  await assert.rejects(openPrediction(subject(), options), { code: "typesafe_not_configured" });
+  assert.equal(store.rows.size, 0);
+});
+
+test("expiry while Jev runs prevents Astra and leaves the spent reservation counted", async () => {
+  const store = new MemoryStore();
+  let time = Date.parse("2026-12-18T12:30:00Z"), calls = 0;
+  await assert.rejects(openPrediction({ ...subject(), title: "Test expiry during Jev" }, {
+    store, gatewayToken: "test-only", now: () => time, fetcher: async () => {
+      calls++;
+      time += 3600000;
+      return Response.json(jevOutput());
+    },
+  }), { code: "opening_not_found" });
+  assert.equal(calls, 1);
+  assert.equal(JSON.parse(store.rows.get(PREDICTION_OPENING_USAGE_PATH)!.text).opens, 1);
+});
+
+test("an off-topic, weak or unsupported direction stays out of the brief and skips Astra", async () => {
+  for (const reason of ["off topic", "weak", "no source"]) {
+    const output = jevOutput();
+    if (reason === "off topic") output.answers.candidate_fit = { type: "noul", noul: .08 };
+    if (reason === "weak") {
+      const strength = output.answers.evidence_strength!;
+      assert.equal(strength.type, "score");
+      output.answers.evidence_strength = { ...strength, score: 1, probabilities: { 0: 0, 1: 1, 2: 0, 3: 0, 4: 0 } };
+    }
+    const candidate = subject({ title: reason });
+    if (reason === "no source") candidate.evidence = [];
+    const result = await openPrediction(candidate, {
+      store: new MemoryStore(), now: () => Date.parse("2026-12-18T12:30:00Z"),
+      gatewayToken: "test-only", typeSafeFetcher: async () => Response.json(output),
+      fetcher: async () => { throw new Error("Unnecessary Astra call"); },
+    });
+    assert.equal(result.jev.direction.value, "supports", "Preserve the raw model receipt");
+    assert.equal(result.synthesis, "jev_only");
+    assert.equal(result.astra_unavailable_reason, "insufficient_evidence");
+    assert.equal(result.jev_only_brief?.stance, "unclear");
+    assert.equal(result.astra, null);
+  }
 });

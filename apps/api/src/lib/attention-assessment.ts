@@ -159,7 +159,7 @@ export function composeAttentionAssessment(candidate: AttentionCandidate, result
     beat_id: prepared.beat_id, ticker: prepared.ticker, label: prepared.label, asset: prepared.asset,
     attention_score, score_kind: "heuristic_attention_not_probability" as const, finding,
     ...(emerging ? { emerging } : {}),
-    ...explainAttentionEvidence({ beat_id: prepared.beat_id, label: prepared.label, finding, market, news, ...(emerging ? { emerging } : {}), jev: { scores, model: result.model, request_hash: result.request_hash, request_id: result.request_id ?? null } }),
+    ...explainAttentionEvidence({ beat_id: prepared.beat_id, label: prepared.label, finding, market, news, ...(emerging ? { emerging } : {}), jev: { scores, model: result.model, request_hash: result.request_hash, request_id: result.request_id ?? null } }, at),
     invalidation: invalidations[finding],
     created_at: iso(at), evaluated_at: iso(at), expires_at: iso(expiry), input_hash,
     market, news, news_coverage: prepared.news_coverage,

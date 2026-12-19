@@ -23,3 +23,17 @@ test("actual share controls render without navigator access during SSR and prese
  const html = renderToStaticMarkup(React.createElement(Component, { asset: { beat_id: "b_test", ticker: "SUI", label: "Sui", asset: "crypto" }, tabIndex: -1 }));
  assert.match(html, /aria-label="Share SUI asset view"/); assert.match(html, /tabindex="-1"/); assert.match(html, /<dialog/); assert.ok(!html.includes("twitter.com"), "outgoing links are prepared only after an explicit click");
 });
+
+test("signal share links preserve exact identity without accepting a forged headline or watch data", () => {
+  const signal = { id: "polymarket:id+1", title: "Will it happen? #1", categoryLabel: "Polymarket", subject: "Yes",
+    kind: "polymarket", marketCaption: "Yes midpoint", observedAt: "2026-12-19T07:01:00Z", marketValue: "30.5¢",
+    evidence: [{ report_id: "r&v=1", title: "Unrelated" }] };
+  const path = sharing.signalSharePath(signal);
+  assert.equal(path, "/app?signal=polymarket%3Aid%2B1&report=r%26v%3D1#openings");
+  assert.match(sharing.signalShareText(signal), /30\.5¢ · Yes midpoint · 2026-12-19 07:01 UTC/);
+  const asset = { ...signal, kind: "stock", evidence: [{ source: "Test Wire", published_at: "2026-12-19T06:25:00Z" }] };
+  assert.match(sharing.signalShareText(asset), /Test Wire · 2026-12-19 06:25 UTC/);
+  const compact = sharing.signalShareText({ ...signal, title: "🧠".repeat(300) }, "a".repeat(200), true);
+  assert.ok(Array.from(compact).length * 2 + 24 <= 280);
+  assert.ok(!compact.includes("\uFFFD"));
+});

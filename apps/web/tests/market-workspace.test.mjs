@@ -88,3 +88,12 @@ test("external links allow only credential-free HTTP(S) destinations", () => {
   for (const value of ["javascript:alert(1)", "data:text/html,x", "https://user:pass@example.com/x", "https://example.com/\n", "", null, "ftp://example.com/x"])
     assert.equal(w.safeHttpUrl(value), null);
 });
+
+test("asset shortcuts find related questions without treating a substring or the venue name as an asset", () => {
+  const poly = { venue: "polymarket", question: "Bitcoin above the threshold?", outcomes: [] };
+  assert.ok(w.matchesMarketQuery(poly, "$BTC"));
+  assert.ok(w.matchesMarketQuery({ ...poly, question: "Will ETH move?" }, "Ethereum"));
+  assert.equal(w.matchesMarketQuery({ ...poly, question: "Who wins the election in Seoul?" }, "eth"), false);
+  assert.equal(w.matchesMarketQuery({ ...poly, question: "When will it resolve?" }, "SOL"), false);
+  assert.equal(w.matchesMarketQuery(contract({ question: "BTC Hyperliquid price" }), "HYPE"), false);
+});

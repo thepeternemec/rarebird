@@ -158,8 +158,6 @@ function parseUtcDate(raw: unknown): number | null {
     || date.getUTCHours() !== hour || date.getUTCMinutes() !== minute) return null;
   return ms;
 }
-const thresholdText = (raw: string) => raw;
-const utcLabel = (isoTime: string) => isoTime.slice(0, 16).replace("T", " ") + " UTC";
 function digestRule(value: unknown) { return createHash("sha256").update(JSON.stringify(value)).digest("hex"); }
 
 /**
@@ -248,8 +246,8 @@ export function parseHyperliquidCatalog(raw: unknown, now: number): { candidates
     const key = `hyperliquid:${outcome}:${sideIndex}`;
     const ruleHash = digestRule({ outcome, ...rule, threshold, expiry: iso(expiry), asset: asset.beat_id, sides: expectedSides });
     const question = kind === "recurring_price_binary"
-      ? `Will the ${asset.ticker} Hyperliquid perp mark price be above $${thresholdText(threshold)} at expiry?`
-      : `Will ${asset.ticker} clear a $${thresholdText(threshold)} threshold on a ${seconds}-second TWAP?`;
+      ? `Will the ${asset.ticker} Hyperliquid perp mark price be above $${threshold} at expiry?`
+      : `Will ${asset.ticker} clear a $${threshold} threshold on a ${seconds}-second TWAP?`;
     const contract: HyperliquidContract = { key, outcome_id: outcome as number, side_index: sideIndex, side_label: "Yes", coin: `#${encoding}`,
       asset_id: assetId, underlying_symbol: asset.ticker, beat_id: asset.beat_id, question, threshold, expiry: iso(expiry),
       side_labels: ["Yes", "No"], rule_hash: ruleHash, rule, venue, deployer, venue_url: null, source_url: HYPERLIQUID_INFO_URL };

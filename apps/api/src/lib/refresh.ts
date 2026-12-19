@@ -6,6 +6,7 @@ import { collectProviders, type Collection } from "./providers.js";
 import { eventQuestions, jobId, pairJob, candidateSimilarity, type EventJob } from "./event-flow.js";
 import { TYPESAFE_MODEL, evaluateTypeSafeTyped, type TypeSafeTypedInput, type TypeSafeTypedResult } from "./typesafe.js";
 import { buildAttentionInput, candidateFingerprint, composeAttentionAssessment, prepareAttentionCandidate, rankAttentionAssessments } from "./attention-assessment.js";
+import { developmentFor, developmentRank } from "./attention-news-discovery.js";
 import { trackAttentionDiscovery } from "./attention-discovery.js";
 import type { TypeSafeUsageLedger } from "./typesafe-usage.js";
 import { collectHyperliquid, HYPERLIQUID_MAX_BYTES, type HyperliquidMemory } from "./hyperliquid.js";
@@ -192,10 +193,15 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
       } catch { failed = true; memory.coverage.notes.push("Some mappings or comparisons were not completed; reserved or ambiguous requests are not retried automatically."); }
     }
     const now = repo.clock(), candidates = attentionCandidates(memory, now);
-    const priority = (c: AttentionCandidate) => Math.max(0, ...c.news.map(n => n.novelty * n.materiality * 100 * 2 ** (-(now - Date.parse(n.published_at)) / 3600_000))) + (c.market?.unusual ? Math.min(20, Math.abs(c.market.return_percent ?? 0) * 2) : 0);
+    // Spend the existing six slots on new developments first. Price-only watches still fill open slots.
+    const priority = (c: AttentionCandidate) => Math.max(c.market?.unusual ? Math.min(20, Math.abs(c.market.return_percent ?? 0) * 2) : 0,
+      ...c.news.map(n => developmentRank({ development: developmentFor(c, n, now, memory) })
+        || n.novelty * n.materiality * 100 * 2 ** (-(now - Date.parse(n.published_at)) / 3600_000)));
     const selected = ["equity", "crypto"].flatMap(kind => candidates.filter(c => c.asset === kind)
       .filter(c => !attempted.has(`attention:${candidateFingerprint(c)}`))
-      .sort((a, b) => priority(b) - priority(a) || a.beat_id.localeCompare(b.beat_id)).slice(0, 3));
+      .map(candidate => ({ candidate, priority: priority(candidate) }))
+      .sort((a, b) => b.priority - a.priority || a.candidate.beat_id.localeCompare(b.candidate.beat_id))
+      .slice(0, 3).map(row => row.candidate));
     if (selected.length) try {
       const input = buildAttentionInput(selected, iso(now)), output = await judge(input, selected.map(c => `attention:${candidateFingerprint(c)}`));
       for (let i = 0; i < selected.length; i++) {

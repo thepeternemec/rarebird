@@ -89,6 +89,9 @@ test("high saved asset attention never substitutes for exact-market fit or resol
   output.answers.h0_resolution_relevance = { type: "noul", noul: 0.64 };
   result = summarizeMarketJudgment(evidence, output);
   assert.equal(result.results.relevant.length, 0);
+  assert.equal(result.results.direction, null);
+  assert.equal(result.results.confidence, null);
+  assert.equal(result.results.materiality, null);
 });
 
 test("durable reservations enforce both unchanged caps and validate old counters before resetting", async () => {

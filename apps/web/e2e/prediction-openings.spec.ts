@@ -1,0 +1,138 @@
+import { attentionFixture } from "./attention-fixtures";
+import { AT, expect, test } from "./fixtures";
+
+test.use({ scenario: { attentionAsset: "crypto" } });
+
+test("one explicit read per current opening, even across a pending close and reopen", async ({ page }) => {
+  const requests: unknown[] = [];
+  let release!: () => void;
+  const waiting = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/predictions/open", async route => {
+    const body = route.request().postDataJSON();
+    requests.push(body);
+    await waiting;
+    await route.fulfill({ json: {
+      candidate: { id: body.id, subject: "BTC", title: "Test market", observedAt: AT,
+        expiresAt: new Date(Date.parse(AT) + 30_000).toISOString(), marketValue: "+1.50%" },
+      synthesis: "jev_only", generated_at: AT, models: { jev: "TEST_ONLY" },
+      jev: { direction: { value: "unclear", label: "Unclear", probabilities: { unclear: 1 } }, strength: { label: "Weak" } },
+      jev_only_brief: { stance: "watch", headline: "Fixture evidence brief", watch: ["Check the next update"] },
+      evidence: [], quota: { used: 1, limit: 2 }, usage: {}, receipts: { jev_request_hash: "test" },
+    } });
+  });
+  await page.goto("/app");
+  const button = page.getByRole("button", { name: /^Open prediction for BTC:/ });
+  await expect(button).toBeVisible();
+  expect(requests).toHaveLength(0);
+  await button.click();
+  await expect.poll(() => requests.length).toBe(1);
+  await page.keyboard.press("Escape");
+  await button.click();
+  release();
+  const brief = page.getByText("Fixture evidence brief");
+  await expect(brief).toBeVisible();
+  await page.getByRole("button", { name: "Close opened prediction" }).click();
+  await button.click();
+  await expect(brief).toBeVisible();
+  await page.clock.setFixedTime(new Date(Date.parse(AT) + 31_000));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(button).toBeVisible();
+  await page.clock.setFixedTime(new Date(Date.parse(AT) + 61_000));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(button).toHaveCount(0);
+  expect(requests).toEqual([{ id: "asset:b_06c91290de1c" }]);
+});
+
+test("a failed opening can be retried explicitly and leaves the feed usable", async ({ page }) => {
+  let calls = 0;
+  await page.route("**/api/predictions/open", async route => {
+    calls++;
+    await route.fulfill({ status: 503, json: { error: "typesafe_not_configured" } });
+  });
+  await page.goto("/app");
+  const button = page.getByRole("button", { name: /^Open prediction for BTC:/ });
+  await button.click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("feed remains available");
+  await page.getByRole("button", { name: "Try this opening again" }).click();
+  await expect.poll(() => calls).toBe(2);
+  await page.keyboard.press("Escape");
+  await expect(button).toBeEnabled();
+});
+
+test("returning visitors can isolate new developments without triggering analysis", async ({ page, api }) => {
+  const snapshot = attentionFixture("equity");
+  const asset = attentionFixture("crypto").ranking[0]!, source = asset.news[0]!;
+  const report = { ...source, report_id: "new-filing", title: "Test filing opens review of a Bitcoin fund", source: "Fixture Wire",
+    model: "TEST_ONLY", request_hash: "test", scored_at: AT, product: .8, recency_weight: 1, contribution: .8 };
+  snapshot.news_discoveries = [{ beat_id: asset.beat_id, ticker: asset.ticker, label: asset.label, asset: "crypto", report,
+    known_at: AT, expires_at: asset.expires_at, priority: 64, score_kind: "heuristic_evidence_priority_not_probability",
+    development: { report_id: report.report_id, published_at: report.published_at, prior_report_id: null, phase: "developing",
+      valid_until: new Date(Date.parse(AT) + 30_000).toISOString(), priority: 58,
+      next_check: "Check the official filing for a decision, conditions and effective date." } }];
+  await page.route("**/api/{v2,public/snapshots}/attention?**", route => route.fulfill({ json: snapshot }));
+  await page.addInitScript(previous => {
+    if (!localStorage.getItem("rarebird-last-signal-visit-v1")) localStorage.setItem("rarebird-last-signal-visit-v1", previous);
+  }, String(Date.parse(AT) - 600_000));
+  await page.goto("/app");
+  const cards = page.locator(".of-card");
+  await expect(cards.first()).toContainText("New since last visit");
+  await expect(cards.first()).toContainText(report.title);
+  await expect(cards.first().getByRole("heading")).toBeInViewport();
+  await expect(cards.first()).toContainText("Check the official filing");
+  await expect(cards.first().getByRole("link", { name: /Fixture Wire/ })).toHaveAttribute("href", report.url);
+  await page.getByRole("button", { name: "Developing · 1" }).click();
+  await expect(cards).toHaveCount(1);
+  await page.getByRole("search").getByRole("textbox").fill("What's hot in crypto?");
+  await page.getByRole("button", { name: "Find & open" }).click();
+  await expect(page.locator(".of-ask-matches")).toContainText(report.title);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.reload();
+  await expect(cards.first()).toContainText(report.title);
+  await expect(cards.first()).not.toContainText("New since last visit");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.clock.setFixedTime(new Date(Date.parse(AT) + 31_000));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByRole("button", { name: "Developing · 1" })).toHaveCount(0);
+  await expect(page.getByText(report.title).first()).toBeVisible();
+  expect(api.evaluations).toBe(0);
+  expect(api.blockedWrites).toEqual([]);
+});
+
+test("watching, sharing, and opening a public signal link require no paid read", async ({ page, api }) => {
+  await page.goto("/app");
+  const card = page.locator(".of-card").filter({ has: page.getByRole("button", { name: "Share BTC signal" }) });
+  const title = await card.getByRole("heading").innerText();
+  await card.getByRole("button", { name: "Watch BTC signal" }).click();
+  await page.getByRole("group", { name: "Filter signals" }).getByRole("button", { name: "Watching · 1" }).click();
+  await expect(page.locator(".of-card")).toHaveCount(1);
+  await card.getByRole("button", { name: "Share BTC signal" }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByRole("textbox", { name: /Your perspective/ }).fill("Check this & compare");
+  const url = new URL(await sheet.getByLabel("Public share link").inputValue());
+  expect(url.origin).toBe("https://www.rarebird.network");
+  expect(url.searchParams.get("signal")).toBe("asset:b_06c91290de1c");
+  expect(url.href).not.toContain("Check");
+  for (const name of ["Post on X", "Telegram"]) {
+    const intent = new URL((await sheet.getByRole("link", { name }).getAttribute("href"))!);
+    expect(intent.searchParams.get("url")).toBe(url.href);
+    expect(intent.searchParams.get("text")).toContain("Check this & compare");
+  }
+  const downloading = page.waitForEvent("download");
+  await sheet.getByRole("button", { name: "Save card as PNG" }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/^rarebird-crypto-.*\.png$/);
+  expect(await download.failure()).toBe(null);
+  await page.keyboard.press("Escape");
+  await page.goto(url.pathname + url.search + url.hash);
+  await expect(page.locator(".of-shared")).toContainText("Shared signal");
+  await expect(page.locator(".of-card").first().getByRole("heading")).toHaveText(title);
+  await expect(card.getByRole("button", { name: "Watch BTC signal" })).toHaveAttribute("aria-pressed", "true");
+  url.searchParams.set("report", "expired");
+  await page.goto(url.pathname + url.search + url.hash);
+  await expect(page.locator(".of-shared")).toContainText("no longer in this snapshot");
+  await page.getByRole("button", { name: "View top signals" }).click();
+  await expect(page.locator(".of-shared")).toHaveCount(0);
+  expect(api.evaluations).toBe(0);
+  expect(api.blockedWrites).toEqual([]);
+});

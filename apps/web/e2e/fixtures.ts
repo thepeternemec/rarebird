@@ -91,7 +91,7 @@ export function hyperliquidFixture() {
         offered_shares: 116, offered_unit: "shares", thin_book: { active: true, spread_above_3_cents: true, offered_below_100_shares: false },
         fill_estimate: { requested_shares: 100, filled_shares: 100, complete: true, total_cost_usdc: 53.694, average_price_cents: 53.694 } },
       signals: {
-        near_threshold: { active: true, distance_percent: -.8, reference_price: 46020 },
+        near_threshold: { active: true, distance_percent: .04347826, reference_price: 46020 },
         odds_moved: { change_pp: -1.2, from_midpoint_cents: 50.1, to_midpoint_cents: 48.9, elapsed_seconds: 600,
           from_observed_at: "2026-11-30T14:50:00.000Z", to_observed_at: observed },
         underlying_move: { change_percent: .6087, elapsed_seconds: 600, from_observed_at: "2026-11-30T14:50:00.000Z", to_observed_at: observed,

@@ -32,7 +32,7 @@ test("public pages expose canonical metadata and brand identity in server HTML",
   });
 });
 
-test("discovery files list successful canonical pages and keep API/auth flows out of search", async ({ request, page }) => {
+test("discovery files list successful canonical pages and keep API/auth flows out of search", async ({ request }) => {
   const sitemap = await request.get("/sitemap.xml"); expect(sitemap.status()).toBe(200);
   const urls = [...(await sitemap.text()).matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1]);
   expect(urls).toEqual(INDEXABLE_PATHS.map(path => new URL(path, SITE_ORIGIN).href));

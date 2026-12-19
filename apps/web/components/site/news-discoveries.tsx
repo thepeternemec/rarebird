@@ -10,13 +10,15 @@ export const newsDiscoveryKey = (row: AttentionNewsDiscovery) => `${row.beat_id}
 const time = (value: string) => new Date(value).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
 
 /** A saved news judgment stays news; it never becomes a synthetic market assessment. */
-export function NewsDiscoveryBlock({ row, duplicate = false, onInspect }: {
-  row: AttentionNewsDiscovery; duplicate?: boolean; onInspect?: (row: AttentionNewsDiscovery) => void;
+export function NewsDiscoveryBlock({ row, now = Date.now(), duplicate = false, onInspect }: {
+  row: AttentionNewsDiscovery; now?: number; duplicate?: boolean; onInspect?: (row: AttentionNewsDiscovery) => void;
 }) {
   const tabIndex = duplicate ? -1 : undefined, href = assetSharePath(row);
   return <article className="ha-card ha-news" data-news-id={duplicate ? undefined : newsDiscoveryKey(row)} aria-label={`${row.ticker} news discovery`}>
     <header><h3><a className="ha-open" href={href} tabIndex={tabIndex} aria-label={`Open ${row.ticker} ${row.label} price and news`}>{row.ticker}<span>{row.label}</span></a></h3></header>
-    <p className="ha-finding">News discovery · {row.asset === "crypto" ? "Crypto" : "Stock"}</p>
+    <p className="ha-finding">{row.development && Date.parse(row.development.valid_until) > now
+      ? row.development.phase === "moving" ? "Move observed" : row.development.phase === "follow_up" ? "Follow-up" : "Developing"
+      : "News discovery"} · {row.asset === "crypto" ? "Crypto" : "Stock"}</p>
     <p className="ha-change" title={row.report.title}>{row.report.title}</p>
     <p className="ha-source"><a href={safeEvidenceUrl(row.report.url)} target="_blank" rel="noreferrer" tabIndex={tabIndex} title={`Published ${time(row.report.published_at)}`}>{row.report.source}</a></p>
     <footer><span className="ha-times"><Clock3 size={12} aria-hidden="true" />Expires <time dateTime={row.expires_at}>{time(row.expires_at)}</time></span>

@@ -12,7 +12,7 @@ function savedFeed(expired = false) {
       identity: .99, relevance: .9, novelty: .8, materiality: .7, product: .6, recency_weight: 1, contribution: .6, cluster_reports: 1, model: "stored-asset-model", request_hash: `stored-${item.id}-hash`, scored_at: published,
     } })), coverage: { candidate_assets: 1, evaluated_assets: 0, market_assets: 1, news_assets: 1, excluded_assets: 0, truncated: false, worker_status: "ready", worker_last_success_at: published }, limitations: [] };
 }
-const markets = [{ id: "fixture", question, slug: "fixture", event_slug: "fixture-event", category: "Crypto", outcomes: [{ name: "Yes", price: .62 }, { name: "No", price: .38 }], volume_24h: 25000, liquidity: 8000, price_change_1d: .02, best_bid: .61, best_ask: .63, description: "Resolves using the reference price at the deadline.", end_date: null, resolution_source: "Reference exchange" }];
+const markets = [{ id: "fixture", active: true, closed: false, question, slug: "fixture", event_slug: "fixture-event", category: "Crypto", outcomes: [{ name: "Yes", price: .62 }, { name: "No", price: .38 }], volume_24h: 25000, liquidity: 8000, price_change_1d: .02, best_bid: .61, best_ask: .63, description: "Resolves using the reference price at the deadline.", end_date: null, resolution_source: "Reference exchange" }];
 
 // Offline fixtures: the shared attention feed is the only news source.
 test("predictions show story-first candidates, open the clicked report, and check fit only on request", async ({ page }) => {

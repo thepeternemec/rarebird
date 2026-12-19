@@ -59,7 +59,7 @@ export default function Home() {
         <HeroDots />
         <div className="flight-width flight-intro">
           <h1 id="home-title" tabIndex={-1}><span>The story behind</span><br /><span>the odds.</span></h1>
-          <p>Stocks, crypto and prediction markets in one feed. Jev by TypeSafe AI grades the evidence. GPT-6.3 Astra turns it into a clear, falsifiable brief.</p>
+          <p>Follow new filings, protocol upgrades and supply changes. See what TypeSafe AI flagged, what to check next and where the odds stand on Polymarket and Hyperliquid.</p>
           <div className="flight-actions">
             <a className="flight-button" href="#openings">Open today’s prediction feed <ArrowUpRight size={22} aria-hidden="true" /></a>
             <a className="flight-text" href={MARKETS_HREF}>Explore prediction markets <ArrowUpRight size={16} aria-hidden="true" /></a>

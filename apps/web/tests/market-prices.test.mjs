@@ -18,6 +18,8 @@ function load(path, overrides = {}) {
     if (name.endsWith(".css")) return {};
     if (name.startsWith("@/lib/")) return load("lib/" + name.slice(6) + ".ts", overrides);
     if (name === "./landing-lookup-data") return load("components/site/landing-lookup-data.ts", overrides);
+    if (name === "./related-hyperliquid-contracts" || name === "./perp-strip" || name === "./crypto-mark")
+      return load("components/site/" + name.slice(2) + ".tsx", overrides);
     if (name === "./crypto-market-board") return load("components/site/crypto-market-board.tsx", overrides);
     if (name.startsWith("./")) return load("lib/" + name.slice(2) + ".ts", overrides);
     return require(name);
@@ -38,25 +40,24 @@ test("stock price detail retains last trade and its date after hours and during 
   assert.equal(prices.stockPriceFor({ ...data, prices: undefined, quotes: { id: { symbol: "AAPL", midpoint: 200, observed_at: observed } } }, "id").kind, "midpoint");
 });
 
-function renderDesk(market = "equity", failed = false) {
+function renderDesk(market = "equity", failed = false, extra = {}) {
   const empty = () => null;
   const universe = contracts.STOCK_SCREENER_UNIVERSE.filter(stock => stock.symbol === "NVDA");
   const screen = { feed: { status: "market_closed", message: "Market closed", universe, coverage: [], recent: [], active: [], source: { feed: "iex", last_scan_at: observed }, coverage_counts: { screened: 0, warming_up: 0, held: 1 }, delivery: { configured: false } }, now: Date.parse("2026-11-29T12:00:00Z"), stale: false, error: false, loading: false, refresh() {} };
   const crypto = { snapshot: { source: "CoinGecko", fetched_at: observed, freshness: { status: "fresh" }, data: { coverage: "tracked_basket", assets: [{ id: "bitcoin", name: "Bitcoin", symbol: "btc", price_usd: 95000, change_24h: -0.02, observed_at: observed }] } }, now: Date.parse(observed), failed: false, loading: false };
   const Desk = load("components/site/market-terminal.tsx", {
     "next/navigation": { useRouter: () => ({ push() {} }) },
-    "next/link": { default: ({ href, scroll, children, ...rest }) => createElement("a", { href, ...rest }, children) },
-    "./catalog-search": { default: empty }, "./research-question": { default: empty },
+    "next/link": { default: ({ href, scroll, prefetch, children, ...rest }) => createElement("a", { href, ...rest }, children) },
+    "./catalog-search": { default: empty },
     "./landing-lookup-data": load("components/site/landing-lookup-data.ts"),
     "./trader-evidence-panel": { default: empty, traderTime: value => value ?? "Not recorded" }, "./market-workspace": { AssetWorkspace: empty, CoinWorkspace: empty },
-    "./crypto-market-board": { ...load("components/site/crypto-market-board.tsx", { "./content": { API_BASE: "/api" } }), useCryptoMarkets: () => crypto }, "./market-discovery": { default: empty },
-    "./share-discovery": { default: empty }, "./stock-screener": { default: empty }, "./stock-attention": { default: empty }, "./market-spotlight": { MarketSpotlightPanel: empty },
+    "./crypto-market-board": { ...load("components/site/crypto-market-board.tsx", { "./content": { API_BASE: "/api" } }), useCryptoMarkets: () => crypto },
+    "./share-discovery": { default: empty }, "./market-spotlight": { MarketSpotlightPanel: empty },
     "./prediction-engine": { default: empty },
-    "./stock-setup-record": { default: empty }, "./use-attention-feed": { useAttentionFeed: () => ({ data: { ranking: [] }, now: screen.now }) },
-    "./connection-details": { RAREBIRD_MCP_URL: "https://www.rarebird.network/mcp" },
+    "./use-attention-feed": { useAttentionFeed: () => ({ data: { ranking: [] }, now: screen.now }) },
     "./signal-prices": { ...prices, useSignalPrices: () => ({ stocks: { data, failed }, refresh() {} }) },
   }).default;
-  return renderToStaticMarkup(createElement(Desk, { selection: { market, asset: market === "equity" ? { ...contracts.SEED_BEATS.find(row => row.ticker === "NVDA"), asset: "equity" } : undefined } }));
+  return renderToStaticMarkup(createElement(Desk, { ...extra, selection: { market, asset: market === "equity" ? { ...contracts.SEED_BEATS.find(row => row.ticker === "NVDA"), asset: "equity" } : undefined } }));
 }
 
 test("stock desk shows real prices with an inactive detector and removes the market-closed notice", () => {
@@ -73,4 +74,19 @@ test("crypto desk retains coin prices, daily changes and crypto links", () => {
   for (const text of ["$95,000", "-2.00%", "Market cap", "/app/crypto?coin=bitcoin"]) assert.ok(html.includes(text), text);
   assert.match(html, /data-direction="down"/);
   assert.ok(!/Hourly forecast|Forecast coverage|Kumo/.test(html));
+});
+
+test("the default Bitcoin workspace only opens unexpired HIP-4 contracts for its exact asset", () => {
+  const beat = contracts.SEED_BEATS.find(row => row.ticker === "BTC" && row.asset === "crypto").beat_id;
+  const snapshotTime = Date.parse(observed), expiry = new Date(snapshotTime + 600000).toISOString();
+  const contract = { id: "hyperliquid:55:0", question: "BTC rule", ticker: "BTC", beat_id: beat, expiry, valid_until: expiry,
+    side_label: "Yes", quote: { spread_cents: 2, midpoint_cents: 45 } };
+  const hyperliquid = { status: "ready", generated_at: observed, valid_until: expiry, perps: [],
+    contracts: [contract, { ...contract, id: "hyperliquid:56:0", beat_id: "other", question: "Wrong ID" }] };
+  const html = renderDesk("crypto", false, { snapshotTime, hyperliquid });
+  assert.match(html, /BTC rule/);
+  assert.match(html, /45¢ midpoint · 2¢ spread/);
+  assert.match(html, /contract=hyperliquid%3A55%3A0&amp;side=0#hyperliquid-contract/);
+  assert.doesNotMatch(html, /Wrong ID/);
+  assert.doesNotMatch(renderDesk("crypto", false, { snapshotTime: Date.parse(expiry), hyperliquid }), /BTC rule/);
 });

@@ -79,17 +79,22 @@ const compare = (a: PredictionEvidence, b: PredictionEvidence) => priority(b) - 
  * original report + asset, not reinterpreted as prediction-market judgments. */
 export function collectedPredictionEvidence(feed: AttentionAssessmentFeedResponse | null, now: number): PredictionEvidence[] {
   if (!feed || !Number.isFinite(now) || !(time(feed.valid_until) > now)
+    || (feed.generated_at != null && !(time(feed.generated_at) <= now))
     || feed.status === "unavailable" || feed.status === "empty") return [];
   const rows: PredictionEvidence[] = [];
-  type Report = Omit<AttentionAssessmentFeedResponse["ranking"][number]["news"][number], "known_at" | "cluster_reports"> & { expires_at?: string };
+  type Report = Omit<AttentionAssessmentFeedResponse["ranking"][number]["news"][number], "known_at" | "cluster_reports"> & { expires_at?: string; known_at?: string | null };
   type Identity = Pick<PredictionEvidence, "beat_id" | "ticker" | "label" | "asset">;
   const add = (identity: Identity, report: Report, expiry: string, attention: PredictionEvidence["attention"], order: number) => {
-    try { if (!["http:", "https:"].includes(new URL(report.url).protocol)) return; } catch { return; }
+    try {
+      const url = new URL(report.url);
+      if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return;
+    } catch { return; }
     const published = time(report.published_at);
     const expires = Math.min(time(feed.valid_until), time(expiry), published + WINDOW_MS,
       report.expires_at === undefined ? Infinity : time(report.expires_at));
     if (!Number.isFinite(published) || published > now || !(expires > now)
-      || (report.scored_at && time(report.scored_at) > now)) return;
+      || (report.known_at != null && !(time(report.known_at) <= now))
+      || (report.scored_at != null && !(time(report.scored_at) <= now))) return;
     rows.push({ beat_id: identity.beat_id, ticker: identity.ticker, label: identity.label, asset: identity.asset,
       report_id: report.report_id, title: report.title, url: report.url, source: report.source,
       published_at: report.published_at, expires_at: new Date(expires).toISOString(),
@@ -100,6 +105,7 @@ export function collectedPredictionEvidence(feed: AttentionAssessmentFeedRespons
       attention, priority: Number.isFinite(order) ? order : 0 });
   };
   for (const assessment of feed.ranking) {
+    if (assessment.created_at != null && !(time(assessment.created_at) <= now)) continue;
     if (!(time(assessment.evaluated_at) <= now) || !(time(assessment.expires_at) > now)) continue;
     const attention = { score: assessment.attention_score, finding: assessment.finding, what_changed: assessment.what_changed,
       why_now: assessment.why_now, evaluated_at: assessment.evaluated_at, expires_at: assessment.expires_at };
@@ -107,6 +113,7 @@ export function collectedPredictionEvidence(feed: AttentionAssessmentFeedRespons
       assessment.discovery_priority ?? assessment.attention_score);
   }
   for (const discovery of feed.news_discoveries ?? []) {
+    if (discovery.known_at != null && !(time(discovery.known_at) <= now)) continue;
     add(discovery, discovery.report, discovery.expires_at, null, discovery.priority);
   }
   const unique = new Map<string, PredictionEvidence>();

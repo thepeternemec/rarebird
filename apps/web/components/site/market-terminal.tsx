@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import { ArrowDownRight, ArrowUpRight, RefreshCw, Star, ChevronDown, ListFilter, X } from "lucide-react";
 import { SEED_BEATS, type CryptoMarketRow } from "@rarebird/contracts";
 import type { workspaceSelection } from "@/lib/workspace-selection";
 import { useWorkspaceWatchlist } from "@/lib/use-workspace-watchlist";
 import { workspaceAssetHref, workspaceCoinHref } from "@/lib/workspace-links";
+import type { HyperliquidWorkspaceSnapshot } from "@rarebird/api";
+import RelatedHyperliquidContracts, { CryptoPerps, useSavedContracts } from "./related-hyperliquid-contracts";
 import CatalogSearch from "./catalog-search";
 import { cryptoCoverageLabel, cryptoQuoteState, useCryptoMarkets } from "./crypto-market-board";
 import { useAttentionFeed } from "./use-attention-feed";
@@ -42,13 +44,16 @@ function RecordedHistory({ coin }: { coin?: CryptoMarketRow }) {
   return <figure className="tw-price-history"><svg viewBox="0 0 200 48" role="img" aria-label={`${coin?.name} recorded seven-day prices`}><polyline points={line} fill="none" stroke="currentColor" strokeWidth="1.3" vectorEffect="non-scaling-stroke" /></svg><figcaption>Recorded 7-day price history</figcaption></figure>;
 }
 
-export default function MarketTerminal({ selection, relatedHyperliquid }: { selection: ReturnType<typeof workspaceSelection>; relatedHyperliquid?: ReactNode }) {
+export default function MarketTerminal({ selection, hyperliquid, snapshotTime }: {
+  selection: ReturnType<typeof workspaceSelection>; hyperliquid?: HyperliquidWorkspaceSnapshot | null; snapshotTime?: number;
+}) {
   const router = useRouter(), searchId = useId();
   const [pending, transition] = useTransition(), [revision, setRevision] = useState(0);
   const [listMode, setListMode] = useState<"all" | "saved">("all"), [limit, setLimit] = useState(50);
   // On a phone the asset list is a pop-up beside the search field, not a block of the page.
   const [assetsOpen, setAssetsOpen] = useState(false);
   const isStock = selection.market === "equity";
+  const currentVenue = useSavedContracts(hyperliquid, snapshotTime);
   useEffect(() => {
     if (!assetsOpen) return;
     const close = (event: KeyboardEvent) => { if (event.key === "Escape") setAssetsOpen(false); };
@@ -93,7 +98,7 @@ export default function MarketTerminal({ selection, relatedHyperliquid }: { sele
     assetWindow.current?.scrollIntoView({ block: "start" });
   }, [asset?.beat_id, selectedCoinId]);
   function choose(href: string) { setAssetsOpen(false); transition(() => router.push(href, { scroll: false })); }
-  function refresh() { setRevision(value => value + 1); if (isStock) { prices.refresh(); } else crypto.refresh(); }
+  function refresh() { setRevision(value => value + 1); if (isStock) { prices.refresh(); } else { crypto.refresh(); if (snapshotTime) router.refresh(); } }
   return <div className="tw-terminal" aria-busy={pending}>
     <div className="tw-command"><div className="tw-workspace-label"><span className="tw-live-dot" />{isStock ? "Stock" : "Crypto"} markets</div>
       <CatalogSearch key={`${selection.market}:${selection.query}`} id={searchId} market={selection.market} initialQuery={selection.query} onSelect={asset => choose(workspaceAssetHref(asset.beat_id))} marketCoins={isStock ? undefined : { coins, onSelect: id => choose(workspaceCoinHref(id)) }} />
@@ -103,6 +108,7 @@ export default function MarketTerminal({ selection, relatedHyperliquid }: { sele
       </button>
       <button className="tw-refresh" type="button" aria-label="Refresh" onClick={refresh}><RefreshCw size={14} aria-hidden="true" /><span>Refresh</span></button>
     </div>
+    {!!currentVenue?.perps.length && <CryptoPerps snapshot={currentVenue} />}
     {selection.unavailable && <p className="tw-selection-notice" role="status">That asset is unavailable. Search by its exact name or ticker.</p>}
     {asset && <PredictionEngineCard guidance={guidance} loading={screen.loading} failed={screen.failed} subject={asset.ticker}
       topSignal={!guidance ? topSignalGuidance && topEntry ? { href: workspaceAssetHref(topEntry.beat_id),
@@ -143,8 +149,8 @@ export default function MarketTerminal({ selection, relatedHyperliquid }: { sele
         </>}</dl>
         {isStock && <div className="tw-measurement-note"><span>{assessment?.what_changed ?? "New reporting and clearly labeled snapshot moves appear in Market attention."}</span><span>{measurement ? `Measured ${traderTime(measurement.observed_at)}` : "Market response not established"}</span></div>}
         </details>
+        {asset && currentVenue && <RelatedHyperliquidContracts beatId={asset.beat_id} snapshot={currentVenue} />}
         {asset ? <TraderEvidencePanel key={asset.beat_id} asset={asset} revision={revision} /> : <div className="tw-empty">{selection.coinId && !crypto.snapshot ? "Loading this coin’s exact identity…" : "No exact news-catalog identity matches this coin. Prices remain visible; no other asset’s reporting or judgments are substituted."}</div>}
-        {relatedHyperliquid}
       </article>
     </div>
     <footer className="tw-statusbar"><span><i /> Source-linked market workspace</span><span>{asset?.beat_id ?? "Identity unresolved"}</span><span>Prices are observations · TypeSafe scores are semantic judgments</span></footer>

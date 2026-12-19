@@ -50,7 +50,7 @@ export function makeReport(title: string, url: string, source: string, published
   return { id: `r_${hash(JSON.stringify([title.trim(), url, source]))}`, title: title.trim(), url, source, published_at: iso(Date.parse(published)), first_seen_at: iso(now), candidates: ids, scores: {} };
 }
 
-export async function collectProviders(previous: Memory, now: number, fetcher: typeof fetch = fetch): Promise<Collection> {
+export async function collectProviders(_previous: Memory, now: number, fetcher: typeof fetch = fetch): Promise<Collection> {
   const request = boundedFetch(fetcher, AbortSignal.timeout(100_000)), notes: string[] = [];
   const slot = Math.floor(now / REFRESH_MS);
   // Broad publisher feeds discover names outside the rotating asset queries. Catalog membership is never identity proof.

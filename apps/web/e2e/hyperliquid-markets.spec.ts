@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, AT } from "./fixtures";
 import type { Page } from "@playwright/test";
 import { expectNoHorizontalOverflow } from "./assertions";
 
@@ -66,7 +66,7 @@ test("mobile reads the exact question, UTC expiry, spread and headline before th
   const bookDisclosure = detail.locator("details.hl-disclosure").filter({ hasText: "Order book & 100-share estimate" });
   await expect(bookDisclosure).not.toHaveAttribute("open", "");
   const order = await detail.evaluate(element => {
-    const top = selector => element.querySelector(selector)!.getBoundingClientRect().top;
+    const top = (selector: string) => element.querySelector(selector)!.getBoundingClientRect().top;
     const book = [...element.querySelectorAll("details.hl-disclosure summary")].find(row => row.textContent?.includes("Order book & 100-share estimate"))!;
     return { question: top("h1"), expiry: top(".hl-brief > div:first-child"), spread: top(".hl-brief > div:nth-child(2)"),
       headline: top(".hl-brief-headline"), book: book.getBoundingClientRect().top };
@@ -106,6 +106,54 @@ for (const path of ["/app", "/app/markets"]) test(`${path} shares one snapshot a
   }
   expect(api.reads.filter(r => r.path === "/api/markets")).toEqual([{ path: "/api/markets", search: "?include=hyperliquid" }]);
   expect(api.reads.filter(r => r.path === "/api/v2/attention")).toHaveLength(1);
+  expect(api.evaluations).toBe(0);
+  expect(api.blockedWrites).toEqual([]);
+});
+
+test("price levels and share sizes stay local and stop at available depth", async ({ page, api }) => {
+  await page.goto("/app/markets");
+  const detail = selected(page);
+  const calculator = detail.getByRole("region", { name: "Share cost estimator" });
+  await expect(calculator).toContainText("53.694 USDC");
+  await expect(calculator).toContainText("34 × 54.9¢");
+  await expect(page.locator(".prediction-market-choice")).toHaveCount(11);
+  await expect(page.locator(".prediction-market-choice").filter({ hasText: "excluded market" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Search BTC contracts across venues" }).click();
+  await expect(page).toHaveURL(/q=BTC/);
+  await expect(page.locator(".prediction-market-choice")).toHaveCount(1);
+  await expect(page.getByText(/Related only/).first()).toBeVisible();
+  const level = detail.getByRole("button", { name: /Ask 53.8¢/ });
+  await level.focus();
+  await expect(detail.locator(".depth-tip")).toContainText("66 cumulative");
+  await calculator.getByRole("button", { name: "50", exact: true }).click();
+  await expect(calculator).toContainText("26.420 USDC");
+  await expect(calculator).toContainText("52.840¢ average");
+  await calculator.getByRole("button", { name: "250" }).click();
+  await expect(calculator).toContainText("Only 116 of 250 shares");
+  await expect(calculator).not.toContainText("USDC");
+  const input = calculator.getByLabel("Number of shares");
+  await input.fill("-2");
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  await input.fill("40");
+  await expect(calculator).toContainText("21.040 USDC");
+  await expect(calculator).toContainText("1 ask level");
+  await expectNoHorizontalOverflow(page);
+  expect(api.reads.filter(r => r.path === "/api/markets")).toHaveLength(1);
+  expect(api.reads.filter(r => r.path === "/api/v2/attention")).toHaveLength(1);
+  expect(api.blockedWrites).toEqual([]);
+  expect(api.evaluations).toBe(0);
+});
+
+test("returning after expiry clears the book, calculator and perp shortcuts without rereading", async ({ page, api }) => {
+  await page.goto("/app/markets");
+  await expect(selected(page).getByLabel("Number of shares")).toBeVisible();
+  await page.clock.setFixedTime(new Date(Date.parse(AT) + 3600001));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(selected(page)).toHaveCount(0);
+  await expect(page.getByLabel("Number of shares")).toHaveCount(0);
+  await expect(page.locator(".desk-perps")).toHaveCount(0);
+  await expect(page.locator("#market-research h1")).toHaveText("TEST ONLY: prediction market 10?");
+  expect(api.reads.filter(r => r.path === "/api/markets")).toHaveLength(1);
   expect(api.evaluations).toBe(0);
   expect(api.blockedWrites).toEqual([]);
 });

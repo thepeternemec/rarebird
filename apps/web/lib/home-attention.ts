@@ -1,4 +1,4 @@
-import type { AttentionAssessment, AttentionAssessmentFeedResponse, AttentionMarketObservation } from "@rarebird/contracts/attention-assessment";
+import type { Development, AttentionNewsDiscovery, AttentionAssessment, AttentionAssessmentFeedResponse, AttentionMarketObservation } from "@rarebird/contracts/attention-assessment";
 
 export type HomeAttentionEntry = {
   id: string;
@@ -7,6 +7,8 @@ export type HomeAttentionEntry = {
   label: string;
   asset: "equity" | "crypto";
   assessment: AttentionAssessment | null;
+  discovery?: AttentionNewsDiscovery;
+  development?: Development;
   report: { title: string; url: string; source: string; published_at: string } | null;
   market: AttentionMarketObservation | null;
 };
@@ -62,27 +64,46 @@ function currentMarket(market: AttentionMarketObservation | null, now: number): 
   return market;
 }
 
-/** Bounded saved order, never a cross-scale reranking, current quote, or new assessment. */
-export function homeAttentionEntries(data: AttentionAssessmentFeedResponse | null, asset: "equity" | "crypto", now: number): HomeAttentionEntry[] {
+function currentDevelopment(d: Development | undefined, report: Pick<AttentionAssessment["news"][number], "report_id" | "novelty" | "materiality" | "published_at"> | undefined, now: number) {
+  return d && report && report.report_id === d.report_id && report.published_at === d.published_at
+    && unexpired(d.valid_until, now) && Date.parse(d.valid_until) <= Date.parse(d.published_at) + 3600_000
+    && (report.novelty ?? 0) >= .7 && report.materiality >= .55 ? d : undefined;
+}
+
+export function developmentPriority(d: Development | undefined) {
+  return d && d.phase !== "moving" ? 100 + d.priority : 0;
+}
+
+/** Compare the same development measure across both lists before applying the display limit. */
+export function homeAttentionEntries(data: AttentionAssessmentFeedResponse | null, asset: "equity" | "crypto", now: number, limit = 4): HomeAttentionEntry[] {
   if (!data || data.status === "unavailable" || !Number.isFinite(now)
     || !atOrBefore(data.generated_at, now) || !unexpired(data.valid_until, now)) return [];
   const entries: HomeAttentionEntry[] = [];
   const seen = new Set<string>();
   for (const row of data.ranking) {
-    if (row.asset !== asset || seen.has(row.beat_id) || !atOrBefore(row.created_at, now)
+    if (row.asset !== asset || !atOrBefore(row.created_at, now)
       || !atOrBefore(row.evaluated_at, now) || !unexpired(row.expires_at, now)) continue;
-    seen.add(row.beat_id);
+    const report = assessmentReport(row, now);
+    const lead = row.lead_report_id === undefined ? row.news[0] : row.news.find(n => n.report_id === row.lead_report_id);
     entries.push({ id: row.id, beat_id: row.beat_id, ticker: row.ticker, label: row.label, asset,
-      assessment: row, report: assessmentReport(row, now), market: currentMarket(row.market, now) });
-    if (entries.length === 4) return entries;
+      assessment: row, report, market: currentMarket(row.market, now),
+      development: report ? currentDevelopment(row.development, lead, now) : undefined });
   }
   for (const row of data.news_discoveries ?? []) {
-    if (row.asset !== asset || seen.has(row.beat_id) || !unexpired(row.expires_at, now)
+    if (row.asset !== asset || !unexpired(row.expires_at, now)
       || !optionalPast(row.known_at, now) || !currentReport(row.report, now) || !scoredReport(row.report)) continue;
-    seen.add(row.beat_id);
+    const existing = entries.find(entry => entry.beat_id === row.beat_id)?.assessment;
+    // A genuinely newer report may lead, but never graft it onto an older assessment.
+    if (existing && (Date.parse(row.report.published_at) <= Date.parse(existing.evaluated_at)
+      || existing.news.some(report => report.report_id === row.report.report_id))) continue;
     entries.push({ id: `news:${row.beat_id}:${row.report.report_id}`, beat_id: row.beat_id, ticker: row.ticker,
-      label: row.label, asset, assessment: null, report: reportFields(row.report), market: null });
-    if (entries.length === 4) return entries;
+      label: row.label, asset, assessment: null, discovery: row, report: reportFields(row.report), market: null,
+      development: currentDevelopment(row.development, row.report, now) });
   }
-  return entries;
+  return entries.sort((a, b) => developmentPriority(b.development) - developmentPriority(a.development))
+    .filter(entry => {
+      if (seen.has(entry.beat_id)) return false;
+      seen.add(entry.beat_id);
+      return true;
+    }).slice(0, limit);
 }

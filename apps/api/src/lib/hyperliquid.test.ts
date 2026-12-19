@@ -124,7 +124,7 @@ test("selection keeps a first sample for its second observation, then ranks one 
   const contexts = contextMap(contextRows);
   const ranked = selectHyperliquidContracts(catalog, contexts, undefined, now);
   assert.equal(ranked.length, 2);
-  assert.ok(ranked.every(row => new Set(ranked.map(item => item.beat_id)).size === ranked.length));
+  assert.equal(new Set(ranked.map(item => item.beat_id)).size, ranked.length);
   assert.equal(ranked[0]!.underlying_symbol, "BTC");
   // The first pre-selected rule is kept for one more observation even when
   // another contract is nearer. No more than two books can be selected.

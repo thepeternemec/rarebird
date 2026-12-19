@@ -4,7 +4,7 @@ import { SEED_BEATS, AttentionAssessmentFeedResponseSchema, EventFlowResponseSch
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { MemoryRepository, type ObjectStore } from "./blob-memory.js";
-import { emptyMemory, MAX_SNAPSHOT_BYTES, RETENTION_MS, REFRESH_MS, pruneMemory, iso, type Memory, type Quote } from "./memory.js";
+import { emptyMemory, MAX_SNAPSHOT_BYTES, RETENTION_MS, REFRESH_MS, iso, type Memory, type Quote } from "./memory.js";
 import { refreshMemory, marketObservation, runRefresh } from "./refresh.js";
 import { makeReport } from "./providers.js";
 import { evaluateTypeSafeTyped, type TypeSafeAnswer, type TypeSafeTypedInput } from "./typesafe.js";
@@ -287,4 +287,18 @@ test("an optional diagnostic trace cannot crowd out a fresh book or primary evid
   assert.equal(saved.reports.length, batch.reports.length);
   assert.equal(Object.keys(saved.quotes).length, batch.quotes.length);
   assert.ok(Buffer.byteLength(JSON.stringify(saved)) <= MAX_SNAPSHOT_BYTES);
+});
+
+test("developing research uses saved first-hour reporting and preserves exact symbol requests", async () => {
+  const { memory, store } = await seeded();
+  const writes = store.writes;
+  const attention = AttentionAssessmentFeedResponseSchema.parse(attentionFor(memory, {}, base));
+  assert.ok(attention.news_discoveries?.some(row => row.development?.phase === "developing"));
+  const answer = research(memory, { question: "What's hot in crypto right now?" }, base);
+  assert.deepEqual(answer.assets.map(asset => asset.ticker), ["SOL"]);
+  assert.match(answer.answer!.answer, /emergency upgrade/);
+  assert.match(answer.answer!.answer, /release|incident/);
+  assert.equal(research(memory, { question: "What’s developing?" }, base + 3600_000).answer, null);
+  assert.equal(research(memory, { question: "What's hot in crypto?", beat_ids: [apple.beat_id] }, base).assets[0]!.ticker, "AAPL");
+  assert.equal(store.writes, writes);
 });

@@ -67,7 +67,7 @@ test("the homepage renders genuine Polymarket, stock and crypto loading states a
     }),
     "@/components/site/hero-dots": load(read("components/site/hero-dots.tsx")),
     "@/components/site/home-asset-attention": attention,
-    "@/components/site/prediction-frontpage": { default: () => h("section", { id: "openings" }, h("h2", null, "What deserves an opening?")) },
+    "@/components/site/prediction-frontpage": { default: () => h("section", { id: "openings" }, h("h2", null, "What’s developing?")) },
     "./rarebird-home.css": {},
   });
   const markup = renderToStaticMarkup(h(home.default));
@@ -201,7 +201,6 @@ test("agent pricing clearly labels proposed rates and never promises active char
     "@/lib/pricing": billing,
     "@/lib/seo": seo,
     "@/components/site/public-page": ui,
-    "@/components/site/access-offer": load(read("components/site/access-offer.ts")),
     "./pricing.css": {},
   });
   const html = renderToStaticMarkup(h(Pricing));

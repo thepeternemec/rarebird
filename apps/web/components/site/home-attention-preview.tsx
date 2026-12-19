@@ -37,7 +37,8 @@ function AttentionBlock({ row, now, duplicate = false, onInspect }: { row: Atten
   const report = event?.qualifies ? event.context.report : row.lead_report_id === undefined ? row.news[0] : row.news.find(n => n.report_id === row.lead_report_id);
   const changedAt = row.discovery?.changed_at;
   const continuing = changedAt && now - Date.parse(changedAt) >= 30 * 60_000;
-  const discovery = !changedAt ? null : continuing ? "Ongoing watch" : row.discovery?.reason === "new_reporting" ? "New reporting" : row.discovery?.reason === "market_change" ? "Market changed" : "Recently observed";
+  const active = row.development && Date.parse(row.development.valid_until) > now ? row.development : null;
+  const discovery = active ? active.phase === "moving" ? "Move observed" : active.phase === "follow_up" ? "Follow-up" : "Developing" : !changedAt ? null : continuing ? "Ongoing watch" : row.discovery?.reason === "new_reporting" ? "New reporting" : row.discovery?.reason === "market_change" ? "Market changed" : "Recently observed";
   return <article className={`ha-card${plainDevelopment ? " ha-development" : ""}`} data-assessment-id={duplicate ? undefined : row.id}>
     <header><h3><a className="ha-open" href={href} tabIndex={tabIndex} aria-label={`Open ${row.ticker} ${row.label} price and news`}>{row.ticker}<span>{row.label}</span></a></h3>{!plainDevelopment && <span className="ha-score">{row.attention_score.toFixed(1)}<small>attention /100</small></span>}</header>
     <p className="ha-finding" title={changedAt ? `Evidence changed ${new Date(changedAt).toLocaleString()}` : undefined}>{event ? <>{emergingStatus(event)} · </> : discovery && <>{discovery} · </>}{row.asset === "crypto" ? "Crypto" : "Stock"}{!event && <> · {row.finding.replaceAll("_", " ")}</>}</p>
@@ -56,7 +57,7 @@ export function HomeAttentionPreviewPanel({ data, now, loading = false, failed =
 }) {
   const [paused, setPaused] = useState(false);
   const current = !failed && data && data.status !== "unavailable" && Date.parse(data.valid_until) > now ? data : null;
-  const assessments = current?.ranking.filter(row => (!workspaceAsset || row.asset === workspaceAsset && (row.market?.unusual === true || row.emerging?.qualifies === true)) && Date.parse(row.evaluated_at) <= now && Date.parse(row.expires_at) > now).slice(0, workspaceAsset ? 10 : 3) ?? [];
+  const assessments = current?.ranking.filter(row => (!workspaceAsset || row.asset === workspaceAsset && (row.market?.unusual === true || row.emerging?.qualifies === true || (row.development && Date.parse(row.development.valid_until) > now))) && Date.parse(row.evaluated_at) <= now && Date.parse(row.expires_at) > now).slice(0, workspaceAsset ? 10 : 3) ?? [];
   const news = current ? (current.news_discoveries ?? []).filter(row => (!workspaceAsset || row.asset === workspaceAsset)
     && Date.parse(row.report.published_at) <= now && Date.parse(row.expires_at) > now
     && !assessments.some(assessment => assessment.beat_id === row.beat_id && (assessment.emerging?.qualifies ? assessment.emerging.report_id
@@ -68,6 +69,9 @@ export function HomeAttentionPreviewPanel({ data, now, loading = false, failed =
     if (news[i]) rows.push({ kind: "news", row: news[i]! });
     if (assessments[i]) rows.push({ kind: "assessment", row: assessments[i]! });
   }
+  const priority = ({ row }: Entry) => row.development && row.development.phase !== "moving"
+    && Date.parse(row.development.valid_until) > now ? 100 + row.development.priority : 0;
+  rows.sort((a, b) => priority(b) - priority(a));
   if (!workspaceAsset) rows.splice(3);
   // Each group must span the viewport; pad only with clearly hidden visual copies.
   // Longer app feeds keep every original finding instead of repeating only the first six.
@@ -77,7 +81,7 @@ export function HomeAttentionPreviewPanel({ data, now, loading = false, failed =
   const inspectNews = onNewsInspect ? (row: AttentionNewsDiscovery) => { setPaused(true); onNewsInspect(row); } : undefined;
   const entryKey = (entry: Entry) => entry.kind === "news" ? `news:${entry.row.beat_id}:${entry.row.report.report_id}` : entry.row.id;
   const block = (entry: Entry, duplicate: boolean) => entry.kind === "news"
-    ? <NewsDiscoveryBlock row={entry.row} duplicate={duplicate} onInspect={inspectNews} />
+    ? <NewsDiscoveryBlock row={entry.row} now={now} duplicate={duplicate} onInspect={inspectNews} />
     : <AttentionBlock row={entry.row} now={now} duplicate={duplicate} onInspect={inspect} />;
   return <Container className={`ha-preview ${workspaceAsset ? "ha-workspace" : "rb-home-width"}`} aria-labelledby={workspaceAsset ? undefined : "home-attention-title"} aria-busy={loading}>
     <header className={workspaceAsset ? "ha-header tw-focus" : "ha-header"}>

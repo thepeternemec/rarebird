@@ -14,7 +14,6 @@ test("one stock window combines the selected quote, measurements, reporting and 
   await expect(page.locator(".tw-asset-window details")).toHaveCount(0);
   await expectReadable(page.locator(".tw-main-price > strong"));
   if (page.viewportSize()!.width > 1000) {
-    const geometry = await page.evaluate(() => ({ height: document.documentElement.scrollHeight, viewport: innerHeight, quote: document.querySelector(".tw-main-price")!.getBoundingClientRect().bottom, metadata: document.querySelector(".tw-metadata")!.getBoundingClientRect().bottom }));
     await page.locator(".tw-metadata").scrollIntoViewIfNeeded();
     await expect(page.locator(".tw-metadata")).toBeVisible();
   }

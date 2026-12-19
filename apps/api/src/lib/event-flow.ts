@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { EVENT_FLOW_VERSION, SEED_BEATS, evidenceIdentityAlternatives, type AssetEngineResponse } from "@rarebird/contracts";
-import { TYPESAFE_MODEL, type TypeSafeInput } from "./typesafe.js";
+import type { TypeSafeInput } from "./typesafe.js";
 
 export const EVENT_LIMITS = { jobs: 24, inputBytes: 128_000 } as const;
 export type Original = { report_id: string; title: string; url: string; source: string; published_at: string | null; first_seen_at: string };
@@ -29,10 +29,10 @@ export function eventQuestions(jobs: EventJob[], originals: Map<string, Original
         criteria: { true: "The exact company, cryptocurrency, instrument or unambiguous product/network is referred to.", false: "Different entity, ticker collision, incidental word, fund or tokenized wrapper; identity uncertain." } };
       questions[`q${index}_2`] = { type: "noul", instructions: { task: `Is that title relevant to understanding this exact asset's business, network or market context? See state.tasks[${index}].market only as attributed observation.`, rules },
         criteria: { true: "Asset-specific development or attributed market observation, including substantive multi-asset reporting.", false: "Unrelated, promotional ticker list, incidental name mention or no substantive information." } };
-      questions[`q${index}_3`] = { type: "noul", instructions: { task: `Is state.tasks[${index}].left.title new information, not already reflected in recent coverage or an established trend?`, rules },
-        criteria: { true: "A newly reported development, change or detail not already reflected in recent coverage or an established, widely known trend.", false: "Already broadly covered, a continuation of a known trend, or information that recent reporting has already incorporated." } };
+      questions[`q${index}_3`] = { type: "noul", instructions: { task: `Is state.tasks[${index}].left.title a concrete new fact for this exact asset compared with its supplied earlier coverage? Do not infer what the market has priced in.`, rules },
+        criteria: { true: "A newly reported development, change or detail not already reflected in recent coverage or an established, widely known trend.", false: "A recap of a price move, a repeated headline, commentary or a continuation without a specific new fact." } };
       questions[`q${index}_4`] = { type: "noul", instructions: { task: `Is state.tasks[${index}].left.title the kind of development that would meaningfully change a trader's assessment of state.tasks[${index}].asset's near-term value?`, rules },
-        criteria: { true: "A valuation-relevant development with a clear mechanism that could shift near-term expectations about the asset.", false: "Routine, cosmetic, or incremental information unlikely to change a near-term assessment." } };
+        criteria: { true: "A development with a clear mechanism that could change near-term expectations, such as a filing, vote, supply change, incident or revised guidance. A past price change alone is insufficient.", false: "Routine, cosmetic, or incremental information unlikely to change a near-term assessment." } };
       questions[`q${index}_5`] = { type: "noul", instructions: { task: `Does state.tasks[${index}].left.title report a favorable asset-specific development for state.tasks[${index}].asset?`, rules },
         criteria: { true: "Concrete favorable operational, financial, adoption or network development for this exact asset.", false: "Adverse, neutral, ambiguous, promotional or unrelated reporting. A rising price alone does not establish a favorable fundamental development." } };
       questions[`q${index}_6`] = { type: "noul", instructions: { task: `Does state.tasks[${index}].left.title report an adverse asset-specific development for state.tasks[${index}].asset?`, rules },

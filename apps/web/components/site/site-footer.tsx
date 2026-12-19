@@ -1,6 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
 import { BrandLockup } from "./brand-mark";
-import { EARLY_ACCESS_END } from "./access-offer";
 import deploymentMode from "../../../../deployment-mode.json";
 import { AGENT_SETUP_HREF, CRYPTO_HREF, SCREENER_HREF } from "@/lib/navigation";
 import "./site-footer.css";

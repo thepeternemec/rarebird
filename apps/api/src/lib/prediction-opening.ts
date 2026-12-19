@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { NewsError, env } from "./env.js";
 import { blobConflict, VercelObjectStore, type ObjectStore } from "./blob-memory.js";
-import { evaluateTypeSafeTyped, type TypeSafeTypedInput } from "./typesafe.js";
+import { evaluateTypeSafeTyped, typesafeConfigured, type TypeSafeTypedInput } from "./typesafe.js";
 
 export const PREDICTION_OPENING_JEV_MODEL = "jev-1.16.0";
 export const PREDICTION_OPENING_ASTRA_MODEL = "openai/gpt-6.3-astra";
@@ -23,8 +23,17 @@ export type OpeningSubject = {
   href: string; positiveCase: string; observedAt: string | null; expiresAt: string | null; jevModel: string | null;
   guidance: { verdict: string; headline: string; why: string; nextCheck: string; risk: string;
     quality: "clear" | "developing" | "thin" | "unverified"; qualityLabel: string; evidenceNote: string };
+  resolution?: { rules: string | null; source: string | null; endsAt: string | null; truncated: boolean };
   evidence: OpeningSubjectEvidence[];
 };
+
+// Require at least moderate evidence and the same fit floor as the market judge.
+// Keep the original typed answers in the receipt even when the brief abstains.
+const MIN_OPENING_FIT = 0.65;
+function hasDirectionalEvidence(subject: OpeningSubject, jev: OpeningJevReading) {
+  return subject.evidence.length > 0 && (jev.candidateFit ?? 0) >= MIN_OPENING_FIT
+    && jev.strength.index >= 2 && jev.direction.value !== "unclear";
+}
 
 const JEV_STRENGTH = ["No usable evidence", "Thin or indirect", "Moderate", "Strong", "Decisive"];
 const ZONE_KEYS = ["supports", "opposes", "unclear"] as const;
@@ -41,6 +50,7 @@ function openingState(subject: OpeningSubject) {
       positive_case: subject.positiveCase.slice(0, 500), market_value: subject.marketValue.slice(0, 120),
       market_caption: subject.marketCaption.slice(0, 160), recent_change: subject.change,
       observed_at: subject.observedAt, expires_at: subject.expiresAt,
+      ...(subject.resolution ? { resolution: subject.resolution } : {}),
     },
     saved_snapshot_read: {
       verdict: subject.guidance.verdict.slice(0, 120), headline: subject.guidance.headline.slice(0, 220),
@@ -62,17 +72,17 @@ function openingState(subject: OpeningSubject) {
 
 /** A bounded, explicit TypeSafe evaluation, separate from the incumbent saved attention scoring. */
 export function buildPredictionOpeningJevInput(subject: OpeningSubject): TypeSafeTypedInput {
-  const positive = subject.positiveCase.slice(0, 500);
+  const positive = "the positive case in candidate.positive_case";
   return {
     model: PREDICTION_OPENING_JEV_MODEL,
     state: openingState(subject),
     questions: {
       evidence_direction: {
         type: "choice",
-        instructions: `Read the supplied evidence and judge which direction it changes the case for ${positive}. Judge the direction of the evidence only; do not predict the outcome, convert this into odds, or treat repetition as independent confirmation. Use unclear if the evidence is irrelevant, mixed, stale, or too thin to carry a direction.`,
+        instructions: `Read the supplied evidence and judge how it changes ${positive}. Judge the direction of the evidence only; do not predict the outcome, convert this into odds, or treat repetition as independent confirmation. Use unclear if the evidence is irrelevant, mixed, stale, or too thin to carry a direction.`,
         criteria: {
-          supports: `If accurate and not already reflected, the evidence strengthens the case for ${positive}.`,
-          opposes: `If accurate and not already reflected, the evidence weakens the case for ${positive}.`,
+          supports: `If accurate and not already reflected, the evidence strengthens ${positive}.`,
+          opposes: `If accurate and not already reflected, the evidence weakens ${positive}.`,
           unclear: "The evidence has no clear direction, is mixed, is not actually about this subject/timeframe, or is too thin to judge.",
         },
       },
@@ -83,7 +93,7 @@ export function buildPredictionOpeningJevInput(subject: OpeningSubject): TypeSaf
       },
       candidate_fit: {
         type: "noul",
-        instructions: "Do the strongest supplied headlines concern the same exact subject and relevant timeframe as this candidate? Keyword overlap is not enough. For a prediction contract, the exact event and its resolution conditions matter. For an asset, the same asset and current evidence window matter. Missing or loosely related evidence must answer false.",
+        instructions: "Do the strongest supplied headlines concern the same exact subject and relevant timeframe as this candidate? Keyword overlap is not enough. For a contract, check the exact event, settlement source, deadline and resolution rules. Never assume a missing or truncated condition matches. For an asset, the same asset and current evidence window matter. Missing or loosely related evidence must answer false.",
         criteria: {
           true: "At least one supplied headline directly concerns this candidate subject and timeframe.",
           false: "The headlines are absent, off-topic, another asset or timeframe, or only loosely related.",
@@ -115,7 +125,7 @@ export function readPredictionOpeningJev(output: Awaited<ReturnType<typeof evalu
   const choice = output.answers.evidence_direction, score = output.answers.evidence_strength;
   if (!choice || choice.type !== "choice" || !ZONE_KEYS.includes(choice.choice as typeof ZONE_KEYS[number])
     || score?.type !== "score") throw new NewsError("opening_invalid_jev", "The typed evidence judgment was incomplete.", 502);
-  const level = Math.max(0, Math.min(JEV_STRENGTH.length - 1, Math.floor(score.score + 0.0)));
+  const level = Math.max(0, Math.min(JEV_STRENGTH.length - 1, Math.floor(score.score)));
   const fit = output.answers.candidate_fit, surprise = output.answers.possible_surprise;
   return {
     model: output.model,
@@ -164,16 +174,29 @@ export type OpenedPrediction = {
   astra: OpeningAstraReading | null;
   /** A deterministic rendering of the Jev reading; present only when Astra did not run. */
   jev_only_brief?: OpeningAstraReading;
-  astra_unavailable_reason?: "gateway_credit_required";
+  astra_unavailable_reason?: "gateway_credit_required" | "insufficient_evidence";
   models: { jev: string; astra: string };
   usage: { jev_input_tokens: number; jev_output_tokens: number; astra_input_tokens: number | null; astra_output_tokens: number | null };
   receipts: { jev_request_hash: string; jev_request_id: string | null; astra_response_id: string | null };
   quota: { used: number; limit: number; remaining: number };
+  resolution?: { rules: string | null; source: string | null; endsAt: string | null; truncated: boolean };
   evidence: OpeningSubjectEvidence[];
 };
 
 /** Deterministic, clearly-labelled Jev-only rendering. It never claims to be Astra text. */
 export function buildJevOnlyReading(subject: OpeningSubject, jev: OpeningJevReading): OpeningAstraReading {
+  if (!hasDirectionalEvidence(subject, jev)) {
+    const reason = !subject.evidence.length ? "No current report passed the evidence checks."
+      : (jev.candidateFit ?? 0) < MIN_OPENING_FIT ? "The reports do not closely match this question and its time frame."
+      : "The evidence is too weak or mixed to support a direction.";
+    return {
+      stance: "unclear", headline: `${subject.subject.slice(0, 75)} needs stronger evidence`,
+      thesis: reason, jev_read: "Rarebird withheld a directional view. The raw Jev assessment is available in the receipts.",
+      market_read: `${subject.marketValue} · ${subject.marketCaption}. A price alone cannot confirm the story.`,
+      watch: [subject.guidance.nextCheck.slice(0, 190), "Look for a primary source that directly addresses this question."],
+      wrong_if: "Reassess when a current report directly supports or challenges this case.", confidence: "low",
+    };
+  }
   const direction = jev.direction.value;
   const directionText = direction === "supports" ? "The evidence supports the positive case."
     : direction === "opposes" ? "The evidence opposes the positive case." : "The evidence has no clear direction.";
@@ -238,11 +261,7 @@ function astraOutputText(value: Record<string, unknown>): string | null {
   return text.length ? text.join("") : null;
 }
 
-/**
- * Stop a known-empty gateway before reserving or paying for Jev. The credits
- * endpoint is advisory: an unknown response never blocks an otherwise valid
- * opening, while a parsed zero balance avoids a wasted two-model attempt.
- */
+/** A known empty balance selects the Jev-only brief. An inconclusive probe leaves Astra eligible. */
 export async function requireOpeningGatewayCredits(gatewayToken: string, fetcher: typeof fetch = fetch): Promise<void> {
   if (!gatewayToken.trim()) throw new NewsError("opening_gateway_not_configured", "The opening gateway credential is unavailable. No opening was generated.", 503);
   try {
@@ -253,8 +272,6 @@ export async function requireOpeningGatewayCredits(gatewayToken: string, fetcher
     const balance = typeof body.balance === "string" ? Number(body.balance) : typeof body.balance === "number" ? body.balance : NaN;
     const tokenPass = A(body.token_pass);
     const passBalance = typeof tokenPass.remaining === "string" ? Number(tokenPass.remaining) : typeof tokenPass.remaining === "number" ? tokenPass.remaining : NaN;
-    console.info("Opening gateway credit probe", { balance: Number.isFinite(balance) ? balance : null,
-      token_pass_remaining: Number.isFinite(passBalance) ? passBalance : null, total_used: typeof body.total_used === "string" ? body.total_used : null });
     if (Number.isFinite(balance) && balance <= 0 && !(Number.isFinite(passBalance) && passBalance > 0))
       throw new NewsError("opening_gateway_credit_required", "The GPT-6.3 Astra step needs Vercel AI Gateway credit. The feed and Jev evidence remain available.", 503);
   } catch (error) {
@@ -295,8 +312,6 @@ export async function callAstraOpening(subject: OpeningSubject, jev: OpeningJevR
     signal: AbortSignal.timeout(25_000),
   });
   if (!response.ok) {
-    const body = await response.text().catch(() => "");
-    console.warn("Prediction opening gateway failed", { status: response.status, body: body.slice(0, 600) });
     if (response.status === 429) throw new NewsError("opening_model_busy", "The synthesis model is busy. No opening was returned; try again shortly.", 503);
     if (response.status === 402) throw new NewsError("opening_gateway_credit_required", "The GPT-6.3 Astra step needs Vercel AI Gateway credit. The feed and Jev evidence remain available.", 503);
     if (response.status === 400 || response.status === 422) throw new NewsError("opening_model_rejected", "The synthesis request was rejected. No opening was returned.", 502);
@@ -322,23 +337,35 @@ export async function openPrediction(subject: OpeningSubject, options: {
   store?: Pick<ObjectStore, "read" | "write">; fetcher?: typeof fetch; gatewayToken?: string;
   now?: () => number; typeSafeFetcher?: typeof fetch; gatewayCreditUnavailable?: boolean;
 } = {}): Promise<OpenedPrediction> {
-  if (!env("RAREBIRD_PREDICTION_OPEN_ENABLED")?.trim()) throw new NewsError("opening_disabled", "The prediction opening is not enabled.", 503);
+  if (env("RAREBIRD_PREDICTION_OPEN_ENABLED") !== "true") throw new NewsError("opening_disabled", "The prediction opening is not enabled.", 503);
+  if (!typesafeConfigured()) throw new NewsError("typesafe_not_configured", "TypeSafe is not configured.", 503);
   const clock = options.now ?? Date.now;
-  const quota = await reservePredictionOpening(options.store ?? new VercelObjectStore(), new Date(clock()));
+  const checkDeadline = () => {
+    const now = clock();
+    if (!(Date.parse(subject.expiresAt ?? "") > now) || (subject.observedAt && !(Date.parse(subject.observedAt) <= now))) {
+      throw new NewsError("opening_not_found", "This snapshot has expired. Refresh the feed.", 409);
+    }
+    return now;
+  };
+  const started = checkDeadline();
+  const quota = await reservePredictionOpening(options.store ?? new VercelObjectStore(), new Date(started));
+  checkDeadline();
   const ledger = { start: async () => {}, complete: async () => {} };
   const typed = buildPredictionOpeningJevInput(subject);
   const jevOutput = await evaluateTypeSafeTyped(typed, options.typeSafeFetcher ?? options.fetcher ?? fetch, { scope: "manual", ledger, group_id: `opening:${subject.id}` });
   const jev = readPredictionOpeningJev(jevOutput);
   let astra: Awaited<ReturnType<typeof callAstraOpening>> | null = null;
-  let jevOnly = options.gatewayCreditUnavailable === true;
-  if (!jevOnly) {
+  let skipReason: OpenedPrediction["astra_unavailable_reason"] = !hasDirectionalEvidence(subject, jev)
+    ? "insufficient_evidence" : options.gatewayCreditUnavailable || !options.gatewayToken?.trim() ? "gateway_credit_required" : undefined;
+  if (!skipReason) {
+    checkDeadline();
     try { astra = await callAstraOpening(subject, jev, { fetcher: options.fetcher, gatewayToken: options.gatewayToken }); }
     catch (error) {
-      if (error instanceof NewsError && error.code === "opening_gateway_credit_required") jevOnly = true;
+      if (error instanceof NewsError && error.code === "opening_gateway_credit_required") skipReason = "gateway_credit_required";
       else throw error;
     }
   }
-  const generated = new Date(clock()).toISOString();
+  const generated = new Date(checkDeadline()).toISOString();
   const receiptSeed = JSON.stringify([subject.id, subject.observedAt, jevOutput.request_hash, astra?.id ?? "jev-only"]);
   const id = "opening_" + createHash("sha256").update(receiptSeed).digest("hex").slice(0, 20);
   return {
@@ -346,8 +373,8 @@ export async function openPrediction(subject: OpeningSubject, options: {
     candidate: { id: subject.id, kind: subject.kind, subject: subject.subject, subjectName: subject.subjectName, title: subject.title,
       marketValue: subject.marketValue, marketCaption: subject.marketCaption, change: subject.change, href: subject.href,
       positiveCase: subject.positiveCase, observedAt: subject.observedAt, expiresAt: subject.expiresAt },
-    jev, synthesis: jevOnly ? "jev_only" : "astra", astra: astra?.reading ?? null,
-    ...(jevOnly ? { jev_only_brief: buildJevOnlyReading(subject, jev), astra_unavailable_reason: "gateway_credit_required" as const } : {}),
+    jev, synthesis: skipReason ? "jev_only" : "astra", astra: astra?.reading ?? null,
+    ...(skipReason ? { jev_only_brief: buildJevOnlyReading(subject, jev), astra_unavailable_reason: skipReason } : {}),
     models: { jev: jev.model, astra: PREDICTION_OPENING_ASTRA_MODEL },
     usage: { jev_input_tokens: jevOutput.usage.input_tokens, jev_output_tokens: jevOutput.usage.output_tokens,
       astra_input_tokens: astra?.usage.input_tokens ?? null, astra_output_tokens: astra?.usage.output_tokens ?? null },

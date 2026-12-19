@@ -1,9 +1,11 @@
 import { predictionMarketHref, type PredictionMarket } from "./prediction-evidence";
 
+export const POLYMARKET_SNAPSHOT_MS = 5 * 60_000;
+
 export type HomeMarket = Pick<PredictionMarket, "id" | "question" | "slug" | "event_slug" | "end_date" | "volume_24h" | "price_change_1d" | "outcomes"> & { active?: boolean | null; closed?: boolean | null; archived?: boolean | null; accepting_orders?: boolean | null };
 
-/** A bounded view of the public market snapshot, not an AI/news relevance rank. */
-export function homePolymarketMarkets(markets: HomeMarket[], now: number): HomeMarket[] {
+/** Keep the same first eligible quote in both the feed and the full contract picker. */
+export function openPolymarketMarkets<T extends HomeMarket>(markets: T[], now: number): T[] {
   const seen = new Set<string>();
   return markets.filter(market => {
     if (!market || !market.id || seen.has(market.id) || typeof market.question !== "string" || !market.question.trim()
@@ -14,7 +16,12 @@ export function homePolymarketMarkets(markets: HomeMarket[], now: number): HomeM
       || typeof outcome.name !== "string" || !outcome.name.trim() || !Number.isFinite(outcome.price) || outcome.price < 0 || outcome.price > 1)) return false;
     seen.add(market.id);
     return true;
-  }).sort((a, b) => (Number.isFinite(b.volume_24h) ? b.volume_24h! : -1) - (Number.isFinite(a.volume_24h) ? a.volume_24h! : -1)).slice(0, 8);
+  });
+}
+
+/** A bounded view of the public market snapshot, not an AI/news relevance rank. */
+export function homePolymarketMarkets(markets: HomeMarket[], now: number): HomeMarket[] {
+  return openPolymarketMarkets(markets, now).sort((a, b) => (Number.isFinite(b.volume_24h) ? b.volume_24h! : -1) - (Number.isFinite(a.volume_24h) ? a.volume_24h! : -1)).slice(0, 8);
 }
 
 export function marketVolume(value: number | null): string {

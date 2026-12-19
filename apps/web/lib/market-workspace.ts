@@ -76,9 +76,17 @@ export function contractIsCurrent(contract: HyperliquidWorkspaceContract, now: n
 }
 
 const normalText = (text: string) => text.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+// Aliases are for finding related questions only. Evidence joins still require an exact beat ID.
+const coinNames = [["btc", "bitcoin"], ["eth", "ethereum"], ["sol", "solana"], ["hype", "hyperliquid"]];
 export function matchesMarketQuery(market: VenueMarket, query: string, stories: PredictionEvidence[] = []): boolean {
   const needle = normalText(query);
   if (!needle) return true;
+  const names = coinNames.find(pair => pair.includes(needle.replace(/^\$/, "")));
+  if (names && needle !== "hyperliquid") {
+    if (market.venue === "hyperliquid") return names.includes(normalText(market.ticker));
+    const words = normalText([market.question, market.slug, ...market.outcomes.map(row => row.name)].join(" ")).split(/[^a-z0-9]+/);
+    return names.some(alias => words.includes(alias));
+  }
   const fields = market.venue === "hyperliquid"
     ? [market.question, market.ticker, market.asset_label, market.underlying_symbol, market.threshold, String(market.outcome_id), market.coin, market.venue_name ?? "", market.side_label]
     : [market.question, market.id, market.slug, market.category ?? "", market.description ?? "", ...market.outcomes.map(row => row.name)];

@@ -86,11 +86,7 @@
 .prediction-venue-tabs button:hover { color: var(--text-primary); }
 .prediction-venue-tabs button[aria-pressed="true"] { background: var(--text-primary); color: var(--bg-base); }
 .prediction-venue-bar > span { color: var(--text-tertiary); font: 9px/1.6 var(--font-mono); text-align: right; }
-.hyperliquid-market-research { --hl-accent: #73e3cc; --hl-warning: #e9b36b; overflow: hidden; background: color-mix(in srgb, #32b9a3 2.5%, var(--bg-base)); }
-.hl-asset-heading { background: linear-gradient(105deg, color-mix(in srgb, var(--hl-accent) 7%, var(--bg-base)), transparent 58%); }
-.hl-asset-heading .tw-asset-monogram { border-color: color-mix(in srgb, var(--hl-accent) 45%, var(--border-default)); color: color-mix(in srgb, var(--hl-accent) 68%, var(--text-primary)); }
-.hl-asset-heading .tw-asset-name h1 { max-width: 760px; }
-.hl-asset-heading p strong { color: var(--text-primary); font-weight: 500; }
+.hyperliquid-market-research { --hl-accent: var(--rb-brand); overflow: hidden; background: color-mix(in srgb, #32b9a3 2.5%, var(--bg-base)); }
 .hl-brief { display: grid; grid-template-columns: minmax(0,.8fr) minmax(0,.8fr) minmax(0,1.6fr); border-block: 1px solid var(--border-default); background: var(--bg-raised); }
 .hl-brief > div { min-width: 0; padding: 12px 18px; }
 .hl-brief > div + div { border-left: 1px solid var(--border-default); }
@@ -100,11 +96,6 @@
 .hl-brief-headline strong { font-size: 12px; }
 .hl-brief-headline strong a { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
 .hl-brief-headline strong a:hover { text-decoration-color: var(--text-primary); }
-.hl-signal-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 11px 20px; border-bottom: 1px solid var(--border-default); }
-.hl-signal-row span { display: inline-flex; align-items: center; min-height: 24px; padding: 3px 8px; border: 1px solid var(--border-default); border-radius: 3px; color: var(--text-secondary); font: 8px/1.5 var(--font-mono); }
-.hl-signal-row span[data-active="true"] { border-color: color-mix(in srgb, var(--hl-accent) 58%, var(--border-default)); color: var(--text-primary); }
-.hl-signal-row span[data-warning="true"] { border-color: color-mix(in srgb, var(--hl-warning) 60%, var(--border-default)); color: var(--text-primary); }
-.hl-signal-row span:last-child { margin-left: auto; border-color: transparent; color: var(--text-tertiary); }
 .tw-terminal .hl-detail-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(230px,28%); align-items: start; }
 .tw-terminal .tw-layout + .prediction-attention { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--rb-line); }
 .hl-market-main { min-width: 0; padding-bottom: 4px; }
@@ -117,8 +108,6 @@
 .hl-quote-grid dt { color: var(--text-secondary); font-size: 9px; }
 .hl-quote-grid dd { margin-top: 6px; font: 500 19px var(--font-mono); letter-spacing: -.04em; }
 .hl-quote-grid small { display: block; margin-top: 4px; color: var(--text-tertiary); font-size: 8px; line-height: 1.5; }
-.hl-liquidity-warning { margin-top: 10px; padding: 9px 11px; border-left: 2px solid var(--hl-warning); background: color-mix(in srgb, var(--hl-warning) 8%, var(--bg-base)); color: var(--text-secondary); font-size: 10px; line-height: 1.6; }
-.hl-liquidity-warning strong { color: var(--text-primary); font-weight: 550; }
 .hl-fill-estimate { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; padding: 11px 0 3px; font-size: 10px; line-height: 1.6; }
 .hl-fill-estimate strong { font-weight: 550; }
 .hl-fill-estimate span { color: var(--text-secondary); font-size: 9px; }
@@ -178,8 +167,6 @@
   .hl-brief { grid-template-columns: 1fr 1fr; }
   .hl-brief > div { padding: 11px 12px; }
   .hl-brief > div:nth-child(3) { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--border-default); }
-  .hl-signal-row { padding-inline: 13px; }
-  .hl-signal-row span:last-child { margin-left: 0; }
   .hl-quote-grid { grid-template-columns: 1fr 1fr; }
   .hl-quote-grid > div:nth-child(3) { border-left: 0; border-top: 1px solid var(--border-default); }
   .hl-quote-grid > div:nth-child(4) { border-top: 1px solid var(--border-default); }

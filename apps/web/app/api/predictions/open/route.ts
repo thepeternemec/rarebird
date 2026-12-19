@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { AttentionAssessmentFeedResponseSchema, type AttentionAssessmentFeedResponse } from "@rarebird/contracts/attention-assessment";
-import { openPrediction, requireOpeningGatewayCredits, type OpeningSubject } from "@rarebird/api";
+import { openPrediction, requireOpeningGatewayCredits } from "@rarebird/api";
 import { buildOpeningFeed, openingCandidateById } from "@/lib/prediction-openings";
 
 export const runtime = "nodejs";
@@ -37,7 +37,7 @@ function errorResponse(error: unknown) {
 
 /**
  * An explicit user action, not a page read. One request = one daily quota unit
- * = one Jev 1.16 typed evidence judgment followed by one GPT-6.3 Astra brief.
+ * covers one typed Jev judgment and, when funded, the Astra brief.
  */
 export async function POST(request: Request) {
   if (process.env.RAREBIRD_PREDICTION_OPEN_ENABLED !== "true") {
@@ -54,6 +54,10 @@ export async function POST(request: Request) {
   const gatewayToken = request.headers.get("x-vercel-oidc-token")?.trim()
     || process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim();
   try {
+    const sources = await snapshotSources(new URL(request.url).origin);
+    const feed = buildOpeningFeed(sources.attention, sources.markets, Date.now());
+    const candidate = openingCandidateById(feed, parsed.data.id);
+    if (!candidate) return NextResponse.json({ error: "opening_not_found" }, { status: 409 });
     let gatewayCreditUnavailable = !gatewayToken;
     if (gatewayToken) {
       try { await requireOpeningGatewayCredits(gatewayToken); }
@@ -63,11 +67,7 @@ export async function POST(request: Request) {
         else throw error;
       }
     }
-    const sources = await snapshotSources(new URL(request.url).origin);
-    const feed = buildOpeningFeed(sources.attention, sources.markets, Date.now());
-    const candidate = openingCandidateById(feed, parsed.data.id);
-    if (!candidate) return NextResponse.json({ error: "opening_not_found" }, { status: 409 });
-    const result = await openPrediction(candidate as OpeningSubject, { gatewayToken, gatewayCreditUnavailable });
+    const result = await openPrediction(candidate, { gatewayToken, gatewayCreditUnavailable });
     return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return errorResponse(error);

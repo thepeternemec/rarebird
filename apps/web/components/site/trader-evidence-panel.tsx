@@ -5,7 +5,7 @@ import { ArrowUpRight, Copy, ChevronLeft, ChevronRight } from "lucide-react";
 import { EventFlowResponseSchema, type AssetEngineResponse, type EventFlowResponse, type TypeSafeRecord } from "@rarebird/contracts";
 import { traderEvidence, traderRoute, type TraderStory } from "@/lib/trader-evidence";
 import type { LookupAsset } from "./landing-lookup-data";
-import { mergeEvents, probability, sourceHref } from "./event-flow-data";
+import { probability, sourceHref } from "./event-flow-data";
 import TypeSafeActivity, { TypeSafeTrace } from "./typesafe-activity";
 import { API_BASE } from "./content";
 import { publicSnapshotUrl } from "@/lib/public-snapshot-url";

@@ -66,7 +66,7 @@ const feed = () => ({ status: "partial", generated_at: AT, valid_until: "2026-11
   coverage: { candidate_assets: 3, evaluated_assets: 2, market_assets: 2, news_assets: 2, excluded_assets: 0, truncated: false,
     worker_status: "partial", worker_last_success_at: AT },
   limitations: ["TEST ONLY offline fixture. No providers or models contacted."] });
-const market = () => ({ id: "TEST_ONLY_PM", question: "Will Bitcoin trade above $100,000 by December 2027?",
+const market = () => ({ id: "TEST_ONLY_PM", active: true, closed: false, question: "Will Bitcoin trade above $100,000 by December 2027?",
   slug: "bitcoin-100k", category: null, end_date: "2027-12-31T00:00:00.000Z", resolution_source: "TEST ONLY",
   volume_24h: 5000, liquidity: 100, best_bid: .52, best_ask: .54, price_change_1d: .02,
   description: "Resolves yes if Bitcoin trades above the threshold.", outcomes: [{ name: "Yes", price: .55 }, { name: "No", price: .45 }] });
@@ -95,7 +95,7 @@ test("the unified feed joins both asset classes, Polymarket stories and Hyperliq
   assert.equal(new Set(built.candidates.map(row => row.id)).size, built.candidates.length);
   for (const candidate of built.candidates) {
     assert.ok(candidate.guidance.headline && candidate.guidance.why && candidate.guidance.nextCheck && candidate.guidance.risk);
-    assert.ok(candidate.marketValue); assert.ok(candidate.evidence.length <= 4); assert.ok(candidate.href.startsWith("/app/"));
+    assert.ok(candidate.marketValue); assert.ok(candidate.evidence.length <= 3); assert.ok(candidate.href.startsWith("/app/"));
   }
   assert.ok(built.candidates.some(row => row.kind === "polymarket" && row.title.startsWith("Will Bitcoin")));
   assert.ok(built.candidates.some(row => row.kind === "hyperliquid" && row.marketValue === "48.9¢"));
@@ -148,14 +148,14 @@ const Frontpage = load(path.join(root, "components/site/prediction-frontpage.tsx
 
 test("the unified feed and its explicit opening are rendered as one shared surface", () => {
   const home = renderToStaticMarkup(React.createElement(Frontpage));
-  assert.match(home, /The prediction engine · one live feed/);
-  assert.match(home, /What deserves <span>an opening\?<\/span>/);
+  assert.match(home, /Rarebird · Market signals/);
+  assert.match(home, /What’s <span>developing\?<\/span>/);
   assert.match(home, /Jev by TypeSafe AI/); assert.match(home, /GPT-6.3 Astra/);
-  assert.match(home, /Jev 1\.16/); assert.match(home, /<h2[^>]*>What deserves/);
+  assert.match(home, /Jev 1\.16/); assert.match(home, /<h2[^>]*>What’s/);
   assert.match(home, /free early access/);
   assert.match(home, /id="openings"/);
   const app = renderToStaticMarkup(React.createElement(Frontpage, { variant: "app" }));
-  assert.match(app, /<h1[^>]*>What deserves/);
+  assert.match(app, /<h1[^>]*>What’s/);
   assert.equal([...home.matchAll(/<h1\b/g)].length, 0);
 });
 
@@ -165,4 +165,86 @@ test("the app entry page now renders the unified opening instead of redirecting 
   assert.match(source, /legacyResearchHref\(query\)/);
   const nav = readFileSync(new URL("../components/site/home-navigation.tsx", import.meta.url), "utf8");
   assert.match(nav, /href="\/app"[^>]*>Openings<\/Link>/);
+});
+
+test("openings use only the latest accepted reports for the exact asset, even when the assessment still lists older headlines", () => {
+  const data = feed(), asset = data.ranking[1], report = asset.news[0];
+  const rejected = [
+    { identity: .89 }, { relevance: .64 }, { materiality: .39 }, { novelty: 2 },
+    { published_at: "2026-11-30T03:00:00Z" }, { known_at: "2026-11-30T15:00:55Z" },
+    { scored_at: "invalid" }, { url: "javascript:alert(1)" },
+  ].map((patch, i) => ({ ...report, title: "Discard " + i, report_id: "bad_" + i, ...patch }));
+  asset.what_changed = "Discard prose based on a rejected report";
+  asset.news = [...rejected, report, { ...report, report_id: "syndicated" }];
+  const built = openings.buildOpeningFeed(data, marketBody(), NOW);
+  const btc = built.allCandidates.find(item => item.kind === "crypto");
+  assert.deepEqual(btc.evidence.map(item => item.report_id), [report.report_id]);
+  assert.equal(btc.title, report.title);
+  assert.match(btc.guidance.evidenceNote, /1 accepted report/);
+  assert.doesNotMatch(JSON.stringify(built.allCandidates), /Discard/);
+  data.news_discoveries = [{ ...asset, priority: 91, report: { ...report, identity: .01, scored_at: AT } }];
+  const newer = openings.buildOpeningFeed(data, {}, NOW).allCandidates.find(item => item.kind === "crypto");
+  assert.ok(!newer?.evidence.some(r => r.report_id === report.report_id));
+});
+
+test("a stale move cannot supply market context, and candidate expiry follows its first input deadline", () => {
+  const data = feed(), asset = data.ranking[1];
+  asset.market.expires_at = AT;
+  asset.news[0].published_at = "2026-11-30T03:00:45.000Z";
+  const built = openings.buildOpeningFeed(data, marketBody(), NOW);
+  const btc = built.allCandidates.find(item => item.kind === "crypto");
+  assert.equal(btc.marketValue, "No measured move");
+  assert.equal(btc.change, null);
+  assert.equal(btc.expiresAt, "2026-11-30T15:00:45.000Z");
+  assert.equal(built.validUntil, btc.expiresAt);
+  const refreshed = openings.buildOpeningFeed(data, marketBody(), Date.parse(btc.expiresAt));
+  assert.ok(!refreshed.allCandidates.some(item => item.title === asset.news[0].title));
+});
+
+test("closed and duplicated markets cannot become paid openings and different settlement rules stay distinct", () => {
+  const body = marketBody(), contract = body.hyperliquid.contracts[0];
+  contract.rule = { ...contract.rule, settlement_kind: "twap", averaging_seconds: 300, settlement_reference: "BTC index" };
+  body.markets.push({ ...market(), id: "closed", closed: true }, market());
+  const built = openings.buildOpeningFeed(feed(), body, NOW);
+  assert.equal(built.allCandidates.filter(x => x.kind === "polymarket").length, 1);
+  assert.equal(openings.openingCandidateById(built, "polymarket:closed"), undefined);
+  const hip = built.allCandidates.find(x => x.kind === "hyperliquid");
+  assert.match(hip.positiveCase, /300.second TWAP/i);
+  assert.match(hip.positiveCase, /BTC index/);
+  assert.doesNotMatch(hip.positiveCase, /perp mark/);
+  assert.ok(Date.parse(hip.expiresAt) <= Date.parse(contract.valid_until));
+});
+
+test("Polymarket opening carries the actual resolution terms and rejects stale venue quotes in isolation", () => {
+  const body = marketBody();
+  const candidate = openings.buildOpeningFeed(feed(), body, NOW).allCandidates.find(row => row.kind === "polymarket");
+  assert.equal(candidate.resolution.rules, market().description);
+  assert.equal(candidate.resolution.source, market().resolution_source);
+  assert.equal(candidate.resolution.endsAt, market().end_date);
+  body.generated_at = new Date(NOW - 300_000).toISOString();
+  const built = openings.buildOpeningFeed(feed(), body, NOW);
+  assert.deepEqual(new Set(built.availableKinds), new Set(["stock", "crypto", "hyperliquid"]));
+  body.hyperliquid.contracts[0].book_observed_at = new Date(NOW + 1000).toISOString();
+  assert.deepEqual(new Set(openings.buildOpeningFeed(feed(), body, NOW).availableKinds), new Set(["stock", "crypto"]));
+});
+
+test("a fresh filing can lead a full page of movers, then lose promotion without losing the source", () => {
+  const data = feed(), asset = row("crypto");
+  data.ranking = Array.from({ length: 5 }, (_, i) => ({ ...asset, beat_id: "other-" + i, ticker: "T" + i, attention_score: 99 }));
+  const report = { ...asset.news[0], report_id: "new-filing", title: "Bitcoin ETF filing enters SEC review",
+    product: .8, recency_weight: 1, contribution: .8, model: "TEST_ONLY", request_hash: "test", scored_at: AT };
+  const development = { report_id: report.report_id, published_at: report.published_at, phase: "developing",
+    priority: 58, valid_until: new Date(NOW + 15_000).toISOString(), next_check: "Read the filing.", prior_report_id: null };
+  data.news_discoveries = [{ ...asset, report, development, known_at: AT, priority: 50 }];
+  const first = openings.buildOpeningFeed(data, marketBody(), NOW);
+  assert.equal(first.candidates[0].subject, "BTC");
+  assert.equal(first.candidates[0].guidance.nextCheck, "Read the filing.");
+  assert.equal(first.candidates[0].evidence[0].report_id, "new-filing");
+  assert.equal(first.candidates[0].change, null);
+  assert.equal(first.validUntil, development.valid_until);
+  assert.equal(openings.searchOpeningCandidates(first.allCandidates, "What’s hot in crypto?").length, 1);
+  assert.equal(openings.searchOpeningCandidates(first.allCandidates, "What’s hot in stocks?").length, 0);
+  const later = openings.buildOpeningFeed(data, marketBody(), NOW + 15_000);
+  assert.equal(openings.searchOpeningCandidates(later.allCandidates, "What's developing?").length, 0);
+  assert.ok(later.allCandidates.some(x => x.title === report.title));
 });

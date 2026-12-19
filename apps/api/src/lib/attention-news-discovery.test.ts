@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SEED_BEATS, evidenceIdentitySupported, usefulAttentionEvidence, type AttentionCandidate } from "@rarebird/contracts";
+import { emptyMemory } from "./memory.js";
 import { newsDiscoveries, currentNewsDiscoveries } from "./attention-news-discovery.js";
 const now = Date.parse("2026-12-09T08:00:00Z"), iso = (delta: number) => new Date(now + delta).toISOString();
 const bitcoin = SEED_BEATS.find(a => a.ticker === "BTC" && a.asset === "crypto")!;
@@ -47,4 +48,43 @@ test("one discovery per exact asset avoids duplicates and the snapshot is bounde
   assert.equal(newsDiscoveries([c], now).length, 1);
   const coins = SEED_BEATS.filter(a => a.asset === "crypto").slice(0, 30).map(a => ({ ...c, ...a, asset: "crypto" as const }));
   assert.ok(newsDiscoveries(coins, now).length <= 10);
+});
+
+test("an actionable new fact leads a high-scoring recap until its original one-hour window ends", () => {
+  const c = candidate(), base = c.news[0]!;
+  c.news = [
+    { ...base, title: "Bitcoin jumps 8% as crypto prices rally", novelty: .99, materiality: .99,
+      published_at: iso(-120_000), known_at: iso(-60_000), scored_at: iso(-30_000) },
+    { ...base, report_id: "filing", title: "Bitcoin ETF filing enters SEC review",
+      published_at: iso(-600_000), known_at: iso(-590_000), scored_at: iso(-500_000) },
+  ];
+  const fresh = newsDiscoveries([c], now)[0]!;
+  assert.equal(fresh.report.report_id, "filing");
+  assert.equal(fresh.development?.phase, "developing");
+  assert.match(fresh.development!.next_check, /filing/i);
+  assert.equal(fresh.development?.valid_until, iso(3000_000));
+  assert.equal(newsDiscoveries([c], now + 3000_000)[0]!.development, undefined);
+  for (const patch of [{ novelty: .69 }, { materiality: .54 }, { title: "Bitcoin weekly recap" }, { known_at: null }]) {
+    const [normal] = newsDiscoveries([{ ...c, news: [{ ...c.news[1]!, ...patch }] }], now);
+    assert.ok(normal, "ordinary coverage is retained");
+    assert.equal(normal.development, undefined);
+  }
+});
+
+test("prior price excursions survive a reversal, and a distinct same-event follow-up needs a saved comparison", () => {
+  const c = candidate(), lead = { ...c.news[0]!, report_id: "lead", title: "Bitcoin treasury sale terms disclosed",
+    published_at: iso(-900_000), known_at: iso(-850_000), scored_at: iso(-800_000) };
+  c.news.unshift(lead);
+  const memory = emptyMemory();
+  const read = () => newsDiscoveries([c], now, memory)[0]!.development;
+  assert.equal(read()?.phase, "developing");
+  memory.comparisons.push({ left: "treasury", right: "lead", same_event: .94, duplicate: .12,
+    request_hash: "test", model: "test", scored_at: iso(-300_000) });
+  assert.equal(read()?.phase, "follow_up");
+  assert.equal(read()?.prior_report_id, "treasury");
+  memory.samples[c.beat_id] = [[now - 1000_000, 100], [now - 600_000, 104], [now - 5_000, 100]];
+  assert.equal(read()?.phase, "moving");
+  memory.samples[c.beat_id] = [];
+  memory.comparisons[0]!.duplicate = .96;
+  assert.equal(read(), undefined);
 });

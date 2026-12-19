@@ -1,3 +1,4 @@
+import { developmentFor, developmentRank } from "./attention-news-discovery.js";
 import { usefulAttentionEvidence } from "@rarebird/contracts";
 import type { AttentionAssessment } from "@rarebird/contracts";
 
@@ -6,7 +7,7 @@ const rounded = (n: number) => Number(n.toFixed(2));
 const signed = (n: number) => `${n >= 0 ? "+" : ""}${rounded(n)}`;
 
 /** Explain saved evidence only. No model call, new judgment, expiry or score change. */
-export function explainAttentionEvidence(row: Evidence): Pick<AttentionAssessment, "what_changed" | "why_now" | "lead_report_id"> {
+export function explainAttentionEvidence(row: Evidence, now: number): Pick<AttentionAssessment, "what_changed" | "why_now" | "lead_report_id"> {
   const { market, news, label, finding, jev: { scores } } = row;
   const emergingReport = row.emerging?.qualifies ? news.find(n => n.report_id === row.emerging!.report_id) : undefined;
   if (emergingReport && row.emerging) return {
@@ -17,9 +18,12 @@ export function explainAttentionEvidence(row: Evidence): Pick<AttentionAssessmen
   };
   const significant = news.filter(n => usefulAttentionEvidence(row.beat_id, n));
   const significantNews = significant.length > 0 && (scores.news_significance ?? 0) >= .5;
-  // Match strength chooses an attributed source, not a model-written explanation.
+  // Use the same development preference as the feed, then the original match strength.
+  const preference = (n: AttentionAssessment["news"][number]) => developmentRank({
+    development: developmentFor({ beat_id: row.beat_id, news, market }, n, now),
+  });
   const report = [...(significantNews ? significant : !market ? news : [])].sort((a, b) =>
-    b.identity * b.relevance * b.novelty * b.materiality - a.identity * a.relevance * a.novelty * a.materiality ||
+    preference(b) - preference(a) || b.identity * b.relevance * b.novelty * b.materiality - a.identity * a.relevance * a.novelty * a.materiality ||
     Date.parse(b.published_at) - Date.parse(a.published_at) || a.report_id.localeCompare(b.report_id))[0];
   const minutes = market ? rounded((Date.parse(market.window_end) - Date.parse(market.window_start)) / 60_000) : 0;
   const horizon = minutes === 60 ? "hour" : minutes > 0 && minutes % 60 === 0 ? `${minutes / 60}-hour window` : `${minutes}-minute window`;

@@ -21,6 +21,10 @@ const guidanceCard = loadTs("../components/site/prediction-engine.tsx", {
 });
 const source = readFileSync(new URL("../components/site/hyperliquid-market-research.tsx", import.meta.url), "utf8");
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+const depth = loadTs("../lib/book-depth.ts");
+const depthPanel = loadTs("../components/site/contract-depth.tsx", {
+  "@/lib/book-depth": depth, "@/lib/market-workspace": { hyperliquidWorkspaceHref: () => "/app/markets" },
+});
 const component = { exports: {} };
 new Function("module", "exports", "require", js)(component, component.exports, name => {
   if (name === "react/jsx-runtime") return require("react/jsx-runtime");
@@ -31,6 +35,8 @@ new Function("module", "exports", "require", js)(component, component.exports, n
   } };
   if (name === "@/lib/workspace-links") return { workspaceAssetHref: beat => `/app/crypto?beat=${beat}` };
   if (name === "@/lib/investor-guidance") return guidance;
+  if (name === "./contract-depth") return depthPanel;
+  if (name === "./crypto-mark") return loadTs("../components/site/crypto-mark.tsx");
   if (name === "./prediction-engine") return guidanceCard;
   throw new Error(`Unexpected import: ${name}`);
 });
@@ -122,4 +128,28 @@ test("empty evidence, stale missing book, malformed links and no venue destinati
   assert.match(unavailable, /Collected reporting is unavailable/);
   const unsafe = renderToStaticMarkup(React.createElement(Panel, { contract: contract(), evidence: [evidence({ url: "javascript:alert(1)" })], feedState: "ready" }));
   assert.match(unsafe, /TEST ONLY Bitcoin demand update/); assert.doesNotMatch(unsafe, /href="javascript:/i);
+});
+
+test("custom share sizes walk only visible asks, without rounding fractional capacity into a full fill", () => {
+  const snapshot = book(now);
+  assert.deepEqual(depth.estimateDepth(snapshot, 100), {
+    complete: true, filled: 100, total: 53.694, average: 53.694,
+    fills: [{ price: 52.6, shares: 40 }, { price: 53.8, shares: 26 }, { price: 54.9, shares: 34 }],
+  });
+  const partial = depth.estimateDepth(snapshot, 250);
+  assert.equal(partial.filled, 116);
+  assert.equal(partial.total, null);
+  assert.equal(partial.average, null);
+  assert.equal(depth.estimateDepth(snapshot, 50).total, 26.42);
+  assert.equal(depth.estimateDepth(snapshot, 40).fills.length, 1);
+  assert.equal(depth.estimateDepth(snapshot, 116).complete, true);
+  assert.equal(depth.estimateDepth(snapshot, 117).complete, false);
+  snapshot.asks = [{ price_cents: 50, shares: .9 }, { price_cents: 51, shares: .1 }];
+  assert.equal(depth.estimateDepth(snapshot, 1).total, .501);
+  snapshot.asks[1].shares = .09999999;
+  assert.equal(depth.estimateDepth(snapshot, 1).total, null);
+  for (const size of [-1, 0, .2, Infinity, NaN, 1000001]) assert.equal(depth.estimateDepth(snapshot, size), null);
+  for (const broken of [null, { ...snapshot, asks: [] }, { ...snapshot, bids: snapshot.asks },
+      { ...snapshot, asks: snapshot.asks.slice().reverse() }, { ...snapshot, asks: [{ shares: 0, price_cents: 55 }] }])
+    assert.equal(depth.estimateDepth(broken, 1), null);
 });
