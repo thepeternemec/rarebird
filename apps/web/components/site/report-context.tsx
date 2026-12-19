@@ -1,5 +1,6 @@
 import { ArrowUpRight, ChevronDown } from "lucide-react";
 import type { AttentionAssessmentFeedResponse } from "@rarebird/contracts/attention-assessment";
+import { money, signed, rounded, type Reaction } from "@/lib/market-reactions";
 import type { OpeningCandidate } from "@/lib/prediction-openings";
 import { type derivatives, evidenceTiming, nextCheck, reportPosition, storyCue } from "@/lib/signal-desk";
 
@@ -9,7 +10,8 @@ function Return({ label, value }: {label: string; value: number}) {
   return <div><span>{label}</span><b data-direction={rounded>0?"up":rounded<0?"down":"flat"}>{rounded>0?"+":""}{rounded.toFixed(2)}%</b></div>;
 }
 
-export default function ReportContext({ row, feed, now, related, positions }: {
+export default function ReportContext({ row, feed, now, related, positions, pulse }: {
+  pulse?: Reaction;
   positions: ReturnType<typeof derivatives>["positions"];
   row: OpeningCandidate; feed?: AttentionAssessmentFeedResponse | null; now: number; related?: OpeningCandidate[];
 }) {
@@ -43,7 +45,11 @@ export default function ReportContext({ row, feed, now, related, positions }: {
         <div><span>Materiality</span><b>{Math.round(scores.materiality*100)}<small>/100</small></b></div>
       </>}
     </div>}
-    <p className="of-check"><strong>Watch next</strong>{nextCheck(row)}</p>
+    {pulse?.quote && <a className="rd-signal-quote" href={pulse.quote.href}>
+      <span>{pulse.quote.venue} · {row.subject} above {money(pulse.quote.strike)}? <ArrowUpRight size={14}/></span>
+      <b>Yes {rounded(pulse.quote.yes)}¢{pulse.quote.points!=null && ` · ${signed(pulse.quote.points)} pp in ${pulse.minutes} min`}</b>
+    </a>}
+    <p className="of-check"><strong>Watch next</strong>{pulse?.quote && !row.development ? pulse.watch : nextCheck(row)}</p>
     {!!links?.length && <div className="rd-link-row" aria-label="Same asset, different settlement rules">
       {[...new Set(links.map(link=>link.categoryLabel))].map(venue=>{
         const link=links.find(l=>l.categoryLabel===venue)!;

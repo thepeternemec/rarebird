@@ -25,6 +25,7 @@ export function homePolymarketMarkets(markets: HomeMarket[], now: number): HomeM
 }
 
 export function marketVolume(value: number | null): string {
+  if (value === 0) return "$0";
   return value === null || !Number.isFinite(value) || value < 0 ? "—" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 }).format(value);
 }
 

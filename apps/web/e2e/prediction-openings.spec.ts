@@ -232,6 +232,17 @@ test("inspect the strike and trace open interest with the initial snapshot and n
     return route.fulfill({ json: { ...market, generated_at: AT, hyperliquid: { ...venue, perps } } });
   });
   await page.goto("/app");
+  await page.locator("#openings[aria-busy=false]").waitFor();
+  const pulse = page.getByRole("region", {name:"Market reactions"});
+  await expect(pulse).toBeVisible();
+  const timeline = pulse.getByRole("slider", {name:"BTC reaction timeline"});
+  await timeline.focus();
+  await timeline.press("ArrowLeft");
+  await expect(timeline).toHaveAttribute("aria-valuetext", /14:50 UTC.*45,900/);
+  await pulse.getByText("Show the math").click();
+  await expect(pulse.locator(".mp-proof")).toContainText("Hyperliquid perp");
+  await pulse.getByText("Show the math").click();
+  await page.locator(".mp-tools > summary").click();
   const radar = page.getByRole("region", {name:"Market insights"});
   await expect(radar).toContainText("2 side changes in 20 min");
   const plot = radar.getByRole("slider", {name:"BTC observed marks"});

@@ -2,12 +2,16 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
-  ArrowUpRight, Check, Clock3, ExternalLink, RefreshCw, Search, ShieldCheck, Sparkles, Star, X,
+  ArrowUpRight, Check, ChevronDown, Clock3, ExternalLink, RefreshCw, Search, ShieldCheck, Sparkles, Star, X,
 } from "lucide-react";
 import { POLYMARKET_SNAPSHOT_MS } from "@/lib/home-polymarket";
 import { createPortal } from "react-dom";
 import DiscoveryDesk from "./discovery-desk";
 import SignalRadar from "./signal-radar";
+import MarketPulse from "./market-pulse";
+import { marketReactions } from "@/lib/market-reactions";
+import { POLYMARKET_SOURCE_MS } from "@/lib/closing-bands";
+import "./market-pulse.css";
 import ReportContext from "./report-context";
 import { derivatives, isDeveloping, storyIndex } from "@/lib/signal-desk";
 import { developmentScope } from "@rarebird/contracts/attention-assessment";
@@ -153,6 +157,8 @@ export default function PredictionFrontpage() {
   const feed: OpeningFeed | null = useMemo(() => sources && now ? buildOpeningFeed(sources.attention, sources.markets, now) : null, [sources, now]);
   const board = useMemo(() => sources ? venueSnapshot(sources.markets) : null, [sources]);
   const desk = useMemo(() => derivatives(board?.hyperliquid, now), [board,now]);
+  const reactions = useMemo(() => marketReactions(desk.positions,board?.hyperliquid,sources?.markets,feed?.allCandidates??[],now),
+    [desk,board,sources,feed,now]);
   const allCandidates = feed?.allCandidates ?? [];
   const { stories, links } = useMemo(() => storyIndex(feed?.allCandidates ?? []), [feed]);
   const [chartTarget, setChartTarget] = useState<{ticker: string} | null>(null);
@@ -179,7 +185,7 @@ export default function PredictionFrontpage() {
   const feedLabel = loading ? "Reading all four markets…" : failed ? "Live sources unavailable"
     : !candidates.length ? "No current openings"
     : developments.length ? `${count(developments.length)} developing in the last hour`
-    : latestPublication ? `Latest report · ${time(latestPublication)}`
+    : latestPublication ? `Latest lead · ${time(latestPublication)}`
     : feed?.attentionAvailable ? "No recent reports" : "Reporting unavailable";
   function choose(key: Filter) {
     if (shared || window.location.hash === "#watching") {
@@ -219,7 +225,10 @@ export default function PredictionFrontpage() {
     ...(board?.hyperliquid?.perps ?? []).map(perp => Date.parse(perp?.observed_at) + 12 * 60_000),
     ...(board?.hyperliquid?.contracts ?? []).flatMap(c => [c.observed_at, c.book_observed_at].map(at => Date.parse(at ?? "") + 12*60_000)),
     ...(board ? [board.loadedAt + POLYMARKET_SNAPSHOT_MS] : []),
-    ...(board?.markets ?? []).map(market => Date.parse(market.end_date ?? "")),
+    ...(board?.markets ?? []).flatMap(market => [Date.parse(market.end_date ?? ""),
+      // Only a supported closing market can affect the desk when its source ages out.
+      /^Will the price of (Bitcoin|Ethereum|Solana) be above /.test(market.question)
+        ? Date.parse((market as {updated_at?: string}).updated_at ?? "")+POLYMARKET_SOURCE_MS : NaN]),
   ].filter(deadline => deadline > now);
   const nextExpiry = Math.min(...deskDeadlines, Date.parse(feed?.validUntil ?? "") || Infinity,
     opening?.until ?? Infinity);
@@ -317,6 +326,7 @@ export default function PredictionFrontpage() {
     </div>}
   </form>;
   const refreshControl = <button className="desk-refresh" type="button" aria-label="Refresh prediction feed" disabled={loading} onClick={refresh}><RefreshCw size={16}/></button>;
+  const tools=board && <SignalRadar onChart={ticker => setChartTarget({ticker})} body={sources?.markets} desk={desk} now={now}/>;
   return <>
     {searchHost ? createPortal(search,searchHost) : <div className="desk-hidden">{search}</div>}
     {freshnessHost && createPortal(<>
@@ -324,7 +334,14 @@ export default function PredictionFrontpage() {
       <span>{loading ? "Updating…" : allCandidates.length ? "Updated "+time(feed?.generatedAt) : "Awaiting data"}</span>
       {refreshControl}
     </>, freshnessHost)}
-    {!shared && filter !== "watching" && board && <SignalRadar onChart={ticker => setChartTarget({ticker})} body={sources?.markets} desk={desk} now={now}/>}
+    {!shared && filter !== "watching" && board && (reactions.length ? <>
+      <MarketPulse rows={reactions} saved={saved} watch={toggleWatch}
+        partial={!sources?.attention || sources.attention.status!=="ready"}/>
+      <details className="mp-tools">
+        <summary>Market tools <span>Strikes, ranges &amp; positioning</span><ChevronDown size={16}/></summary>
+        {tools}
+      </details>
+    </> : tools)}
     <section className="of-front of-front-app" id="openings" aria-labelledby="openings-title" data-state={feedState} aria-busy={loading}>
     <div className="of-shell">
     <div id="watching" className="desk-signals-head">
@@ -453,7 +470,7 @@ export default function PredictionFrontpage() {
                 {candidate.change && candidate.kind !== "stock" && candidate.kind !== "crypto" &&
                   <strong data-direction={candidate.changeDirection}>{candidate.change}{candidate.kind === "polymarket" ? " · 24h" : " · book change"}</strong>}
               </div>}
-            <ReportContext positions={desk.positions} row={candidate} now={now} feed={sources?.attention}
+            <ReportContext pulse={reactions.find(r=>r.asset?.id===candidate.id && r.news?.item.report_id===candidate.evidence[0]?.report_id)} positions={desk.positions} row={candidate} now={now} feed={sources?.attention}
               related={links.get(candidate.id)}/>
             <footer className="of-card-foot">
               <a className="rd-view" href={candidate.href}>{candidate.kind === "stock" || candidate.kind === "crypto" ? `View ${candidate.subject}` : "View market"}<ArrowUpRight size={15}/></a>

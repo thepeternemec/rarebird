@@ -164,6 +164,11 @@ test("collection uses exactly two initial requests and at most two books, record
   const history = snap.perps.find(row => row.ticker === "BTC")?.mark_history;
   assert.deepEqual(history?.map(row => [row.observed_at, row.mark_price]), [[new Date(now).toISOString(), 46020], [new Date(clock).toISOString(), 46300]]);
   assert.ok(history?.every(row => Number.isFinite(row.open_interest)));
+  assert.deepEqual(contract.quote_history, [
+    { observed_at: new Date(now).toISOString(), midpoint_cents: 48.9, mark_observed_at: new Date(now).toISOString(), mark_price: 46020 },
+    { observed_at: new Date(clock).toISOString(), midpoint_cents: 48.8, mark_observed_at: new Date(clock).toISOString(), mark_price: 46300 },
+  ]);
+  assert.equal(calls.length, 6);
   assert.equal(contract.signals.odds_moved!.change_pp, -.1); assert.equal(contract.signals.odds_moved!.elapsed_seconds, 600);
   assert.ok(Math.abs(contract.signals.underlying_move!.change_percent - .608431) < 1e-6); assert.equal(contract.signals.underlying_move!.aligned, true);
   assert.equal(contract.signals.worth_reviewing.active, false); assert.equal(contract.signals.worth_reviewing.suppressed_by_thin_book, true);
@@ -186,4 +191,35 @@ test("expiry pruning is enforced at reads, includes contract expiry, and keeps o
   assert.equal(hyperliquidWorkspaceSnapshot(block, now + 12 * 60_000 + 1)?.contracts.length ?? 0, 0);
   const expired = structuredClone(block); expired.contracts["hyperliquid:76193:0"]!.expiry = new Date(now + 5 * 60_000).toISOString();
   assert.equal(pruneHyperliquid(expired, now + 5 * 60_000)!.contracts["hyperliquid:76193:0"], undefined);
+});
+
+test("quote history keeps only distinct synchronized pairs for the current rule and book", () => {
+  const contract = exampleCandidate(), context = oneContext(), book = parseBook()!;
+  const at = (age: number) => new Date(now - age).toISOString();
+  const point = (minutes: number) => ({ rule_hash: contract.rule_hash, observed_at: at(minutes * 60_000),
+    received_at: at(minutes * 60_000), mark_observed_at: at(minutes * 60_000), mark: "46020",
+    bid: "0.452", ask: "0.526", midpoint: "0.489" });
+  const block = HyperliquidMemorySchema.parse({
+    version: 1, generated_at: at(0), status: "ready", notes: [], stats: { requests: 3, bytes: 100, duration_ms: 10,
+      dropped_rows: 0, catalog_outcomes: 1, eligible_contracts: 1, selected_contracts: 1, books_requested: 1, books_ok: 1 },
+    contexts: { [context.beat_id]: context }, contracts: { [contract.key]: contract }, books: { [contract.key]: book },
+    observations: { [contract.rule_hash]: [
+      point(10), point(10), point(0), { ...point(20), rule_hash: "f".repeat(64) }, { ...point(30), midpoint: "0.99" },
+      { ...point(40), mark_observed_at: at(41 * 60_000 + 1) }, { ...point(61), mark_observed_at: at(hour) }, point(62),
+    ] },
+  });
+  const pairs = () => hyperliquidWorkspaceSnapshot(block, now)!.contracts[0]!.quote_history;
+  assert.deepEqual(pairs()?.map(p => p.observed_at), [at(61 * 60_000), at(tenMinutes), at(0)]);
+  assert.equal(pairs()?.[0]?.mark_observed_at, at(hour));
+  block.observations[contract.rule_hash] = [{ ...point(10), mark_observed_at: at(-1) }, point(0)];
+  assert.deepEqual(pairs()?.map(p => p.observed_at), [at(0)]);
+  block.observations[contract.rule_hash] = [point(10), { ...point(0), mark: "46021" }];
+  assert.deepEqual(pairs(), []);
+  block.observations[contract.rule_hash] = [point(10), { ...point(0), mark: null }];
+  assert.deepEqual(pairs(), []);
+  block.observations[contract.rule_hash] = [point(10)];
+  assert.deepEqual(pairs(), []);
+  block.observations[contract.rule_hash] = [point(0)];
+  block.books = {};
+  assert.deepEqual(pairs(), []);
 });

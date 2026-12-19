@@ -21,7 +21,7 @@ function parseJsonArray(value: unknown): unknown[] {
 }
 function num(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value === "string" && value !== "" && Number.isFinite(Number(value))) return Number(value);
+  if (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value))) return Number(value);
   return null;
 }
 function bool(value: unknown): boolean | null { return typeof value === "boolean" ? value : null; }
@@ -52,6 +52,7 @@ async function polymarketMarkets(home: boolean) {
       best_bid: num(market.bestBid),
       best_ask: num(market.bestAsk),
       last_price: num(market.lastTradePrice),
+      price_change_1h: num(market.oneHourPriceChange),
       price_change_1d: num(market.oneDayPriceChange),
       price_change_1w: num(market.oneWeekPriceChange),
       price_change_1mo: num(market.oneMonthPriceChange),

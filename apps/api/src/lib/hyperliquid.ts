@@ -561,6 +561,8 @@ export type HyperliquidWorkspaceContract = {
   observed_at: string; book_observed_at: string; valid_until: string;
   underlying: HyperliquidPublicPerp | null;
   book: { bids: PublicLevel[]; asks: PublicLevel[] } | null;
+  /** Saved Yes midpoints and the contemporaneous perp marks, oldest first. */
+  quote_history?: { observed_at: string; midpoint_cents: number; mark_observed_at: string; mark_price: number }[];
   quote: null | {
     best_bid_cents: number; best_ask_cents: number; midpoint_cents: number; spread_cents: number;
     best_bid_shares: number; best_ask_shares: number; offered_shares: number; offered_unit: "shares";
@@ -644,6 +646,32 @@ function perpPublic(context: HyperliquidPerp, contextSeries: z.infer<typeof Hype
   };
 }
 
+// pruneHyperliquid isolates a sorted series by rule hash (includes the outcome,
+// asset, side, expiry and strike). Only show a series ending at the visible book.
+function quoteHistory(series: HyperliquidObservationSchemaType[], book: HyperliquidBook, context: HyperliquidPerp) {
+  const end = finiteTime(book.observed_at), markEnd = finiteTime(context.observed_at);
+  const pairs: NonNullable<HyperliquidWorkspaceContract["quote_history"]> = [];
+  let nextTime = Infinity, nextMark = Infinity;
+  for (let i = series.length - 1; i >= 0 && pairs.length < 8; i--) {
+    const point = series[i]!;
+    if (!point.mark_observed_at || !point.mark) continue;
+    const time = finiteTime(point.observed_at), markTime = finiteTime(point.mark_observed_at);
+    if (!Number.isFinite(markTime) || time >= nextTime || markTime >= nextMark || markTime > markEnd ||
+        end - time > 61 * 60_000 || markEnd - markTime > 61 * 60_000 || Math.abs(markTime - time) > 60_000) continue;
+    const mark = validDecimal(point.mark, true), bid = validDecimal(point.bid, true), ask = validDecimal(point.ask, true);
+    const mid = validDecimal(point.midpoint, true);
+    if (!mark || !bid || !ask || !mid || compareDecimal(bid, ask) >= 0 || compareDecimal(ask, decInt(1n)) > 0 ||
+        compareDecimal(decMul(mid, decInt(2n)), decAdd(bid, ask)) !== 0) continue;
+    if (!pairs.length && (time !== end || markTime !== markEnd || point.mark !== context.mark ||
+        point.bid !== book.bids[0]!.price || point.ask !== book.asks[0]!.price)) return [];
+    pairs.push({ observed_at: point.observed_at, midpoint_cents: decNum(decMul(mid, decInt(100n))),
+      mark_observed_at: point.mark_observed_at, mark_price: decNum(mark) });
+    nextTime = time;
+    nextMark = markTime;
+  }
+  return pairs.reverse();
+}
+
 /**
  * Pure, read-time freshness gate and deterministic signal calculation. No
  * provider calls happen here. Missing/stale data is null, never a number.
@@ -703,6 +731,8 @@ export function hyperliquidWorkspaceSnapshot(block: HyperliquidMemory | undefine
       observed_at: context?.observed_at ?? book?.received_at ?? current.generated_at, book_observed_at: book?.observed_at ?? current.generated_at,
       valid_until: iso(validUntil), underlying: perpByBeat.get(row.beat_id) ?? null,
       book: book ? { bids: book.bids.map(levelView), asks: book.asks.map(levelView) } : null, quote,
+      quote_history: pointMatches && book && context && context.symbol === row.underlying_symbol
+        ? quoteHistory(series, book, context) : [],
       signals: { near_threshold: near, odds_moved: odds, underlying_move: underlyingMove,
         worth_reviewing: { active: baseReview && !thin, suppressed_by_thin_book: baseReview && thin } } });
     deadlines.push(validUntil);

@@ -350,3 +350,85 @@ test("perp comparisons use two marks for the exact reported coin, both after pub
   btc.evidence[0].published_at = "2026-11-30T14:59:59Z";
   assert.equal(desk.reportPosition(btc, positions),null);
 });
+
+const { marketReactions } = load(path.join(root, "lib/market-reactions.ts"));
+const atMinutesAgo = n => new Date(Date.parse(AT)-n*60_000).toISOString();
+function reactionFixture() {
+  const snapshot = hyper(), contract = snapshot.contracts[0];
+  const point = (minutes, mark_price, open_interest) => ({observed_at:atMinutesAgo(minutes), mark_price, open_interest});
+  const perp = {beat_id:contract.beat_id, ticker:contract.ticker, open_interest_unit:"base_asset",
+    ...point(0,46020,101), mark_history:[point(60,46100,90),point(20,45940,97),point(10,45900,100)]};
+  snapshot.perps=[perp];
+  contract.quote_history = [...perp.mark_history,perp].map((v,i)=>({
+    observed_at:v.observed_at, mark_observed_at:v.observed_at, mark_price:v.mark_price, midpoint_cents:[49,51,55,60][i],
+  }));
+  Object.assign(contract.quote, {best_bid_cents:59,best_ask_cents:61,midpoint_cents:60});
+  contract.signals.odds_moved=null;
+  const rows=openings.buildOpeningFeed(feed(),marketBody(),NOW).allCandidates;
+  const asset=rows.find(r=>r.kind==="crypto");
+  const article=asset.evidence[0];
+  const read=(now=NOW)=>marketReactions(desk.derivatives(snapshot,now).positions,snapshot,{},rows,now)[0];
+  return {contract,perp,asset,article,read};
+}
+
+test("post-publication comparisons start with an actual pair and keep the article and contract distinct",()=>{
+  const {article,read}=reactionFixture();
+  article.published_at=atMinutesAgo(15);
+  const r=read();
+  assert.equal(r.tag,"After publication");
+  assert.equal(r.news.since.from,Date.parse(atMinutesAgo(10)));
+  assert.equal(r.news.since.points,5);
+  assert.equal(r.minutes,10);
+  assert.equal(r.quote.history.length,4);
+  assert.equal(r.watchTarget.kind,"hyperliquid");
+  assert.equal(r.news.item.url,article.url);
+  article.published_at=atMinutesAgo(2);
+  assert.equal(read().tag,"New report");
+  assert.equal(read().news.since,null);
+  article.published_at=atMinutesAgo(40);
+  assert.equal(read().news.since,null);
+});
+
+test("spread and reversal readings use the same interval and suppress misleading direction",()=>{
+  const {article,contract,read}=reactionFixture();
+  article.published_at=atMinutesAgo(90);
+  assert.equal(read().kind,"turn");
+  assert.match(read().read,/above the previous 55¢/);
+  contract.quote_history[2].midpoint_cents=65;
+  assert.equal(read().kind,"split");
+  assert.match(read().read,/below the previous 65¢/);
+  Object.assign(contract.quote,{best_bid_cents:54,best_ask_cents:66});
+  assert.equal(read().kind,"spread");
+  assert.match(read().read,/inside the 54¢/);
+});
+
+test("crossed books, mismatched history and expired observations never generate a paired reaction",()=>{
+  const {contract,perp,read}=reactionFixture();
+  contract.quote_history[2].mark_price=1200;
+  contract.quote_history[1].observed_at=atMinutesAgo(22);
+  contract.quote_history[0].mark_observed_at=atMinutesAgo(59);
+  assert.equal(read().quote.points,null);
+  assert.equal(read().quote.history.length,1);
+  contract.quote.best_bid_cents=62;
+  assert.equal(read().quote,null);
+  contract.quote.best_bid_cents=59;
+  contract.beat_id="wrong";
+  assert.equal(read().quote,null);
+  contract.beat_id=perp.beat_id;
+  assert.equal(read(Date.parse(AT)+12*60_000),undefined);
+});
+
+test("a related story needs current evidence and a matching asset, even when the ticker matches",()=>{
+  const {article,asset,read}=reactionFixture();
+  article.scores.relevance=.08;
+  assert.equal(read().news,null);
+  article.scores.relevance=.95;
+  article.published_at=atMinutesAgo(-1);
+  assert.equal(read().news,null);
+  article.published_at=atMinutesAgo(7);
+  asset.id="asset:wrong";
+  assert.equal(read().news,null);
+  asset.id="asset:b_06c91290de1c";
+  asset.expiresAt=AT;
+  assert.equal(read().news,null);
+});
