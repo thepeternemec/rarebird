@@ -74,13 +74,13 @@
 @media(max-width:390px){.desk-feed-status small{display:none}}
 
 
-.rb-workspace .of-front-app + .pm-workspace :is(h2,h3){font-size:22px;font-weight:600;letter-spacing:-.03em}
-.rb-workspace .of-front-app + .pm-workspace .pm-home-heading h2{font-size:26px}
-.rb-workspace .of-front-app + .pm-workspace :is(h2,h3) span{color:inherit}
-.rb-workspace .of-front-app + .pm-workspace .pm-market-card{background:var(--desk-card);border:1px solid var(--desk-line)}
-.rb-workspace .of-front-app + .pm-workspace .pm-market-card h3{font-size:17px;font-weight:550;letter-spacing:-.02em}
-.rb-workspace .of-front-app + .pm-workspace .pm-market-price strong{font-size:22px;font-weight:600;color:var(--desk-text)}
-.rb-workspace .of-front-app + .pm-workspace .pm-market-card:hover{border-color:var(--desk-muted)}
+.rb-workspace .of-front-app ~ .pm-workspace :is(h2,h3){font-size:22px;font-weight:600;letter-spacing:-.03em}
+.rb-workspace .of-front-app ~ .pm-workspace .pm-home-heading h2{font-size:26px}
+.rb-workspace .of-front-app ~ .pm-workspace :is(h2,h3) span{color:inherit}
+.rb-workspace .of-front-app ~ .pm-workspace .pm-market-card{background:var(--desk-card);border:1px solid var(--desk-line)}
+.rb-workspace .of-front-app ~ .pm-workspace .pm-market-card h3{font-size:17px;font-weight:550;letter-spacing:-.02em}
+.rb-workspace .of-front-app ~ .pm-workspace .pm-market-price strong{font-size:22px;font-weight:600;color:var(--desk-text)}
+.rb-workspace .of-front-app ~ .pm-workspace .pm-market-card:hover{border-color:var(--desk-muted)}
 @media(max-width:680px){
  .desk-feed-status small{display:none}
  .desk-feed-status>span{display:block;font-size:11px;max-width:92px;line-height:1.35}

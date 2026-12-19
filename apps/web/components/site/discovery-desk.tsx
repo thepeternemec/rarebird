@@ -89,17 +89,22 @@ function Delta({perp}: {perp:Perp}) {
   return <span className="dd-delta" data-move={tone(delta)}>{move(delta)} <small>{Math.round(seconds/60)}m</small></span>;
 }
 
-export default function DiscoveryDesk({board,now,loading}:{board:VenueSnapshot | null;now:number;loading:boolean}) {
+export default function DiscoveryDesk({board,now,loading,target}:{target?:{ticker:string}|null;board:VenueSnapshot | null;now:number;loading:boolean}) {
   const [selected, setSelected] = useState<string | null>(null);
   const [field,setField] = useState<Measure>("mark_price");
   useEffect(() => {
+    if (target) {
+      setSelected(target.ticker);
+      setField("open_interest");
+      return;
+    }
     const params = new URLSearchParams(window.location.search);
     const ticker = params.get("perp");
     if (ticker && ["BTC", "ETH", "HYPE", "SOL"].includes(ticker)) {
       setSelected(ticker);
       setField(params.get("metric") === "open_interest" ? "open_interest" : "mark_price");
     }
-  }, []);
+  }, [target]);
   const venue = hyperliquidAt(board?.hyperliquid??null,now);
   const perps = (venue?.perps??[]).filter(p=>p && ["BTC","ETH","SOL","HYPE"].includes(p.ticker) &&
     Number.isFinite(p.mark_price) && p.mark_price>0 && Number.isFinite(p.open_interest) && Number.isFinite(p.funding_rate) &&

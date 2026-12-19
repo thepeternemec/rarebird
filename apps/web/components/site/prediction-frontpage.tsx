@@ -7,6 +7,9 @@ import {
 import { POLYMARKET_SNAPSHOT_MS } from "@/lib/home-polymarket";
 import { createPortal } from "react-dom";
 import DiscoveryDesk from "./discovery-desk";
+import SignalRadar from "./signal-radar";
+import ReportContext from "./report-context";
+import { derivatives, isDeveloping, storyIndex } from "@/lib/signal-desk";
 import { developmentScope } from "@rarebird/contracts/attention-assessment";
 import type { OpenedPrediction } from "@rarebird/api";
 import { buildOpeningFeed, searchOpeningCandidates, type OpeningCandidate, type OpeningFeed } from "@/lib/prediction-openings";
@@ -46,7 +49,7 @@ function storedWatches(): WatchedOpening[] {
   } catch { return []; }
 }
 
-type Filter = "top" | "developing" | "latest" | "watching" | OpeningCandidate["kind"];
+type Filter = "top" | "linked" | "developing" | "latest" | "watching" | OpeningCandidate["kind"];
 const marketLabels = { crypto: "Crypto", stock: "Stocks", polymarket: "Polymarket", hyperliquid: "Hyperliquid" } as const;
 
 function SignalMark({ candidate }: { candidate: OpeningCandidate }) {
@@ -59,7 +62,7 @@ function SignalMark({ candidate }: { candidate: OpeningCandidate }) {
       <text x="21" y="24.5" textAnchor="middle">{cents < 1 ? "<1" : cents > 99 && cents < 100 ? ">99" : Math.round(cents)}¢</text>
     </svg>;
   }
-  return candidate.kind === "crypto" && ["BTC", "ETH", "SOL", "HYPE"].includes(candidate.subject)
+  return candidate.kind === "crypto" && ["BTC", "ETH", "SOL", "HYPE", "USDT"].includes(candidate.subject)
     ? <CryptoMark ticker={candidate.subject} />
     : <span className="of-initial" style={{ backgroundColor: `hsl(${(candidate.subject.charCodeAt(0) * 67) % 360} 49% 38%)` }} aria-hidden="true">{candidate.subject.slice(0, 2)}</span>;
 }
@@ -149,17 +152,22 @@ export default function PredictionFrontpage() {
 
   const feed: OpeningFeed | null = useMemo(() => sources && now ? buildOpeningFeed(sources.attention, sources.markets, now) : null, [sources, now]);
   const board = useMemo(() => sources ? venueSnapshot(sources.markets) : null, [sources]);
+  const desk = useMemo(() => derivatives(board?.hyperliquid, now), [board,now]);
   const allCandidates = feed?.allCandidates ?? [];
-  const developments = allCandidates.filter(c => c.development && c.development.phase !== "moving");
-  const latest = allCandidates.filter(c => (c.kind === "stock" || c.kind === "crypto") && c.evidence[0])
+  const { stories, links } = useMemo(() => storyIndex(feed?.allCandidates ?? []), [feed]);
+  const [chartTarget, setChartTarget] = useState<{ticker: string} | null>(null);
+  const [visibleCount, setVisibleCount] = useState(6);
+  const developments = stories.filter(isDeveloping);
+  const latest = stories.filter(c => (c.kind === "stock" || c.kind === "crypto") && c.evidence[0])
     .sort((a, b) => Date.parse(b.evidence[0]!.published_at) - Date.parse(a.evidence[0]!.published_at));
   const latestPublication = latest[0]?.evidence[0]?.published_at;
   const saved = new Set(watchlist.map(w => w.id));
   const watching = allCandidates.filter(c => saved.has(c.id));
   const sharedCard = shared && allCandidates.find(c => c.id === shared.id && (c.evidence[0]?.report_id ?? null) === shared.report);
   const filters: { key: Filter; label: string; rows: OpeningCandidate[] }[] = [
-    { key: "top", label: "Top signals", rows: feed?.candidates ?? [] },
+    { key: "top", label: "Top signals", rows: stories.length ? stories : feed?.candidates ?? [] },
     { key: "developing", label: `Developing · ${developments.length}`, rows: developments },
+    { key: "linked", label: "With markets", rows: stories.filter(c=>links.has(c.id)) },
     { key: "latest", label: "Latest reports", rows: latest },
     ...Object.entries(marketLabels).map(([key, label]) => ({ key: key as OpeningCandidate["kind"], label,
       rows: allCandidates.filter(c => c.kind === key) })),
@@ -167,6 +175,7 @@ export default function PredictionFrontpage() {
   ];
   const active = filters.find(f => f.key === filter && (f.rows.length || filter === "watching")) ?? filters[0]!;
   const candidates = sharedCard ? [sharedCard, ...active.rows.filter(c => c.id !== sharedCard.id).slice(0, 5)] : active.rows;
+  const visible = candidates.slice(0,visibleCount);
   const feedLabel = loading ? "Reading all four markets…" : failed ? "Live sources unavailable"
     : !candidates.length ? "No current openings"
     : developments.length ? `${count(developments.length)} developing in the last hour`
@@ -181,6 +190,7 @@ export default function PredictionFrontpage() {
       window.history.replaceState(window.history.state, "", url);
       setShared(null);
     }
+    setVisibleCount(6);
     setFilter(key);
   }
 
@@ -205,7 +215,9 @@ export default function PredictionFrontpage() {
   // One wake-up at the next expiry. No feed requests or model retries on a timer.
   const deskDeadlines = [
     Date.parse(board?.hyperliquid?.valid_until ?? ""),
-    ...(board?.hyperliquid?.contracts ?? []).map(contract => Date.parse(contract.expiry)),
+    ...(board?.hyperliquid?.contracts ?? []).flatMap(contract => [Date.parse(contract.expiry), Date.parse(contract.valid_until)]),
+    ...(board?.hyperliquid?.perps ?? []).map(perp => Date.parse(perp?.observed_at) + 12 * 60_000),
+    ...(board?.hyperliquid?.contracts ?? []).flatMap(c => [c.observed_at, c.book_observed_at].map(at => Date.parse(at ?? "") + 12*60_000)),
     ...(board ? [board.loadedAt + POLYMARKET_SNAPSHOT_MS] : []),
     ...(board?.markets ?? []).map(market => Date.parse(market.end_date ?? "")),
   ].filter(deadline => deadline > now);
@@ -312,7 +324,7 @@ export default function PredictionFrontpage() {
       <span>{loading ? "Updating…" : allCandidates.length ? "Updated "+time(feed?.generatedAt) : "Awaiting data"}</span>
       {refreshControl}
     </>, freshnessHost)}
-    {!shared && filter !== "watching" && <DiscoveryDesk board={board} now={now} loading={loading}/>}
+    {!shared && filter !== "watching" && board && <SignalRadar onChart={ticker => setChartTarget({ticker})} body={sources?.markets} desk={desk} now={now}/>}
     <section className="of-front of-front-app" id="openings" aria-labelledby="openings-title" data-state={feedState} aria-busy={loading}>
     <div className="of-shell">
     <div id="watching" className="desk-signals-head">
@@ -415,8 +427,8 @@ export default function PredictionFrontpage() {
         </>}
       </section>
       </div>}
-      <ol className="of-grid" aria-label="One prediction feed across stocks, crypto, Polymarket and Hyperliquid">
-        {candidates.map((candidate, index) => <li key={candidate.id} className={candidate.id === opening?.id ? "is-selected" : undefined}>
+      <ol className="of-grid rd-stories" aria-label="One prediction feed across stocks, crypto, Polymarket and Hyperliquid">
+        {visible.map((candidate, index) => <li key={candidate.id} className={candidate.id === opening?.id ? "is-selected" : undefined}>
           <article className={`of-card ${index === 0 ? "of-card-lead" : ""}`} data-tone={candidate.guidance.tone} data-kind={candidate.kind} data-phase={candidate.development?.phase}>
             <header className="of-card-top">
               <SignalMark candidate={candidate} />
@@ -431,11 +443,8 @@ export default function PredictionFrontpage() {
                 <Star size={17} fill={saved.has(candidate.id) ? "currentColor" : "none"} aria-hidden="true" />
               </button>
             </header>
-            {candidate.development && <div className="of-phase">
-              {candidate.development.phase === "moving" ? "Move observed" : candidate.development.phase === "follow_up" ? "Follow-up" : "Developing"}
-              {lastVisit && candidate.development.phase !== "moving" && Date.parse(candidate.development.published_at) > lastVisit
-                && <strong>New since last visit</strong>}
-            </div>}
+            {lastVisit && candidate.development && isDeveloping(candidate) && Date.parse(candidate.development.published_at) > lastVisit &&
+              <div className="of-phase"><strong>New since last visit</strong></div>}
             <h3><a href={candidate.href}>{candidate.title}</a></h3>
             {candidate.evidence[0] && (candidate.kind === "stock" || candidate.kind === "crypto") ?
               <div className="of-report"><a href={candidate.evidence[0].url} target="_blank" rel="noopener noreferrer">{candidate.evidence[0].source} ↗</a>
@@ -444,20 +453,10 @@ export default function PredictionFrontpage() {
                 {candidate.change && candidate.kind !== "stock" && candidate.kind !== "crypto" &&
                   <strong data-direction={candidate.changeDirection}>{candidate.change}{candidate.kind === "polymarket" ? " · 24h" : " · book change"}</strong>}
               </div>}
-            {candidate.development
-              ? <p className="of-check"><strong>Watch next</strong>{candidate.development.next_check}</p>
-              : candidate.guidance.headline !== candidate.title && candidate.marketValue !== "No measured move" &&
-                <p className="of-read">{candidate.guidance.headline}</p>}
-            {candidate.development && candidate.evidence[0]?.scores ?
-              <div className="of-facts">
-                <div><small>PRICE MOVE</small><strong data-direction={candidate.changeDirection}>{candidate.change ?? "Unknown"}</strong></div>
-                <div title="Jev score for new information in the report, out of 100"><small>NOVELTY</small><strong>{Math.round(candidate.evidence[0].scores.novelty * 100)}<small>/100</small></strong></div>
-                <div title="Jev score for how much the development could matter, out of 100"><small>MATERIALITY</small><strong>{Math.round(candidate.evidence[0].scores.materiality * 100)}<small>/100</small></strong></div>
-              </div> :
-              <div className="of-metrics"><div><small>MARKET</small><strong data-direction={candidate.kind === "stock" || candidate.kind === "crypto" ? candidate.changeDirection : null}>{candidate.marketValue}</strong><span>{candidate.marketCaption}</span></div><div><small>SIGNAL</small><strong>{candidate.guidance.verdict}</strong><span>{candidate.guidance.qualityLabel !== "Developing" && `${candidate.guidance.qualityLabel} · `}{candidate.guidance.evidenceNote}</span></div></div>}
-            <footer className="of-card-foot"><span className="of-card-risk">{candidate.development
-              ? candidate.change ? `${candidate.marketCaption} · Jev evidence scores` : "No aligned price window · Jev evidence scores"
-              : candidate.guidance.nextCheck}</span>
+            <ReportContext positions={desk.positions} row={candidate} now={now} feed={sources?.attention}
+              related={links.get(candidate.id)}/>
+            <footer className="of-card-foot">
+              <a className="rd-view" href={candidate.href}>{candidate.kind === "stock" || candidate.kind === "crypto" ? `View ${candidate.subject}` : "View market"}<ArrowUpRight size={15}/></a>
               <button type="button" className="of-open-button" aria-expanded={opening?.id === candidate.id} aria-label={`Open prediction for ${candidate.subject}: ${candidate.title}`} onClick={() => void open(candidate)} disabled={opening?.id === candidate.id && opening.status === "loading"}>
                 {opening?.id === candidate.id && opening.status === "loading" ? "Opening…" : opening?.id === candidate.id && opening.result ? "Show opening" : "Open AI brief"}<ArrowUpRight size={15} aria-hidden="true" />
               </button>
@@ -465,10 +464,12 @@ export default function PredictionFrontpage() {
           </article>
         </li>)}
       </ol>
+      {candidates.length > visibleCount && <button className="rd-more" type="button" onClick={()=>setVisibleCount(n=>n+6)}>Show more · {candidates.length-visibleCount} remaining</button>}
       <p className="of-footnote">Market prices may already reflect the news. AI briefs use a shared daily allowance.</p>
     </>}
     </div>
   </section>
+  {!shared && filter !== "watching" && <div id="perps" tabIndex={-1}><DiscoveryDesk target={chartTarget} board={board} now={now} loading={loading}/></div>}
   <MarketBoard workspace snapshot={board} loading={loading} onRefresh={refresh} />
   </>;
 }

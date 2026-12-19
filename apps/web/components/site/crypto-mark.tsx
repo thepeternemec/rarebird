@@ -7,6 +7,9 @@ export default function CryptoMark({ ticker }: { ticker: string }) {
         <path d="M10 9.5h8a3.3 3.3 0 0 1 0 6.6h-5.5 6a3.4 3.4 0 0 1 0 6.8H10m3-13.4v13.4" strokeWidth="2.7"/>
         <path d="M14.4 5.7V9m3.3-3.3V9m-3.3 14v3.3m3.3-3.3v3.3" strokeWidth="1.85"/>
       </g>
+    </> : ticker === "USDT" ? <>
+      <circle cx="16" cy="16" r="16" fill="#229c80"/>
+      <path d="M7.8 7.3h16.4v4H18v3.2c5.8.2 10 1.3 10 2.5s-4.2 2.4-10 2.6v6.2h-4v-6.2C8.2 19.4 4 18.3 4 17s4.2-2.3 10-2.5v-3.2H7.8zM14 15.1c-5.3.2-8.6 1-8.6 1.8s4.5 1.7 10.6 1.7 10.6-.9 10.6-1.7-3.3-1.6-8.6-1.8v2.3h-4z" fill="#fff" fillRule="evenodd"/>
     </> : ticker === "ETH" ? <>
       <circle cx="16" cy="16" r="16" fill="#677cef"/>
       <path d="m16 4 7 12-7 4-7-4zm0 24-7-10 7 4 7-4z" fill="#fff"/>

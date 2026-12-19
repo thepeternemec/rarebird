@@ -263,3 +263,90 @@ test("moves rounding to zero have no directional sign or color in cards or evide
     assert.ok(card.guidance.evidenceNote.endsWith(`move ${value}`));
   }
 });
+
+const desk = load(path.join(root, "lib/signal-desk.ts"));
+
+test("Discover groups strikes by report, checks the named asset and keeps recaps out of Developing", () => {
+  const rows = openings.buildOpeningFeed(feed(), marketBody(), NOW).allCandidates;
+  const btc = rows.find(row=>row.kind === "crypto");
+  const poly = rows.find(row=>row.kind === "polymarket");
+  const wrongAsset = { ...btc, id:"usdt", subject:"USDT", subjectName:"Tether" };
+  const duplicate = { ...btc, id:"copy", evidence:[{...btc.evidence[0], report_id:"same-headline"}] };
+  const offTopic = { ...poly, id:"other", title:"Will federal funding change?" };
+  const { stories, links } = desk.storyIndex([poly, offTopic, ...rows, duplicate, wrongAsset]);
+  assert.equal(stories.length,2);
+  assert.equal(stories[0].id, btc.id);
+  assert.deepEqual(links.get(btc.id).map(r=>r.kind).sort(), ["hyperliquid","polymarket"]);
+  assert.ok(!links.has(wrongAsset.id));
+  const breaking = {...btc,development:{phase:"developing"}};
+  assert.ok(desk.isDeveloping(breaking));
+  for (const title of ["Bitcoin rises 3.3% after a big week", "Bitcoin tops $47k in 6% jump", "Weekly roundup"]) {
+    assert.equal(desk.isDeveloping({...breaking, evidence:[{ ...btc.evidence[0], title }]}), false);
+  }
+  assert.equal(desk.isDeveloping({...breaking, development:{phase:"moving"}}),false);
+});
+
+test("reported market moves are aligned with the actual publication and expire independently", () => {
+  const data = feed();
+  const btc = openings.buildOpeningFeed(data, marketBody(), NOW).allCandidates.find(row=>row.kind==="crypto");
+  const source = data.ranking[1], story = btc.evidence[0];
+  const check = () => desk.evidenceTiming(btc, data, NOW);
+  assert.equal(check().phase,"overlap");
+  story.published_at = source.news[0].published_at = "2026-11-30T15:00:02Z";
+  assert.equal(check().phase,"before");
+  story.published_at = source.news[0].published_at = "2026-11-30T14:54:50Z";
+  assert.equal(check().phase,"after");
+  assert.equal(check().minutes,5);
+  assert.equal(desk.evidenceTiming({...btc,change:null},data,NOW),null);
+  assert.equal(desk.evidenceTiming({...btc,subject:"ETH"},data,NOW),null);
+  source.market.expires_at = AT;
+  assert.equal(check(),null);
+});
+
+test("strike switches use the same observed mark as the perp and flag a spread larger than the odds change", () => {
+  const h = hyper(), c = h.contracts[0];
+  c.signals.near_threshold.distance_percent = 100 * (46020/46000-1);
+  c.signals.odds_moved.to_observed_at = AT;
+  const sample = (minutes,mark_price,open_interest)=>({observed_at:new Date(Date.parse(AT)-minutes*60000).toISOString(),mark_price,open_interest});
+  const perp = {beat_id:c.beat_id,ticker:"BTC",open_interest_unit:"base_asset", ...sample(0,46020,99),
+    mark_history:[sample(90,48000,95),sample(10,46100,95),sample(30,45900,100),sample(20,46200,98),sample(10,45990,94)]};
+  h.perps = [perp];
+  const read = () => desk.derivatives(h, NOW);
+  const {positions:[position],nearby:[near]} = read();
+  assert.equal(position.minutes,30);
+  assert.equal(position.divergent,true);
+  assert.ok(Math.abs(position.interest + 1) < 1e-8);
+  assert.equal(near.samples.length,4);
+  assert.equal(near.flips,3);
+  assert.ok(near.insideSpread && near.thin);
+  assert.equal(near.move.minutes,10);
+  c.book_observed_at = "2026-11-30T15:00:01Z";
+  assert.equal(read().nearby[0].move,null);
+  c.quote.best_ask_cents = 1;
+  assert.equal(read().nearby[0].spread,null);
+  perp.beat_id = "different";
+  assert.equal(read().nearby[0].samples.length,0);
+  perp.open_interest_unit = "unknown";
+  assert.deepEqual(read().positions,[]);
+  assert.deepEqual(desk.derivatives(h,NOW+12*60000),{positions:[],nearby:[]});
+  c.signals.near_threshold.distance_percent = -1;
+  assert.equal(read().nearby.length,0);
+});
+
+
+test("perp comparisons use two marks for the exact reported coin, both after publication", () => {
+  const snapshot = hyper();
+  const btc = openings.buildOpeningFeed(feed(), marketBody(), NOW).allCandidates.find(row=>row.kind==="crypto");
+  snapshot.perps = [{ ticker: "BTC", beat_id: snapshot.contracts[0].beat_id, open_interest_unit: "base_asset",
+    observed_at: AT, mark_price: 101, open_interest: 99, mark_history: [
+      {observed_at:"2026-11-30T14:57:00Z",mark_price:110,open_interest:90},
+      {observed_at:"2026-11-30T14:59:00Z",mark_price:100,open_interest:100},
+    ] }];
+  const {positions} = desk.derivatives(snapshot, NOW);
+  const recent = desk.reportPosition(btc, positions);
+  assert.equal(recent.minutes,1);
+  assert.ok(Math.abs(recent.price-1)<1e-8 && Math.abs(recent.interest+1)<1e-8);
+  assert.equal(desk.reportPosition({...btc,id:"asset:other"}, positions),null);
+  btc.evidence[0].published_at = "2026-11-30T14:59:59Z";
+  assert.equal(desk.reportPosition(btc, positions),null);
+});

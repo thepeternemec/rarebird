@@ -1,0 +1,67 @@
+import { ArrowUpRight, ChevronDown } from "lucide-react";
+import type { AttentionAssessmentFeedResponse } from "@rarebird/contracts/attention-assessment";
+import type { OpeningCandidate } from "@/lib/prediction-openings";
+import { type derivatives, evidenceTiming, nextCheck, reportPosition, storyCue } from "@/lib/signal-desk";
+
+const clock = (at: number) => new Date(at).toISOString().slice(11,16);
+function Return({ label, value }: {label: string; value: number}) {
+  const rounded = Number(value.toFixed(2));
+  return <div><span>{label}</span><b data-direction={rounded>0?"up":rounded<0?"down":"flat"}>{rounded>0?"+":""}{rounded.toFixed(2)}%</b></div>;
+}
+
+export default function ReportContext({ row, feed, now, related, positions }: {
+  positions: ReturnType<typeof derivatives>["positions"];
+  row: OpeningCandidate; feed?: AttentionAssessmentFeedResponse | null; now: number; related?: OpeningCandidate[];
+}) {
+  const lead = row.evidence[0];
+  const timing = evidenceTiming(row, feed, now);
+  const perp = timing ? null : reportPosition(row,positions);
+  const links = related?.filter(other => other.id !== row.id);
+  if (!lead || (row.kind !== "stock" && row.kind !== "crypto")) return <>
+    {lead && <a className="rd-related" href={lead.url} target="_blank" rel="noopener noreferrer">
+      <small>Related reporting · {lead.source} <ArrowUpRight size={13}/></small>
+      {lead.title}
+    </a>}
+    <p className="of-check"><strong>Check</strong>{row.kind === "polymarket" ? "The story shares a topic. Check the exact outcome, source and deadline in the rules." : row.guidance.nextCheck}</p>
+  </>;
+  const scores = lead.scores;
+  return <div className="rd-context">
+    {perp ? <div className="rd-evidence">
+      <div><span>Hyperliquid</span><b>Last {perp.minutes} min</b></div>
+      <Return label="Perp price" value={perp.price}/>
+      <Return label="Open interest" value={perp.interest}/>
+    </div> : <div className="rd-evidence">
+      <div>
+        <span>{storyCue(row, timing?.phase)}</span>
+        <b>{timing ? timing.label : "Report only"}</b>
+      </div>
+      {timing ? <div>
+        <span>{timing.minutes} min move</span>
+        <b data-direction={row.changeDirection}>{row.change}</b>
+      </div> : scores && <>
+        <div><span>Novelty</span><b>{Math.round(scores.novelty*100)}<small>/100</small></b></div>
+        <div><span>Materiality</span><b>{Math.round(scores.materiality*100)}<small>/100</small></b></div>
+      </>}
+    </div>}
+    <p className="of-check"><strong>Watch next</strong>{nextCheck(row)}</p>
+    {!!links?.length && <div className="rd-link-row" aria-label="Same asset, different settlement rules">
+      {[...new Set(links.map(link=>link.categoryLabel))].map(venue=>{
+        const link=links.find(l=>l.categoryLabel===venue)!;
+        return <a key={link.id} href={link.href} title={link.title}>{venue}<ArrowUpRight size={14}/></a>;
+      })}
+    </div>}
+    <details className="rd-sources">
+      <summary>View evidence{links?.length ? ` · ${links.length} ${row.subject} market${links.length===1?"":"s"}` : ""}<ChevronDown size={16}/></summary>
+      {timing && <p>Report at {clock(Date.parse(lead.published_at))} UTC. Price measured {clock(timing.start)}–{clock(timing.end)} UTC. {timing.phase === "before"
+        ? "This move predates the report." : timing.phase === "overlap" ? "The window includes trading before and after the story." : "Timing alone doesn’t show what caused the move."}</p>}
+      {perp && <p>Hyperliquid mark and open interest from {clock(perp.start)} to {clock(perp.end)} UTC. Both measurements follow publication. Other events could explain the move.</p>}
+      {!timing && !perp && <p>No verified price window for this report.</p>}
+      {scores && <p>{row.jevModel ?? "Jev"} rated the report {Math.round(scores.novelty*100)}/100 for novelty and {Math.round(scores.materiality*100)}/100 for materiality. These scores describe the reporting.</p>}
+      {row.evidence.slice(1).map(item=><a href={item.url} key={item.report_id} target="_blank" rel="noopener noreferrer"><span>{item.source} · {item.title}</span><ArrowUpRight size={16}/></a>)}
+      {!!links?.length && <>
+        <p>These markets cover the same asset. Check each outcome and deadline separately.</p>
+        <div className="rd-contracts">{links.map(link=><a key={link.id} href={link.href}><span>{link.categoryLabel} · {link.title}</span><ArrowUpRight size={16}/></a>)}</div>
+      </>}
+    </details>
+  </div>;
+}

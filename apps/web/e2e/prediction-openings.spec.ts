@@ -219,3 +219,32 @@ test("directory links stay aligned after late market cards replace the loading v
   expect(api.evaluations).toBe(0);
   expect(api.blockedWrites).toEqual([]);
 });
+
+test("inspect the strike and trace open interest with the initial snapshot and no model read", async ({ page, api }) => {
+  const market = polymarketSnapshot(), venue = hyperliquidFixture(), perp = venue.perps[0]!;
+  const perps = [{ ...perp, mark_history: [
+    { observed_at: "2026-11-30T14:40:00.000Z", mark_price: 46100, open_interest: 10100 },
+    { observed_at: "2026-11-30T14:50:00.000Z", mark_price: 45900, open_interest: 10050 },
+  ] }];
+  let requests = 0;
+  await page.route("**/api/markets?include=hyperliquid", route => {
+    requests++;
+    return route.fulfill({ json: { ...market, generated_at: AT, hyperliquid: { ...venue, perps } } });
+  });
+  await page.goto("/app");
+  const radar = page.getByRole("region", {name:"Market insights"});
+  await expect(radar).toContainText("2 side changes in 20 min");
+  const plot = radar.getByRole("slider", {name:"BTC observed marks"});
+  await plot.focus();
+  await plot.press("ArrowLeft");
+  await expect(plot).toHaveAttribute("aria-valuetext", /14:50 UTC.*45,900/);
+  const position = radar.getByRole("button", {name:"Positioning"});
+  if (await position.isVisible()) await position.click();
+  await radar.getByRole("link", {name:/BTC/}).click();
+  const chart = page.getByRole("img", {name:/BTC open interest/});
+  await expect(chart).toBeInViewport();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(requests).toBe(1);
+  expect(api.evaluations).toBe(0);
+  expect(api.blockedWrites).toEqual([]);
+});

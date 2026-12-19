@@ -40,7 +40,7 @@ function useInitialFeedAnchor(pending: boolean) {
   const anchor = useRef("");
   useEffect(() => {
     if (!pending) {
-      if (anchor.current && location.hash === anchor.current) {
+      if (anchor.current && (location.hash === anchor.current || (anchor.current === "#perps" && !location.hash))) {
         document.getElementById(anchor.current.slice(1))?.scrollIntoView({ behavior: "instant" });
       }
       anchor.current = "";
@@ -49,8 +49,10 @@ function useInitialFeedAnchor(pending: boolean) {
     const targets = location.pathname === "/app"
       ? ["#signals", "#openings", "#watching"]
       : ["#prediction-engine", "#how-attention-works", "#pricing", "#airdrop"];
-    if (!targets.includes(location.hash)) return;
-    anchor.current = location.hash;
+    const chart = location.pathname === "/app" && !location.hash && new URLSearchParams(location.search).has("perp");
+    if (chart) targets.push("");
+    if (!targets.includes(location.hash) && location.hash !== "#perps") return;
+    anchor.current = chart ? "#perps" : location.hash;
     const cancel = () => { anchor.current = ""; };
     const events = ["wheel", "touchmove", "pointerdown", "keydown", "hashchange"];
     for (const event of events) window.addEventListener(event, cancel, { passive: true });
