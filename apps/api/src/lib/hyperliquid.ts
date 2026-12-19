@@ -545,6 +545,8 @@ export async function collectHyperliquid(options: {
 type PublicLevel = { price_cents: number; shares: number; orders: number | null };
 export type HyperliquidPublicPerp = {
   venue: "hyperliquid"; beat_id: string; ticker: string; label: string; observed_at: string; timestamp_basis: "receipt";
+  /** Recorded marks already held for the move calculation, in receipt order. */
+  mark_history?: { observed_at: string; mark_price: number; open_interest: number }[];
   mark_price: number; oracle_price: number; funding_rate: number; funding_interval_hours: 1;
   open_interest: number; open_interest_unit: "base_asset"; day_notional_volume: number; day_notional_volume_unit: "USD";
   source_url: string; move_percent: number | null; move_window_seconds: number | null;
@@ -631,6 +633,7 @@ function perpPublic(context: HyperliquidPerp, contextSeries: z.infer<typeof Hype
   const oi = baseline ? (decNum(dec(context.open_interest)) / decNum(dec(baseline.open_interest)) - 1) * 100 : null;
   return {
     venue: "hyperliquid", beat_id: context.beat_id, ticker: context.symbol, label: context.label, observed_at: context.observed_at, timestamp_basis: "receipt",
+    mark_history: series.slice(-8).map(row => ({ observed_at: row.observed_at, mark_price: decNum(dec(row.mark)), open_interest: decNum(dec(row.open_interest)) })),
     mark_price: decNum(dec(context.mark)), oracle_price: decNum(dec(context.oracle)), funding_rate: decNum(dec(context.funding_rate)),
     funding_interval_hours: 1, open_interest: decNum(dec(context.open_interest)), open_interest_unit: "base_asset",
     day_notional_volume: decNum(dec(context.day_notional_volume)), day_notional_volume_unit: "USD", source_url: context.source_url,

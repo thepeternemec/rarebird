@@ -4,6 +4,19 @@ export type ShareAsset = { beat_id: string; ticker: string; label: string; asset
 export const assetSharePath = (asset: ShareAsset) => `${asset.asset === "crypto" ? "/app/crypto" : "/app/stocks"}?beat=${encodeURIComponent(asset.beat_id)}#asset-window`;
 export const safeEvidenceUrl = (value: string) => { try { const url = new URL(value); return ["http:", "https:"].includes(url.protocol) ? value : undefined; } catch { return undefined; } };
 const trim = (s: string, max: number) => Array.from(s).length <= max ? s : Array.from(s).slice(0, max - 1).join("").trimEnd() + "…";
+export type ShareView = {
+  subject: string;
+  kind: "chart" | "contract" | "asset view";
+  path: `/app${string}`;
+  description: string;
+};
+export function viewShareText(subject: string, description: string, note: string, compact = false) {
+  const title = compact ? trim(subject, 32) : subject;
+  const detail = compact ? trim(description, note.trim() ? 46 : 84) : description;
+  const take = compact ? trim(note.trim(), 28) : note.trim();
+  return `${title} · Rarebird\n${detail}${take ? `\n\nMy take: ${take}` : ""}`;
+}
+
 export function findingShareText(ticker: string, changed: string, assessed: string, note = "", compact = false) {
   const clock = new Date(assessed).toISOString().slice(0, 16).replace("T", " ") + " UTC";
   // Compact text leaves room for an X URL and handles Unicode without breaking surrogate pairs.

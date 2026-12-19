@@ -3,6 +3,7 @@ import HomeNavigation from "./home-navigation";
 import { ChevronDown } from "lucide-react";
 import SiteFooter from "./site-footer";
 import "./workspace-shell.css";
+import "./desk-shell.css";
 
 export default function WorkspaceShell({ active, title, description, children, terminal = false }: {
   active: "/app" | "/app/stocks" | "/app/crypto" | "/app/engine" | "/app/markets" | "/tokens";

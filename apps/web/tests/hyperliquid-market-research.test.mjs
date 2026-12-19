@@ -23,6 +23,7 @@ const source = readFileSync(new URL("../components/site/hyperliquid-market-resea
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
 const depth = loadTs("../lib/book-depth.ts");
 const depthPanel = loadTs("../components/site/contract-depth.tsx", {
+  "./share-discovery": { default: () => null },
   "@/lib/book-depth": depth, "@/lib/market-workspace": { hyperliquidWorkspaceHref: () => "/app/markets" },
 });
 const component = { exports: {} };

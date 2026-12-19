@@ -17,7 +17,7 @@ const markets = [{ id: "fixture", active: true, closed: false, question, slug: "
 // Offline fixtures: the shared attention feed is the only news source.
 test("predictions show story-first candidates, open the clicked report, and check fit only on request", async ({ page }) => {
   let calls = 0, rss = 0;
-  await page.route("**/api/markets", route => route.fulfill({ json: { markets } }));
+  await page.route(/\/api\/markets(?:\?.*)?$/, route => route.fulfill({ json: { markets } }));
   await page.route("**/api/public/snapshots/attention?*", route => route.fulfill({ json: savedFeed() }));
   await page.route("**/api/markets/news", route => { rss++; return route.abort(); });
   await page.route("**/api/markets/judge", route => {
@@ -30,8 +30,10 @@ test("predictions show story-first candidates, open the clicked report, and chec
   });
   await page.goto("/app/markets");
   const navigation = page.getByRole("navigation", { name: "Rarebird workspace" });
-  await expect(navigation.getByRole("link")).toHaveText(["Overview", "Openings", "Stocks", "Crypto", "Prediction markets"]);
-  await expect(navigation.getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/");
+  const tabs = ["Discover", "Crypto", "Stocks", "Prediction markets"];
+  if (page.viewportSize()!.width > 680) tabs.push("Compare venues");
+  await expect(navigation.getByRole("link")).toHaveText(tabs);
+  await expect(navigation.getByRole("link", { name: "Discover" })).toHaveAttribute("href", "/app");
   await expect(page.getByRole("link", { name: "Open app", exact: true })).toHaveCount(0);
   const attention = page.getByRole("region", { name: "Market attention", exact: true });
   const pause = attention.getByRole("button", { name: "Pause attention feed", exact: true });
@@ -64,7 +66,7 @@ test("predictions show story-first candidates, open the clicked report, and chec
 
 test("prediction stories slide left with pause, keyboard and reduced-motion safeguards", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.route("**/api/markets", route => route.fulfill({ json: { markets } }));
+  await page.route(/\/api\/markets(?:\?.*)?$/, route => route.fulfill({ json: { markets } }));
   await page.route("**/api/public/snapshots/attention?*", route => route.fulfill({ json: savedFeed() }));
   await page.route("**/api/markets/judge", route => route.abort());
   await page.route("**/api/markets/news", route => route.abort());
@@ -93,7 +95,7 @@ test("prediction stories slide left with pause, keyboard and reduced-motion safe
 
 test("expired collected feed supplies no attention stories or candidate buttons", async ({ page }) => {
   let calls = 0;
-  await page.route("**/api/markets", route => route.fulfill({ json: { markets } }));
+  await page.route(/\/api\/markets(?:\?.*)?$/, route => route.fulfill({ json: { markets } }));
   await page.route("**/api/public/snapshots/attention?*", route => route.fulfill({ json: savedFeed(true) }));
   await page.route("**/api/markets/judge", route => { calls++; return route.abort(); });
   await page.route("**/api/markets/news", route => route.abort());
@@ -113,7 +115,7 @@ test("prediction feed defaults to contract-linked reports with explicit Polymark
   let judge = 0, rss = 0;
   const data = savedFeed(), original = data.news_discoveries[0];
   data.news_discoveries.push({ ...original, beat_id: "b_test_equity", ticker: "SPXC", label: "SPX Technologies", asset: "equity", report: { ...original.report, report_id: "unlinked-equity", title: "TEST ONLY unrelated equity acquisition", url: "https://example.com/unlinked-equity" } });
-  await page.route("**/api/markets", route => route.fulfill({ json: { markets } }));
+  await page.route(/\/api\/markets(?:\?.*)?$/, route => route.fulfill({ json: { markets } }));
   await page.route("**/api/public/snapshots/attention?*", route => route.fulfill({ json: data }));
   await page.route("**/api/markets/judge", route => { judge++; return route.abort(); });
   await page.route("**/api/markets/news", route => { rss++; return route.abort(); });

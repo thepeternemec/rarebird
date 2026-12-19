@@ -2,8 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
-  ArrowRight, ArrowUpRight, Check, Clock3, ExternalLink, RefreshCw, Search, ShieldCheck, Sparkles, Star, X,
+  ArrowUpRight, Check, Clock3, ExternalLink, RefreshCw, Search, ShieldCheck, Sparkles, Star, X,
 } from "lucide-react";
+import { POLYMARKET_SNAPSHOT_MS } from "@/lib/home-polymarket";
+import { createPortal } from "react-dom";
+import DiscoveryDesk from "./discovery-desk";
 import { developmentScope } from "@rarebird/contracts/attention-assessment";
 import type { OpenedPrediction } from "@rarebird/api";
 import { buildOpeningFeed, searchOpeningCandidates, type OpeningCandidate, type OpeningFeed } from "@/lib/prediction-openings";
@@ -12,6 +15,7 @@ import ShareDiscovery from "./share-discovery";
 import CryptoMark from "./crypto-mark";
 import { MarketBoard, venueSnapshot } from "./home-polymarket-feed";
 import "./prediction-frontpage.css";
+import "./desk-signals.css";
 
 const count = (value: number) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
 const time = (value: string | null | undefined) => !value || !Number.isFinite(Date.parse(value)) ? "time unavailable"
@@ -57,7 +61,7 @@ function SignalMark({ candidate }: { candidate: OpeningCandidate }) {
   }
   return candidate.kind === "crypto" && ["BTC", "ETH", "SOL", "HYPE"].includes(candidate.subject)
     ? <CryptoMark ticker={candidate.subject} />
-    : <span className="of-initial" aria-hidden="true">{candidate.subject.slice(0, 1)}</span>;
+    : <span className="of-initial" style={{ backgroundColor: `hsl(${(candidate.subject.charCodeAt(0) * 67) % 360} 49% 38%)` }} aria-hidden="true">{candidate.subject.slice(0, 2)}</span>;
 }
 
 type CachedRead = { until: number; promise: Promise<OpenedPrediction> };
@@ -83,6 +87,22 @@ export default function PredictionFrontpage() {
     until: number; error?: string; question?: string | null } | null>(null);
   const [question, setQuestion] = useState("");
   const [asked, setAsked] = useState(false);
+  const [searchHost, setSearchHost] = useState<HTMLElement | null>(null);
+  const [freshnessHost, setFreshnessHost] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setSearchHost(document.getElementById("desk-search"));
+    setFreshnessHost(document.getElementById("desk-freshness"));
+    const onHash = () => {
+      if (window.location.hash === "#watching") {
+        setFilter("watching");
+        setShared(null);
+        document.getElementById("watching")?.scrollIntoView();
+      }
+    };
+    onHash();
+    window.addEventListener("hashchange",onHash);
+    return () => window.removeEventListener("hashchange",onHash);
+  }, []);
   const [filter, setFilter] = useState<Filter>("top");
   const [shared, setShared] = useState<{ id: string; report: string | null } | null>(null);
   useEffect(() => {
@@ -145,7 +165,7 @@ export default function PredictionFrontpage() {
       rows: allCandidates.filter(c => c.kind === key) })),
     { key: "watching", label: `Watching · ${watching.length}`, rows: watching },
   ];
-  const active = filters.find(f => f.key === filter && f.rows.length) ?? filters[0]!;
+  const active = filters.find(f => f.key === filter && (f.rows.length || filter === "watching")) ?? filters[0]!;
   const candidates = sharedCard ? [sharedCard, ...active.rows.filter(c => c.id !== sharedCard.id).slice(0, 5)] : active.rows;
   const feedLabel = loading ? "Reading all four markets…" : failed ? "Live sources unavailable"
     : !candidates.length ? "No current openings"
@@ -153,8 +173,9 @@ export default function PredictionFrontpage() {
     : latestPublication ? `Latest report · ${time(latestPublication)}`
     : feed?.attentionAvailable ? "No recent reports" : "Reporting unavailable";
   function choose(key: Filter) {
-    if (shared) {
+    if (shared || window.location.hash === "#watching") {
       const url = new URL(window.location.href);
+      if (url.hash === "#watching") url.hash = "";
       url.searchParams.delete("signal");
       url.searchParams.delete("report");
       window.history.replaceState(window.history.state, "", url);
@@ -182,10 +203,16 @@ export default function PredictionFrontpage() {
   };
 
   // One wake-up at the next expiry. No feed requests or model retries on a timer.
-  const nextExpiry = Math.min(Date.parse(feed?.validUntil ?? "") || Infinity,
+  const deskDeadlines = [
+    Date.parse(board?.hyperliquid?.valid_until ?? ""),
+    ...(board?.hyperliquid?.contracts ?? []).map(contract => Date.parse(contract.expiry)),
+    ...(board ? [board.loadedAt + POLYMARKET_SNAPSHOT_MS] : []),
+    ...(board?.markets ?? []).map(market => Date.parse(market.end_date ?? "")),
+  ].filter(deadline => deadline > now);
+  const nextExpiry = Math.min(...deskDeadlines, Date.parse(feed?.validUntil ?? "") || Infinity,
     opening?.until ?? Infinity);
   useEffect(() => {
-    if (!Number.isFinite(nextExpiry)) return;
+    if (!now || !Number.isFinite(nextExpiry)) return;
     function expire() {
       const current = Date.now();
       if (current < nextExpiry) return;
@@ -198,7 +225,7 @@ export default function PredictionFrontpage() {
     const timer = window.setTimeout(expire, Math.max(0, nextExpiry - Date.now()));
     document.addEventListener("visibilitychange", expire);
     return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", expire); };
-  }, [nextExpiry, opening]);
+  }, [nextExpiry, opening, now, setNow]);
 
   async function open(candidate: OpeningCandidate, askedQuestion: string | null = null) {
     if (loading) return;
@@ -231,8 +258,10 @@ export default function PredictionFrontpage() {
     event.preventDefault();
     const text = question.trim().slice(0, 240);
     if (!text) return;
-    setAsked(true);
-    if (matches.length === 1 && !developmentScope(text)) void open(matches[0]!, text);
+    if (matches.length === 1 && !developmentScope(text)) {
+      setAsked(false);
+      void open(matches[0]!, text);
+    } else setAsked(true);
   }
   const watched = !!opening && watchlist.some(row => row.id === opening.id);
   function toggleWatch(selected: OpeningCandidate) {
@@ -251,52 +280,57 @@ export default function PredictionFrontpage() {
     : feed && feed.attentionAvailable && !feed.hyperliquidAvailable ? "Hyperliquid is unavailable in this snapshot."
     : feed && !feed.attentionAvailable && allCandidates.length ? "Stock and crypto reporting is unavailable in this snapshot." : null;
 
-  return <><section className="of-front of-front-app" id="openings" aria-labelledby="openings-title" data-state={feedState} aria-busy={loading}>
-    <div className="of-shell">
-    <header className="of-intro">
-      <div className="of-intro-copy">
-        <div className="of-heading">
-          <div className="of-kicker"><span /> Rarebird · Market signals</div>
-          <h1 id="openings-title" className="of-title">What’s <span>developing?</span></h1>
-        </div>
-        <form className="of-ask" role="search" onSubmit={ask}>
-          <label htmlFor="of-question">Ask your own question</label>
-          <div className="of-ask-field">
-            <Search size={17} aria-hidden="true" />
-            <input id="of-question" type="text" value={question} maxLength={240} autoComplete="off"
-              placeholder="What’s hot in crypto?" aria-describedby="of-ask-hint"
-              onChange={event => { setQuestion(event.target.value); setAsked(false); }} />
-            <button type="submit" disabled={!question.trim() || loading}>Find &amp; open <ArrowUpRight size={15} aria-hidden="true" /></button>
-          </div>
-          <p id="of-ask-hint">Search a ticker or paste a market link. A single match opens a brief.</p>
-        </form>
+  const search = <form className="desk-ask" role="search" onSubmit={ask}
+      onKeyDown={event=>{ if(event.key==="Escape") setAsked(false); }}
+      onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node | null)) setAsked(false);}}>
+    <label htmlFor="of-question" className="desk-hidden">Ask your own question</label>
+    <div className="desk-search-field">
+      <Search size={19} aria-hidden="true" />
+      <input id="of-question" type="text" value={question} maxLength={240} autoComplete="off"
+        placeholder="Search signals or ask Rarebird" aria-describedby="of-ask-hint"
+        onFocus={()=>setAsked(!!question.trim())}
+        onChange={event => { setQuestion(event.target.value); setAsked(!!event.target.value.trim()); }} />
+      {question.trim() ? <button type="submit" disabled={loading}>Find &amp; open</button> : <kbd>/</kbd>}
+    </div>
+    <p id="of-ask-hint" className="desk-hidden">Search a ticker or paste a market link. A single match opens an AI brief.</p>
+    {asked && question.trim() && <div className="desk-suggestions" aria-live="polite">
+      <div className="of-ask-matches">
+        {matches.map(match=><a key={match.id} href={match.href}>
+          <div><small>{match.categoryLabel} · {match.subject}</small><strong>{match.title}</strong></div>
+          <span>{match.marketValue}</span>
+        </a>)}
       </div>
-    </header>
-
-    <div className="of-statusbar">
-      <span role="status" className="of-status"><i aria-hidden="true" />{feedLabel}</span>
-      <span className="of-status-meta">{feed ? `${time(feed.generatedAt)} · ${count(allCandidates.length)} signals${sources?.attention?.coverage.worker_status === "partial" ? " · Partial coverage" : ""}` : "One snapshot · no new model calls while reading."}</span>
-      <a className="of-compare" href="#signals">Compare Polymarket &amp; Hyperliquid <ArrowRight size={16} aria-hidden="true" /></a>
-      <button className="of-refresh" type="button" aria-label="Refresh prediction feed" disabled={loading} onClick={refresh}><RefreshCw size={13} aria-hidden="true" />Refresh</button>
+      <a href={"/app/markets?q="+encodeURIComponent(question.trim().slice(0,80))}>Search all prediction markets <ArrowUpRight size={14}/></a>
+      <small>Find &amp; open requests an AI brief for a single match.</small>
+    </div>}
+  </form>;
+  const refreshControl = <button className="desk-refresh" type="button" aria-label="Refresh prediction feed" disabled={loading} onClick={refresh}><RefreshCw size={16}/></button>;
+  return <>
+    {searchHost ? createPortal(search,searchHost) : <div className="desk-hidden">{search}</div>}
+    {freshnessHost && createPortal(<>
+      <i aria-hidden="true" data-stale={!allCandidates.length || undefined}/>
+      <span>{loading ? "Updating…" : allCandidates.length ? "Updated "+time(feed?.generatedAt) : "Awaiting data"}</span>
+      {refreshControl}
+    </>, freshnessHost)}
+    {!shared && filter !== "watching" && <DiscoveryDesk board={board} now={now} loading={loading}/>}
+    <section className="of-front of-front-app" id="openings" aria-labelledby="openings-title" data-state={feedState} aria-busy={loading}>
+    <div className="of-shell">
+    <div id="watching" className="desk-signals-head">
+      <h1 id="openings-title">What’s developing?</h1>
+      <div className="desk-feed-status" role="status">
+        <span>{feedLabel}</span>
+        {sources?.attention?.coverage.worker_status === "partial" && <small>Partial coverage</small>}
+        <div className="desk-mobile-refresh">{refreshControl}</div>
+      </div>
     </div>
 
     {!!allCandidates.length && <div className="of-filters" role="group" aria-label="Filter signals">
-      {filters.filter(f => f.rows.length).map(f => <button key={f.key} type="button" aria-pressed={active.key === f.key}
+      {filters.filter(f => f.rows.length || f.key === "watching" && filter === "watching").map(f => <button key={f.key} type="button" aria-pressed={active.key === f.key}
         onClick={() => choose(f.key)}>{f.label}</button>)}
     </div>}
     {shared && !loading && !failed && <div className="of-shared" role="status">
       <span>{sharedCard ? "Shared signal · showing the latest snapshot" : "That signal is no longer in this snapshot. Check the current feed below."}</span>
       <button type="button" onClick={() => choose("top")}>View top signals</button>
-    </div>}
-
-    {asked && <div className="of-ask-results" aria-live="polite">
-      <div className="of-ask-results-head"><span>YOUR QUESTION</span><strong>{question.trim().slice(0, 240)}</strong></div>
-      {matches.length ? <>
-        <p>{matches.length} matching opening{matches.length === 1 ? "" : "s"} in this snapshot. Choose the one you meant.</p>
-        <div className="of-ask-matches">{matches.map(match => <button key={match.id} type="button" onClick={() => void open(match, question.trim())}>
-          <span>{match.categoryLabel} · {match.subject}</span><strong>{match.title}</strong><small>{match.guidance.verdict} · {match.marketValue}</small>
-        </button>)}</div>
-      </> : <p>No current opening matches “{question.trim().slice(0, 100)}”. Rarebird answers only from the saved markets and accepted reporting in this snapshot. Try a ticker such as ETH, HYPE or AAPL, or the exact market question.</p>}
     </div>}
 
     {watchlist.length > 0 && <div className="of-watching" aria-label="Watched openings">
@@ -320,6 +354,10 @@ export default function PredictionFrontpage() {
       <strong>The opening feed is temporarily unavailable.</strong>
       <p>We could not read the live sources. No substitute prices or findings are shown. Refresh to try again.</p>
       <button type="button" className="of-empty-action" onClick={refresh}>Refresh the feed</button>
+    </div> : filter === "watching" && !watching.length ? <div className="of-empty" role="status">
+      <strong>{watchlist.length ? "Your saved signals have expired." : "Your watchlist is empty."}</strong>
+      <p>Star a signal to follow its price and reporting in this browser.</p>
+      <button className="of-empty-action" type="button" onClick={()=>choose("top")}>Explore signals</button>
     </div> : !candidates.length ? <div className="of-empty" role="status">
       <strong>{sources ? "This snapshot has no fresh opening." : "Reading the live feed…"}</strong>
       <p>{sources ? "The saved evidence may have expired or coverage is partial. That is not a claim that nothing is happening. Refresh for the next snapshot." : "The feed is loading current market data and saved evidence."}</p>
@@ -421,13 +459,13 @@ export default function PredictionFrontpage() {
               ? candidate.change ? `${candidate.marketCaption} · Jev evidence scores` : "No aligned price window · Jev evidence scores"
               : candidate.guidance.nextCheck}</span>
               <button type="button" className="of-open-button" aria-expanded={opening?.id === candidate.id} aria-label={`Open prediction for ${candidate.subject}: ${candidate.title}`} onClick={() => void open(candidate)} disabled={opening?.id === candidate.id && opening.status === "loading"}>
-                {opening?.id === candidate.id && opening.status === "loading" ? "Opening…" : opening?.id === candidate.id && opening.result ? "Show opening" : "Open prediction"}<ArrowUpRight size={15} aria-hidden="true" />
+                {opening?.id === candidate.id && opening.status === "loading" ? "Opening…" : opening?.id === candidate.id && opening.result ? "Show opening" : "Open AI brief"}<ArrowUpRight size={15} aria-hidden="true" />
               </button>
             </footer>
           </article>
         </li>)}
       </ol>
-      <p className="of-footnote">Developing highlights recent, material reporting. Prices may already reflect the news. Browsing uses saved snapshots. Openings are free during early access, subject to a daily limit.</p>
+      <p className="of-footnote">Market prices may already reflect the news. AI briefs use a shared daily allowance.</p>
     </>}
     </div>
   </section>

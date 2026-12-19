@@ -1,0 +1,211 @@
+/* Stock and coin details use the same price-first layout, scoped to this desk. */
+#desk-search .asset-catalog, .asset-desk .asset-catalog {
+  width: 100%; margin: 0; --catalog-height: 42px; --catalog-radius: 10px;
+  --catalog-background: var(--desk-card); --catalog-ink: var(--desk-text); --catalog-muted: var(--desk-muted);
+}
+.asset-catalog .catalog-search-field { border-color: var(--desk-line); padding-inline: 14px; gap: 10px; }
+.asset-catalog .catalog-search-field input { font: 450 15px/1.35 var(--font-sans); padding-block: 9px; }
+#desk-search .asset-keyhint { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--desk-muted); }
+#desk-search .asset-catalog:has(input:not(:placeholder-shown)) + .asset-keyhint { display: none; }
+.asset-catalog .catalog-search-menu { border-radius: 12px; }
+.asset-catalog .catalog-search-field:focus-within { outline: 1px solid var(--desk-blue); outline-offset: 0; }
+.asset-desk.tw-terminal {
+  --text-primary: var(--desk-text); --text-secondary: var(--desk-muted); --text-tertiary: var(--desk-muted);
+  --border-default: var(--desk-line); --border-subtle: var(--desk-line);
+  --bg-raised: color-mix(in srgb, var(--desk-text) 5%, var(--desk-card));
+  --asset-accent: color-mix(in srgb, var(--desk-blue) 70%, var(--desk-text));
+  --asset-gap: clamp(16px, 1.65vw, 26px);
+  --asset-soft: color-mix(in srgb, var(--desk-blue) 10%, var(--desk-card));
+  color: var(--desk-text); font-size: 14px; font-variant-numeric: tabular-nums;
+}
+.asset-desk.tw-terminal .tw-layout { grid-template-columns: minmax(0, 1fr) clamp(296px, 25%, 366px); gap: 22px; margin-bottom: 24px; }
+.asset-desk.tw-terminal .tw-asset-window { border: 0; border-radius: 0; background: transparent; gap: 18px; }
+.asset-desk :is(#asset-window, #reporting, #market-attention, #signal) { scroll-margin-top: 136px; }
+.asset-desk.tw-terminal :is(.tw-watchlist,.tw-asset-heading,.tw-news,.tw-inspector,.hl-related-contracts,.pe-card) {
+  border-radius: 15px; border: 1px solid var(--desk-line); background: var(--desk-card); min-width: 0;
+}
+.asset-desk.tw-terminal .tw-asset-heading { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--asset-gap); padding: var(--asset-gap); }
+.asset-heading-row, .asset-tools, .asset-links { display: flex; align-items: center; }
+.asset-heading-row { gap: 13px; }
+.asset-tools { margin-left: auto; gap: 6px; flex: none; }
+.asset-desk .asset-mark, .asset-desk .crypto-mark { width: 44px; height: 44px; flex: none; }
+.asset-desk .asset-mark { display: grid; place-items: center; border-radius: 13px; font: 750 23px/1 var(--font-sans); color: white; }
+.asset-desk .tw-asset-name { min-width: 0; overflow-wrap: anywhere; }
+.asset-desk .tw-asset-name h1 { font-size: clamp(24px, 2vw, 31px); font-weight: 640; letter-spacing: -.035em; }
+.asset-desk .tw-asset-name > span { font: 550 12px/1.3 var(--font-sans); background: var(--bg-raised); padding: 4px 7px; border-radius: 6px; }
+.asset-desk .asset-tools :is(.tw-refresh,.tw-assets-trigger,.asset-save,.rb-share-trigger) {
+  width: 38px; min-height: 38px; padding: 0; justify-content: center; background: transparent; color: var(--desk-muted);
+  border: 0; border-radius: 9px; font: 550 13px var(--font-sans);
+}
+.asset-desk .asset-save { display: grid; place-items: center; }
+.asset-desk .asset-tools :is(.tw-refresh,.tw-assets-trigger,.asset-save,.rb-share-trigger):hover { background: var(--bg-raised); color: var(--desk-text); }
+.asset-desk .asset-tools .rb-share-trigger svg { width: 17px; height: 17px; }
+.asset-desk .asset-tools .rb-share-trigger > span, .asset-desk .asset-tools .tw-assets-trigger > span {
+  position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden;
+}
+.asset-desk :is(.asset-save,.tw-star)[aria-pressed=true] { color: #e8ad29; opacity: 1; }
+.asset-summary { display: grid; gap: 30px; align-items: stretch; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); }
+.asset-quote { min-width: 0; }
+.asset-quote:only-child { grid-column: 1 / -1; }
+.asset-desk .tw-main-price { margin: 0; display: flex; flex-wrap: wrap; gap: 7px 12px; align-items: center; text-align: left; }
+.asset-desk .tw-main-price > strong {
+  color: var(--desk-text); font: 630 clamp(30px, 2.75vw, 43px)/1.08 var(--font-sans);
+  letter-spacing: -.045em; overflow-wrap: anywhere;
+}
+.asset-desk .tw-main-price > small { display: block; width: 100%; max-width: none; font-size: 12px; }
+.asset-desk .tw-move { font: 540 14px/1.3 var(--font-sans); }
+.asset-desk .tw-main-price .tw-move { padding: 5px 8px; border-radius: 7px; background: color-mix(in srgb, currentColor 11%, transparent); }
+.asset-desk.tw-terminal .tw-move[data-direction=up], .asset-desk .asset-compare [data-direction=up],
+.asset-desk .tw-price-history[data-trend=up] { color: var(--desk-up); }
+.asset-desk.tw-terminal .tw-move[data-direction=down], .asset-desk .asset-compare [data-direction=down],
+.asset-desk .tw-price-history[data-trend=down] { color: var(--desk-down); }
+.asset-desk .tw-market-stats { grid-template-columns: 1.15fr 1fr; margin-top: 17px; padding: 15px 0 0; border-bottom: 0; gap: 13px 15px; }
+.asset-desk .tw-stat { padding: 0; border: 0; }
+.asset-desk .tw-stat dt { font-size: 12px; margin-bottom: 3px; }
+.asset-desk .tw-stat dd { font: 550 14px/1.45 var(--font-sans); }
+.asset-desk .tw-stat small { margin-top: 3px; line-height: 1.35; }
+.asset-desk .tw-stat small[hidden] { display: none; }
+.asset-desk .tw-stat .asset-coverage { display: inline-flex; gap: 5px; align-items: center; padding: 0; border: 0; background: transparent; }
+.asset-coverage[aria-expanded=true] svg { transform: rotate(180deg); }
+.asset-desk .asset-quote > p { font: 450 12px/1.5 var(--font-sans); margin-top: 16px; }
+.asset-desk .asset-quote > p a:hover { text-decoration: underline; }
+.asset-desk .asset-links { gap: 8px; flex-wrap: wrap; }
+.asset-desk .asset-links a {
+  display: inline-flex; gap: 7px; align-items: center; justify-content: center; padding: 10px 15px;
+  font: 550 14px/1.25 var(--font-sans); background: var(--bg-raised); border-radius: 9px;
+}
+.asset-desk .asset-links a:first-child, .asset-desk .asset-links a:hover { background: var(--asset-soft); color: var(--asset-accent); }
+
+/* Chart coordinates come from matching, timestamped marks or the provider series. */
+.asset-desk .tw-price-history, .asset-desk .asset-compare {
+  display: flex; flex-direction: column; justify-content: center; min-width: 0; width: 100%; margin: 0 !important;
+  color: var(--desk-muted);
+}
+.asset-desk .asset-summary figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; text-align: left; font: 600 14px/1.4 var(--font-sans); margin-bottom: 10px; color: var(--desk-text); }
+.asset-desk .asset-compare figcaption span, .asset-desk .asset-chart-axis { font: 450 12px/1.4 var(--font-sans); color: var(--desk-muted); }
+.asset-desk .asset-chart-plot { flex: 1; position: relative; min-height: 145px; }
+.asset-desk .asset-chart-plot svg { width: 100%; height: 100%; position: absolute; inset: 0; cursor: crosshair; overflow: visible; }
+.asset-chart-plot:focus-within { outline: 2px solid var(--desk-blue); outline-offset: 3px; border-radius: 6px; }
+.asset-chart-seek { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+.asset-chart-plot i { position: absolute; transform: translate(-50%, -50%); height: 8px; width: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 5px color-mix(in srgb, currentColor 18%, transparent); pointer-events: none; }
+.asset-chart-axis { display: flex; justify-content: space-between; margin-top: 8px; }
+.asset-desk .asset-compare a { display: grid; grid-template-columns: 60px minmax(0,1fr) 70px; gap: 10px; align-items: center; padding: 7px 6px; border-radius: 6px; line-height: 1.4; font-size: 13px; }
+.asset-desk .asset-compare a:hover, .asset-desk .asset-compare a[data-selected=true] { background: var(--bg-raised); }
+.asset-compare a b { color: var(--desk-text); font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asset-compare a strong { font-weight: 560; text-align: right; }
+.asset-compare a span { position: relative; height: 9px; }
+.asset-compare a span::before { content: ""; position: absolute; inset: -12px 50% -12px auto; width: 1px; background: var(--desk-line); }
+.asset-compare i { position: absolute; top: 0; left: 50%; height: 100%; background: currentColor; border-radius: 0 3px 3px 0; }
+.asset-compare [data-direction=down] i { left: auto; right: 50%; border-radius: 3px 0 0 3px; }
+
+.asset-compare[data-range=positive] a span::before, .asset-compare[data-range=positive] a i { left: 0; right: auto; }
+.asset-compare[data-range=negative] a span::before, .asset-compare[data-range=negative] a i { right: 0; left: auto; }
+
+/* Right rail. Sort only the items already loaded in the current watchlist view. */
+.asset-desk.tw-terminal .tw-watchlist { top: 126px; max-height: calc(100dvh - 146px); }
+.asset-desk .tw-watchlist-tabs { min-height: 52px; border-bottom-color: var(--desk-line); }
+.asset-desk .tw-watchlist-tabs button { font-size: 15px; font-weight: 580; }
+.asset-desk .tw-watchlist-tabs button[aria-pressed=true]::after { background: var(--desk-blue); }
+.asset-desk .tw-list-label { align-items: center; padding: 3px 14px 3px 36px; font: 520 12px/1.5 var(--font-sans); letter-spacing: 0; }
+.asset-desk .tw-list-label button { display: flex; padding: 8px 0; gap: 5px; align-items: center; background: none; border: 0; }
+.asset-desk .tw-list-label button:hover { color: var(--desk-text); }
+.asset-desk .tw-list-row { min-height: 58px; padding: 0 15px 0 5px; }
+.asset-desk .tw-list-row[data-selected=true] { border-left-color: var(--desk-blue); box-shadow: none; background: var(--asset-soft); }
+.asset-desk .tw-list-row a { align-items: center; gap: 10px; padding-block: 10px; }
+.asset-desk .tw-list-row a span:first-of-type { margin-right: auto; }
+.asset-desk .tw-list-row a > span { gap: 2px; }
+.asset-desk .tw-list-row strong { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; font-size: 14px; }
+.asset-desk .tw-list-row b { font: 550 14px/1.4 var(--font-sans); letter-spacing: 0; }
+.asset-desk .tw-list-row small, .asset-desk .tw-list-row .tw-move { font-size: 12px; }
+.asset-desk .tw-list-row :is(.asset-mark,.crypto-mark) { width: 28px; height: 28px; border-radius: 50%; font-size: 15px; }
+.asset-desk .tw-star { width: 30px; min-height: 42px; opacity: .7; color: var(--desk-muted); }
+.asset-desk .tw-star:hover { opacity: 1; }
+.asset-desk .tw-watchlist-foot { font-size: 12px; }
+
+/* News stays visible with supporting data directly beside it. */
+.asset-desk .tw-evidence-grid { gap: 16px; border: 0; grid-template-columns: minmax(0, 1.6fr) minmax(302px, 1fr); align-items: start; }
+.asset-desk.tw-terminal .tw-news, .asset-desk.tw-terminal .tw-inspector { padding: 0 18px 18px; }
+.asset-desk .tw-section-title { min-height: 60px; }
+.asset-desk .tw-section-title h2, .asset-desk .tw-inspector .tw-section-title h2 { font-size: 18px; font-weight: 600; letter-spacing: -.025em; }
+.asset-desk .tw-news-columns, .asset-desk .tw-headline { grid-template-columns: minmax(0, 1fr) repeat(4, 38px); gap: 9px; padding-inline: 12px; }
+.asset-desk .tw-headline { padding: 12px; border-radius: 8px; }
+.asset-desk .tw-headline[aria-pressed=true] { background: var(--asset-soft); box-shadow: inset 3px 0 var(--desk-blue); }
+.asset-desk .tw-headline strong { font-weight: 530; font-size: 15px; line-height: 1.4; }
+.asset-desk :is(.tw-coverage-line,.tw-metadata dt,.tw-metadata dd,.tw-headline-meta,.tw-headline small,.tw-processing,.tw-score-grid span) { font-size: 12px; }
+.asset-desk .tw-score-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.asset-desk .tw-score-grid strong { font-size: 16px; font-weight: 550; color: var(--desk-text); }
+.asset-desk .tw-score-grid > div { padding: 12px 10px; }
+.asset-desk .tw-source-link { color: var(--asset-accent); font-size: 13px; }
+.asset-desk .tw-quiet-button { padding: 8px 11px; border-radius: 8px; }
+.asset-desk .hl-related-contracts { margin: 0; padding: 16px 18px; }
+.asset-desk .hl-related-contracts > div { font-size: 14px; color: var(--desk-text); font-weight: 550; }
+.asset-desk .hl-related-contracts a { background: var(--asset-soft); border-radius: 10px; border-color: transparent; }
+.asset-desk .hl-related-contracts a b { color: var(--asset-accent); }
+.asset-desk .ms-panel { margin: 12px 0; }
+.asset-desk .tw-focus { min-height: 80px; }
+.asset-desk .tw-focus h2 { font-size: clamp(24px, 2.2vw, 32px); }
+.asset-desk .pe-card h2 { font-size: 20px; letter-spacing: -.02em; }
+.asset-desk .tw-statusbar { flex-wrap: wrap; }
+@media (max-width: 1200px) {
+  .asset-desk .tw-evidence-grid { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .asset-desk.tw-terminal .tw-layout { grid-template-columns: minmax(0, 1fr) 274px; gap: 16px; }
+  .asset-desk .tw-list-row a { gap: 7px; }
+  .asset-desk .tw-list-row b { font-size: 13px; }
+  .asset-desk .asset-summary { gap: 18px; }
+  .asset-desk .asset-compare a { gap: 5px; }
+}
+@media (min-width: 761px) and (max-width: 1020px) {
+  .asset-desk.tw-terminal .tw-layout { grid-template-columns: minmax(0, 1fr) 242px; }
+  .asset-desk .tw-list-row :is(.asset-mark,.crypto-mark) { width: 22px; height: 22px; font-size: 12px; }
+  .asset-desk .tw-list-row { padding-inline: 0 9px; }
+  .asset-desk .tw-list-row b { font-size: 12px; }
+  .asset-desk .tw-list-row strong { font-size: 13px; }
+}
+@media (max-width: 1020px) {
+  .asset-desk .asset-summary { grid-template-columns: minmax(0, 1fr); }
+  .asset-desk .tw-price-history { min-height: 194px; }
+  .asset-desk .asset-links a { flex: auto; font-size: 13px; padding: 11px 9px; }
+}
+@media (max-width: 760px) {
+  .asset-desk .tw-asset-heading { gap: 17px; }
+  .asset-desk .asset-heading-row { gap: 9px; flex-wrap: wrap; }
+  .asset-desk .tw-asset-name { flex: 1; gap: 4px 8px; min-width: 86px; }
+  .asset-desk .tw-asset-name h1 { font-size: 22px; }
+  .asset-desk .tw-asset-name > span { padding: 0; background: transparent; font-size: 12px; }
+  .asset-desk .asset-tools { gap: 1px; }
+  .asset-desk .asset-tools :is(.tw-refresh,.tw-assets-trigger,.asset-save,.rb-share-trigger) { width: 34px; min-height: 42px; }
+  .asset-desk .asset-heading-row > :is(.asset-mark,.crypto-mark) { width: 36px; height: 36px; font-size: 19px; }
+  .asset-desk .tw-market-stats { gap: 12px 16px; }
+  .asset-desk .tw-stat:last-child { grid-column: auto; }
+  .asset-desk .tw-main-price > strong { font-size: 32px; }
+  .asset-desk .tw-watchlist[data-open] { top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); inset-inline: 10px; max-height: min(76dvh, 590px); }
+  .asset-desk .tw-watchlist .tw-list { max-height: none; flex: auto; }
+  .asset-desk .tw-watchlist .tw-star { width: 38px; min-height: 54px; }
+  .asset-desk .tw-watchlist .tw-star svg { width: 17px; height: 17px; }
+  .asset-desk .tw-list-row small { max-width: 130px; }
+  .asset-desk .tw-list-row a { gap: 10px; }
+  .asset-desk.tw-terminal .tw-news, .asset-desk.tw-terminal .tw-inspector { padding-inline: 14px; }
+  .asset-desk .tw-section-title h2, .asset-desk .tw-inspector .tw-section-title h2 { font-size: 16px; }
+  .asset-desk .tw-quiet-button { padding: 7px 8px; }
+  .asset-desk .tw-quiet-button svg { display: none; }
+  .asset-desk .tw-news-columns, .asset-desk .tw-headline { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .asset-desk .tw-news-columns > span:first-child { display: none; }
+  .asset-desk .tw-headline > span:first-child { grid-column: 1 / -1; }
+  .asset-desk .tw-news-columns > span:not(:first-child), .asset-desk .tw-headline > span:not(:first-child) { text-align: center; font-size: 12px; }
+  .asset-desk .tw-news-columns { padding-inline: 10px; }
+  .asset-desk .tw-headline { padding: 12px 10px; }
+  .asset-catalog .catalog-search-field input { font-size: 16px; }
+}
+@media (max-width: 465px) {
+  .asset-desk .asset-links { gap: 5px; }
+  .asset-desk .asset-links a { padding-inline: 7px; font-size: 12px; }
+  .asset-desk .asset-links a svg { display: none; }
+}
+@media (max-width: 365px) {
+  .asset-desk .asset-tools { margin-left: 0; justify-content: space-between; width: 100%; }
+  .asset-desk .asset-tools .tw-assets-trigger { width: auto; padding: 0 10px; background: var(--bg-raised); }
+  .asset-desk .asset-tools .tw-assets-trigger > span { position: static; clip-path: none; width: auto; height: auto; }
+  .asset-desk .tw-main-price > strong { font-size: 28px; }
+  .asset-desk .asset-links a { font-size: 12px; flex: auto; }
+  .asset-desk .tw-section-title { gap: 4px; }
+}

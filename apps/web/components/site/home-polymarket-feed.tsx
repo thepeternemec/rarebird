@@ -34,7 +34,7 @@ function PolymarketCards({ markets, workspace }: { markets: HomeMarket[]; worksp
         return <li key={market.id}><a className="pm-market-card" href={href} target={workspace ? undefined : "_blank"} rel="noopener noreferrer"
           aria-label={`${market.question} — ${workspace ? "Open contract" : "Open on Polymarket"}`}>
           <h3>{market.question}</h3>
-          <div className="pm-market-price"><span className="pm-outcome-name">{outcome.name}</span><strong>{Number(price.toFixed(1))}<span>%</span></strong></div>
+          <div className="pm-market-price"><span className="pm-outcome-name">{outcome.name}</span><strong>{Number(price.toFixed(2))}<span>%</span></strong></div>
           <div className="pm-market-metrics"><span><small>24h change</small><b className={change != null && Math.abs(change) <= 1 ? change > 0 ? "gain" : change < 0 ? "loss" : "" : ""}>{marketChange(change)}</b></span><span><small>24h volume</small><b>{marketVolume(market.volume_24h)}</b></span></div>
           <div className="pm-market-bottom"><span>{market.end_date ? `Closes ${new Date(market.end_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })} · UTC` : "Close time not supplied"}</span><span>{workspace ? "Open contract" : "Polymarket"} <ArrowUpRight size={11} aria-hidden="true" /></span></div>
         </a></li>;

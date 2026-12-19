@@ -45,6 +45,7 @@ function renderDesk(market = "equity", failed = false, extra = {}) {
   const universe = contracts.STOCK_SCREENER_UNIVERSE.filter(stock => stock.symbol === "NVDA");
   const screen = { feed: { status: "market_closed", message: "Market closed", universe, coverage: [], recent: [], active: [], source: { feed: "iex", last_scan_at: observed }, coverage_counts: { screened: 0, warming_up: 0, held: 1 }, delivery: { configured: false } }, now: Date.parse("2026-11-29T12:00:00Z"), stale: false, error: false, loading: false, refresh() {} };
   const crypto = { snapshot: { source: "CoinGecko", fetched_at: observed, freshness: { status: "fresh" }, data: { coverage: "tracked_basket", assets: [{ id: "bitcoin", name: "Bitcoin", symbol: "btc", price_usd: 95000, change_24h: -0.02, observed_at: observed }] } }, now: Date.parse(observed), failed: false, loading: false };
+  if (extra.coinHistory) crypto.snapshot.data.assets[0].sparkline_7d = extra.coinHistory;
   const Desk = load("components/site/market-terminal.tsx", {
     "next/navigation": { useRouter: () => ({ push() {} }) },
     "next/link": { default: ({ href, scroll, prefetch, children, ...rest }) => createElement("a", { href, ...rest }, children) },
@@ -89,4 +90,36 @@ test("the default Bitcoin workspace only opens unexpired HIP-4 contracts for its
   assert.match(html, /contract=hyperliquid%3A55%3A0&amp;side=0#hyperliquid-contract/);
   assert.doesNotMatch(html, /Wrong ID/);
   assert.doesNotMatch(renderDesk("crypto", false, { snapshotTime: Date.parse(expiry), hyperliquid }), /BTC rule/);
+});
+
+test("asset desk charts provider history and never invents samples for a single price", () => {
+  const ordinary = renderDesk("crypto");
+  assert.doesNotMatch(ordinary, /class="tw-price-history"/);
+  assert.match(ordinary, /aria-label="Bitcoin price comparison"/);
+  const withSeries = renderDesk("crypto", false, { coinHistory: [98, 103, 99, 110] });
+  assert.match(withSeries, /aria-label="Bitcoin recorded seven-day prices"/);
+  assert.equal(withSeries.match(/<polyline points="([^"]+)"/)[1].split(" ").length, 4);
+  assert.doesNotMatch(withSeries, /Hyperliquid mark/);
+});
+
+test("stock and crypto prices lead the desk and preserve full visible measurements", () => {
+  for (const html of [renderDesk("equity"), renderDesk("crypto")]) {
+    assert.match(html, /class="tw-main-price"/);
+    assert.match(html, /class="tw-market-stats"/);
+    assert.doesNotMatch(html, /<details[^>]*class="tw-numbers-details"/);
+    assert.match(html, /href="#market-attention"/);
+  }
+});
+
+test("perp price history requires the exact asset, unexpired marks and ordered observations", () => {
+  const beat = contracts.SEED_BEATS.find(row => row.ticker === "BTC" && row.asset === "crypto").beat_id;
+  const snapshotTime = Date.parse(observed), expiry = new Date(snapshotTime + 600000).toISOString();
+  const perp = { beat_id: beat, ticker: "BTC", observed_at: observed, mark_price: 95300, funding_rate: 0.0001,
+    mark_history: [{ observed_at: new Date(snapshotTime - 600000).toISOString(), mark_price: 94800 }, { observed_at: observed, mark_price: 95300 }] };
+  const desk = (row, now = snapshotTime) => renderDesk("crypto", false, {
+    snapshotTime: now, hyperliquid: { status: "ready", generated_at: observed, valid_until: expiry, contracts: [], perps: [row] } });
+  assert.match(desk(perp), /Bitcoin Hyperliquid perpetual mark prices in USD/);
+  assert.doesNotMatch(desk(perp, Date.parse(expiry)), /class="tw-price-history"/);
+  assert.doesNotMatch(desk({ ...perp, beat_id: "other" }), /class="tw-price-history"/);
+  assert.doesNotMatch(desk({ ...perp, mark_history: [...perp.mark_history].reverse() }), /class="tw-price-history"/);
 });

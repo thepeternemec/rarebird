@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { WORKSPACE_LINKS, MARKETS_HREF } from "@/lib/navigation";
 import Link from "next/link";
-import { Search, ArrowRight, BookOpen, CircleHelp, Code2, GitFork, Layers3 } from "lucide-react";
+import { Star, Flame, ChartNoAxesCombined, Coins, Columns2, Landmark, Search, ArrowRight, BookOpen, CircleHelp, Code2, GitFork, Layers3 } from "lucide-react";
 import { BrandLockup } from "./brand-mark";
 import { PixelArrowUpRight, PixelChevronDown } from "./interface-icons";
 import MobileNavigation from "./mobile-navigation";
@@ -43,6 +43,20 @@ export default function HomeNavigation({ active, contentId = "home-title", insid
     closeTimer.current = window.setTimeout(() => setExpanded(null), 140);
   };
   useEffect(() => cancelClose, []);
+  useEffect(() => {
+    if (!insideApp) return;
+    function shortcut(event: KeyboardEvent) {
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented ||
+        (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest("input,textarea,select,dialog,[role=dialog]")))) return;
+      const field = nav.current?.querySelector<HTMLInputElement>("#desk-search input");
+      if (field && !document.querySelector("dialog[open],[role=dialog][aria-modal=true]")) {
+        event.preventDefault();
+        field.focus();
+      }
+    }
+    document.addEventListener("keydown", shortcut);
+    return () => document.removeEventListener("keydown", shortcut);
+  }, [insideApp]);
 
   useEffect(() => {
     if (!expanded) return;
@@ -68,6 +82,11 @@ export default function HomeNavigation({ active, contentId = "home-title", insid
       if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setExpanded(null);
     }}>
       <a className="rb-home-logo" href="/" aria-label="Rarebird home"><BrandLockup /></a>
+      {insideApp && <div id="desk-search">
+        {active !== "/app" && active !== "/app/stocks" && active !== "/app/crypto" && active !== "/app/markets" && <form action={MARKETS_HREF} className="desk-search-field">
+          <Search size={19} aria-hidden="true" /><input name="q" maxLength={80} aria-label="Search prediction markets" placeholder="Search prediction markets" required /><kbd>/</kbd>
+        </form>}
+      </div>}
       <div className="rb-home-nav-links">
         {GROUPS.map(group => <div className="rb-home-nav-group" key={group.label} onPointerEnter={() => openGroup(group.label)} onPointerLeave={scheduleClose}>
           <button type="button" aria-expanded={expanded === group.label} aria-controls={`${id}-${group.label}`} onClick={() => setExpanded(expanded === group.label ? null : group.label)}>{group.label}<PixelChevronDown /></button>
@@ -89,13 +108,28 @@ export default function HomeNavigation({ active, contentId = "home-title", insid
           {WORKSPACE_LINKS.map(link => <option key={link.href} value={link.href}>{link.href === MARKETS_HREF ? "Odds" : link.label}</option>)}
         </select>
       </form>}
-      <div className="rb-home-nav-actions">{active === "/" && <a className="flight-plan-link" href="#pricing">Pricing</a>}<a className="rb-home-nav-docs" href="/docs" aria-current={active?.startsWith("/docs") ? "page" : undefined}>Docs</a><ThemeToggle />{!insideApp && <a className="rb-home-nav-open" href="/app">Open app <PixelArrowUpRight size={14} /></a>}</div>
+      <div className="rb-home-nav-actions">
+        {active === "/" && <a className="flight-plan-link" href="#pricing">Pricing</a>}
+        <a className="rb-home-nav-docs" href="/docs" aria-current={active?.startsWith("/docs") ? "page" : undefined}>Docs</a>
+        <ThemeToggle />
+        {insideApp && (active === "/app/crypto" || active === "/app/stocks"
+          ? <div id="desk-asset-watchlist" />
+          : <a className="desk-watch-link" href="/app#watching" aria-label="Watchlist"><Star size={16} aria-hidden="true" /><span>Watchlist</span></a>)}
+        {!insideApp && <a className="rb-home-nav-open" href="/app">Open app <PixelArrowUpRight size={14} /></a>}
+      </div>
       <MobileNavigation links={MOBILE_LINKS} variant="landing" active={active} showAppLink={!insideApp} />
     </nav>
-    <nav className="rb-app-nav" aria-label="Rarebird workspace">
+    {insideApp ? <nav className="rb-app-nav" aria-label="Rarebird workspace">
+      <Link href="/app" prefetch={false} aria-current={active === "/app" ? "page" : undefined}><Flame size={17} />Discover</Link>
+      <Link href="/app/crypto" prefetch={false} aria-current={active === "/app/crypto" ? "page" : undefined}><Coins size={17} />Crypto</Link>
+      <Link href="/app/stocks" prefetch={false} aria-current={active === "/app/stocks" ? "page" : undefined}><Landmark size={17} />Stocks</Link>
+      <Link href="/app/markets" prefetch={false} aria-current={active === "/app/markets" ? "page" : undefined}><ChartNoAxesCombined size={17} />Prediction markets</Link>
+      <a href="/app#signals"><Columns2 size={16} />Compare venues</a>
+      {active === "/app" && <div id="desk-freshness" />}
+    </nav> : <nav className="rb-app-nav" aria-label="Rarebird workspace">
       <Link href="/" prefetch={false} aria-current={active === "/" ? "page" : undefined}>Overview</Link>
       <Link href="/app" prefetch={false} aria-current={active === "/app" ? "page" : undefined}>Openings</Link>
       {WORKSPACE_LINKS.map(link => <Link key={link.href} href={link.href} prefetch={false} aria-current={active === link.href ? "page" : undefined}>{link.label}</Link>)}
-    </nav>
+    </nav>}
   </header>;
 }

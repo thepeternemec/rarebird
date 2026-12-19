@@ -161,6 +161,9 @@ test("collection uses exactly two initial requests and at most two books, record
   const second = await collectHyperliquid({ previous: first, now: clock, dependencies: { fetcher, clock: () => clock } });
   assert.equal(second.status, "ready"); assert.equal(second.stats.requests, 3); assert.equal(second.stats.books_requested, 1); assert.equal(bookCalls, 2);
   const snap = hyperliquidWorkspaceSnapshot(second, clock)!; const contract = snap.contracts[0]!;
+  const history = snap.perps.find(row => row.ticker === "BTC")?.mark_history;
+  assert.deepEqual(history?.map(row => [row.observed_at, row.mark_price]), [[new Date(now).toISOString(), 46020], [new Date(clock).toISOString(), 46300]]);
+  assert.ok(history?.every(row => Number.isFinite(row.open_interest)));
   assert.equal(contract.signals.odds_moved!.change_pp, -.1); assert.equal(contract.signals.odds_moved!.elapsed_seconds, 600);
   assert.ok(Math.abs(contract.signals.underlying_move!.change_percent - .608431) < 1e-6); assert.equal(contract.signals.underlying_move!.aligned, true);
   assert.equal(contract.signals.worth_reviewing.active, false); assert.equal(contract.signals.worth_reviewing.suppressed_by_thin_book, true);

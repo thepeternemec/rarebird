@@ -40,8 +40,8 @@ export function marketUrlSearch(state: MarketUrlState): string {
   if (state.side !== null) params.set("side", String(state.side));
   return params.toString();
 }
-export function hyperliquidWorkspaceHref(contract: Pick<HyperliquidWorkspaceContract, "id">, venue: MarketVenueFilter = "hyperliquid"): string {
-  return "/app/markets?" + marketUrlSearch({ venue, contract: contract.id, side: 0, q: "" }) + "#hyperliquid-contract";
+export function hyperliquidWorkspaceHref(contract: Pick<HyperliquidWorkspaceContract, "id">, venue: MarketVenueFilter = "hyperliquid") {
+  return `/app/markets?${marketUrlSearch({ venue, contract: contract.id, side: 0, q: "" })}#hyperliquid-contract` as const;
 }
 
 /**

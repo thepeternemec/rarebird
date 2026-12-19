@@ -223,6 +223,7 @@ for (const market of ["stocks", "crypto", "markets"]) {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/app/" + market);
     const header = page.locator(".tw-focus");
+    await header.scrollIntoViewIfNeeded();
     const canvas = header.locator("canvas");
     const { pixels, settled } = ribbonFrames(page, canvas);
     await expect(canvas).toHaveCSS("opacity", "1");

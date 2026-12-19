@@ -8,7 +8,7 @@ test("discovery sharing preserves identity, offers editable destinations, copies
  await page.route("**/api/{v2,public/snapshots}/attention?**", route => route.fulfill({ json: data }));
  await page.route("**/api/shares", async route => { writes++; expect(route.request().postDataJSON()).toEqual({ beat_id: row.beat_id, assessment_id: row.id, evaluated_at: row.evaluated_at }); await route.fulfill({ json: { id, path: `/discoveries/${id}` } }); });
  await page.addInitScript(() => { Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text: string) => { (window as unknown as { copied: string }).copied = text; } } }); });
- await page.goto("/");
+ await page.goto("/app/stocks");
  const trigger = page.locator("[data-assessment-id]").first().getByRole("button", { name: "Share NVDA discovery", exact: true });
  await trigger.click(); const dialog = page.getByRole("dialog", { name: "Share NVDA discovery", exact: true });
  await expect(dialog).toBeVisible(); await expect(dialog.getByLabel("Public share link")).toHaveValue(`https://www.rarebird.network/discoveries/${id}`);
@@ -26,7 +26,7 @@ test("changed findings and clipboard failures explain the next action without fa
  await page.emulateMedia({ reducedMotion: "reduce" });
  await page.route("**/api/{v2,public/snapshots}/attention?**", route => route.fulfill({ json: attentionFixture() }));
  await page.route("**/api/shares", route => route.fulfill({ status: 409, json: { error: { message: "This finding has changed or expired. Refresh the feed and share the latest assessment." } } }));
- await page.goto("/"); await page.locator("[data-assessment-id]").first().getByRole("button", { name: "Share NVDA discovery" }).click();
+ await page.goto("/app/stocks"); await page.locator("[data-assessment-id]").first().getByRole("button", { name: "Share NVDA discovery" }).click();
  const dialog = page.getByRole("dialog"); await expect(dialog.getByRole("alert")).toContainText("Refresh the feed"); await expect(dialog.getByRole("link", { name: "Telegram" })).toHaveCount(0);
  await page.keyboard.press("Escape");
  await page.addInitScript(() => { Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => { throw Error("Denied"); } } }); });

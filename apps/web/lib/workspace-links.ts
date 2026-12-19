@@ -15,7 +15,7 @@ export function workspaceAssetHref(beatId: string) {
 }
 
 export function workspaceCoinHref(coinId: string) {
-  return CRYPTO_HREF + "?coin=" + encodeURIComponent(coinId);
+  return `${CRYPTO_HREF}?coin=${encodeURIComponent(coinId)}` as const;
 }
 
 export function workspaceSearchHref(query: string, market: WorkspaceMarket = "equity") {

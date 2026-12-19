@@ -113,6 +113,9 @@ for (const path of ["/app", "/app/markets"]) test(`${path} shares one snapshot a
 test("price levels and share sizes stay local and stop at available depth", async ({ page, api }) => {
   await page.goto("/app/markets");
   const detail = selected(page);
+  await detail.getByRole("button", { name: "Share Hyperliquid contract" }).click();
+  await expect(page.getByLabel("Public share link")).toHaveValue(/venue=hyperliquid&contract=hyperliquid%3A76193%3A0&side=0#hyperliquid-contract$/);
+  await page.keyboard.press("Escape");
   const calculator = detail.getByRole("region", { name: "Share cost estimator" });
   await expect(calculator).toContainText("53.694 USDC");
   await expect(calculator).toContainText("34 × 54.9¢");
@@ -153,6 +156,33 @@ test("returning after expiry clears the book, calculator and perp shortcuts with
   await expect(page.getByLabel("Number of shares")).toHaveCount(0);
   await expect(page.locator(".desk-perps")).toHaveCount(0);
   await expect(page.locator("#market-research h1")).toHaveText("TEST ONLY: prediction market 10?");
+  expect(api.reads.filter(r => r.path === "/api/markets")).toHaveLength(1);
+  expect(api.evaluations).toBe(0);
+  expect(api.blockedWrites).toEqual([]);
+});
+
+test("selected outcome, shared link and freshness label track the same Polymarket snapshot", async ({ page, api }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+  });
+  await page.goto("/app/markets?venue=polymarket&contract=polymarket%3Atest-prediction-10&side=0");
+  const detail = page.getByRole("article", { name: "Selected prediction market" });
+  await expect(detail.locator(".pd-odds")).toContainText("62%");
+  await expect(detail.locator(".pd-odds")).toContainText("+2.0 pp");
+  await expect(detail.locator(".pd-stats")).toContainText("$100K");
+  await detail.getByRole("button", { name: /Team B/ }).click();
+  await expect(detail.locator(".pd-odds")).toContainText("38%");
+  await expect(detail.locator(".pd-odds")).not.toContainText("+2.0 pp");
+  await detail.getByRole("button", { name: "Share Polymarket contract" }).click();
+  await expect(page.getByLabel("Public share link")).toHaveValue(/contract=polymarket%3Atest-prediction-10&side=1#market-research$/);
+  await expect(page.getByRole("dialog")).toContainText("Team B");
+  await page.keyboard.press("Escape");
+  await detail.getByRole("button", { name: "Copy link" }).click();
+  await expect(detail.getByLabel("Contract link")).toHaveValue(/contract=polymarket%3Atest-prediction-10&side=1#market-research$/);
+  await page.clock.setFixedTime(new Date(Date.parse(AT) + 301000));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(detail.locator(".pd-path time")).toContainText("Stale");
+  await expectNoHorizontalOverflow(page);
   expect(api.reads.filter(r => r.path === "/api/markets")).toHaveLength(1);
   expect(api.evaluations).toBe(0);
   expect(api.blockedWrites).toEqual([]);

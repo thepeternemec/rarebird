@@ -53,7 +53,9 @@ test("watchlist stars and saved filter survive reload without server mutations",
   await expect(list.getByRole("link", { name: /NVDA/ })).toHaveCount(1);
   await expect(list.getByRole("link", { name: /AAPL/ })).toHaveCount(0);
   await page.reload();
-  if(page.viewportSize()!.width<=760) await page.getByRole("button",{name:/^Assets/}).click();
+  await page.getByRole("button", { name: "Watchlist", exact: true }).click();
+  await expect(list.getByRole("button", { name: "Saved", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(list.getByRole("link", { name: /AAPL/ })).toHaveCount(0);
   await expect(list.getByRole("button", { name: "Unsave NVDA", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 test("crypto identity, supplied price history and reporting share the same window", async ({ page, api }) => {

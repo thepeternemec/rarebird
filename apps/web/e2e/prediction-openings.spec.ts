@@ -1,5 +1,5 @@
 import { attentionFixture } from "./attention-fixtures";
-import { AT, expect, test } from "./fixtures";
+import { AT, ETH, hyperliquidFixture, polymarketSnapshot, expect, test } from "./fixtures";
 
 test.use({ scenario: { attentionAsset: "crypto" } });
 
@@ -133,6 +133,62 @@ test("watching, sharing, and opening a public signal link require no paid read",
   await expect(page.locator(".of-shared")).toContainText("no longer in this snapshot");
   await page.getByRole("button", { name: "View top signals" }).click();
   await expect(page.locator(".of-shared")).toHaveCount(0);
+  expect(api.evaluations).toBe(0);
+  expect(api.blockedWrites).toEqual([]);
+});
+
+test("the market overview switches saved observations, assets and contract links without additional reads", async ({ page, api }) => {
+  const market = polymarketSnapshot();
+  market.markets[0]!.question = "TEST ONLY: Will Bitcoin hit its target?";
+  const h = hyperliquidFixture(), btc = h.perps[0]!;
+  const prior = { observed_at: "2026-11-30T14:50:00.000Z", mark_price: 45000, open_interest: 9990 };
+  const perps = [{ ...btc, mark_history: [prior] }, { ...btc, beat_id: ETH.beat_id, ticker: "ETH", label: "Ethereum", mark_price: 1530 }];
+  let requests = 0;
+  await page.route("**/api/markets?include=hyperliquid", route => {
+    requests++;
+    return route.fulfill({ json: { ...market, generated_at: AT, hyperliquid: { ...h, perps } } });
+  });
+  await page.goto("/app");
+  const overview = page.getByRole("region", { name: "Crypto market overview" });
+  await expect(overview.getByRole("img", { name: /BTC mark price from .*45,000.*46,020/ })).toBeVisible();
+  await expect(overview.getByRole("link", { name: /Polymarket.*Bitcoin/ })).toHaveAttribute("href", /contract=polymarket%3Atest-prediction-1&side=0/);
+  await overview.getByRole("button", { name: "Open interest" }).click();
+  await expect(overview.getByRole("img", { name: /BTC open interest/ })).toBeVisible();
+  await overview.getByRole("button", { name: "Next asset" }).click();
+  await expect(overview.getByRole("heading", { name: "Ethereum" })).toBeVisible();
+  await expect(overview.getByText("Waiting for another observation")).toBeVisible();
+  await overview.getByRole("button", { name: "Share ETH perp chart" }).click();
+  const dialog = page.getByRole("dialog", { name: "Share ETH perp chart" });
+  const url = "https://www.rarebird.network/app?perp=ETH&metric=open_interest";
+  await expect(dialog.getByLabel("Public share link")).toHaveValue(url);
+  await dialog.getByLabel("Your perspective").fill("Watching ETH & BTC");
+  for (const name of ["Post on X", "Telegram"]) {
+    const intent = new URL((await dialog.getByRole("link", { name }).getAttribute("href"))!);
+    expect(intent.searchParams.get("url")).toBe(url);
+    expect(intent.searchParams.get("text")).toContain("Watching ETH & BTC");
+  }
+  await dialog.getByRole("button", { name: "Close sharing" }).click();
+  await page.getByRole("link", { name: "Watchlist", exact: true }).click();
+  await expect(page.getByText("Your watchlist is empty.")).toBeVisible();
+  await page.getByRole("button", { name: "Explore signals" }).click();
+  await expect(overview).toBeVisible();
+  await page.keyboard.press("/");
+  await expect(page.locator("#desk-search input")).toBeFocused();
+  expect(requests).toBe(1);
+  expect(api.evaluations).toBe(0);
+  expect(api.blockedWrites).toEqual([]);
+});
+
+test("a shared perp opens the specified chart without running an analysis", async ({ page, api }) => {
+  const h = hyperliquidFixture(), btc = h.perps[0]!;
+  const prior = { observed_at: "2026-11-30T14:50:00.000Z", mark_price: 1500, open_interest: 9990 };
+  const perps = [btc, { ...btc, beat_id: ETH.beat_id, ticker: "ETH", label: "Ethereum", mark_price: 1530, mark_history: [prior] }];
+  await page.route("**/api/markets?include=hyperliquid", route => route.fulfill({
+    json: { ...polymarketSnapshot(), generated_at: AT, hyperliquid: { ...h, perps } }
+  }));
+  await page.goto("/app?perp=ETH&metric=open_interest");
+  const overview = page.getByRole("region", { name: "Crypto market overview" });
+  await expect(overview.getByRole("img", { name: /ETH open interest/ })).toBeVisible();
   expect(api.evaluations).toBe(0);
   expect(api.blockedWrites).toEqual([]);
 });

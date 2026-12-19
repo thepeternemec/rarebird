@@ -151,11 +151,13 @@ test("executable source URLs never become clickable evidence links", () => {
   assert.doesNotMatch(html, /javascript:/); assert.match(html, /TEST ONLY strongest original headline/);
 });
 
-test("market integration covers both asset classes, ahead of the main layout and receives refresh revision", () => {
+test("asset prices and reporting appear before the wider market feed, sharing the same refresh revision", () => {
   const source = readFileSync(new URL("../components/site/market-terminal.tsx", import.meta.url), "utf8");
   assert.match(source, /const screen = useAttentionFeed\(isStock \? "equity" : "crypto", revision\)/);
   assert.match(source, /<MarketSpotlightPanel \{\.\.\.screen\} asset=\{isStock \? "equity" : "crypto"\} \/>/);
-  assert.ok(source.indexOf("<MarketSpotlightPanel ") < source.indexOf('<div className="tw-layout">'));
+  assert.ok(source.indexOf('<div className="tw-main-price">') < source.indexOf("<MarketSpotlightPanel "));
+  assert.ok(source.indexOf("<TraderEvidencePanel ") < source.indexOf("<MarketSpotlightPanel "));
+  assert.match(source, /href="#market-attention"/);
 });
 
 // Exercise the actual read effect without a browser or a new server.

@@ -1,5 +1,6 @@
 "use client";
 
+import ShareDiscovery from "./share-discovery";
 import { useId, useState } from "react";
 import { Check, Link2, Layers3, Calculator } from "lucide-react";
 import type { HyperliquidWorkspaceContract } from "@rarebird/api";
@@ -13,7 +14,7 @@ const price = (value: number) => amount(value) + "¢";
 export function ContractLink({ contract }: { contract: HyperliquidWorkspaceContract }) {
   const [state, setState] = useState<"idle" | "copied" | "manual">("idle");
   const path = hyperliquidWorkspaceHref(contract);
-  return state === "manual"
+  return <>{state === "manual"
     ? <input aria-label="Contract link" readOnly autoFocus onFocus={event => event.currentTarget.select()}
         value={new URL(path, window.location.origin).href} onBlur={() => setState("idle")} />
     : <button type="button" className="depth-copy" onBlur={() => setState("idle")} onClick={async () => {
@@ -22,7 +23,11 @@ export function ContractLink({ contract }: { contract: HyperliquidWorkspaceContr
         setState("copied");
       } catch { setState("manual"); }
     }}>{state === "copied" ? <Check size={14} /> : <Link2 size={14} />}
-    <span aria-live="polite">{state === "copied" ? "Copied" : "Copy link"}</span></button>;
+    <span aria-live="polite">{state === "copied" ? "Copied" : "Copy link"}</span></button>}
+    <ShareDiscovery key={path} compact view={{
+      path, subject: "Hyperliquid", kind: "contract", description: contract.question
+    }} />
+  </>;
 }
 
 type Book = NonNullable<HyperliquidWorkspaceContract["book"]>;
