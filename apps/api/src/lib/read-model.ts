@@ -6,6 +6,7 @@ import { assetView, resolveResearchAssets } from "./research-core.js";
 import { NewsError } from "./env.js";
 import { readMemory } from "./blob-memory.js";
 import { newsBatchReady, RETENTION_MS, REFRESH_MS, useful, iso, pruneMemory, type Memory, type Quote, type Report } from "./memory.js";
+import { headlineKey } from "./news-screen.js";
 import { attentionCandidates, pendingMappingCount } from "./refresh.js";
 import { newsDiscoveryPage, developmentRank } from "./attention-news-discovery.js";
 import { rankAttentionAssessments } from "./attention-assessment.js";
@@ -43,8 +44,9 @@ export function acceptedReports(memory: Memory, id: string) {
   const seen = new Set<string>();
   return memory.reports.filter(r => useful(r.scores[id])).sort((a, b) => Date.parse(a.published_at) - Date.parse(b.published_at) || a.id.localeCompare(b.id))
     .filter(r => {
-      if (seen.has(key(r.title)) || memory.comparisons.some(p => p.right === r.id && p.duplicate >= .90 && memory.reports.some(other => other.id === p.left && useful(other.scores[id])))) return false;
-      seen.add(key(r.title)); return true;
+      const headline = headlineKey(r);
+      if (seen.has(headline) || memory.comparisons.some(p => p.right === r.id && p.duplicate >= .90 && memory.reports.some(other => other.id === p.left && useful(other.scores[id])))) return false;
+      seen.add(headline); return true;
     });
 }
 function item(r: Report, id: string) {
@@ -163,7 +165,7 @@ export function research(memory: Memory, raw: unknown, now: number): ResearchRes
 export function eventFlow(memory: Memory, id: string | undefined, now: number): EventFlowResponse {
   const reports = memory.reports.filter(r => !id || r.candidates.includes(id)).slice(0, 50);
   const events = reports.map(r => ({ event_id: `e_${r.id.slice(2)}`, version: 1, title: r.title, first_recorded_at: r.first_seen_at,
-    updated_at: memory.generated_at ?? r.first_seen_at, status: Object.keys(r.scores).length ? "scored" as const : "pending" as const,
+    updated_at: memory.generated_at ?? r.first_seen_at, status: r.candidates.every(beat => (id && beat !== id) || r.scores[beat]) ? "scored" as const : "pending" as const,
     reports: [{ report_id: r.id, title: r.title, source: r.source, url: r.url, published_at: r.published_at, first_seen_at: r.first_seen_at,
       topics: r.candidates.filter(beat => !id || beat === id).map(beat => {
         const j = r.scores[beat], asset = byId.get(beat)!;
@@ -172,9 +174,11 @@ export function eventFlow(memory: Memory, id: string | undefined, now: number): 
           status: j ? "scored" as const : "pending" as const, model: j?.model ?? null, request_hash: j?.request_hash ?? null, scored_at: j?.scored_at ?? null, market: null };
       }) }], relationships: memory.comparisons.filter(p => p.left === r.id || p.right === r.id).map(p => ({ left_report_id: p.left, right_report_id: p.right,
         same_event_probability: p.same_event, duplicate_probability: p.duplicate, status: "scored" as const, model: p.model, request_hash: p.request_hash, scored_at: p.scored_at })) }));
+  const topics = events.flatMap(e => e.reports[0]!.topics);
+  const scored = topics.filter(t => t.status === "scored").length;
   return { status: memory.generated_at ? "partial" : "unavailable", generated_at: memory.generated_at ?? iso(now), events,
-    coverage: { events_returned: events.length, reports_returned: reports.length, scored_mappings: reports.reduce((n, r) => n + Object.keys(r.scores).length, 0),
-      pending_mappings: reports.reduce((n, r) => n + r.candidates.filter(id => !r.scores[id]).length, 0), failed_mappings: 0, scope: "persisted_bounded_candidates", latest_source_at: reports[0]?.published_at ?? null },
+    coverage: { events_returned: events.length, reports_returned: reports.length, scored_mappings: scored,
+      pending_mappings: topics.length - scored, failed_mappings: 0, scope: "persisted_bounded_candidates", latest_source_at: reports[0]?.published_at ?? null },
     processing: { enabled: memory.coverage.scoring !== "disabled", status: memory.generated_at ? "idle" : "disabled", last_run_at: memory.generated_at, last_success_at: memory.generated_at,
       model: memory.traces.at(-1)?.output.model ?? null, method: "typesafe_semantic_probabilities", daily_question_cap: null, questions_reserved_today: null, reason: "One bounded batch every ten minutes; no minute-level coordination." },
     pagination: { limit: 50, has_more: false, next_before: null }, limitations: LIMITATIONS };

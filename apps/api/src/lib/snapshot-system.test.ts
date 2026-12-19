@@ -7,8 +7,9 @@ import { MemoryRepository, type ObjectStore } from "./blob-memory.js";
 import { emptyMemory, MAX_SNAPSHOT_BYTES, RETENTION_MS, REFRESH_MS, iso, type Memory, type Quote } from "./memory.js";
 import { refreshMemory, marketObservation, runRefresh } from "./refresh.js";
 import { makeReport } from "./providers.js";
+import { headlineKey } from "./news-screen.js";
 import { evaluateTypeSafeTyped, type TypeSafeAnswer, type TypeSafeTypedInput } from "./typesafe.js";
-import { attentionFor, callCoreTool, feedFor, research, acceptedReports, assetOverview } from "./read-model.js";
+import { attentionFor, eventFlow, callCoreTool, feedFor, research, acceptedReports, assetOverview } from "./read-model.js";
 import { createApi } from "../index.js";
 import { createDiscoveryShare, readSharedDiscovery } from "./discovery-shares.js";
 import type { HyperliquidMemory } from "./hyperliquid.js";
@@ -274,6 +275,8 @@ test("an optional diagnostic trace cannot crowd out a fresh book or primary evid
   assert.equal((await repo.read()).traces.length, 1);
   clock += REFRESH_MS;
   const batch = fixture(clock);
+  // Only eligible reports should compete for space with the diagnostic trace.
+  batch.reports = batch.reports.filter(r => !r.title.includes("snail"));
   const result = await refreshMemory(repo, { ...config, scoring: false, hyperliquid: true }, {
     collect: async () => batch,
     collectHyperliquid: async () => ({ version: 1, generated_at: iso(clock), status: "partial", notes: [],
@@ -310,6 +313,7 @@ test("low usage maps recent catalysts before recaps, borrowing vacant slots with
     ...report(headline, slug, beat, base - age * 60_000), candidates: [beat.beat_id], first_seen_at: iso(base),
   });
   const recaps = coins.map((b, i) => one(b, b.label + " jumps 8% in latest rally", "recap-" + i, 0));
+  const older = coins.map((b, i) => one(b, b.label + " confirms a network upgrade", "older-" + i, 75));
   const catalyst = one(sol, "Solana schedules emergency network upgrade", "upgrade", 4);
   const motion = one(btc, "SEC approves Bitcoin ETF filing", "filing", 7);
   const crowded = Array.from({ length: 10 }, (_, i) =>
@@ -317,7 +321,7 @@ test("low usage maps recent catalysts before recaps, borrowing vacant slots with
   const announcement = one(apple, "Apple revises guidance", "guidance", 6);
   const requests: TypeSafeTypedInput[] = [];
   await refreshMemory(repo, { ...config, lowUsage: true }, {
-    collect: async () => ({ reports: [...recaps, ...crowded, motion, catalyst, announcement], quotes: [], news_sources: 2, notes: [] }),
+    collect: async () => ({ reports: [...recaps, ...older, ...crowded, motion, catalyst, announcement], quotes: [], news_sources: 2, notes: [] }),
     evaluate: async (input, ledger) => { requests.push(input); return evaluate!(input, ledger); },
   });
   assert.equal(requests.length, 2);
@@ -328,7 +332,14 @@ test("low usage maps recent catalysts before recaps, borrowing vacant slots with
   assert.ok(mappings.some(j => j.left.report_id === announcement.id));
   assert.ok(mappings.some(j => j.left.report_id === catalyst.id));
   assert.ok(mappings.some(j => j.left.report_id === motion.id));
-  assert.equal(new Set(mappings.map(j => j.asset!.beat_id)).size, 8);
+  assert.ok(!JSON.stringify(requests).includes("jumps 8%"));
+  assert.ok(mappings.every(j => !older.some(r => r.id === j.left.report_id)));
+  const selectedIds = new Set(mappings.map(j => j.left.report_id));
+  for (const task of jobs as { left: { report_id: string }; right?: { report_id: string } }[]) {
+    assert.ok(selectedIds.has(task.left.report_id));
+    if (task.right) assert.ok(selectedIds.has(task.right.report_id));
+  }
+  assert.equal(new Set(mappings.map(j => j.asset!.beat_id)).size, 3);
   const memory = await repo.read();
   assert.equal(memory.coverage.scoring, "partial");
   assert.equal(attentionFor(memory, { asset: "equity" }, base).coverage.pending_mappings, 0);
@@ -346,4 +357,116 @@ test("copies deliberately skipped by the mapping queue do not leave scoring perm
   const memory = await repo.read();
   assert.equal(memory.reports.filter(r => r.scores[sol.beat_id]).length, 1);
   assert.equal(memory.coverage.scoring, "ready");
+});
+
+test("a noise-only sweep never calls TypeSafe, including the comparison path", async () => {
+  const repo = new MemoryRepository(new TestStore(), () => base);
+  const reports = [
+    report("Bitcoin jumps 8% in latest rally", "rally", btc),
+    report("Bitcoin jumps 10% in latest rally", "rally2", btc),
+    report("Bitcoin price prediction for next week", "target", btc),
+    report("How to buy Bitcoin in 5 easy steps", "guide", btc),
+    report("Sponsored: Best coins to buy instead of Bitcoin", "ad", btc),
+    report("Golden Apple teaching award announced", "award"),
+    report("Culture Pop adds a new apple soda", "drink"),
+    report("Apple-snail population rises", "pond"),
+  ];
+  let calls = 0;
+  await refreshMemory(repo, { ...config, lowUsage: true }, {
+    collect: async () => ({ reports, quotes: [], news_sources: 2, notes: [] }),
+    evaluate: async (...args) => { calls++; return evaluate!(...args); },
+  });
+  assert.equal(calls, 0);
+  assert.equal((await repo.control()).value.attempts.length, 0);
+  const memory = await repo.read();
+  assert.equal(attentionFor(memory, {}, base).coverage.pending_mappings, 0);
+  assert.equal(feedFor(memory, apple.beat_id, base).coverage.pending, 0);
+});
+
+test("screen per asset before comparisons, retain changed terms and protect mixed headlines", async () => {
+  const repo = new MemoryRepository(new TestStore(), () => base);
+  const post = asset("POST", "equity"), xrp = asset("XRP", "crypto");
+  const original = report("Solana schedules a $10M token unlock for May 5", "first", sol, base - 60_000);
+  const copy = report("Breaking: Solana schedules $10M token unlock for May 5! | Fixture publisher", "copy", sol);
+  const revision = report("Solana schedules a $15M token unlock for May 5", "first", sol);
+  const delay = report("Solana schedules a $10M token unlock for May 6", "first", sol);
+  const cancelled = report("Solana cancels a $10M token unlock for May 5", "first", sol);
+  const mixed = report("Bitcoin falls 5% as exchange halts withdrawals after hack", "hack", btc);
+  const clash = { ...report("XRP Ledger prepares post-quantum upgrade", "xrp", xrp), candidates: [xrp.beat_id, post.beat_id] };
+  const stock = report("Post Holdings raises earnings guidance", "guidance", post);
+  const earnings = report("Apple revenue rises 10% as iPhone demand improves", "earnings");
+  const reports = [copy, revision, delay, cancelled, mixed, clash, stock, earnings, original];
+  const requests: TypeSafeTypedInput[] = [];
+  await refreshMemory(repo, { ...config, lowUsage: true }, {
+    collect: async () => ({ reports, quotes: [], news_sources: 2, notes: [] }),
+    evaluate: async (input, ledger) => { requests.push(input); return evaluate!(input, ledger); },
+  });
+  const jobs = (requests[0]!.state as { tasks: { asset?: { beat_id: string }; left: { report_id: string } }[] }).tasks;
+  const mappings = jobs.filter(j => j.asset);
+  assert.ok(!JSON.stringify(requests).includes(copy.id));
+  assert.deepEqual(mappings.map(j => j.left.report_id).sort(), reports.slice(1).map(r => r.id).sort());
+  assert.equal(mappings.find(j => j.left.report_id === clash.id)?.asset?.beat_id, xrp.beat_id);
+  assert.equal((await repo.read()).coverage.scoring, "ready");
+  assert.ok(requests.length <= 2 && jobs.length <= 10);
+});
+
+test("a newer syndicated variant cannot renew an old story or spend a second mapping slot", async () => {
+  let now = base;
+  const repo = new MemoryRepository(new TestStore(), () => now);
+  const first = report("Solana schedules an emergency validator upgrade", "first", sol);
+  const collect = (r: typeof first) => async () => ({ reports: [r], quotes: [], news_sources: 1, notes: [] });
+  await refreshMemory(repo, config, { collect: collect(first), evaluate });
+  const saved = await repo.read();
+  now += REFRESH_MS;
+  const repeat = report("BREAKING — Solana schedules emergency validator upgrade!", "second", sol, now);
+  let calls = 0;
+  await refreshMemory(repo, config, { collect: collect(repeat), evaluate: async (...args) => { calls++; return evaluate!(...args); } });
+  assert.equal(calls, 0);
+  const current = await repo.read();
+  assert.deepEqual(current.reports[0], saved.reports[0]);
+  assert.equal(current.coverage.scoring, "ready");
+  assert.equal(attentionFor(current, {}, now).coverage.pending_mappings, 0);
+});
+
+test("an asset-scoped event does not inherit pending or scored counts from a different topic", () => {
+  const memory = emptyMemory();
+  memory.generated_at = iso(base);
+  const row = report("Bitcoin and Ethereum issuer files a new fund proposal", "fund", btc);
+  row.candidates = [btc.beat_id, eth.beat_id];
+  row.scores[btc.beat_id] = { identity: .99, relevance: .9, novelty: .82, materiality: .7, favorable: .3, adverse: .2,
+    model: "test", request_hash: "test", scored_at: iso(base), sequence: 1 };
+  memory.reports.push(row);
+  const bitcoin = eventFlow(memory, btc.beat_id, base), ether = eventFlow(memory, eth.beat_id, base);
+  assert.equal(bitcoin.coverage.pending_mappings, 0);
+  assert.equal(ether.coverage.scored_mappings, 0);
+  assert.equal(ether.coverage.pending_mappings, 1);
+  assert.equal(ether.events[0]!.status, "pending");
+});
+
+test("copies and low-value stories cannot crowd out a development before the 500-report limit", async () => {
+  const repo = new MemoryRepository(new TestStore(), () => base);
+  const reports = Array.from({ length: 510 }, (_, i) =>
+    report(i % 2 ? "Bitcoin price prediction for next week" : "Bitcoin issuer files a fund proposal", "copy-" + i, btc));
+  const lead = report("Solana validators approve a protocol upgrade", "lead", sol, base - 5 * 60_000);
+  reports.push(lead);
+  const result = await refreshMemory(repo, { ...config, lowUsage: true }, {
+    collect: async () => ({ reports, quotes: [], news_sources: 2, notes: [] }), evaluate,
+  });
+  const memory = await repo.read();
+  assert.equal(result.reports, 2);
+  assert.equal(memory.coverage.reports_truncated, false);
+  assert.equal(memory.coverage.scoring, "ready");
+  assert.ok(memory.coverage.notes.some(note => note.includes("254 copies") && note.includes("255 weak")));
+  assert.ok(attentionFor(memory, {}, base).news_discoveries!.some(r => r.development?.report_id === lead.id));
+});
+
+test("syndication keys retain negation, amounts, signs, timing and uncertainty", () => {
+  const key = (title: string) => headlineKey({title, source:"Wire"});
+  const headline = "Issuer approves a $10M SOL unlock for May 5";
+  assert.equal(key(headline), key("JUST IN: Issuer approves $10M $SOL unlock for May 5! — Wire"));
+  for (const update of ["Issuer does not approve a $10M SOL unlock for May 5", headline + "?",
+    headline.replace("10M", "10.5M"), headline.replace("May 5", "May 6"), headline.replace("approves", "rejects")]) {
+    assert.notEqual(key(headline), key(update));
+  }
+  assert.notEqual(key("Bitcoin ETF net flows +$10M"), key("Bitcoin ETF net flows -$10M"));
 });

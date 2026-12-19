@@ -5,14 +5,18 @@ const HOUR = 3600_000;
 type Story = AttentionCandidate["news"][number];
 const recap = /\b(?:recap|round[- ]?up|technical analysis|price (?:analysis|update|action)|market wrap|what happened|why .{0,55}(?:up|down|rallied|fell|rose)|(?:surges?|jumps?|rallies|rallied|soars?|plunges?|drops?|tumbles?|slides?|gains?|falls?|rises?|rose|fell|climbs?|dips?|down|up)\s+(?:over |nearly |more than )?\d+(?:\.\d+)?\s*(?:%|percent)|hits? (?:a )?(?:new |record |all[- ]time )?(?:high|low))(?=\W|$)/i;
 
-// Reserve scarce mapping slots for new facts. This is only a queue order:
-// Jev still has to verify entity, relevance, novelty and materiality.
-const catalyst = /\b(?:approv(?:es?|ed|al)|fil(?:es|ed|ing)|ruling|lawsuit|settlement|votes?|proposal|upgrad(?:e|es|ed)|mainnet|launch(?:es|ed)?|list(?:s|ing)|delist(?:s|ing)|hack(?:ed)?|exploit(?:ed)?|breach|halts?|outage|suspend(?:s|ed)?|resum(?:es|ed)|unlock(?:s|ed)?|burn(?:s|ed)?|treasury|issuance|merger|acquir(?:es|ed)|buyback|guidance|recalls?|earnings)\b/i;
+// A mixed headline can carry a material fact even when it also reports a price move.
+// This helps select evidence for Jev. It never asserts that markets have not reacted.
+const catalyst = /\b(?:approv(?:es?|ed|al)|fil(?:es|ed|ing)|ruling|lawsuit|settlement|votes?|proposal|upgrad(?:e|es|ed)|mainnet|launch(?:es|ed)?|list(?:s|ing)|delist(?:s|ing)|hack(?:ed)?|exploit(?:ed)?|breach|halts?|outage|suspend(?:s|ed)?|resum(?:es|ed)|unlock(?:s|ed)?|burn(?:s|ed)?|treasury|issuance|merger|acquir(?:es|ed)|buyback|guidance|recalls?|earnings|revenue|sales|profit|inflows?|outflows?|withdrawals?|indictment|arrested|rejects?|denies|delays?|cancels?|bankruptcy|resign(?:s|ed)?)\b/i;
+const noise = /\b(?:how to (?:buy|sell|trade|stake|mine)|beginners?['’]? guide|best (?:crypto(?:currencies)?|coins?|tokens?|stocks?) to (?:buy|own)|sponsored (?:post|content)|promo code|price (?:today|outlook|chart)|support and resistance|overbought|oversold|what to know before (?:buying|trading))\b|^(?:ad|sponsored|advertisement)\s*[:|–—-]/i;
+const priceOnly = /\b(?:price (?:surge|spike|plunge|drop|rally|slump)|shorts? (?:crushed|squeezed)|why (?:is|are) .{1,60} (?:rising|falling|surging|crashing)|(?:bullish|bearish|recovery) signal|(?:price|token) (?:breaks?|crosses?|nears?|reclaims?|hits?) \$)/i;
 
 export function mappingPriority(beat: string, title: string, published: string, now: number): number {
-  if (!evidenceIdentitySupported(beat, title) || !discoveryHeadline(title) || recap.test(title)) return 0;
+  if (!evidenceIdentitySupported(beat, title) || noise.test(title)) return 0;
+  const concrete = catalyst.test(title);
+  if (!concrete && (!discoveryHeadline(title) || recap.test(title) || priceOnly.test(title))) return 0;
   if (now - Date.parse(published) >= HOUR) return 1;
-  return catalyst.test(title) ? 3 : 2;
+  return concrete ? 3 : 2;
 }
 
 function nextCheck(title: string): string {

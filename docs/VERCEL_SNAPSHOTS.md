@@ -59,9 +59,13 @@ The deployed app runs without Supabase or OAuth credentials. Earlier account rec
 
 ## Low usage production collection
 
-Production stock and crypto collection runs once every ten minutes through the authenticated `/api/cron/refresh` handler. `RAREBIRD_LOW_USAGE=true` limits a batch to eight new headline and asset matches, two report comparisons and at most two TypeSafe requests. Stocks and crypto each get four slots and can use spare slots from the other class. The second request is reserved for combined attention so mapping work cannot consume the entire batch.
+Production stock and crypto collection runs once every ten minutes through the authenticated `/api/cron/refresh` handler. `RAREBIRD_LOW_USAGE=true` limits a batch to eight new headline and asset matches, two report comparisons and at most two TypeSafe requests. Reports published within the last hour go first. Within each age group, stocks and crypto share slots evenly and can borrow unused capacity. Each asset gets one turn before another story on the same asset. The second request is reserved for combined attention so mapping work cannot consume the entire batch.
 
 Production daily reservations are capped at 288 pipeline model requests and 13,000 typed questions. These are maximums, not spending or coverage guarantees. Failed or ambiguous attempts remain reserved. Budget exhaustion still permits collection and publishes partial scoring. The separate existing on-demand Polymarket judge retains its independent daily cap.
+
+Before applying the 500-report limit, the worker checks each unscored headline against each matched asset. It skips likely namesakes, unsupported ticker collisions, promotions, generic forecasts and price-only recaps. A report that combines a price move with an incident or filing remains eligible. Syndicated copies share one slot per asset. The filter keeps the original title and timestamps, preserves saved judgments and treats changed amounts, timing or decisions as separate facts. Comparisons only pair selected matches with another selected match or useful scored evidence on the same asset.
+
+Coverage notes count copies and weak matches excluded from that run’s incoming and retained reports. A source may return the same story again, so these counts cannot be added across runs. Only eligible matches awaiting scores contribute to the pending count. A request with an unresolved paid reservation stays unscored and cannot retry automatically.
 
 The attention feed separates request health (`news_succeeded` of `news_requests`) from scoring backlog (`pending_mappings`) and result limits (`truncated`). All requests can succeed while the feed is still partial. The collector prioritizes recent developments over recaps. A high-quality developing crypto report can lead the app while paired price and odds samples are unavailable. This does not establish that the market has yet to react.
 

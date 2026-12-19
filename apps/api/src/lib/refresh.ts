@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { SEED_BEATS, type AttentionCandidate, type AttentionMarketObservation } from "@rarebird/contracts";
+import { screenReports, headlineKey } from "./news-screen.js";
 import { MemoryRepository } from "./blob-memory.js";
-import { iso, pruneMemory, RETENTION_MS, REFRESH_MS, MAX_SNAPSHOT_BYTES, useful, type Memory, type Quote, type Report } from "./memory.js";
+import { iso, pruneMemory, REFRESH_MS, MAX_SNAPSHOT_BYTES, useful, type Memory, type Quote, type Report } from "./memory.js";
 import { collectProviders, type Collection } from "./providers.js";
 import { eventQuestions, jobId, pairJob, candidateSimilarity, type EventJob } from "./event-flow.js";
 import { TYPESAFE_MODEL, evaluateTypeSafeTyped, type TypeSafeTypedInput, type TypeSafeTypedResult } from "./typesafe.js";
@@ -51,7 +52,7 @@ function distinctReports(memory: Memory, reports: Report[]): Report[] {
   const copies = new Set<string>();
   return reports.sort((a, b) => Date.parse(a.published_at) - Date.parse(b.published_at) || a.id.localeCompare(b.id))
     .filter(r => {
-      const key = titleKey(r.title);
+      const key = headlineKey(r);
       if (copies.has(key) || memory.comparisons.some(p => p.duplicate >= .90 && p.right === r.id && reports.some(other => other.id === p.left && Date.parse(other.published_at) <= Date.parse(r.published_at)))) return false;
       copies.add(key); return true;
     });
@@ -80,14 +81,15 @@ export function attentionCandidates(memory: Memory, now: number): AttentionCandi
       market, news, news_coverage: "Rolling 12-hour publisher and rotating-topic batch; partial headline coverage. No full article verification." }, iso(now))];
   });
 }
-function mergeCollection(previous: Memory, collection: Collection, now: number): Memory {
+function mergeCollection(previous: Memory, collection: Collection, now: number, attempted: Set<string>): Memory {
   const memory = pruneMemory(previous, now), byReport = new Map(memory.reports.map(r => [r.id, r]));
   for (const row of collection.reports) {
     const existing = byReport.get(row.id);
     byReport.set(row.id, existing ? { ...existing, candidates: [...new Set([...existing.candidates, ...row.candidates])].slice(0, 4) } : row);
   }
   // Keep the newest evidence within a strict size bound. A bounded scan is disclosed, never described as exhaustive.
-  memory.reports = [...byReport.values()].sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at) || a.id.localeCompare(b.id)).slice(0, 500);
+  const screen = screenReports([...byReport.values()], memory.comparisons, attempted, now);
+  memory.reports = screen.reports.slice(0, 500);
   for (const quote of collection.quotes) {
     const old = memory.quotes[quote.beat_id];
     if (old && Date.parse(old.observed_at) > Date.parse(quote.observed_at)) continue;
@@ -100,8 +102,11 @@ function mergeCollection(previous: Memory, collection: Collection, now: number):
   }
   memory.coverage = { stock_quotes: collection.quotes.filter(q => q.provider === "alpaca").length,
     crypto_quotes: collection.quotes.filter(q => q.provider === "coingecko").length, news_sources: collection.news_sources,
-    news_requests: collection.stats?.news_requests, reports_truncated: byReport.size > memory.reports.length,
+    news_requests: collection.stats?.news_requests, reports_truncated: screen.reports.length > memory.reports.length,
     notes: collection.notes.slice(0, 15), scoring: "partial" };
+  if (screen.duplicates || screen.irrelevant) {
+    memory.coverage.notes.push(`Of ${screen.candidates} unscored matches checked this run, Rarebird skipped ${screen.duplicates} copies and ${screen.irrelevant} weak matches or recaps before AI scoring.`);
+  }
   return pruneMemory(memory, now);
 }
 // A title is scored once per asset. An exact cross-publisher copy must
@@ -131,44 +136,64 @@ function mappingQueue(memory: Memory, attempted: Set<string>, now: number, lowUs
   const ranked = [...pendingMappings(memory).values()].map(({ report, id }) => ({
     id, report, priority: mappingPriority(id, report.title, report.published_at, now),
   })).sort((a, b) => b.priority - a.priority || Date.parse(b.report.published_at) - Date.parse(a.report.published_at));
-  const queues = new Map<string, EventJob[]>();
-  for (const { id, report } of ranked) {
-    const key = jobId("mapping", report.id, id);
-    if (attempted.has(key)) continue;
-    const jobs = queues.get(id) ?? [];
-    jobs.push({ job_id: key, kind: "mapping", left_report_id: report.id, right_report_id: null, beat_id: id });
-    queues.set(id, jobs);
-  }
-  // Serve each distinct asset once per round. Within the eight-job low-use
-  // budget, lend an unused class slot only after reserving four for each.
+  // Within a freshness band, give each asset one turn before a second
+  // story about the same asset. Reserve equal shares for stocks and crypto,
+  // then fill unused low-usage slots before considering older reports.
   const limit = lowUsage ? 4 : 12;
-  const rounds = (kind: string) => {
-    const selected = [...queues].filter(([id]) => (assets.get(id)?.asset ?? "equity") === kind);
-    const jobs: EventJob[] = [];
-    for (let i = 0; jobs.length < (lowUsage ? 8 : limit); i++) {
-      const round = selected.flatMap(([, queue]) => queue[i] ?? []);
-      if (!round.length) break;
-      jobs.push(...round);
+  const selected: EventJob[] = [];
+  const used = { equity: 0, crypto: 0 };
+  for (const fresh of [true, false]) {
+    const turns = new Map<string, number>();
+    const round = ranked.flatMap(({ id, report, priority }) => {
+      if (!priority || (priority > 1) !== fresh) return [];
+      const job_id = jobId("mapping", report.id, id);
+      if (attempted.has(job_id)) return [];
+      const turn = turns.get(id) ?? 0;
+      turns.set(id, turn + 1);
+      const kind = assets.get(id)?.asset === "crypto" ? "crypto" as const : "equity" as const;
+      const job: EventJob = { job_id, kind: "mapping", left_report_id: report.id, right_report_id: null, beat_id: id };
+      return [{ turn, kind, job }];
+    }).sort((a, b) => a.turn - b.turn);
+    for (const borrow of lowUsage ? [false, true] : [false]) {
+      for (const row of round) {
+        if (selected.length >= 2 * limit) return selected;
+        if (borrow ? selected.includes(row.job) : used[row.kind] >= limit) continue;
+        selected.push(row.job);
+        used[row.kind]++;
+      }
     }
-    return jobs;
-  };
-  const stocks = rounds("equity"), crypto = rounds("crypto");
-  const stockSlots = lowUsage ? Math.max(limit, 8 - crypto.length) : limit;
-  const cryptoSlots = lowUsage ? Math.max(limit, 8 - stocks.length) : limit;
-  return [...stocks.slice(0, stockSlots), ...crypto.slice(0, cryptoSlots)];
+  }
+  return selected;
 }
-function pairQueue(memory: Memory, attempted: Set<string>, limit: number): EventJob[] {
+
+// Compare a selected mapping only with a previous useful judgment or another
+// selected mapping on the same asset. Never send the raw backlog as pair tasks.
+function pairQueue(memory: Memory, mappings: EventJob[], attempted: Set<string>, limit: number): EventJob[] {
+  if (!mappings.length) return [];
   const result: EventJob[] = [];
-  for (const report of memory.reports) {
-    const peers = memory.reports.filter(other => other.id !== report.id && Date.parse(other.published_at) <= Date.parse(report.published_at)
-      && Math.abs(Date.parse(other.published_at) - Date.parse(report.published_at)) < RETENTION_MS
-      && report.candidates.some(id => other.candidates.includes(id) && (!report.scores[id] || useful(report.scores[id])) && (!other.scores[id] || useful(other.scores[id])))
-      && candidateSimilarity(original(report), original(other)) >= .2);
-    for (const other of peers.sort((a, b) => candidateSimilarity(original(report), original(b)) - candidateSimilarity(original(report), original(a))).slice(0, 1)) {
+  const selected = new Map<string, Set<string>>();
+  for (const job of mappings) {
+    const ids = selected.get(job.beat_id!) ?? new Set<string>();
+    ids.add(job.left_report_id);
+    selected.set(job.beat_id!, ids);
+  }
+  const done = new Set(memory.comparisons.map(p => pairJob(p.left, p.right).job_id));
+  const rows = new Map(memory.reports.map(r => [r.id, r]));
+  for (const mapping of mappings) {
+    const report = rows.get(mapping.left_report_id)!, id = mapping.beat_id!;
+    const key = headlineKey(report);
+    let best: EventJob | undefined, max = 0;
+    for (const other of memory.reports) {
+      if (other.id === report.id || !(useful(other.scores[id]) || selected.get(id)?.has(other.id))) continue;
+      const similarity = candidateSimilarity(original(report), original(other));
+      if (similarity < .2 || similarity <= max || headlineKey(other) === key) continue;
       const job = pairJob(other.id, report.id);
-      if (!attempted.has(job.job_id) && !memory.comparisons.some(p => [p.left, p.right].includes(report.id) && [p.left, p.right].includes(other.id)) && !result.some(j => j.job_id === job.job_id)) result.push(job);
-      if (result.length >= limit) return result;
+      if (attempted.has(job.job_id) || done.has(job.job_id)) continue;
+      best = job;
+      max = similarity;
     }
+    if (best) { result.push(best); done.add(best.job_id); }
+    if (result.length >= limit) break;
   }
   return result;
 }
@@ -180,7 +205,8 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
   await repo.repairPublicPointer();
   const start = repo.clock(), previous = await repo.workingRead();
   const collection = await (dependencies.collect ?? collectProviders)(previous, start);
-  const memory = mergeCollection(previous, collection, repo.clock());
+  const attempted = new Set((await repo.control()).value.attempts.flatMap(a => a.jobs));
+  const memory = mergeCollection(previous, collection, repo.clock(), attempted);
   let hyperliquidResult: { status: string; [key: string]: unknown } = { status: "disabled" };
   if (config.hyperliquid) {
     if (repo.clock() - start > 100_000) hyperliquidResult = { status: "skipped", reason: "time_budget" };
@@ -199,7 +225,6 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
       }
     }
   } else delete memory.hyperliquid;
-  const attempted = new Set((await repo.control()).value.attempts.flatMap(a => a.jobs));
   const evaluate = dependencies.evaluate ?? ((input, ledger) => evaluateTypeSafeTyped(input, fetch, { scope: "events", ledger }));
   let questions = 0, calls = 0;
   const judge = async (input: TypeSafeTypedInput, keys: string[]) => {
@@ -217,8 +242,8 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
   let failed = false;
   if (config.scoring) {
     // One small mapping/comparison request leaves the second request for combined attention.
-    const queue = [...mappingQueue(memory, attempted, repo.clock(), config.lowUsage),
-      ...pairQueue(memory, attempted, config.lowUsage ? 2 : 8)];
+    const mappings = mappingQueue(memory, attempted, repo.clock(), config.lowUsage);
+    const queue = [...mappings, ...pairQueue(memory, mappings, attempted, config.lowUsage ? 2 : 8)];
     const batches: EventJob[][] = [];
     for (const job of queue) {
       let batch = batches.at(-1);
@@ -227,8 +252,15 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
     }
     for (const batch of batches) {
       try {
-        const input = eventQuestions(batch, new Map(memory.reports.map(r => [r.id, original(r)])), new Map(), TYPESAFE_MODEL);
-        (input.state as any).recent_coverage = batch.filter(j => j.kind === "mapping").map(j => ({ beat_id: j.beat_id, reports: memory.reports.filter(r => r.id !== j.left_report_id && useful(r.scores[j.beat_id!]) && Date.parse(r.published_at) <= Date.parse(memory.reports.find(r => r.id === j.left_report_id)!.published_at)).slice(0, 4).map(original) }));
+        const originals = new Map(memory.reports.map(r => [r.id, original(r)]));
+        const input = eventQuestions(batch, originals, new Map(), TYPESAFE_MODEL);
+        const recent_coverage = batch.filter(j => j.kind === "mapping").map(j => {
+          const published = Date.parse(originals.get(j.left_report_id)!.published_at!);
+          const related = memory.reports.filter(r => r.id !== j.left_report_id && useful(r.scores[j.beat_id!])
+            && Date.parse(r.published_at) <= published);
+          return { beat_id: j.beat_id, reports: distinctReports(memory, related).slice(-4).reverse().map(original) };
+        });
+        Object.assign(input.state, { recent_coverage });
         const output = await judge(input, batch.map(j => j.job_id));
         batch.forEach((job, i) => {
           const value = (n: number) => { const a = output.answers[`q${i}_${n}`]; if (!a || a.type !== "noul") throw new Error("invalid_judgment"); return a.noul; };
