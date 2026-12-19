@@ -9,7 +9,7 @@ import { createPortal } from "react-dom";
 import DiscoveryDesk from "./discovery-desk";
 import SignalRadar from "./signal-radar";
 import MarketPulse from "./market-pulse";
-import { marketReactions } from "@/lib/market-reactions";
+import { marketReactions, pulseEntries } from "@/lib/market-reactions";
 import { POLYMARKET_SOURCE_MS } from "@/lib/closing-bands";
 import "./market-pulse.css";
 import ReportContext from "./report-context";
@@ -160,7 +160,17 @@ export default function PredictionFrontpage() {
   const reactions = useMemo(() => marketReactions(desk.positions,board?.hyperliquid,sources?.markets,feed?.allCandidates??[],now),
     [desk,board,sources,feed,now]);
   const allCandidates = feed?.allCandidates ?? [];
-  const { stories, links } = useMemo(() => storyIndex(feed?.allCandidates ?? []), [feed]);
+  const { stories, links } = useMemo(() => storyIndex(feed?.allCandidates ?? [], now), [feed,now]);
+  const pulse = useMemo(()=>pulseEntries(reactions,stories,now),[reactions,stories,now]);
+  const [showCoverage,setShowCoverage]=useState(false);
+  const health=sources?.attention?.coverage;
+  const attempts=health?.news_requests, succeeded=health?.news_succeeded;
+  const hasCounts=attempts!=null && attempts>0 && succeeded!=null && succeeded<=attempts;
+  const newsLabel=!health || sources?.attention?.status==="unavailable" ? "News unavailable" :
+    health.worker_status==="stale" || Date.parse(sources?.attention?.valid_until??"")<=now ? "Refresh news" :
+    health.worker_status==="disabled" ? "Scoring paused" :
+    hasCounts ? `${succeeded}/${attempts} news checks` : sources?.attention?.status==="ready" ? "News checked" : "Limited news";
+
   const [chartTarget, setChartTarget] = useState<{ticker: string} | null>(null);
   const [visibleCount, setVisibleCount] = useState(6);
   const developments = stories.filter(isDeveloping);
@@ -334,13 +344,12 @@ export default function PredictionFrontpage() {
       <span>{loading ? "Updating…" : allCandidates.length ? "Updated "+time(feed?.generatedAt) : "Awaiting data"}</span>
       {refreshControl}
     </>, freshnessHost)}
-    {!shared && filter !== "watching" && board && (reactions.length ? <>
-      <MarketPulse rows={reactions} saved={saved} watch={toggleWatch}
-        partial={!sources?.attention || sources.attention.status!=="ready"}/>
-      <details className="mp-tools">
+    {!shared && filter !== "watching" && (pulse.length ? <>
+      <MarketPulse rows={pulse} saved={saved} watch={toggleWatch} coverage={newsLabel}/>
+      {board && <details className="mp-tools">
         <summary>Market tools <span>Strikes, ranges &amp; positioning</span><ChevronDown size={16}/></summary>
         {tools}
-      </details>
+      </details>}
     </> : tools)}
     <section className="of-front of-front-app" id="openings" aria-labelledby="openings-title" data-state={feedState} aria-busy={loading}>
     <div className="of-shell">
@@ -348,11 +357,23 @@ export default function PredictionFrontpage() {
       <h1 id="openings-title">What’s developing?</h1>
       <div className="desk-feed-status" role="status">
         <span>{feedLabel}</span>
-        {sources?.attention?.coverage.worker_status === "partial" && <small>Partial coverage</small>}
+        {health && <button className="desk-health-toggle" type="button" aria-expanded={showCoverage} aria-controls="news-health"
+          aria-label="News coverage details" onClick={()=>setShowCoverage(v=>!v)}>
+          <span>{newsLabel}</span><ChevronDown size={14} aria-hidden="true"/>
+        </button>}
         <div className="desk-mobile-refresh">{refreshControl}</div>
       </div>
     </div>
 
+    {health && <div id="news-health" hidden={!showCoverage}>
+      <strong>Last news check · {time(health.worker_last_success_at)}</strong>
+      <p>{hasCounts ? `${succeeded} of ${attempts} news requests succeeded.` : "Request counts unavailable."}
+        {" "}Rarebird checks selected feeds every 10 minutes. A successful check can return no new articles.</p>
+      {!!health.pending_mappings && <p>{health.pending_mappings} headline and asset matches remain unscored in the 12-hour window. Fresh developments get priority.</p>}
+      {health.worker_status==="partial" && !health.pending_mappings && <p>Some scoring is incomplete.</p>}
+      {health.truncated && <p>Only a selection of available results fits this snapshot.</p>}
+      {health.notes?.map((note,i)=><p key={i}>{note}</p>)}
+    </div>}
     {!!allCandidates.length && <div className="of-filters" role="group" aria-label="Filter signals">
       {filters.filter(f => f.rows.length || f.key === "watching" && filter === "watching").map(f => <button key={f.key} type="button" aria-pressed={active.key === f.key}
         onClick={() => choose(f.key)}>{f.label}</button>)}

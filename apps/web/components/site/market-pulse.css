@@ -120,6 +120,7 @@
   .mp-wrap {display:flex;flex-direction:column;gap:10px}
   .mp-queue,.mp-focus {width:100%}
   .mp-queue {padding:0;border:0;background:none}
+  .mp-queue:has(.mp-list button:only-child):not(:has([role="status"])):has(+.mp-report) {display:none}
   .mp-queue header {display:none}
   .mp-queue footer {display:none}
   .mp-list {display:flex;overflow-x:auto;gap:7px;scrollbar-width:none;scroll-snap-type:x proximity}
@@ -181,3 +182,18 @@
 .rd-signal-quote svg {display:inline}
 .rd-signal-quote b {font-weight:555;color:var(--desk-text)}
 .rd-signal-quote:hover b {color:var(--desk-blue)}
+
+.mp-report .mp-source {min-height:44px;display:inline-flex;align-items:center;gap:6px;color:var(--mp-blue);font-weight:550;align-self:start}
+.mp-report .mp-check {align-self:center;border-left:2px solid var(--mp-mint);padding:4px 0 4px 20px;line-height:1.45}
+.mp-check b {font-weight:600;color:var(--mp-mint)}
+.mp-check p {font-size:17px;margin:6px 0}
+.mp-check span {font-size:13px;color:var(--desk-muted)}
+.mp-report .mp-bottom {grid-column:1/-1;margin-top:18px}
+.mp-report .mp-identity {min-width:0}
+.mp-report .mp-identity strong,.mp-report .mp-source,.mp-brief h2 {overflow-wrap:anywhere}
+.mp-report .mp-actions {flex-shrink:0}
+@media(max-width:1180px){
+  .mp-report .mp-check {border:0;border-top:1px solid var(--desk-line);padding:12px 0 0}
+  .mp-check p {font-size:15px;margin:3px 0}
+  .mp-report .mp-bottom {margin-top:12px}
+}

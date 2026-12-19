@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
 import { SEED_BEATS, CRYPTO_CATALOG_PRICES } from "@rarebird/contracts";
 import { searchGoogleNews } from "./providers/googlenews.js";
-import { CRYPTO_FEEDS, buildNameIndex, matchAssets, parseFeed } from "./providers/cryptofeeds.js";
+import { CRYPTO_FEEDS, assertFeedXml, buildNameIndex, matchAssets, parseFeed } from "./providers/cryptofeeds.js";
 import { RETENTION_MS, REFRESH_MS, iso, type Memory, type Quote, type Report } from "./memory.js";
 
 const stocks = SEED_BEATS.filter(b => !b.asset || b.asset === "equity" || b.asset === "etf");
 const tracked = SEED_BEATS.filter(b => !b.asset || b.asset === "equity" || b.asset === "crypto");
+const equities = tracked.filter(b => b.asset !== "crypto");
+const coins = tracked.filter(b => b.asset === "crypto");
 const index = buildNameIndex(tracked);
 const byId = new Map(SEED_BEATS.map(b => [b.beat_id, b]));
 const MARKET_FEEDS = [
@@ -50,28 +52,47 @@ export function makeReport(title: string, url: string, source: string, published
   return { id: `r_${hash(JSON.stringify([title.trim(), url, source]))}`, title: title.trim(), url, source, published_at: iso(Date.parse(published)), first_seen_at: iso(now), candidates: ids, scores: {} };
 }
 
+// Bare symbols are candidates only in crypto feeds and crypto-specific searches.
+// Ignore pair denominators and ambiguous words (HYPE still needs $HYPE or Hyperliquid).
+function cryptoMentions(title: string): string[] {
+  if (title.length > 500) return [];
+  const candidates: string[] = [];
+  for (const match of title.matchAll(/\b(?:BTC|ETH|SOL|AVAX|USDT|ZEC)\b/g)) {
+    if (/[/-]\s*$/.test(title.slice(0, match.index))) continue;
+    const id = index.tickers.get(match[0]);
+    if (id && byId.get(id)?.asset === "crypto") candidates.push(id);
+  }
+  return candidates;
+}
+
 export async function collectProviders(_previous: Memory, now: number, fetcher: typeof fetch = fetch): Promise<Collection> {
   const request = boundedFetch(fetcher, AbortSignal.timeout(100_000)), notes: string[] = [];
   const slot = Math.floor(now / REFRESH_MS);
-  // Broad publisher feeds discover names outside the rotating asset queries. Catalog membership is never identity proof.
-  // Group six symbols per query: this covers 24 assets per cycle instead of
-  // eight with four fewer Google requests. Mapping is still performed from
-  // the returned headline, never from its containing query.
-  const rotating = Array.from({ length: 24 }, (_, i) => tracked[(slot * 24 + i) % tracked.length]!);
-  const assetGroups = Array.from({ length: 4 }, (_, i) => rotating.slice(i * 6, i * 6 + 6));
+  // The catalog groups stocks before coins. Rotate each independently to
+  // cover both on every pass and sweep both within the 12-hour window.
+  const rotate = (catalog: typeof tracked, count: number) =>
+    Array.from({ length: count }, (_, i) => catalog[(slot * count + i) % catalog.length]!.label);
+  const stockNames = rotate(equities, 24);
   const queries = [
-    { keywords: ["stock earnings", "stock buyback", "merger agreement", "FDA approval", "earnings guidance", "dividend increase", "analyst upgrade", "investor lawsuit"], ids: [] as string[] },
-    { keywords: ["crypto hack", "token unlock", "crypto ETF", "crypto regulation", "stablecoin", "exchange listing", "protocol upgrade", "token burn"], ids: [] as string[] },
-    ...assetGroups.map(group => ({ keywords: group.map(asset => asset.label), ids: [] as string[] })),
+    { id: "google-stocks", crypto: false, when: "1d", keywords: ["stock earnings", "stock buyback", "merger agreement", "FDA approval", "earnings guidance", "dividend increase", "analyst upgrade", "investor lawsuit"] },
+    { id: "google-crypto", crypto: true, when: "2h", keywords: ["Bitcoin", "Ethereum", "Solana", "Hyperliquid", "crypto hack", "token unlock", "crypto ETF", "crypto regulation", "stablecoin", "exchange listing", "protocol upgrade", "token burn"] },
+    ...[0, 1, 2].map(i => ({ id: `google-stocks-${i + 1}`, crypto: false, when: "1d", keywords: stockNames.slice(i * 8, i * 8 + 8) })),
+    { id: "google-coins", crypto: true, when: "1d", keywords: rotate(coins, 8) },
   ];
-  const googleTasks = queries.map(q => async () => (await searchGoogleNews(q.keywords, { when: "1d", maxAttempts: 1, requestTimeoutMs: 8000 }, request)).flatMap(a => {
-      const row = makeReport(a.title, a.url, a.source.title, a.dateTime, now, q.ids); return row ? [row] : [];
+  const googleTasks = queries.map(q => async () => (await searchGoogleNews(q.keywords, { when: q.when, maxAttempts: 1, requestTimeoutMs: 8000 }, request)).flatMap(a => {
+      const row = makeReport(a.title, a.url, a.source.title, a.dateTime, now, q.crypto ? cryptoMentions(a.title) : undefined); return row ? [row] : [];
     }));
   const feeds = [...CRYPTO_FEEDS, ...MARKET_FEEDS];
   const feedTasks = feeds.map(feed => async () => {
       const response = await request(feed.url, { headers: { Accept: "application/rss+xml, application/xml", "User-Agent": "Rarebird/1.0 (+https://www.rarebird.network)" } });
       if (!response.ok) throw new Error("source_unavailable");
-      return parseFeed(await response.text(), feed.publisher).flatMap(a => { const row = makeReport(a.title, a.url, a.publisher, a.published_at, now); return row ? [row] : []; });
+      const xml = await response.text();
+      assertFeedXml(xml);
+      const crypto = CRYPTO_FEEDS.includes(feed);
+      return parseFeed(xml, feed.publisher).flatMap(a => {
+        const row = makeReport(a.title, a.url, a.publisher, a.published_at, now, crypto ? cryptoMentions(a.title) : undefined);
+        return row ? [row] : [];
+      });
     });
   const marketTasks: Array<() => Promise<Quote[]>> = [];
   const key = process.env.ALPACA_API_KEY ?? process.env.APCA_API_KEY_ID, secret = process.env.ALPACA_SECRET_KEY ?? process.env.APCA_API_SECRET_KEY;
@@ -123,7 +144,12 @@ export async function collectProviders(_previous: Memory, now: number, fetcher: 
   const news = [...google, ...feedResults];
   const sources = news.filter(r => r.status === "fulfilled");
   const failedMarkets = market.filter(r => r.status === "rejected").length;
-  if (sources.length !== news.length) notes.push(`${news.length - sources.length} of ${news.length} news requests were unavailable; no immediate retries.`);
+  if (sources.length !== news.length) {
+    // Publish only our fixed source identifiers. Responses and exception
+    // messages can contain arbitrary third-party text or request URLs.
+    const failed = [...queries, ...feeds].filter((_, i) => news[i]?.status === "rejected").map(source => source.id);
+    notes.push(`${failed.length} of ${news.length} news requests were unavailable (${failed.join(", ")}). No immediate retries.`);
+  }
   if (failedMarkets) notes.push(`${failedMarkets} market batches were unavailable; original saved observation times are preserved.`);
   return { reports: sources.flatMap(r => r.status === "fulfilled" ? r.value : []), quotes: market.flatMap(r => r.status === "fulfilled" ? r.value : []), news_sources: sources.length, notes,
     stats: { duration_ms: Math.max(0, Math.round(performance.now() - started)), news_requests: news.length, news_succeeded: sources.length,

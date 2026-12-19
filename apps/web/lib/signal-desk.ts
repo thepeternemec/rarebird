@@ -2,15 +2,15 @@ import type { HyperliquidPublicPerp, HyperliquidWorkspaceContract, HyperliquidWo
 import type { AttentionAssessmentFeedResponse } from "@rarebird/contracts/attention-assessment";
 import type { OpeningCandidate } from "./prediction-openings";
 import { hyperliquidAt, hyperliquidWorkspaceHref } from "./market-workspace";
+import { freshHeadline, isPriceRecap } from "./home-attention";
 
 const minute = 60_000;
 const num = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
 const delta = (a: number, b: number) => (b / a - 1) * 100;
 const asset = (row: OpeningCandidate) => row.kind === "crypto" || row.kind === "stock";
-const recap = /\b(?:recap|roundup|round-up|weekly wrap|price prediction|after (?:a |an )?[\d.]+%|(?:jumps?|rall(?:y|ies)|surges?|plunges?|drops?|gains?|falls?|slid(?:e|es)|rose|fell|rises?|soars?|sinks?) (?:over |nearly |by )?[\d.]+%|[\d.]+% (?:weekly |daily )?(?:slide|gain|loss|jump)|wipes? out)(?!\w)/i;
 
 const normalize = (text: string) => text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-const isRecap = (row: OpeningCandidate) => row.development?.phase === "moving" || recap.test(row.evidence[0]?.title ?? "");
+const isRecap = (row: OpeningCandidate) => row.development?.phase === "moving" || isPriceRecap(row.evidence[0]?.title ?? "");
 export const isDeveloping = (row: OpeningCandidate) => !!row.development && !isRecap(row);
 
 // A shared report alone can join unrelated assets. Require the same asset in
@@ -24,7 +24,7 @@ function sameSubject(assetRow: OpeningCandidate, contract: OpeningCandidate) {
     (assetRow.kind === "crypto" && assetRow.subject.length >= 3 && question.includes(" " + normalize(assetRow.subject) + " "));
 }
 
-export function storyIndex(rows: OpeningCandidate[]) {
+export function storyIndex(rows: OpeningCandidate[], now = Date.now()) {
   const links = new Map<string, OpeningCandidate[]>();
   const seen = new Set<string>();
   const seenHeadlines = new Set<string>();
@@ -50,7 +50,9 @@ export function storyIndex(rows: OpeningCandidate[]) {
   const tier = (row: OpeningCandidate) => {
     if (isRecap(row)) return 0;
     if (/\.\.\.$|…$/.test(row.title.trim())) return 1;
-    if (row.development) return 5;
+    if (row.development) return 6;
+    const report = row.evidence[0];
+    if (row.kind === "crypto" && report?.scores && freshHeadline(report.title, report.published_at, report.scores, now)) return 5;
     if (links.has(row.id)) return 4;
     if (row.kind === "crypto" && (row.evidence[0]?.scores?.materiality ?? 0) >= .55) return 3;
     return asset(row) ? 2 : 1;

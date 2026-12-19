@@ -96,3 +96,21 @@ test("titles and source strings remain inert untrusted text, not executable inst
   assert.equal(globalThis.homeAttentionExecuted, undefined);
   assert.deepEqual(Object.keys(entry.report), ["title", "url", "source", "published_at"]);
 });
+
+test("a fresh independent discovery beats an older lead even if the assessment ran later", () => {
+  const recent = report({ report_id: "filing", title: "Issuer submits filing", published_at: at(-40_000), novelty: .82, materiality: .74 });
+  const item = news({ beat_id: "beat-a", ticker: "TEST", report: recent });
+  const entry = first(feed({ news_discoveries: [item] }));
+  assert.equal(entry.discovery?.report.report_id, recent.report_id);
+  assert.equal(entry.market, null);
+  assert.equal(entry.assessment, null);
+  for (const patch of [{ ticker: "OTHER" }, { expires_at: at() }, { known_at: at(1) },
+    ...[{ identity: .89 }, { relevance: .64 }, { materiality: .39 }, { novelty: 2 },
+      { report_id: "lead" }, { published_at: at(-80_000) }, { title: "TEST rallies 4% in a day" }]
+      .map(extra => ({ report: { ...recent, ...extra } }))]) {
+    assert.equal(first(feed({ news_discoveries: [{ ...item, ...patch }] })).id, "assessment-a", JSON.stringify(patch));
+  }
+  for (const lead_report_id of [null, "missing"]) {
+    assert.equal(first(feed({ ranking: [assessment({lead_report_id})], news_discoveries: [item] })).report, null);
+  }
+});

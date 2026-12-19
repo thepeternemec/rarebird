@@ -6,7 +6,7 @@ import { collectProviders, type Collection } from "./providers.js";
 import { eventQuestions, jobId, pairJob, candidateSimilarity, type EventJob } from "./event-flow.js";
 import { TYPESAFE_MODEL, evaluateTypeSafeTyped, type TypeSafeTypedInput, type TypeSafeTypedResult } from "./typesafe.js";
 import { buildAttentionInput, candidateFingerprint, composeAttentionAssessment, prepareAttentionCandidate, rankAttentionAssessments } from "./attention-assessment.js";
-import { developmentFor, developmentRank } from "./attention-news-discovery.js";
+import { developmentFor, developmentRank, mappingPriority } from "./attention-news-discovery.js";
 import { trackAttentionDiscovery } from "./attention-discovery.js";
 import type { TypeSafeUsageLedger } from "./typesafe-usage.js";
 import { collectHyperliquid, HYPERLIQUID_MAX_BYTES, type HyperliquidMemory } from "./hyperliquid.js";
@@ -17,15 +17,21 @@ const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 export type BatchConfig = { scoring: boolean; questionCap: number; callCap: number; lowUsage?: boolean; hyperliquid?: boolean };
 export type Evaluate = (input: TypeSafeTypedInput, ledger: TypeSafeUsageLedger) => Promise<TypeSafeTypedResult>;
 
+function benchmarks(memory: Memory) {
+  const quotes = Object.values(memory.quotes);
+  return { alpaca: quotes.find(q => q.symbol === "SPY" && q.provider === "alpaca"),
+    coingecko: quotes.find(q => q.provider_id === "bitcoin") };
+}
+
 /** Price returns are percentages throughout, never basis points. Sparse snapshots cannot establish a statistical baseline. */
-export function marketObservation(memory: Memory, q: Quote | undefined, now: number): AttentionMarketObservation | null {
+export function marketObservation(memory: Memory, q: Quote | undefined, now: number, references = benchmarks(memory)): AttentionMarketObservation | null {
   if (!q || Date.parse(q.observed_at) > now || now - Date.parse(q.observed_at) > REFRESH_MS + 120_000) return null;
   const end = Date.parse(q.observed_at), samples = memory.samples[q.beat_id] ?? [];
   const anchor = [...samples].reverse().find(([at]) => at <= end - REFRESH_MS && at >= end - 20 * 60_000);
   const change = anchor ? (q.price / anchor[1] - 1) * 100 : q.provider === "coingecko" ? q.change_1h_percent : null;
   if (change === null) return null;
   const start = anchor ? anchor[0] : end - 3600_000;
-  const benchmark = [...Object.values(memory.quotes)].find(other => q.provider === "alpaca" ? other.symbol === "SPY" && other.provider === "alpaca" : other.provider_id === "bitcoin");
+  const benchmark = references[q.provider];
   const aligned = benchmark && Date.parse(benchmark.observed_at) >= end - 120_000 && Date.parse(benchmark.observed_at) <= end + 120_000;
   const benchmarkAnchor = aligned ? [...(memory.samples[benchmark!.beat_id] ?? [])].reverse().find(([at]) => Math.abs(at - start) <= 120_000) : undefined;
   const benchmarkChange = benchmark && aligned ? benchmarkAnchor ? (benchmark.price / benchmarkAnchor[1] - 1) * 100 : !anchor ? benchmark.change_1h_percent : null : null;
@@ -41,21 +47,30 @@ export function marketObservation(memory: Memory, q: Quote | undefined, now: num
     unusual, detector: "bounded_snapshot_move_v1", baseline_status: "insufficient",
     reasons: ["Threshold watch: absolute return ≥1%, or ≥0.5% with ≥0.75 percentage-point benchmark divergence.", "No minute-bar baseline, historical z-score or calibrated future-price probability."] };
 }
-function distinctReports(memory: Memory, beat: string): Report[] {
+function distinctReports(memory: Memory, reports: Report[]): Report[] {
   const copies = new Set<string>();
-  return memory.reports.filter(r => useful(r.scores[beat])).sort((a, b) => Date.parse(a.published_at) - Date.parse(b.published_at) || a.id.localeCompare(b.id))
+  return reports.sort((a, b) => Date.parse(a.published_at) - Date.parse(b.published_at) || a.id.localeCompare(b.id))
     .filter(r => {
       const key = titleKey(r.title);
-      if (copies.has(key) || memory.comparisons.some(p => p.duplicate >= .90 && p.right === r.id && memory.reports.some(other => other.id === p.left && useful(other.scores[beat]) && Date.parse(other.published_at) <= Date.parse(r.published_at)))) return false;
+      if (copies.has(key) || memory.comparisons.some(p => p.duplicate >= .90 && p.right === r.id && reports.some(other => other.id === p.left && Date.parse(other.published_at) <= Date.parse(r.published_at)))) return false;
       copies.add(key); return true;
     });
 }
 export function attentionCandidates(memory: Memory, now: number): AttentionCandidate[] {
-  const ids = new Set([...Object.keys(memory.quotes), ...memory.reports.flatMap(r => Object.keys(r.scores))]);
+  // Build once per snapshot instead of scanning thousands of quotes and the
+  // entire report list for every asset on every attention read.
+  const references = benchmarks(memory), byAsset = new Map<string, Report[]>();
+  for (const report of memory.reports) for (const [id, score] of Object.entries(report.scores)) {
+    if (!useful(score)) continue;
+    const reports = byAsset.get(id) ?? [];
+    reports.push(report);
+    byAsset.set(id, reports);
+  }
+  const ids = new Set([...Object.keys(memory.quotes), ...byAsset.keys()]);
   return [...ids].flatMap(id => {
     const asset = assets.get(id); if (!asset || asset.asset && !["equity", "crypto"].includes(asset.asset)) return [];
-    const market = marketObservation(memory, memory.quotes[id], now);
-    const news = distinctReports(memory, id).slice(-6).reverse().map(r => {
+    const market = marketObservation(memory, memory.quotes[id], now, references);
+    const news = distinctReports(memory, byAsset.get(id) ?? []).slice(-6).reverse().map(r => {
       const j = r.scores[id]!;
       return { report_id: r.id, title: r.title, url: r.url, source: r.source, published_at: r.published_at, known_at: r.first_seen_at,
         identity: j.identity, relevance: j.relevance, novelty: j.novelty, materiality: j.materiality, cluster_reports: 1, model: j.model, request_hash: j.request_hash, scored_at: j.scored_at };
@@ -85,28 +100,64 @@ function mergeCollection(previous: Memory, collection: Collection, now: number):
   }
   memory.coverage = { stock_quotes: collection.quotes.filter(q => q.provider === "alpaca").length,
     crypto_quotes: collection.quotes.filter(q => q.provider === "coingecko").length, news_sources: collection.news_sources,
+    news_requests: collection.stats?.news_requests, reports_truncated: byReport.size > memory.reports.length,
     notes: collection.notes.slice(0, 15), scoring: "partial" };
   return pruneMemory(memory, now);
 }
-function mappingQueue(memory: Memory, attempted: Set<string>, perAssetKind = 12): EventJob[] {
-  const queues = new Map<string, EventJob[]>();
-  for (const report of memory.reports) for (const id of report.candidates) {
-    const key = jobId("mapping", report.id, id);
-    if (report.scores[id] || attempted.has(key)) continue;
-    const jobs = queues.get(id) ?? [];
-    if (jobs.some(job => titleKey(memory.reports.find(r => r.id === job.left_report_id)!.title) === titleKey(report.title)) || memory.reports.some(r => r.id !== report.id && r.scores[id] && titleKey(r.title) === titleKey(report.title))) continue;
-    jobs.push({ job_id: key, kind: "mapping", left_report_id: report.id, right_report_id: null, beat_id: id }); queues.set(id, jobs);
+// A title is scored once per asset. An exact cross-publisher copy must
+// neither consume a second slot nor leave the worker permanently partial.
+function pendingMappings(memory: Memory, beatId?: string, asset?: "crypto" | "equity") {
+  const pending = new Map<string, { report: Report; id: string }>();
+  const scored = new Set<string>();
+  for (const report of memory.reports) {
+    const title = titleKey(report.title);
+    for (const id of report.candidates) {
+      if ((beatId && id !== beatId) || (asset && (assets.get(id)?.asset ?? "equity") !== asset)) continue;
+      const key = id + ":" + title;
+      if (report.scores[id]) {
+        scored.add(key);
+        pending.delete(key);
+      } else if (!scored.has(key) && !pending.has(key)) pending.set(key, { report, id });
+    }
   }
-  // Round-robin exact assets, split between stocks and crypto. One popular ticker cannot consume the scoring batch.
-  const result: EventJob[] = [];
-  for (const kind of ["equity", "crypto"]) {
-    const selected = [...queues].filter(([id]) => (assets.get(id)?.asset ?? "equity") === kind);
-    let remaining = perAssetKind;
-    while (remaining && selected.some(([, q]) => q.length)) for (const [, q] of selected) { const job = q.shift(); if (job && remaining) { result.push(job); remaining--; } }
-  }
-  return result;
+  return pending;
 }
-function pairQueue(memory: Memory, attempted: Set<string>): EventJob[] {
+
+export function pendingMappingCount(memory: Memory, beatId?: string, asset?: "crypto" | "equity") {
+  return pendingMappings(memory, beatId, asset).size;
+}
+
+function mappingQueue(memory: Memory, attempted: Set<string>, now: number, lowUsage = false): EventJob[] {
+  const ranked = [...pendingMappings(memory).values()].map(({ report, id }) => ({
+    id, report, priority: mappingPriority(id, report.title, report.published_at, now),
+  })).sort((a, b) => b.priority - a.priority || Date.parse(b.report.published_at) - Date.parse(a.report.published_at));
+  const queues = new Map<string, EventJob[]>();
+  for (const { id, report } of ranked) {
+    const key = jobId("mapping", report.id, id);
+    if (attempted.has(key)) continue;
+    const jobs = queues.get(id) ?? [];
+    jobs.push({ job_id: key, kind: "mapping", left_report_id: report.id, right_report_id: null, beat_id: id });
+    queues.set(id, jobs);
+  }
+  // Serve each distinct asset once per round. Within the eight-job low-use
+  // budget, lend an unused class slot only after reserving four for each.
+  const limit = lowUsage ? 4 : 12;
+  const rounds = (kind: string) => {
+    const selected = [...queues].filter(([id]) => (assets.get(id)?.asset ?? "equity") === kind);
+    const jobs: EventJob[] = [];
+    for (let i = 0; jobs.length < (lowUsage ? 8 : limit); i++) {
+      const round = selected.flatMap(([, queue]) => queue[i] ?? []);
+      if (!round.length) break;
+      jobs.push(...round);
+    }
+    return jobs;
+  };
+  const stocks = rounds("equity"), crypto = rounds("crypto");
+  const stockSlots = lowUsage ? Math.max(limit, 8 - crypto.length) : limit;
+  const cryptoSlots = lowUsage ? Math.max(limit, 8 - stocks.length) : limit;
+  return [...stocks.slice(0, stockSlots), ...crypto.slice(0, cryptoSlots)];
+}
+function pairQueue(memory: Memory, attempted: Set<string>, limit: number): EventJob[] {
   const result: EventJob[] = [];
   for (const report of memory.reports) {
     const peers = memory.reports.filter(other => other.id !== report.id && Date.parse(other.published_at) <= Date.parse(report.published_at)
@@ -116,7 +167,7 @@ function pairQueue(memory: Memory, attempted: Set<string>): EventJob[] {
     for (const other of peers.sort((a, b) => candidateSimilarity(original(report), original(b)) - candidateSimilarity(original(report), original(a))).slice(0, 1)) {
       const job = pairJob(other.id, report.id);
       if (!attempted.has(job.job_id) && !memory.comparisons.some(p => [p.left, p.right].includes(report.id) && [p.left, p.right].includes(other.id)) && !result.some(j => j.job_id === job.job_id)) result.push(job);
-      if (result.length >= 8) return result;
+      if (result.length >= limit) return result;
     }
   }
   return result;
@@ -166,8 +217,8 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
   let failed = false;
   if (config.scoring) {
     // One small mapping/comparison request leaves the second request for combined attention.
-    const queue = [...mappingQueue(memory, attempted, config.lowUsage ? 4 : 12),
-      ...pairQueue(memory, attempted).slice(0, config.lowUsage ? 2 : 8)];
+    const queue = [...mappingQueue(memory, attempted, repo.clock(), config.lowUsage),
+      ...pairQueue(memory, attempted, config.lowUsage ? 2 : 8)];
     const batches: EventJob[][] = [];
     for (const job of queue) {
       let batch = batches.at(-1);
@@ -213,7 +264,7 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
       }
       memory.assessments = rankAttentionAssessments(memory.assessments, now).slice(0, 64);
     } catch { failed = true; memory.coverage.notes.push("Combined assessments are partial; original saved findings keep their original expiry."); }
-    memory.coverage.scoring = failed || memory.reports.some(r => r.candidates.some(id => !r.scores[id])) ? "partial" : "ready";
+    memory.coverage.scoring = failed || pendingMappingCount(memory) > 0 ? "partial" : "ready";
   } else memory.coverage.scoring = "disabled";
   memory.generated_at = iso(repo.clock());
   memory.coverage.notes = memory.coverage.notes.slice(0, 20);

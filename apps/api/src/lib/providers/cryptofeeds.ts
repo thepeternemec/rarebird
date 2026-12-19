@@ -17,12 +17,12 @@ export interface CryptoFeed {
   url: string;
 }
 
-/** Four publishers first: enough volume to judge mapping quality before adding more. */
+/** Direct publisher endpoints. The collector deliberately rejects redirects. */
 export const CRYPTO_FEEDS: readonly CryptoFeed[] = [
   { id: "coindesk", publisher: "CoinDesk", url: "https://www.coindesk.com/arc/outboundfeeds/rss/" },
   { id: "cointelegraph", publisher: "Cointelegraph", url: "https://cointelegraph.com/rss" },
   { id: "decrypt", publisher: "Decrypt", url: "https://decrypt.co/feed" },
-  { id: "utoday", publisher: "U.Today", url: "https://u.today/rss" },
+  { id: "utoday", publisher: "U.Today", url: "https://u.today/rss.php" },
   { id: "theblock", publisher: "The Block", url: "https://www.theblock.co/rss.xml" },
   { id: "bitcoinmagazine", publisher: "Bitcoin Magazine", url: "https://bitcoinmagazine.com/feed" },
   { id: "cryptoslate", publisher: "CryptoSlate", url: "https://cryptoslate.com/feed/" },
@@ -38,6 +38,20 @@ export interface FeedItem {
   publisher: string;
   /** Only publisher-supplied inline RSS/Atom excerpt fields; never a headline fallback. */
   excerpt: string;
+}
+
+// A 200 response may be an HTML interstitial. A genuine feed with zero new
+// items is still a successful read. Only inspect the root, never item markup.
+export function assertFeedXml(xml: string): void {
+  let root = xml.slice(0, 8192).trimStart();
+  while (root) {
+    const end = root.startsWith("<?") ? "?>" : root.startsWith("<!--") ? "-->" : root.startsWith("<!DOCTYPE") ? ">" : null;
+    if (!end) break;
+    const pos = root.indexOf(end);
+    if (pos < 0) throw new Error("invalid_feed");
+    root = root.slice(pos + end.length).trimStart();
+  }
+  if (!/^<(?:rss|feed|rdf:RDF)(?:\s|\/?>)/i.test(root)) throw new Error("invalid_feed");
 }
 
 const ENTITIES: Record<string, string> = {

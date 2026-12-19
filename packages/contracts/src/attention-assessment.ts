@@ -103,6 +103,8 @@ export const AttentionAssessmentFeedResponseSchema = z.object({
     candidate_assets: z.number().int().nonnegative(), evaluated_assets: z.number().int().nonnegative(),
     market_assets: z.number().int().nonnegative(), news_assets: z.number().int().nonnegative(),
     excluded_assets: z.number().int().nonnegative(), truncated: z.boolean(),
+    news_requests: z.number().int().nonnegative().optional(), news_succeeded: z.number().int().nonnegative().optional(),
+    pending_mappings: z.number().int().nonnegative().optional(),
     worker_status: z.string(), worker_last_success_at: time.nullable(), notes: z.array(z.string()).optional(),
   }), limitations: z.array(z.string()),
   evaluation: z.object({

@@ -88,3 +88,18 @@
  .desk-signals-head h1{font-size:clamp(17px,5.25vw,22px)}
 }
 @media(max-width:366px){.desk-feed-status>span{display:none}}
+
+.desk-health-toggle {color:var(--desk-muted);font:inherit;font-weight:510;border:0;background:transparent;display:flex;align-items:center;gap:4px;padding:0 2px;min-height:44px;cursor:pointer}
+.desk-health-toggle:hover,.desk-health-toggle[aria-expanded=true] {color:var(--desk-text)}
+.desk-health-toggle[aria-expanded=true] svg {transform:rotate(180deg)}
+#news-health {border:1px solid var(--desk-line);border-radius:12px;padding:12px 15px;margin-top:8px;font-size:13px;line-height:1.55;color:var(--desk-muted)}
+#news-health strong {color:var(--desk-text)}
+#news-health p {margin:4px 0}
+@media (max-width:760px) {
+  .desk-feed-status:has(.desk-health-toggle)>span {display:none}
+  .desk-feed-status:has(.desk-health-toggle) {gap:5px}
+  .desk-health-toggle {font-size:11px;line-height:1.25;max-width:89px}
+}
+@media (max-width:370px) {
+  .desk-health-toggle {max-width:71px}
+}

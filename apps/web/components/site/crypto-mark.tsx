@@ -17,9 +17,12 @@ export default function CryptoMark({ ticker }: { ticker: string }) {
     </> : ticker === "SOL" ? <>
       <circle cx="16" cy="16" r="16" fill="#15141c"/>
       {["#5df6b3","#72bde6","#ae81ff"].map((fill, i) => <path key={fill} fill={fill} d="M10 8h16l-4 4H6z" transform={`translate(${i === 1 ? 32 : 0} ${i * 6}) scale(${i === 1 ? -1 : 1} 1)`}/>)}
-    </> : <>
+    </> : ticker === "HYPE" ? <>
       <circle cx="16" cy="16" r="16" fill="#113b3a"/>
       <path d="M5 16C5 6 11 5 15 13S21 7 24 10C29 14 26 25 22 24S16 15 13 21 5 24 5 16Z" fill="#8df9df"/>
+    </> : <>
+      <circle cx="16" cy="16" r="16" fill="#313b5b"/>
+      <text x="16" y="21" fill="#f3f5ff" textAnchor="middle" fontSize="14" fontWeight="650">{ticker.slice(0,2)}</text>
     </>}
   </svg>;
 }

@@ -1,4 +1,5 @@
 import type { HyperliquidWorkspaceContract, HyperliquidWorkspaceSnapshot } from "@rarebird/api";
+import { freshHeadline, isPriceRecap } from "./home-attention";
 import { reactionMarkets, type ClosingBand } from "./closing-bands";
 import { hyperliquidAt, hyperliquidWorkspaceHref } from "./market-workspace";
 import type { OpeningCandidate, OpeningEvidence } from "./prediction-openings";
@@ -69,7 +70,9 @@ function context(row: OpeningCandidate | undefined,quote: Quote|null,first: Tick
   // A fresh material development takes precedence over a recap. Never attach a
   // broad keyword match to the wrong coin, or turn the Jev rating into odds.
   const item=relevant.sort((a,b)=>{
-    const priority=(e:OpeningEvidence)=>Number(e.scores!.novelty>=.5 && e.scores!.materiality>=.5);
+    const priority=(e:OpeningEvidence)=>isPriceRecap(e.title) ? 0 :
+      row.development?.report_id===e.report_id && row.development.phase!=="moving" ? 3 :
+      freshHeadline(e.title,e.published_at,e.scores!,now) ? 2 : 1;
     return priority(b)-priority(a) || Date.parse(b.published_at)-Date.parse(a.published_at);
   })[0];
   if (!item) return null;
@@ -129,8 +132,8 @@ function reaction(p: Position, quote: Quote|null, asset: OpeningCandidate|undefi
   const minutes=Math.round((last.at-first.at)/minute), price=delta(first.price,last.price), oi=delta(first.contracts,last.contracts);
   const news=context(asset,quote,first,last,now);
   const label=describe(p.ticker,price,oi,quote,minutes,p);
-  const recent=news && now-Date.parse(news.item.published_at)<=20*minute &&
-    news.item.scores && news.item.scores.novelty>=.5 && news.item.scores.materiality>=.5;
+  const recent=news?.item.scores && freshHeadline(news.item.title,news.item.published_at,news.item.scores,now)
+    && asset?.development?.phase!=="moving";
   if (quote?.band) {
     const {lower,upper,implied}=quote.band;
     const distance=delta(last.price,quote.strike);
@@ -140,7 +143,7 @@ function reaction(p: Position, quote: Quote|null, asset: OpeningCandidate|undefi
       `${p.ticker} is ${Math.abs(rounded(distance))}% from ${money(quote.strike)}`;
     label.read=`Polymarket prices a ${money(lower)}–${money(upper)} finish at ${cents(implied*100)}. Distance uses the perp. Binance sets the close.`;
   }
-  if (news?.since && quote) {
+  if (news?.since && quote && !isPriceRecap(news.item.title)) {
     const {price:change,points,from,to}=news.since;
     const spread=quote.ask-quote.bid;
     const opposite=Math.abs(change)>=.05 && Math.abs(points)>spread && change*points<0;
@@ -153,17 +156,17 @@ function reaction(p: Position, quote: Quote|null, asset: OpeningCandidate|undefi
   } else if (news && recent && news.phase!=="earlier") {
     label.kind="watch";
     label.tag="New report";
-    label.title=`Fresh ${p.ticker} news. Has the market reacted?`;
+    label.title=news.item.title;
     label.read=news.phase==="later"
-      ? "The latest price sample came before the report. Watch the next update."
-      : "This move spans the headline. We need two samples after publication to measure the response.";
+      ? "The latest market sample predates the report. The next update will give us a first reading."
+      : "This window starts before publication. It’s too early to attribute the full move to this report.";
   }
   const spread=quote ? quote.ask-quote.bid : 0;
   // Ranking is only a display order. A thin or extreme quote should not
   // outrank a paired liquid move on headline volume or nominal delta alone.
   const paired=quote?.points!=null;
   const usable=paired && spread<=3 && Math.abs(quote!.points!)>spread;
-  const priority=(recent?48:news?35:0)+(paired?30:quote?.band?24:quote?12:0)+(usable?18:0)+(news?.since?32:0)+
+  const priority=(recent?70:news && !isPriceRecap(news.item.title)?8:0)+(paired?30:quote?.band?24:quote?12:0)+(usable?18:0)+(news?.since?32:0)+
     (label.kind==="split" || label.kind==="turn"?8:0)+(quote && quote.yes>4 && quote.yes<96?7:0)+
     Math.min(5,Math.abs(price)+Math.abs(oi))+(news?Math.max(0,5-(now-Date.parse(news.item.published_at))/36/minute):0);
   const watch=quote ? (quote.venue==="Hyperliquid" ?
@@ -212,4 +215,36 @@ export function marketReactions(positions: Position[],snapshot: HyperliquidWorks
     else if (asset || p.divergent || Math.abs(p.interest)>=.25) result.push(reaction(p,null,asset,now));
   }
   return result.sort((a,b)=>b.priority-a.priority || a.key.localeCompare(b.key));
+}
+
+export type NewsLead = {
+  key: string; tag: string; ticker: string; report: OpeningEvidence;
+  watchTarget: OpeningCandidate; next: string;
+};
+
+// A first-hand quote is optional for news discovery. Only display a saved,
+// active development for the same asset and report, never a keyword hit.
+export function pulseEntries(reactions: Reaction[], stories: OpeningCandidate[], now: number): (Reaction | NewsLead)[] {
+  const featured: (Reaction | NewsLead)[] = [];
+  const storyIds = new Set<string>();
+  const paired = new Set<Reaction>();
+  for (const asset of stories) {
+    const d = asset.development;
+    if (asset.kind !== "crypto" || !d || d.phase==="moving" || storyIds.has(d.report_id) ||
+        !(Date.parse(d.valid_until)>now && Date.parse(asset.expiresAt??"")>now)) continue;
+    const report=asset.evidence.find(e=>e.report_id===d.report_id && e.published_at===d.published_at);
+    if (!report?.scores || !(report.scores.identity>=.9 && report.scores.relevance>=.65)
+      || !freshHeadline(report.title,report.published_at,report.scores,now)) continue;
+    const linked=reactions.find(r=>r.asset?.id===asset.id && r.news?.item.report_id===report.report_id);
+    if (linked) {
+      featured.push(linked);
+      paired.add(linked);
+    } else {
+      featured.push({key:"news-"+report.report_id,tag:d.phase==="follow_up"?"Follow-up":"Developing",
+        ticker:asset.subject,report,watchTarget:asset,next:d.next_check});
+    }
+    storyIds.add(d.report_id);
+    if (featured.length===3) break;
+  }
+  return [...featured,...reactions.filter(r=>!paired.has(r))];
 }

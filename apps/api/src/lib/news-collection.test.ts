@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { SEED_BEATS } from "@rarebird/contracts";
+import { emptyMemory, REFRESH_MS, RETENTION_MS } from "./memory.js";
+import { collectProviders } from "./providers.js";
+import { CRYPTO_FEEDS } from "./providers/cryptofeeds.js";
+
+const now = Date.parse("2026-12-19T17:20:00Z");
+const empty = "<rss><channel></channel></rss>";
+const google = "news.google.com";
+const tickerId = (ticker: string) => SEED_BEATS.find(b => b.asset === "crypto" && b.ticker === ticker)!.beat_id;
+
+async function collect(time: number, reply: (url: URL) => Response = () => new Response(empty)) {
+  const requests: URL[] = [];
+  const result = await collectProviders(emptyMemory(), time, async input => {
+    const url = new URL(String(input));
+    if (url.hostname === "api.coingecko.com") return Response.json([]);
+    if (url.hostname === "data.alpaca.markets") return Response.json({});
+    requests.push(url);
+    return reply(url);
+  });
+  return { ...result, requests, queries: requests.filter(u => u.hostname === google).map(u => u.searchParams.get("q")!) };
+}
+
+test("every batch searches timely crypto catalysts and rotates both asset classes without extra reads", async () => {
+  const names = new Set<string>();
+  const crypto = new Set(SEED_BEATS.filter(b => b.asset === "crypto").map(b => b.label));
+  for (let i = 0; i < RETENTION_MS / REFRESH_MS; i++) {
+    const batch = await collect(now + i * REFRESH_MS);
+    assert.equal(batch.requests.length, 17);
+    assert.equal(batch.queries.length, 6);
+    assert.equal(batch.stats?.news_succeeded, 17);
+    assert.ok(batch.requests.some(u => u.hostname === "www.cnbc.com"));
+    assert.ok(batch.requests.some(u => u.hostname === "feeds.content.dowjones.io"));
+    const fresh = batch.queries.find(q => q.includes("when:2h"));
+    for (const keyword of ["token unlock", "Bitcoin", "Ethereum", "Solana", "Hyperliquid"]) assert.ok(fresh?.includes(keyword), keyword);
+    const rotating = batch.queries.filter(q => q !== fresh && !q.includes("stock earnings"));
+    assert.equal(rotating.length, 4);
+    let coins = 0;
+    for (const q of rotating) {
+      const labels = Array.from(q.matchAll(/"([^"]+)"/g), match => match[1]!);
+      assert.equal(labels.length, 8);
+      if (labels.every(name => crypto.has(name))) coins++;
+      for (const label of labels) names.add(label);
+    }
+    assert.equal(coins, 1);
+  }
+  for (const b of SEED_BEATS) {
+    if (!b.asset || b.asset === "equity" || b.asset === "crypto") assert.ok(names.has(b.label), b.label);
+  }
+});
+
+test("crypto-only ticker mentions become candidates without assumed identity or publication", async () => {
+  const rss = (title: string, id: string) => `<item><title>${title}</title><link>https://example.test/${id}</link><pubDate>Sat, 19 Dec 2026 17:18:00 GMT</pubDate><source>Test publisher</source></item>`;
+  const batch = await collect(now, url => {
+    const q = url.searchParams.get("q") ?? "";
+    const entries = url.hostname === "www.coindesk.com" ? [
+      rss("BTC and ETH ETF decision due this afternoon", "core"),
+      rss("SOL/USDT pair suspended for maintenance", "pair"),
+      rss("HYPE is growing ahead of launch", "ambiguous"),
+      rss("eth sol btc in lowercase", "lower"),
+      rss("AVAX validators schedule upgrade", "avax"),
+    ] : q.includes("token unlock") ? [rss("SOL validators prepare for a vote", "sol")]
+      : q.includes("stock earnings") ? [rss("SOL participation reassessed", "stock")] : [];
+    return new Response(`<rss><channel>${entries.join("")}</channel></rss>`);
+  });
+  const ids = (id: string) => batch.reports.find(r => r.url === "https://example.test/" + id)?.candidates ?? [];
+  assert.deepEqual(ids("core"), [tickerId("BTC"), tickerId("ETH")]);
+  assert.deepEqual(ids("pair"), [tickerId("SOL")]);
+  assert.deepEqual(ids("avax"), [tickerId("AVAX")]);
+  assert.deepEqual(ids("sol"), [tickerId("SOL")]);
+  for (const id of ["ambiguous", "lower", "stock"]) assert.deepEqual(ids(id), []);
+  for (const report of batch.reports) assert.deepEqual(report.scores, {});
+});
+
+test("unavailable publishers and masquerading HTML are counted once and reported by safe identifiers", async () => {
+  const batch = await collect(now, url => {
+    if (url.href === CRYPTO_FEEDS[0]!.url) return new Response("sensitive body", { status: 503 });
+    if (url.href === CRYPTO_FEEDS[1]!.url || url.searchParams.get("q")?.includes("token unlock"))
+      return new Response("<html><body>Challenge <rss></rss></body></html>");
+    if (url.href === CRYPTO_FEEDS[2]!.url) throw new Error("sensitive exception");
+    return new Response("<?xml version='1.0'?><!-- Legitimately quiet source --><feed xmlns='http://www.w3.org/2005/Atom'></feed>");
+  });
+  assert.equal(batch.requests.length, 17);
+  assert.equal(batch.stats?.news_requests, 17);
+  assert.equal(batch.stats?.news_succeeded, 13);
+  assert.equal(batch.news_sources, 13);
+  const note = batch.notes.join(" ");
+  assert.match(note, /4 of 17/);
+  for (const name of ["google-crypto", "coindesk", "cointelegraph", "decrypt"]) assert.ok(note.includes(name));
+  assert.doesNotMatch(note, /sensitive|https?:|Challenge/);
+});
+
+test("U.Today uses its direct RSS endpoint so the normal no-redirect policy works", async () => {
+  const batch = await collect(now, url => url.hostname === "u.today" && url.pathname !== "/rss.php"
+    ? Response.redirect("https://u.today/rss.php", 301) : new Response(empty));
+  assert.equal(batch.news_sources,17);
+  assert.equal(batch.requests.filter(q=>q.hostname==="u.today").length,1);
+});

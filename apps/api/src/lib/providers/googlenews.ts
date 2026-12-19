@@ -15,6 +15,8 @@
  *    recover the publisher's own URL from the article id, and fall back to the
  *    redirect when we cannot. `source` is always the publisher.
  */
+import { assertFeedXml } from "./cryptofeeds.js";
+
 export interface ProviderArticle { uri: string; url: string; title: string; body: string; dateTime: string; lang: string; source: { title: string; uri: string } }
 
 const ENDPOINT = "https://news.google.com/rss/search";
@@ -139,6 +141,7 @@ export async function searchGoogleNews(
   }
   if (!response) throw new Error(`google news failed: ${lastError}`);
   const xml = await response.text();
+  assertFeedXml(xml);
 
   return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].flatMap((match) => {
     const block = match[1] ?? "";

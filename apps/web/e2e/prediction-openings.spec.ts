@@ -78,7 +78,8 @@ test("returning visitors can isolate new developments without triggering analysi
   const cards = page.locator(".of-card");
   await expect(cards.first()).toContainText("New since last visit");
   await expect(cards.first()).toContainText(report.title);
-  await expect(cards.first().getByRole("heading")).toBeInViewport();
+  await expect(page.locator(".mp-report").getByRole("heading", { name: report.title })).toBeInViewport();
+  await expect(cards.first().getByRole("heading")).toBeVisible();
   await expect(cards.first()).toContainText("Check the official filing");
   await expect(cards.first().getByRole("link", { name: /Fixture Wire/ })).toHaveAttribute("href", report.url);
   await page.getByRole("button", { name: "Developing · 1" }).click();
@@ -258,4 +259,32 @@ test("inspect the strike and trace open interest with the initial snapshot and n
   expect(requests).toBe(1);
   expect(api.evaluations).toBe(0);
   expect(api.blockedWrites).toEqual([]);
+});
+
+test("a new crypto report leads without quotes, shows collection health and opens its source without AI", async ({page,api}) => {
+  const snapshot = attentionFixture("crypto");
+  const asset = snapshot.ranking[0]!, source = asset.news[0]!;
+  const report = { ...source, report_id:"new-filing", title:"Bitcoin ETF enters final review", source:"Fixture Wire",
+    novelty:.82, materiality:.77, model:"TEST_ONLY",request_hash:"test",scored_at:AT,product:.8,recency_weight:1,contribution:.8 };
+  snapshot.ranking = [];
+  snapshot.news_discoveries=[{beat_id:asset.beat_id,ticker:asset.ticker,label:asset.label,asset:"crypto",report,
+    known_at:AT,expires_at:asset.expires_at,priority:64,score_kind:"heuristic_evidence_priority_not_probability",
+    development:{report_id:report.report_id,published_at:report.published_at,prior_report_id:null,phase:"developing",
+      valid_until:new Date(Date.parse(AT)+30_000).toISOString(),priority:58,next_check:"Check the official filing for conditions."}}];
+  Object.assign(snapshot.coverage,{news_requests:17,news_succeeded:16,pending_mappings:8,notes:["1 of 17 news requests were unavailable (test)."]});
+  await page.route("**/api/{v2,public/snapshots}/attention?**",route=>route.fulfill({json:snapshot}));
+  await page.route("**/api/markets?include=hyperliquid",route=>route.fulfill({status:503,json:{}}));
+  let paid=0;
+  page.on("request",r=>{if(r.url().includes("/api/predictions/open")) paid++});
+  await page.goto("/app");
+  const pulse=page.getByRole("region",{name:"Market reactions"});
+  await expect(pulse.getByRole("heading",{name:report.title})).toBeInViewport();
+  await expect(pulse).toContainText("Check the official filing");
+  await expect(pulse.getByRole("link",{name:/Fixture Wire/})).toHaveAttribute("href",report.url);
+  await expect(pulse.locator(".mp-chart")).toHaveCount(0);
+  await page.getByRole("button",{name:"News coverage details"}).click();
+  await expect(page.locator("#news-health")).toContainText("16 of 17");
+  await expect(page.locator("#news-health")).toContainText("8");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(paid).toBe(0);
 });

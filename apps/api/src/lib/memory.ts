@@ -31,9 +31,18 @@ export const MemorySchema = z.object({ version: z.literal(1), epoch: z.string(),
   comparisons: z.array(z.object({ left: z.string(), right: z.string(), same_event: score, duplicate: score, model: z.string(), request_hash: z.string(), scored_at: at })).max(160),
   traces: z.array(z.object({ input: z.custom<TypeSafeTypedInput>(v => !!v && typeof v === "object"), output: z.custom<TypeSafeTypedResult>(v => !!v && typeof v === "object"), at })).max(8),
   hyperliquid: HyperliquidMemorySchema.optional(),
-  coverage: z.object({ stock_quotes: z.number().int(), crypto_quotes: z.number().int(), news_sources: z.number().int(),
+  coverage: z.object({ stock_quotes: z.number().int(), crypto_quotes: z.number().int(), news_sources: z.number().int().nonnegative(),
+    news_requests: z.number().int().nonnegative().optional(), reports_truncated: z.boolean().optional(),
     notes: z.array(z.string()).max(20), scoring: z.enum(["ready", "partial", "disabled", "unavailable"]) }) });
 export type Memory = Omit<z.infer<typeof MemorySchema>, "traces"> & { traces: Trace[] };
+// Legacy snapshots do not carry the number of attempted reads. Unknown cannot
+// be counted as a healthy sweep. Coverage always refers to this bounded scan.
+export function newsBatchReady(memory: Memory, now: number) {
+  const age = memory.generated_at ? now - Date.parse(memory.generated_at) : NaN;
+  return age >= 0 && age < REFRESH_MS + 120_000 && memory.coverage.news_sources > 0 &&
+    memory.coverage.news_sources === memory.coverage.news_requests && memory.coverage.scoring === "ready" &&
+    !memory.coverage.reports_truncated;
+}
 export const emptyMemory = (): Memory => ({ version: 1, epoch: randomUUID(), sequence: 0, generated_at: null, reports: [], quotes: {}, samples: {}, assessments: [], comparisons: [], traces: [],
   coverage: { stock_quotes: 0, crypto_quotes: 0, news_sources: 0, notes: ["No batch has been published."], scoring: "unavailable" } });
 const current = (value: string, now: number) => Number.isFinite(Date.parse(value)) && Date.parse(value) <= now && Date.parse(value) > now - RETENTION_MS;
@@ -69,6 +78,7 @@ export function fitMemory(input: Memory, now: number): Memory {
     else if (Object.values(memory.samples).some(rows => rows.length > 2)) memory.samples = Object.fromEntries(Object.entries(memory.samples).map(([id, rows]) => [id, rows.slice(-2)]));
     else throw new Error("snapshot_too_large");
   }
+  if (dropped) memory.coverage.reports_truncated = true;
   if (dropped) memory.coverage.notes = [...memory.coverage.notes.slice(0, 19), `${dropped} older reports omitted to keep the current snapshot below 2 MB.`];
   // Reserve room for the disclosure added above.
   if (Buffer.byteLength(JSON.stringify(memory)) > MAX_SNAPSHOT_BYTES) { memory.reports.pop(); memory = pruneMemory(memory, now); }

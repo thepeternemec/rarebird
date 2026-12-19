@@ -302,3 +302,48 @@ test("developing research uses saved first-hour reporting and preserves exact sy
   assert.equal(research(memory, { question: "What's hot in crypto?", beat_ids: [apple.beat_id] }, base).assets[0]!.ticker, "AAPL");
   assert.equal(store.writes, writes);
 });
+
+test("low usage maps recent catalysts before recaps, borrowing vacant slots without raising the batch ceiling", async () => {
+  const store = new TestStore(), repo = new MemoryRepository(store, () => base);
+  const coins = ["BTC", "SOL", "ETH", "DOGE", "ADA", "LINK", "ZEC", "HYPE", "XMR"].map(ticker => asset(ticker, "crypto"));
+  const one = (beat: Beat, headline: string, slug: string, age: number) => ({
+    ...report(headline, slug, beat, base - age * 60_000), candidates: [beat.beat_id], first_seen_at: iso(base),
+  });
+  const recaps = coins.map((b, i) => one(b, b.label + " jumps 8% in latest rally", "recap-" + i, 0));
+  const catalyst = one(sol, "Solana schedules emergency network upgrade", "upgrade", 4);
+  const motion = one(btc, "SEC approves Bitcoin ETF filing", "filing", 7);
+  const crowded = Array.from({ length: 10 }, (_, i) =>
+    one(btc, "Bitcoin ETF filing enters review in region " + i, "extra-" + i, i + 8));
+  const announcement = one(apple, "Apple revises guidance", "guidance", 6);
+  const requests: TypeSafeTypedInput[] = [];
+  await refreshMemory(repo, { ...config, lowUsage: true }, {
+    collect: async () => ({ reports: [...recaps, ...crowded, motion, catalyst, announcement], quotes: [], news_sources: 2, notes: [] }),
+    evaluate: async (input, ledger) => { requests.push(input); return evaluate!(input, ledger); },
+  });
+  assert.equal(requests.length, 2);
+  const jobs = (requests[0]!.state as { tasks: { asset?: { beat_id: string }; left: { report_id: string } }[] }).tasks;
+  const mappings = jobs.filter(j => j.asset);
+  assert.equal(mappings.length, 8);
+  assert.ok(jobs.length <= 10 && Object.keys(requests[0]!.questions).length <= 52);
+  assert.ok(mappings.some(j => j.left.report_id === announcement.id));
+  assert.ok(mappings.some(j => j.left.report_id === catalyst.id));
+  assert.ok(mappings.some(j => j.left.report_id === motion.id));
+  assert.equal(new Set(mappings.map(j => j.asset!.beat_id)).size, 8);
+  const memory = await repo.read();
+  assert.equal(memory.coverage.scoring, "partial");
+  assert.equal(attentionFor(memory, { asset: "equity" }, base).coverage.pending_mappings, 0);
+  assert.equal(attentionFor(memory, { asset: "crypto" }, base).coverage.pending_mappings, 14);
+  assert.ok(attentionFor(memory, {}, base).news_discoveries!.some(row =>
+    row.development?.phase === "developing" && row.report.report_id === catalyst.id));
+});
+
+test("copies deliberately skipped by the mapping queue do not leave scoring permanently partial", async () => {
+  const repo = new MemoryRepository(new TestStore(), () => base);
+  const reports = ["one", "two"].map(slug => report("Solana schedules an upgrade", slug, sol));
+  await refreshMemory(repo, { ...config, lowUsage: true }, {
+    collect: async () => ({ reports, quotes: [], news_sources: 2, notes: [] }), evaluate,
+  });
+  const memory = await repo.read();
+  assert.equal(memory.reports.filter(r => r.scores[sol.beat_id]).length, 1);
+  assert.equal(memory.coverage.scoring, "ready");
+});

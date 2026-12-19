@@ -1,9 +1,19 @@
-import { AttentionNewsDiscoverySchema, discoveryHeadline, usefulAttentionEvidence, type AttentionCandidate, type AttentionNewsDiscovery, type Development } from "@rarebird/contracts";
+import { AttentionNewsDiscoverySchema, discoveryHeadline, evidenceIdentitySupported, usefulAttentionEvidence, type AttentionCandidate, type AttentionNewsDiscovery, type Development } from "@rarebird/contracts";
 import type { Memory } from "./memory.js";
 
 const HOUR = 3600_000;
 type Story = AttentionCandidate["news"][number];
 const recap = /\b(?:recap|round[- ]?up|technical analysis|price (?:analysis|update|action)|market wrap|what happened|why .{0,55}(?:up|down|rallied|fell|rose)|(?:surges?|jumps?|rallies|rallied|soars?|plunges?|drops?|tumbles?|slides?|gains?|falls?|rises?|rose|fell|climbs?|dips?|down|up)\s+(?:over |nearly |more than )?\d+(?:\.\d+)?\s*(?:%|percent)|hits? (?:a )?(?:new |record |all[- ]time )?(?:high|low))(?=\W|$)/i;
+
+// Reserve scarce mapping slots for new facts. This is only a queue order:
+// Jev still has to verify entity, relevance, novelty and materiality.
+const catalyst = /\b(?:approv(?:es?|ed|al)|fil(?:es|ed|ing)|ruling|lawsuit|settlement|votes?|proposal|upgrad(?:e|es|ed)|mainnet|launch(?:es|ed)?|list(?:s|ing)|delist(?:s|ing)|hack(?:ed)?|exploit(?:ed)?|breach|halts?|outage|suspend(?:s|ed)?|resum(?:es|ed)|unlock(?:s|ed)?|burn(?:s|ed)?|treasury|issuance|merger|acquir(?:es|ed)|buyback|guidance|recalls?|earnings)\b/i;
+
+export function mappingPriority(beat: string, title: string, published: string, now: number): number {
+  if (!evidenceIdentitySupported(beat, title) || !discoveryHeadline(title) || recap.test(title)) return 0;
+  if (now - Date.parse(published) >= HOUR) return 1;
+  return catalyst.test(title) ? 3 : 2;
+}
 
 function nextCheck(title: string): string {
   if (/\b(SEC|CFTC|regulator|regulatory|filing|files|approval|court|lawsuit|ruling|ETF)\b/i.test(title))
@@ -41,7 +51,11 @@ export function developmentFor(candidate: Pick<AttentionCandidate, "beat_id" | "
   // Check every saved price near publication. A rally followed by a reversal is still a move.
   const samples = (memory?.samples[candidate.beat_id] ?? []).filter(([at]) => at >= published - 20 * 60_000 && at <= now);
   const anchor = samples.filter(([at]) => at <= published).at(-1) ?? samples[0];
-  const moved = candidate.market?.unusual === true || !!anchor && samples.some(([at, price]) =>
+  // An unusual return measured before or across publication is not itself
+  // a post-report move. Keep the separate near-publication excursion guard.
+  const subsequentMove = candidate.market?.unusual === true && Date.parse(candidate.market.window_start) >= published
+    && Date.parse(candidate.market.window_end) <= now;
+  const moved = subsequentMove || !!anchor && samples.some(([at, price]) =>
     at >= published && Math.abs(price / anchor[1] - 1) >= .01);
   const phase = moved ? "moving" : prior ? "follow_up" : "developing";
   const quality = report.identity * report.relevance * report.novelty * report.materiality;
@@ -62,8 +76,10 @@ function order(a: AttentionNewsDiscovery, b: AttentionNewsDiscovery) {
 }
 
 /** Built once from the worker's existing bounded read. No queries or model calls. */
-export function newsDiscoveries(candidates: AttentionCandidate[], now: number, memory?: Memory): AttentionNewsDiscovery[] {
-  return ["equity", "crypto"].flatMap(asset => candidates.filter(c => c.asset === asset).flatMap(candidate => {
+export function newsDiscoveryPage(candidates: AttentionCandidate[], now: number, memory?: Memory) {
+  const best = new Map<string, AttentionNewsDiscovery>();
+  for (const candidate of candidates) {
+    const { asset } = candidate;
     const reports = candidate.news.flatMap(n => {
       const age = now - Date.parse(n.published_at), scored = Date.parse(n.scored_at ?? "");
       if (n.title.length > 500 || n.source.length > 120 || n.url.length > 1000 || !/^https?:\/\//i.test(n.url) || !usefulAttentionEvidence(candidate.beat_id, n) || !discoveryHeadline(n.title) || n.novelty < .5 || age < 0 || age >= 12 * 3600_000
@@ -80,8 +96,16 @@ export function newsDiscoveries(candidates: AttentionCandidate[], now: number, m
       });
       return parsed.success ? [parsed.data] : [];
     }).sort(order);
-    return reports.slice(0, 1); // Diverse exact assets, not ten versions of Bitcoin reporting.
-  }).sort(order).slice(0, 10));
+    const lead = reports[0], previous = best.get(candidate.beat_id);
+    if (lead && (!previous || order(lead, previous) < 0)) best.set(candidate.beat_id, lead);
+  }
+  const eligible = [...best.values()].sort(order);
+  const rows = ["equity", "crypto"].flatMap(asset => eligible.filter(row => row.asset === asset).slice(0, 10));
+  return { rows, truncated: rows.length < eligible.length };
+}
+
+export function newsDiscoveries(candidates: AttentionCandidate[], now: number, memory?: Memory): AttentionNewsDiscovery[] {
+  return newsDiscoveryPage(candidates, now, memory).rows;
 }
 
 export function currentNewsDiscoveries(value: unknown, now: number, asset?: string, beatId?: string, limit = 20): AttentionNewsDiscovery[] {

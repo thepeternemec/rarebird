@@ -245,6 +245,16 @@ test("a fresh filing can lead a full page of movers, then lose promotion without
   assert.equal(first.candidates[0].guidance.nextCheck, "Read the filing.");
   assert.equal(first.candidates[0].evidence[0].report_id, "new-filing");
   assert.equal(first.candidates[0].change, null);
+  const {pulseEntries}=load(path.join(root,"lib/market-reactions.ts"));
+  const leads = pulseEntries([],first.allCandidates,NOW);
+  assert.equal(leads.length,1);
+  assert.equal(leads[0].report.report_id,"new-filing");
+  assert.equal(leads[0].watchTarget.id,"asset:"+asset.beat_id);
+  assert.equal(pulseEntries([],first.allCandidates,NOW+15_000).length,0);
+  for(const phase of ["moving",undefined]){
+    const stale=first.allCandidates.map(r=>({...r,development:phase?{...r.development,phase}:undefined}));
+    assert.equal(pulseEntries([],stale,NOW).length,0);
+  }
   assert.equal(first.validUntil, development.valid_until);
   assert.equal(openings.searchOpeningCandidates(first.allCandidates, "What’s hot in crypto?").length, 1);
   assert.equal(openings.searchOpeningCandidates(first.allCandidates, "What’s hot in stocks?").length, 0);
@@ -265,6 +275,41 @@ test("moves rounding to zero have no directional sign or color in cards or evide
 });
 
 const desk = load(path.join(root, "lib/signal-desk.ts"));
+
+test("the newest independent report keeps the shared asset opening ID without inheriting an old move", () => {
+  const data = feed(), btc = data.ranking[1];
+  const report = { ...btc.news[0], report_id: "new-filing", title: "Issuer submits revised Bitcoin fund filing",
+    published_at: "2026-11-30T14:59:30Z", scored_at: AT, model: "TEST_ONLY", request_hash: "test" };
+  data.news_discoveries = [{ ...btc, report, known_at: AT, priority: 40 }];
+  const built = openings.buildOpeningFeed(data, marketBody(), NOW);
+  const id = "asset:" + btc.beat_id;
+  assert.equal(built.allCandidates.filter(c => c.id === id).length, 1);
+  const opening = openings.openingCandidateById(built, id);
+  assert.equal(opening.evidence[0].report_id, "new-filing");
+  assert.equal(opening.evidence[0].attention, null);
+  assert.equal(opening.change, null);
+  assert.equal(desk.evidenceTiming(opening, data, NOW), null);
+});
+
+test("Discover includes a new Jev headline without a measured move above older market-linked coverage", () => {
+  const data = feed(), btc = data.ranking[1];
+  btc.news[0].published_at = "2026-11-30T12:15:00Z";
+  const crypto = { ...btc, beat_id: "b_aaaaaaaaaaaa", ticker: "AVAX", label: "Avalanche" };
+  const report = { ...btc.news[0], report_id: "filing", title: "Avalanche foundation files for regulatory approval",
+    published_at: "2026-11-30T14:57:00Z", scored_at: AT, model: "TEST_ONLY", request_hash: "test" };
+  data.news_discoveries = [{ ...crypto, report, known_at: AT, priority: 40 }];
+  const built = openings.buildOpeningFeed(data,marketBody(),NOW);
+  const { stories, links } = desk.storyIndex(built.allCandidates,NOW);
+  const lead = openings.openingCandidateById(built,"asset:"+crypto.beat_id);
+  assert.ok(links.has("asset:"+btc.beat_id));
+  assert.equal(stories[0].id,lead.id);
+  assert.equal(lead.title,report.title);
+  assert.equal(lead.change,null);
+  assert.equal(lead.evidence[0].attention,null);
+  assert.equal(desk.storyIndex(built.allCandidates,NOW+3600_000).stories[0].subject,"BTC");
+  data.news_discoveries[0].report.title = "AVAX jumps 4% in a day";
+  assert.equal(desk.storyIndex(openings.buildOpeningFeed(data,marketBody(),NOW).allCandidates,NOW).stories[0].subject,"BTC");
+});
 
 test("Discover groups strikes by report, checks the named asset and keeps recaps out of Developing", () => {
   const rows = openings.buildOpeningFeed(feed(), marketBody(), NOW).allCandidates;
@@ -431,4 +476,21 @@ test("a related story needs current evidence and a matching asset, even when the
   asset.id="asset:b_06c91290de1c";
   asset.expiresAt=AT;
   assert.equal(read().news,null);
+});
+
+test("fresh accepted catalysts take precedence over a recap and retain a matched market on the same card",()=>{
+  const {asset,article,read}=reactionFixture();
+  const {pulseEntries}=load(path.join(root,"lib/market-reactions.ts"));
+  article.title="Bitcoin ETF enters final review";
+  asset.development={report_id:article.report_id,published_at:article.published_at,valid_until:atMinutesAgo(-30),priority:61,phase:"developing"};
+  asset.evidence.unshift({...article,report_id:"recap",title:"Bitcoin jumps 5% in a day",published_at:atMinutesAgo(1)});
+  const pulse=read();
+  assert.equal(pulse.news.item.report_id,article.report_id);
+  assert.equal(pulse.tag,"New report");
+  const entries=pulseEntries([pulse],[asset],NOW);
+  assert.equal(entries.length,1);
+  assert.equal(entries[0].key,pulse.key);
+  asset.evidence=[asset.evidence[0]];
+  assert.notEqual(read().tag,"New report");
+  assert.equal(pulseEntries([],[asset],NOW).length,0);
 });

@@ -9,7 +9,7 @@ The financial intelligence runtime uses Vercel Functions, a **private Vercel Blo
 An enabled run:
 
 1. Reads the small control file consistently and acquires a conditional ETag lease once. Same-interval retries skip. The four-minute lease exceeds the function's three-minute maximum; there are no heartbeat writes or coordination polls.
-2. Reads and prunes the previous snapshot. Collects two broad Google News searches, eight rotating topic searches, four crypto publisher feeds, batched Alpaca snapshots and pinned CoinGecko identities. Upstream concurrency and response sizes are bounded; providers are not immediately retried.
+2. Reads and prunes the previous snapshot. Runs two broad Google News searches, four rotating searches, nine crypto publisher feeds and two stock publisher feeds. The broad crypto search focuses on the last two hours. Each pass also searches 24 stock names and eight crypto names on independent rotations. Batched Alpaca snapshots and pinned CoinGecko identities supply price observations. Upstream concurrency and response sizes are bounded. Providers get one attempt per pass.
 3. Queues up to twelve new stock mappings and twelve crypto mappings, fairly across exact assets, plus eight duplicate comparisons. Stable job IDs prevent repeat charging even if a different batch would create a different HTTP hash.
 4. Uses at most two headline/pair evaluations and one combined attention evaluation (six assets), at most 240 questions per run. Defaults cap all reservations at 30,000 questions and 480 calls per UTC day. These are conservative usage caps, not dollar forecasts.
 5. Saves a durable pending reservation **before** every paid request. Failed, pending and ambiguous jobs are not automatically retried. A failed completion write leaves its conservative pending reservation. Reads never invoke this path.
@@ -59,8 +59,10 @@ The deployed app runs without Supabase or OAuth credentials. Earlier account rec
 
 ## Low usage production collection
 
-Production stock and crypto collection runs once every ten minutes through the authenticated `/api/cron/refresh` handler. `RAREBIRD_LOW_USAGE=true` limits one batch to four new mappings per asset class, two report comparisons, and at most two TypeSafe requests. The second request is reserved for combined attention so mapping work cannot consume the entire batch.
+Production stock and crypto collection runs once every ten minutes through the authenticated `/api/cron/refresh` handler. `RAREBIRD_LOW_USAGE=true` limits a batch to eight new headline and asset matches, two report comparisons and at most two TypeSafe requests. Stocks and crypto each get four slots and can use spare slots from the other class. The second request is reserved for combined attention so mapping work cannot consume the entire batch.
 
 Production daily reservations are capped at 288 pipeline model requests and 13,000 typed questions. These are maximums, not spending or coverage guarantees. Failed or ambiguous attempts remain reserved. Budget exhaustion still permits collection and publishes partial scoring. The separate existing on-demand Polymarket judge retains its independent daily cap.
+
+The attention feed separates request health (`news_succeeded` of `news_requests`) from scoring backlog (`pending_mappings`) and result limits (`truncated`). All requests can succeed while the feed is still partial. The collector prioritizes recent developments over recaps. A high-quality developing crypto report can lead the app while paired price and odds samples are unavailable. This does not establish that the market has yet to react.
 
 One shared conditional lease prevents concurrent batches from duplicating inference. Reads retain the twelve-hour evidence cutoff and never start collection or scoring. Preview still refuses live pipeline work. Quote observations keep their original timestamps, including outside equity trading hours.

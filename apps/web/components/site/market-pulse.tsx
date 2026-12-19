@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import { Activity, ArrowUpRight, ChevronDown, ChevronRight, Clock3, Newspaper, Star, Waves } from "lucide-react";
-import { clock, money, rounded, signed, type Reaction } from "@/lib/market-reactions";
+import { clock, money, rounded, signed, type NewsLead, type Reaction } from "@/lib/market-reactions";
 import type { OpeningCandidate } from "@/lib/prediction-openings";
 import { workspaceAssetHref } from "@/lib/workspace-links";
 import CryptoMark from "./crypto-mark";
@@ -81,7 +81,7 @@ function Story({r}:{r:Reaction}) {
   if (!news) return null;
   return <a className="mp-story" href={news.item.url} target="_blank" rel="noopener noreferrer">
     <span><Newspaper size={14}/>{news.item.source} · {clock(Date.parse(news.item.published_at))} UTC · {news.since?"Source":news.phase==="inside"?"In window":"Related news"}<ArrowUpRight size={14}/></span>
-    <strong>{news.item.title}</strong>
+    {r.title!==news.item.title && <strong>{news.item.title}</strong>}
     {news.phase==="later" ? <span>Published after the last sample</span> : null}
   </a>;
 }
@@ -162,8 +162,36 @@ function Signal({r,saved,watch}:{r:Reaction; saved:boolean; watch:()=>void}) {
   </article>;
 }
 
-export default function MarketPulse({rows,saved,watch,partial}:{
-  rows:Reaction[]; saved:Set<string>; watch:(row:OpeningCandidate)=>void; partial:boolean
+function ReportSignal({lead,saved,watch}:{lead:NewsLead; saved:boolean; watch:()=>void}) {
+  const {watchTarget:asset,report}=lead;
+  return <article className="mp-focus mp-report">
+    <header>
+      <CryptoMark ticker={lead.ticker}/>
+      <div className="mp-identity"><strong>{asset.subjectName}</strong><span>{lead.ticker} · {clock(Date.parse(report.published_at))} UTC</span></div>
+      <div className="mp-actions">
+        <ShareDiscovery compact signal={asset}/>
+        <button type="button" aria-label={`${saved?"Remove":"Save"} ${lead.ticker} ${saved?"from":"to"} watchlist`} aria-pressed={saved} onClick={watch}>
+          <Star size={18} fill={saved?"currentColor":"none"}/></button>
+      </div>
+    </header>
+    <div className="mp-brief">
+      <div className="mp-tag"><Newspaper size={15}/>{lead.tag}</div>
+      <h2>{report.title}</h2>
+      <a className="mp-source" href={report.url} target="_blank" rel="noopener noreferrer">{report.source} <ArrowUpRight size={14}/></a>
+    </div>
+    <div className="mp-check"><b>Watch next</b><p>{lead.next}</p>
+      <span>No paired price and odds samples for this report yet.</span></div>
+    <div className="mp-bottom">
+      <details className="mp-proof"><summary>Why it’s here <ChevronDown size={16}/></summary>
+        <div><p>Jev rated this report {Math.round(report.scores!.novelty*100)}/100 for novelty and {Math.round(report.scores!.materiality*100)}/100 for materiality. These scores describe the reporting. The market may already have reacted.</p></div>
+      </details>
+      <a className="mp-open" href={asset.href}>View {lead.ticker}<ArrowUpRight size={16}/></a>
+    </div>
+  </article>;
+}
+
+export default function MarketPulse({rows,saved,watch,coverage}:{
+  rows:(Reaction | NewsLead)[]; saved:Set<string>; watch:(row:OpeningCandidate)=>void; coverage:string
 }) {
   const [choice,choose]=useState("");
   useEffect(()=>{
@@ -173,6 +201,8 @@ export default function MarketPulse({rows,saved,watch,partial}:{
   const pick=rows.find(r=>r.key===choice);
   const current=pick??rows[0];
   if (!current) return null;
+  const target=current.watchTarget;
+  const actions={saved:!!target && saved.has(target.id),watch:()=>{if(target)watch(target);}};
   return <section className="mp-wrap" aria-label="Market reactions">
     <aside className="mp-queue">
       <header><Waves size={19}/><h2>Signal feed</h2><span>{rows.length}</span></header>
@@ -181,13 +211,19 @@ export default function MarketPulse({rows,saved,watch,partial}:{
         {rows.map(r=><button type="button" key={r.key} aria-pressed={r===current}
           onClick={e=>{choose(r.key);e.currentTarget.scrollIntoView({block:"nearest",inline:"nearest"});}}>
           <CryptoMark ticker={r.ticker}/>
+          {"report" in r ? <>
+            <div className="mp-symbol"><strong>{r.ticker}</strong><small>News</small></div>
+            <div className="mp-hint"><b>{r.tag}</b><small>{clock(Date.parse(r.report.published_at))} UTC</small></div>
+          </> : <>
           <div className="mp-symbol"><strong>{r.ticker}</strong><small>{r.quote?.venue??"Perp"}</small></div>
           <div className="mp-hint"><b>{r.tag}</b><small>{r.quote?.band?<>Range {cents(100*r.quote.band.implied)}</>:r.quote?.points!=null?<>Yes {move(r.quote.points," pp")}</>:<>Perp {move(r.price)}</>}</small></div>
+          </>}
           <ChevronRight size={16}/>
         </button>)}
       </div>
-      <footer><Clock3 size={14}/>{partial?"Partial news coverage":"Latest snapshot"}<a href="#openings">All reports <ChevronDown size={14}/></a></footer>
+      <footer><Clock3 size={14}/>{coverage}<a href="#openings">All reports <ChevronDown size={14}/></a></footer>
     </aside>
-    <Signal key={current.key} r={current} saved={!!current.watchTarget && saved.has(current.watchTarget.id)} watch={()=>current.watchTarget && watch(current.watchTarget)}/>
+    {"report" in current ? <ReportSignal key={current.key} lead={current} {...actions}/> :
+      <Signal key={current.key} r={current} {...actions}/>}
   </section>;
 }

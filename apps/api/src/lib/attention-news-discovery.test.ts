@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SEED_BEATS, evidenceIdentitySupported, usefulAttentionEvidence, type AttentionCandidate } from "@rarebird/contracts";
 import { emptyMemory } from "./memory.js";
-import { newsDiscoveries, currentNewsDiscoveries } from "./attention-news-discovery.js";
+import { newsDiscoveries, newsDiscoveryPage, currentNewsDiscoveries } from "./attention-news-discovery.js";
 const now = Date.parse("2026-12-09T08:00:00Z"), iso = (delta: number) => new Date(now + delta).toISOString();
 const bitcoin = SEED_BEATS.find(a => a.ticker === "BTC" && a.asset === "crypto")!;
 const dash = SEED_BEATS.find(a => a.ticker === "DASH" && a.asset === "crypto")!;
@@ -87,4 +87,27 @@ test("prior price excursions survive a reversal, and a distinct same-event follo
   memory.samples[c.beat_id] = [];
   memory.comparisons[0]!.duplicate = .96;
   assert.equal(read(), undefined);
+});
+
+test("a previous unusual return cannot classify new reporting as already moving", () => {
+  const c = candidate();
+  Object.assign(c.news[0]!, { published_at: iso(-600_000), known_at: iso(-590_000), scored_at: iso(-550_000) });
+  const phase = (start: number, end: number) => {
+    c.market = { unusual: true, window_start: iso(start), window_end: iso(end) } as NonNullable<AttentionCandidate["market"]>;
+    return newsDiscoveries([c], now)[0]!.development?.phase;
+  };
+  assert.equal(phase(-1400_000, -800_000), "developing");
+  assert.equal(phase(-1100_000, -500_000), "developing");
+  assert.equal(phase(-600_000, 0), "moving");
+});
+
+test("discovery truncation reflects overflow of unique eligible assets in the requested class", () => {
+  const coins = SEED_BEATS.filter(a => a.asset === "crypto" && evidenceIdentitySupported(a.beat_id, candidate().news[0]!.title)).slice(0, 11)
+    .map(a => ({ ...candidate(), ...a, asset: "crypto" as const }));
+  const limited = newsDiscoveryPage(coins, now);
+  assert.equal(limited.truncated, true);
+  assert.equal(limited.rows.length, 10);
+  const page = newsDiscoveryPage([...coins.slice(0, 10), coins[0]!], now);
+  assert.equal(page.truncated, false);
+  assert.equal(new Set(page.rows.map(r => r.beat_id)).size, 10);
 });

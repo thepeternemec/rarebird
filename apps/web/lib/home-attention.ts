@@ -14,6 +14,15 @@ export type HomeAttentionEntry = {
 };
 
 const EVIDENCE_WINDOW_MS = 12 * 60 * 60 * 1000;
+const recap = /\b(?:recap|roundup|round-up|weekly wrap|price prediction|after (?:a |an )?[\d.]+%|(?:jumps?|rall(?:y|ies)|surges?|plunges?|drops?|gains?|falls?|slid(?:e|es)|rose|fell|rises?|soars?|sinks?) (?:over |nearly |by )?[\d.]+%|[\d.]+% (?:weekly |daily )?(?:slide|gain|loss|jump)|wipes? out)(?!\w)/i;
+export const isPriceRecap = (title: string) => recap.test(title);
+// Order already accepted reports by publication. This does not confer a
+// development label, which requires a separate saved qualification.
+export function freshHeadline(title: string, publishedAt: string, scores: { novelty: number; materiality: number }, now: number) {
+  const age = now - Date.parse(publishedAt);
+  return age >= 0 && age < 3600_000 && scores.novelty >= .7 && scores.novelty <= 1
+    && scores.materiality >= .55 && scores.materiality <= 1 && !isPriceRecap(title);
+}
 const atOrBefore = (value: string, now: number) => Number.isFinite(Date.parse(value)) && Date.parse(value) <= now;
 const unexpired = (value: string, now: number) => Number.isFinite(Date.parse(value)) && Date.parse(value) > now;
 const optionalPast = (value: string | null | undefined, now: number) => value == null || atOrBefore(value, now);
@@ -80,6 +89,7 @@ export function homeAttentionEntries(data: AttentionAssessmentFeedResponse | nul
     || !atOrBefore(data.generated_at, now) || !unexpired(data.valid_until, now)) return [];
   const entries: HomeAttentionEntry[] = [];
   const seen = new Set<string>();
+  const fresh = new Map<AttentionNewsDiscovery, number>();
   for (const row of data.ranking) {
     if (row.asset !== asset || !atOrBefore(row.created_at, now)
       || !atOrBefore(row.evaluated_at, now) || !unexpired(row.expires_at, now)) continue;
@@ -92,15 +102,23 @@ export function homeAttentionEntries(data: AttentionAssessmentFeedResponse | nul
   for (const row of data.news_discoveries ?? []) {
     if (row.asset !== asset || !unexpired(row.expires_at, now)
       || !optionalPast(row.known_at, now) || !currentReport(row.report, now) || !scoredReport(row.report)) continue;
-    const existing = entries.find(entry => entry.beat_id === row.beat_id)?.assessment;
-    // A genuinely newer report may lead, but never graft it onto an older assessment.
-    if (existing && (Date.parse(row.report.published_at) <= Date.parse(existing.evaluated_at)
-      || existing.news.some(report => report.report_id === row.report.report_id))) continue;
+    const existing = entries.find(entry => entry.beat_id === row.beat_id);
+    const assessment = existing?.assessment;
+    const published = Date.parse(row.report.published_at);
+    // A snapshot can reassess old news after the new report was published.
+    // Compare the actual leads and keep independent evidence separate. A
+    // missing or rejected lead still requires publication after evaluation.
+    if (existing && existing.ticker !== row.ticker) continue;
+    if (assessment && (published <= Date.parse(existing?.report?.published_at ?? assessment.evaluated_at)
+      || assessment.news.some(report => report.report_id === row.report.report_id))) continue;
+    const current = row.development?.phase !== "moving" && freshHeadline(row.report.title, row.report.published_at, row.report, now);
+    if (current) fresh.set(row, published);
     entries.push({ id: `news:${row.beat_id}:${row.report.report_id}`, beat_id: row.beat_id, ticker: row.ticker,
       label: row.label, asset, assessment: null, discovery: row, report: reportFields(row.report), market: null,
       development: currentDevelopment(row.development, row.report, now) });
   }
-  return entries.sort((a, b) => developmentPriority(b.development) - developmentPriority(a.development))
+  const freshAt = (entry: HomeAttentionEntry) => entry.discovery ? fresh.get(entry.discovery) ?? 0 : 0;
+  return entries.sort((a, b) => developmentPriority(b.development) - developmentPriority(a.development) || freshAt(b) - freshAt(a))
     .filter(entry => {
       if (seen.has(entry.beat_id)) return false;
       seen.add(entry.beat_id);
