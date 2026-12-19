@@ -107,6 +107,18 @@ test("generic overlap, unrelated headlines, URL hosts and substring tickers neve
   assert.deepEqual(predictionCandidates(market({ question: "Will Apple beat its earnings target?" }), [evidence({ asset: "equity", ticker: "AAPL", label: "Apple Inc." })]).length, 1);
 });
 
+test("common words in questions and rules do not match unlisted tickers without a symbol or company name", () => {
+  const keys = evidence({ asset: "equity", ticker: "KEYS", label: "Keysight Technologies" });
+  const unrelated = market({ question: "Will the office open?", description: "The tenant must receive the keys before Friday." });
+  assert.deepEqual(predictionCandidates(unrelated, [keys]), []);
+  assert.deepEqual(predictionCandidates({ ...unrelated, description: "See https://example.com/KEYS/Bitcoin" }, [keys, evidence()]), []);
+  assert.deepEqual(predictionCandidates(market({ question: "How many Keys will the tenant receive?" }), [keys]), []);
+  assert.deepEqual(predictionCandidates(market({ question: "Will the project earn a grant?" }), [evidence({ ticker: "EARN", label: "EARN" })]), []);
+  for (const subject of ["Keysight", "Keysight Technologies", "KEYS", "$keys"]) {
+    assert.deepEqual(predictionCandidates(market({ question: `Will ${subject} beat expectations?` }), [keys]), [keys]);
+  }
+});
+
 test("bounded retrieval prioritizes source attention, not title word counts or a fabricated prediction score", () => {
   const rows = Array.from({ length: 9 }, (_, i) => evidence({ report_id: `r_${i}`, attention: { ...evidence().attention, score: i }, priority: undefined }));
   const before = structuredClone(rows);

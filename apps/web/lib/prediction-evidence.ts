@@ -155,16 +155,16 @@ const phrase = (text: string, term: string) => term.length > 0 && (` ${text} `).
  * relevance, resolution rules and direction still require a separate judgment.
  * Attention only orders candidate stories; it is never a prediction score. */
 export function predictionCandidates(market: PredictionMarket, evidence: PredictionEvidence[]): PredictionEvidence[] {
-  const originalText = `${market.question} ${market.description ?? ""}`;
+  const originalText = `${market.question} ${market.description ?? ""}`.replace(/https?:\/\/\S+/gi, " ");
+  // Preserve case before normalizing prose. "keys" in the rules is not KEYS.
+  const symbols = new Set((originalText.match(/\$?[a-zA-Z0-9]+/g) ?? [])
+    .filter(word => word.startsWith("$") || word === word.toUpperCase())
+    .map(word => word.replace(/^\$/, "").toLowerCase()));
   const text = normalize(originalText);
   let remaining = ` ${text} `;
   const known = new Set<number>();
   for (const alias of aliases) {
-    // Lowercase "link" in resolution prose is not the Chainlink ticker. These
-    // ordinary-word symbols need an explicit uppercase ticker or cashtag.
-    if (AMBIGUOUS_TICKERS.has(alias.name)
-      && !new RegExp(`(?:^|[^a-zA-Z0-9])${alias.name.toUpperCase()}(?:$|[^a-zA-Z0-9])`).test(originalText)
-      && !new RegExp(`\\$${alias.name}\\b`, "i").test(originalText)) continue;
+    if (AMBIGUOUS_TICKERS.has(alias.name) && !symbols.has(alias.name)) continue;
     const needle = ` ${alias.name} `;
     if (remaining.includes(needle)) {
       known.add(alias.index);
@@ -182,7 +182,7 @@ export function predictionCandidates(market: PredictionMarket, evidence: Predict
     // name phrase. Shared headline words (e.g. rates/price/market) cannot qualify.
     const name = label.split(" ").filter(word => word.length > 2 && !GENERIC.has(word)).join(" ");
     const usefulTicker = ticker.length >= 3 && !GENERIC.has(ticker) && !/^\d+$/.test(ticker);
-    return (usefulTicker && phrase(text, ticker)) || (name.length >= 3 && phrase(text, name));
+    return (usefulTicker && symbols.has(ticker)) || (name.length >= 3 && name !== ticker && phrase(text, name));
   };
   const unique = new Set<string>();
   return evidence.filter(row => {
