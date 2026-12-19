@@ -152,7 +152,9 @@ test("the market overview switches saved observations, assets and contract links
   const overview = page.getByRole("region", { name: "Crypto market overview" });
   await expect(overview.getByRole("img", { name: /BTC mark price from .*45,000.*46,020/ })).toBeVisible();
   await expect(overview.getByRole("link", { name: /Polymarket.*Bitcoin/ })).toHaveAttribute("href", /contract=polymarket%3Atest-prediction-1&side=0/);
-  await overview.getByRole("button", { name: "Open interest" }).click();
+  const metric = overview.getByRole("button", { name: "Open interest" });
+  expect((await metric.boundingBox())!.height).toBeGreaterThanOrEqual(26);
+  await metric.click();
   await expect(overview.getByRole("img", { name: /BTC open interest/ })).toBeVisible();
   await overview.getByRole("button", { name: "Next asset" }).click();
   await expect(overview.getByRole("heading", { name: "Ethereum" })).toBeVisible();

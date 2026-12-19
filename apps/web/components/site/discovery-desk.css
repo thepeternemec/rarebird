@@ -3,9 +3,9 @@
 .dd-loading{height:375px;background:var(--desk-card);border-radius:16px}
 .dd-layout{display:grid;grid-template-columns:minmax(0,2.38fr) minmax(314px,1fr);gap:26px;letter-spacing:-.012em}
 .dd-layout:not(:has(.dd-rail)){grid-template-columns:minmax(0,1fr)}
-.dd-layout :is(h2,p,dt,dl,dd):not(dialog *){margin:0}
-.dd-layout button:not(dialog *){cursor:pointer;background:none;color:inherit;border:0;padding:0}
-.dd-layout a:not(dialog *){text-decoration:none;color:inherit}
+.dd-layout :is(h2,p,dt,dl,dd):where(:not(dialog *)){margin:0}
+.dd-layout button:where(:not(dialog *)){cursor:pointer;background:none;color:inherit;border:0;padding:0}
+.dd-layout a:where(:not(dialog *)){text-decoration:none;color:inherit}
 .dd-layout button:disabled{opacity:.55;cursor:default}
 .dd-main{display:grid;grid-template-columns:minmax(306px,45fr) minmax(0,55fr);grid-template-rows:auto 1fr;gap:14px 32px;padding:24px 26px;background:var(--desk-card);border-radius:17px;border:1px solid var(--desk-line)}
 .dd-heading,.dd-heading > a,.dd-quote,.dd-rail header,.dd-rail h2,.dd-source,.dd-more,.dd-range,.dd-controls,.dd-market-link{display:flex;align-items:center}
