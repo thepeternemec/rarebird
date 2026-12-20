@@ -1,80 +1,18 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { Activity, ArrowUpRight, ChevronDown, ChevronRight, Clock3, Newspaper, Star, Waves } from "lucide-react";
 import { clock, money, rounded, signed, type NewsLead, type Reaction } from "@/lib/market-reactions";
 import type { OpeningCandidate } from "@/lib/prediction-openings";
 import { workspaceAssetHref } from "@/lib/workspace-links";
 import CryptoMark from "./crypto-mark";
+import Chart from "./reaction-chart";
 import ShareDiscovery from "./share-discovery";
 
 const formatDate=(at:number)=>new Date(at).toLocaleDateString("en-US",{timeZone:"UTC",month:"short",day:"numeric"});
 const move=(n:number,suffix="%")=><span className="mp-move" data-direction={Math.sign(rounded(n))}>{signed(n)}{suffix}</span>;
 const cents=(n:number)=>rounded(n)+"¢";
 const coinNames:Record<string,string>={BTC:"Bitcoin",ETH:"Ethereum",SOL:"Solana",HYPE:"Hyperliquid"};
-type Point = { at: number; value: number };
-
-function Trace({data,start,end,selected,news,secondary=false}:{
-  data:Point[]; start:number; end:number; selected?:number; news?:number; secondary?:boolean;
-}) {
-  const id=useId();
-  const values=data.map(p=>p.value);
-  const low=Math.min(...values),high=Math.max(...values);
-  const x=(t:number)=>6+408*(t-start)/(end-start);
-  const y=(v:number)=>high===low?27:46-(v-low)/(high-low)*38;
-  const points=data.map(p=>`${x(p.at)},${y(p.value)}`).join(" ");
-  const first=data[0]!,last=data.at(-1)!;
-  return <svg className={secondary?"mp-trace mp-other":"mp-trace"} viewBox="0 0 420 55" preserveAspectRatio="none" aria-hidden="true">
-    <defs><linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-      <stop stopColor="currentColor" stopOpacity=".23"/><stop offset="1" stopColor="currentColor" stopOpacity=".01"/>
-    </linearGradient></defs>
-    {[10,27,45].map(n=><path key={n} d={`M6 ${n}h408`} stroke="var(--desk-line)" opacity=".55" strokeDasharray="2 4"/>)}
-    {data.length>=3 && <polygon points={`${x(first.at)},55 ${points} ${x(last.at)},55`} fill={`url(#${id})`}/>}
-    <polyline points={points} fill="none" stroke="currentColor" strokeLinejoin="round" strokeLinecap="round"
-      strokeDasharray={data.length===2?"5 5":undefined} strokeWidth="2" vectorEffect="non-scaling-stroke"/>
-    {news!=null && <line x1={x(news)} x2={x(news)} y1="0" y2="55" stroke="var(--mp-gold)" strokeWidth="1.5" strokeDasharray="3 3"/>}
-    {selected!==undefined && <line x1={x(selected)} x2={x(selected)} y1="0" y2="55" stroke="var(--desk-text)" opacity=".75"/>}
-    {data.map(p=><circle key={p.at} cx={x(p.at)} cy={y(p.value)} r={p.at===selected||p===last?4.6:2.9} fill="currentColor" stroke="var(--desk-card)" strokeWidth="1.4"/>)}
-  </svg>;
-}
-
-function Chart({r}:{r:Reaction}) {
-  const [picked,setPicked]=useState<number|null>(null);
-  const ticks=r.perp.values, quote=r.quote;
-  const start=ticks[0]!.at,end=r.last.at;
-  const tick=ticks.find(v=>v.at===picked), yes=tick && quote?.history.find(v=>v.markAt===tick.at);
-  const newsTime=Date.parse(r.news?.item.published_at??"");
-  const marker=newsTime>=start && newsTime<=end ? newsTime : undefined;
-  const price=ticks.map(v=>({at:v.at,value:v.price}));
-  const paired=!!quote && quote.history.length>=3;
-  const lower=paired ? quote.history.map(v=>({at:v.markAt,value:v.yes})) : ticks.map(v=>({at:v.at,value:v.contracts}));
-  const formatInterest=(v:number)=>v.toLocaleString("en-US",{maximumFractionDigits:2});
-  const secondary=tick ? paired ? yes ? cents(yes.yes) : "No sample" : formatInterest(tick.contracts) : null;
-  const label=`${clock(tick?.at??end)} UTC · ${money(tick?.price??r.last.price)} · ${paired?"Yes":"Open interest"} ${secondary??(paired?cents(quote.yes):formatInterest(r.last.contracts))}`;
-  return <figure className="mp-chart" aria-label="Market history. Each line uses its own scale.">
-    <div className="mp-numbers">
-      <div><small>Perp price</small><strong>{money(r.last.price)}</strong>{move(r.price)}</div>
-      {quote && <div><small>Yes {quote.venue==="Hyperliquid"?"mid":"price"}</small>
-        <strong>{cents(quote.yes)}</strong>
-        {quote.points!=null?move(quote.points," pp"):<span>Latest book</span>}</div>}
-      <div><small>Open interest</small><strong>{move(r.oi)}</strong>
-        <span>{r.minutes} min</span></div>
-    </div>
-    <div className="mp-plot">
-      <div><span>Price</span><Trace data={price} start={start} end={end} selected={picked??undefined} news={marker}/></div>
-      <div><span>{paired?"Yes":"OI"}</span><Trace data={lower} start={start} end={end} selected={picked??undefined} news={marker} secondary/></div>
-      <input type="range" min="0" max={ticks.length-1} aria-label={r.ticker+" reaction timeline"} aria-valuetext={label}
-        value={tick?ticks.indexOf(tick):ticks.length-1}
-        onFocus={()=>setPicked(end)} onBlur={()=>setPicked(null)} onPointerUp={()=>setPicked(null)} onPointerCancel={()=>setPicked(null)}
-        onChange={e=>setPicked(ticks[e.currentTarget.valueAsNumber]!.at)}/>
-    </div>
-    <figcaption>{tick ? <b className="mp-cursor">{label.replace("Open interest","OI")}</b> : <>
-      <span>{clock(start)}</span>
-      {marker!=null ? <b className="mp-event">News {clock(marker)}</b> : <span>{r.perp.minutes} min history</span>}
-      <span>{clock(end)} UTC</span>
-    </>}</figcaption>
-  </figure>;
-}
 
 function Story({r}:{r:Reaction}) {
   const news=r.news;
@@ -118,7 +56,8 @@ function Explanation({r}:{r:Reaction}) {
         <Spread quote={q}/>
         <p>{!prior || q.points==null ? `Yes bid ${cents(q.bid)} · Ask ${cents(q.ask)} · ` : ""}Spread {cents(r.spread)}. The last displayed price may differ from the price you can trade.</p>
       </>}
-      <p>Each chart has its own scale. Dots show saved observations. The lines connect samples, so they can miss moves in between.</p>
+      {r.perp.minuteCloses && <p>The price line shows completed one-minute Hyperliquid trade closes. The perp mark above is a separate reference price used for signal calculations.</p>}
+      <p>Bars show saved observations. Odds and open interest can change between checks.</p>
       {r.news ? <p>{r.news.since?"The comparison begins with the first paired snapshot after publication.":"The article is background on the same asset."} Timing alone cannot establish cause.
         {r.news.item.scores && ` Jev scored novelty ${Math.round(100*r.news.item.scores.novelty)}/100 and materiality ${Math.round(100*r.news.item.scores.materiality)}/100.`}</p> :
         <p>No matched article in the current reporting window. This signal uses market data alone.</p>}

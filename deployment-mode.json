@@ -1,5 +1,6 @@
 {
   "landingOnly": false,
   "polymarketPairs": true,
+  "minuteCandles": true,
   "launchMessage": "Live early access \u00b7 People + agents"
 }

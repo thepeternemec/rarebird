@@ -29,13 +29,35 @@ the public `info` endpoint only:
    are requested concurrently.
 2. At most two outcome books (`l2Book` on `#<10*outcome+side>`, 64 KiB each)
    are requested concurrently.
+3. When `deployment-mode.json` enables `minuteCandles` and both Hyperliquid
+   flags are on, the same worker may fetch `candleSnapshot` alongside the books
+   for BTC, ETH, SOL and HYPE. Each fresh public perp gets at most one request
+   capped at 16 KiB. This adds at most four requests per ten-minute run.
+   No page load, chart interaction or model call is needed to collect them.
 
 Each request has a four-second abort and the complete attempt an eight-second
 deadline. There are no immediate retries. The worker skips this addition when
 the primary data leaves less than 32 KiB free or ordinary collection has used its
 time budget. The estimate excludes the book being replaced and optional diagnostic
 traces. The normalized addition is capped at 32 KiB. If publication exceeds 2 MB,
-oldest diagnostic traces are trimmed first, then Hyperliquid before reporting.
+the oldest diagnostic traces and then the minute data are trimmed before the
+other feeds.
+
+### Reaction charts
+
+The first fetch covers 61 completed one-minute trade bars. Subsequent
+fetches request only missing minutes, normally ten. The public perp has
+`minute_closes` only when all 61 consecutive closes are available, ending
+at the last full minute of a fresh mark observation. Its `start` is the first
+close boundary in Unix milliseconds. The mark and the last trade can differ.
+The price chart falls back to sampled marks on gaps or invalid responses.
+Open interest and Yes quotes stay at their observed cadence. The trade closes never
+change the mark comparisons, news scoring or signal ranking.
+
+Set `RAREBIRD_MINUTE_CANDLES=false` to disable just the minute reads. Before
+rolling back to an older strict snapshot reader, let the current worker
+publish a successful refresh with the switch off and check that the saved
+block no longer has `minute_closes`.
 
 Only protocol `Recurring` price-binary outcomes and standalone
 `template:binaryPrice` outcomes with the documented field set, USDC quote

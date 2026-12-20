@@ -133,7 +133,12 @@ function position(row: HyperliquidPublicPerp, now: number) {
   if (!first || !end || end.at !== last || last - first.at < minute) return null;
   const price = delta(first.mark, end.mark), interest = delta(first.oi, end.oi);
   if (!num(price) || !num(interest)) return null;
-  return { ticker: row.ticker, id: row.beat_id, minutes: Math.round((last - first.at) / minute), price, interest,
+  // Closed trades are for display only. Mark-based comparisons stay on their original clock.
+  const history = row.minute_closes;
+  const minuteCloses = history && Number.isSafeInteger(history.start) && Array.isArray(history.closes)
+    && history.closes.length === 61 && history.start + 60 * minute === Math.floor(last / minute) * minute
+    && history.closes.every(v => num(v) && v > 0) ? history : undefined;
+  return { ticker: row.ticker, id: row.beat_id, minuteCloses, minutes: Math.round((last - first.at) / minute), price, interest,
     observed: last, values: ordered.map(point => ({ at: point.at, price: point.mark, contracts: point.oi, mark: delta(first.mark, point.mark), oi: delta(first.oi, point.oi) })),
     divergent: Math.abs(interest) >= .05 && Math.abs(price) >= .05 && price * interest < 0 };
 }

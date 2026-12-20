@@ -17,7 +17,7 @@ import { collectHyperliquid, HYPERLIQUID_MAX_BYTES, type HyperliquidMemory } fro
 const assets = new Map(SEED_BEATS.map(b => [b.beat_id, b]));
 const titleKey = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").trim();
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
-export type BatchConfig = { scoring: boolean; questionCap: number; callCap: number; lowUsage?: boolean; hyperliquid?: boolean; polymarket?: boolean };
+export type BatchConfig = { scoring: boolean; questionCap: number; callCap: number; lowUsage?: boolean; hyperliquid?: boolean; minuteCandles?: boolean; polymarket?: boolean };
 export type Evaluate = (input: TypeSafeTypedInput, ledger: TypeSafeUsageLedger) => Promise<TypeSafeTypedResult>;
 
 function benchmarks(memory: Memory) {
@@ -279,7 +279,7 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
     else {
       const prior = memory.hyperliquid;
       try {
-        const block = await (dependencies.collectHyperliquid ?? ((before, now) => collectHyperliquid({ previous: before, now, dependencies: { clock: repo.clock } })))(prior, repo.clock());
+        const block = await (dependencies.collectHyperliquid ?? ((before, now) => collectHyperliquid({ previous: before, now, minuteCandles: config.minuteCandles === true, dependencies: { clock: repo.clock } })))(prior, repo.clock());
         memory.hyperliquid = block;
         hyperliquidResult = { status: block.status, ...block.stats };
       } catch {
@@ -399,7 +399,7 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
     scoring: published.coverage.scoring, news_sources: collection.news_sources, news_collection: collection.stats ?? null, hyperliquid: hyperliquidResult };
 }
 
-export async function runRefresh(options: { polymarketPairs?: boolean } = {}) {
+export async function runRefresh(options: { polymarketPairs?: boolean; minuteCandles?: boolean } = {}) {
   // Deployment never starts collection by accident. Preview environments cannot spend production model/provider budgets.
   if (process.env.RAREBIRD_PIPELINE_ENABLED !== "true" || process.env.VERCEL_ENV !== "production") return { status: "disabled" };
   const integer = (name: string, fallback: number, max: number) => { const value = Number(process.env[name] ?? fallback); if (!Number.isSafeInteger(value) || value < 1 || value > max) throw new Error("invalid_pipeline_budget"); return value; };
@@ -407,5 +407,6 @@ export async function runRefresh(options: { polymarketPairs?: boolean } = {}) {
     scoring: process.env.RAREBIRD_SCORING_ENABLED === "true" && !!process.env.TYPESAFE_API_KEY,
     questionCap: integer("RAREBIRD_DAILY_QUESTION_CAP", 30000, 50000), callCap: integer("RAREBIRD_DAILY_MODEL_CALL_CAP", 480, 480),
     polymarket: options.polymarketPairs === true && process.env.RAREBIRD_POLYMARKET_PAIRS !== "false",
+    minuteCandles: options.minuteCandles === true && process.env.RAREBIRD_MINUTE_CANDLES !== "false" && process.env.RAREBIRD_HYPERLIQUID_UI === "true",
     hyperliquid: process.env.RAREBIRD_HYPERLIQUID_ENABLED === "true" });
 }

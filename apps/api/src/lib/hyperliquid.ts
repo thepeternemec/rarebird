@@ -13,6 +13,9 @@ export const HYPERLIQUID_DOCS_URL = "https://hyperliquid.gitbook.io/hyperliquid-
 export const HYPERLIQUID_OBSERVATION_MS = 12 * 60_000;
 export const HYPERLIQUID_SAMPLE_MS = 70 * 60_000;
 export const HYPERLIQUID_MAX_BYTES = 32 * 1024;
+const MINUTE = 60_000;
+const CLOSE_COUNT = 61;
+const closeBoundary = (time: number) => Math.floor(time / MINUTE) * MINUTE;
 const at = z.string().datetime();
 const decimal = z.string().regex(/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/).max(80);
 const positive = decimal.refine(value => Number(value) > 0 && Number.isFinite(Number(value)), "positive decimal");
@@ -71,11 +74,21 @@ export const HyperliquidStatsSchema = z.object({
   eligible_contracts: z.number().int().nonnegative(), selected_contracts: z.number().int().nonnegative(),
   books_requested: z.number().int().nonnegative(), books_ok: z.number().int().nonnegative(),
 }).strict();
+// A compact, gap-free series. "start" is the first close boundary (T + 1),
+// not the opening timestamp of the first bar or a mark observation time.
+const MinuteClosesSchema = z.object({
+  start: z.number().int().safe().positive().multipleOf(MINUTE),
+  closes: z.array(z.number().finite().positive()).min(1).max(CLOSE_COUNT),
+}).strict();
+type MinuteCloses = z.infer<typeof MinuteClosesSchema>;
+const lastCloseAt = ({ start, closes }: MinuteCloses) => start + (closes.length - 1) * MINUTE;
+
 export const HyperliquidMemorySchema = z.object({
   version: z.literal(1), generated_at: at, status: z.enum(["ready", "partial"]),
   notes: z.array(z.string().max(220)).max(8), stats: HyperliquidStatsSchema,
   contexts: z.record(HyperliquidPerpSchema).default({}),
   context_series: z.record(z.array(HyperliquidPerpSampleSchema).max(8)).default({}),
+  minute_closes: z.record(MinuteClosesSchema).optional().catch(undefined),
   contracts: z.record(HyperliquidContractSchema).default({}),
   books: z.record(HyperliquidBookSchema).default({}),
   observations: z.record(z.array(HyperliquidObservationSchema).max(8)).default({}),
@@ -359,7 +372,24 @@ export function pruneHyperliquid(input: HyperliquidMemory | undefined, now: numb
     rows.filter(row => row.rule_hash === hash && finiteTime(row.observed_at) > now - HYPERLIQUID_SAMPLE_MS && finiteTime(row.observed_at) <= now
       && finiteTime(row.received_at) > now - HYPERLIQUID_SAMPLE_MS && finiteTime(row.received_at) <= now)
       .sort((a, b) => finiteTime(a.observed_at) - finiteTime(b.observed_at)).slice(-8)]).filter(([, rows]) => Array.isArray(rows) && rows.length));
-  return { ...input, contracts, contexts, books, context_series, observations };
+  const result = { ...input, contracts, contexts, books, context_series, observations };
+  if (input.minute_closes) {
+    const saved: Record<string, MinuteCloses> = {};
+    for (const [id, series] of Object.entries(input.minute_closes)) {
+      const context = contexts[id];
+      if (!context || context.beat_id !== id || assetByBeat.get(id)?.ticker !== context.symbol ||
+          !MinuteClosesSchema.safeParse(series).success) continue;
+      // Anchor the hour to the fresh context so its chart doesn't lose the
+      // first close between refreshes. Expired contexts were removed above.
+      const end = closeBoundary(finiteTime(context.observed_at));
+      if (lastCloseAt(series) > end) continue;
+      const skip = Math.max(0, (end - (CLOSE_COUNT - 1) * MINUTE - series.start) / MINUTE);
+      if (skip < series.closes.length) saved[id] = { start: series.start + skip * MINUTE, closes: series.closes.slice(skip) };
+    }
+    if (Object.keys(saved).length) result.minute_closes = saved;
+    else delete result.minute_closes;
+  }
+  return result;
 }
 
 /** Worker-only marks from the same receipt-clock series as the public perps. */
@@ -459,12 +489,43 @@ async function infoPost(fetcher: typeof fetch, payload: unknown, cap: number, st
 export type HyperliquidCollectDependencies = { fetcher?: typeof fetch; clock?: () => number };
 type HyperliquidObservationSchemaType = z.infer<typeof HyperliquidObservationSchema>;
 
+// Only fetch the missing suffix. Reject the whole addition on a gap, repeat,
+// partial minute or symbol mismatch. A previous suffix remains useful for the
+// next pass but is never displayed against a newer mark.
+async function collectMinuteCloses(fresh: HyperliquidPerp[], prior: HyperliquidMemory | undefined,
+  now: number, fetcher: typeof fetch, state: FetchState, deadline: AbortSignal) {
+  const saved = { ...prior?.minute_closes };
+  await Promise.all(fresh.map(async context => {
+    const { beat_id: id, symbol: coin } = context;
+    const at = finiteTime(context.observed_at);
+    if (deadline.aborted || assetByBeat.get(id)?.ticker !== coin || !(at <= now && now - at < HYPERLIQUID_OBSERVATION_MS)) return;
+    const end = closeBoundary(at);
+    const previous = saved[id];
+    const startTime = Math.max(end - CLOSE_COUNT * MINUTE, previous ? lastCloseAt(previous) : 0);
+    if (startTime >= end) return;
+    const req = { coin, interval: "1m", startTime, endTime: end - 1 };
+    const raw = await infoPost(fetcher, { type: "candleSnapshot", req }, 16 * 1024, state, deadline).catch(() => null);
+    if (!Array.isArray(raw) || raw.length !== (end - startTime) / MINUTE) return;
+    const closes = previous?.closes.slice() ?? [];
+    for (const [index, row] of raw.entries()) {
+      const t = startTime + index * MINUTE;
+      if (!row || row.s !== coin || row.i !== "1m" || row.t !== t || row.T !== t + MINUTE - 1 ||
+          !positive.safeParse(row.c).success || (row.n !== undefined && (!Number.isSafeInteger(row.n) || row.n < 1))) return;
+      closes.push(Number(row.c));
+    }
+    const tail = closes.slice(-CLOSE_COUNT);
+    saved[id] = { start: end - (tail.length - 1) * MINUTE, closes: tail };
+  }));
+  return saved;
+}
+
 /**
  * One lease-owned collection attempt. Exactly two catalog/context requests,
- * then at most two book requests. No retries, no writes and no model calls.
+ * then at most two books and optionally four minute histories under the same
+ * deadline. No retries, no writes and no model calls.
  */
 export async function collectHyperliquid(options: {
-  previous?: HyperliquidMemory; now: number; dependencies?: HyperliquidCollectDependencies;
+  previous?: HyperliquidMemory; now: number; minuteCandles?: boolean; dependencies?: HyperliquidCollectDependencies;
 }): Promise<HyperliquidMemory> {
   const { previous, now, dependencies = {} } = options, fetcher = dependencies.fetcher ?? fetch, clock = dependencies.clock ?? Date.now;
   const started = performance.now(), state: FetchState = { requests: 0, bytes: 0 };
@@ -522,6 +583,8 @@ export async function collectHyperliquid(options: {
     try { return { row, raw: await infoPost(fetcher, { type: "l2Book", coin: row.coin }, 64 * 1024, state, overall) }; }
     catch { return { row, raw: null }; }
   });
+  const candleTask = options.minuteCandles === true
+    ? collectMinuteCloses(freshContexts, prior, selectionNow, fetcher, state, overall) : undefined;
   const bookResults = bookTasks.length ? await Promise.all(bookTasks) : [];
   for (const result of bookResults) {
     if (!result?.raw) { dropped++; continue; }
@@ -553,15 +616,18 @@ export async function collectHyperliquid(options: {
   }
   for (const hash of Object.keys(observations)) if (!selected.some(row => row.rule_hash === hash)) delete observations[hash];
   for (const key of Object.keys(context_series)) if (!contexts[key]) delete context_series[key];
+  const minute_closes = await candleTask;
   let block: HyperliquidMemory = {
     version: 1, generated_at: iso(clock()), status: catalogGood && contextGood && booksOk === selected.length ? "ready" : "partial",
     notes: [...new Set(notes)].slice(0, 8), stats: { requests: state.requests, bytes: state.bytes, duration_ms: Math.max(0, Math.round(performance.now() - started)),
       dropped_rows: dropped, catalog_outcomes: catalogOutcomes, eligible_contracts: eligible, selected_contracts: selected.length,
       books_requested: booksRequested, books_ok: booksOk },
-    contexts, context_series, contracts, books, observations,
+    contexts, context_series, contracts, books, observations, ...(minute_closes ? { minute_closes } : {}),
   };
   if (selected.length === 0 && (catalogGood || contextGood)) block.status = catalogGood && contextGood ? "ready" : "partial";
   block = HyperliquidMemorySchema.parse(pruneHyperliquid(block, clock()) ?? block);
+  // Optional chart data yields to every existing series, including private marks.
+  if (block.minute_closes && Buffer.byteLength(JSON.stringify(block)) > HYPERLIQUID_MAX_BYTES) delete block.minute_closes;
   // Keep the existing public books and their histories ahead of private marks.
   for (const { beat_id } of pairAssets) {
     if (Buffer.byteLength(JSON.stringify(block)) <= HYPERLIQUID_MAX_BYTES) return block;
@@ -581,6 +647,8 @@ export type HyperliquidPublicPerp = {
   venue: "hyperliquid"; beat_id: string; ticker: string; label: string; observed_at: string; timestamp_basis: "receipt";
   /** Recorded marks already held for the move calculation, in receipt order. */
   mark_history?: { observed_at: string; mark_price: number; open_interest: number }[];
+  /** One-minute trade closes only, starting at the first close boundary in epoch ms. */
+  minute_closes?: MinuteCloses;
   mark_price: number; oracle_price: number; funding_rate: number; funding_interval_hours: 1;
   open_interest: number; open_interest_unit: "base_asset"; day_notional_volume: number; day_notional_volume_unit: "USD";
   source_url: string; move_percent: number | null; move_window_seconds: number | null;
@@ -715,8 +783,14 @@ export function hyperliquidWorkspaceSnapshot(block: HyperliquidMemory | undefine
   const current = pruneHyperliquid(block, now);
   if (!current) return null;
   const contexts = current.contexts, contextSeries = current.context_series;
-  const perps = Object.values(contexts).filter(row => assetByBeat.has(row.beat_id)).map(row => perpPublic(row, contextSeries[row.beat_id]));
-  const perpByBeat = new Map(perps.map(row => [row.beat_id, row]));
+  const marks = Object.values(contexts).filter(row => assetByBeat.has(row.beat_id)).map(row => perpPublic(row, contextSeries[row.beat_id]));
+  const perpByBeat = new Map(marks.map(row => [row.beat_id, row]));
+  // Keep trade candles out of contract underlyings and all mark calculations.
+  const perps = marks.map(row => {
+    const series = current.minute_closes?.[row.beat_id];
+    return series && lastCloseAt(series) === closeBoundary(finiteTime(row.observed_at))
+      ? { ...row, minute_closes: series } : row;
+  });
   const contextsByBeat = new Map(Object.values(contexts).map(row => [row.beat_id, row]));
   const deadlines: number[] = perps.map(row => finiteTime(row.observed_at) + HYPERLIQUID_OBSERVATION_MS);
   const contracts: HyperliquidWorkspaceContract[] = [];

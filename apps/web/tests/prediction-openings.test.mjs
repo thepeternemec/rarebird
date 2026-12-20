@@ -554,3 +554,29 @@ test("fresh accepted catalysts take precedence over a recap and retain a matched
   assert.notEqual(read().tag,"New report");
   assert.equal(pulseEntries([],[asset],NOW).length,0);
 });
+
+test("pulse uses only aligned, completed one-minute trades for its price line and leaves the mark and signal unchanged",()=>{
+  const {perp,read}=reactionFixture();
+  const before=read();
+  const chart=load(path.join(root,"components/site/reaction-chart.tsx")).default;
+  const render=()=>renderToStaticMarkup(React.createElement(chart,{r:read()}));
+  assert.match(render(), /data-mode="bars"/);
+  assert.doesNotMatch(render(), /<polyline|1m closes/);
+  const start=Date.parse(AT)-60*60_000;
+  const closes=Array.from({length:61},(_,i)=>46000+i);
+  perp.minute_closes={start,closes};
+  const line=render();
+  assert.match(line,/data-mode="line"/);
+  assert.match(line,/1m closes/);
+  assert.match(line,/aria-valuemax="60"/);
+  assert.match(line,/aria-valuetext="15:00 UTC.*46,060/);
+  assert.equal(read().last.price,before.last.price);
+  assert.equal(read().price,before.price);
+  assert.equal(read().quote.points,before.quote.points);
+  assert.equal(read().priority,before.priority);
+  for (const bad of [{start:start+1,closes},{start:start-60_000,closes},{start,closes:closes.slice(1)},
+    {start,closes:[...closes,46061]},{start,closes:closes.map((v,i)=>i===8?null:v)},{start,closes:[0,...closes.slice(1)]}]) {
+    perp.minute_closes=bad;
+    assert.match(render(), /data-mode="bars"/);
+  }
+});

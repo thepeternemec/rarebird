@@ -10,7 +10,7 @@ export async function GET(request: Request) {
   const actual = Buffer.from(request.headers.get("authorization") ?? ""), expected = Buffer.from(`Bearer ${secret}`);
   if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return Response.json({ error: "unauthorized" }, { status: 401, headers });
   try {
-    const result = await runRefresh({ polymarketPairs: deploymentMode.polymarketPairs });
+    const result = await runRefresh({ polymarketPairs: deploymentMode.polymarketPairs, minuteCandles: deploymentMode.minuteCandles });
     console.info("Snapshot refresh", result);
     return Response.json(result, { headers });
   }

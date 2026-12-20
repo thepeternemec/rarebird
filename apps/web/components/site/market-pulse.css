@@ -1,4 +1,4 @@
-/* One selected market with linked observations. Price and Yes never share a scale. */
+/* Selected signal and supporting market observations. */
 .mp-wrap,.mp-tools {
   --mp-blue:#8baaff; --mp-mint:#50e0c3; --mp-gold:#ffc276;
   color:var(--desk-text);font:460 14px/1.45 var(--font-sans),sans-serif;letter-spacing:-.012em;
@@ -41,25 +41,54 @@
 .mp-contract svg {color:var(--mp-blue)}
 .mp-brief .mp-contract:hover,.mp-story:hover strong,.mp-queue footer a:hover {color:var(--mp-blue)}
 .mp-chart {min-width:0;align-self:center;font-variant-numeric:tabular-nums}
-.mp-numbers {justify-content:space-between}
-.mp-numbers>div {display:grid;gap:1px}
-.mp-numbers>div:last-child {text-align:right}
-.mp-numbers small,.mp-numbers>div>span {font-size:12px;color:var(--desk-muted)}
-.mp-numbers strong {font-size:clamp(17px,1.45vw,22px);font-weight:590;letter-spacing:-.038em;line-height:1.35}
+/* One scale at a time. Only complete one-minute trades get a line. */
+.mp-numbers {display:flex;align-items:stretch;gap:0;justify-content:space-between;border-bottom:1px solid var(--desk-line)}
+.mp-numbers button {
+  display:grid;gap:2px;flex:1;align-content:center;justify-items:center;min-width:0;position:relative;
+  border:none;background:none;padding:6px 0 11px;color:var(--desk-text);font-variant-numeric:tabular-nums;
+}
+.mp-numbers button:first-child {justify-items:start}
+.mp-numbers button:last-child {justify-items:end}
+.mp-numbers button::after {content:"";position:absolute;inset:auto 0 -1px;height:2px;border-radius:1px}
+.mp-numbers button[aria-pressed=true]::after {background:var(--mp-blue)}
+.mp-numbers button[aria-pressed=true] small,.mp-numbers button:hover small {color:var(--mp-blue)}
+.mp-numbers small,.mp-numbers button>span {font-size:12px;color:var(--desk-muted);font-weight:500;line-height:1.3}
+.mp-numbers strong {font-size:clamp(17px,1.45vw,22px);font-weight:590;letter-spacing:-.038em;line-height:1.28;white-space:nowrap}
 .mp-move {white-space:nowrap;letter-spacing:-.018em}
 .mp-wrap .mp-move[data-direction="1"] {color:var(--desk-up)}
 .mp-wrap .mp-move[data-direction="-1"] {color:var(--desk-down)}
-.mp-plot {margin-top:11px;position:relative;display:grid;gap:5px}
-.mp-plot>div {display:grid;align-items:center;grid-template-columns:38px minmax(0,1fr);gap:0;color:var(--mp-blue);font-size:12px;font-weight:565}
-.mp-plot>div+div {color:var(--mp-mint)}
-.mp-plot input {margin:0;position:absolute;inset:0 0 0 38px;width:calc(100% - 38px);height:100%;opacity:0;cursor:crosshair;touch-action:pan-y}
-.mp-plot:has(input:focus-visible) {outline:2px solid var(--mp-blue);outline-offset:2px}
-.mp-trace {display:block;width:100%;height:62px}
-.mp-chart figcaption {justify-content:space-between;color:var(--desk-muted);font-size:11.5px;margin:6px 0 0 38px}
-.mp-chart figcaption:has(.mp-cursor) {justify-content:center;margin-left:0}
-.mp-chart .mp-cursor {font-size:clamp(10px,2.7vw,12px);font-variant-numeric:tabular-nums}
-.mp-chart figcaption b {color:var(--desk-text);font-weight:530}
-.mp-chart .mp-event {color:var(--mp-gold)}
+.mp-history {--curve:#729cff;--prices:62px;color:var(--desk-muted);font-size:11.5px}
+[data-theme=light] .mp-history {--curve:#315ff5}
+.mp-history[data-metric=odds] {--curve:var(--mp-mint)}
+.mp-caption,.mp-times,.mp-book-range>div {display:flex;justify-content:space-between;align-items:center;gap:6px}
+.mp-caption {min-height:36px;font-size:12px}
+.mp-caption>span:first-child {color:var(--desk-text);font-weight:520}
+.mp-caption strong {color:var(--desk-text);font-weight:580;text-align:right}
+.mp-caption span strong {color:var(--curve)}
+.mp-caption b {color:var(--mp-gold);font-weight:500}
+.mp-field,.mp-times {margin-right:var(--prices)}
+.mp-field {position:relative;height:clamp(136px,11vw,172px);margin-left:3px}
+.mp-gridline {position:absolute;width:100%;border-top:1px dashed color-mix(in srgb,var(--desk-muted) 20%,transparent)}
+.mp-gridline span {position:absolute;top:-1px;left:100%;width:var(--prices);transform:translateY(-50%);text-align:right;font-size:11px;letter-spacing:-.018em}
+.mp-plot {position:absolute;inset:0;touch-action:pan-y;cursor:crosshair;color:var(--curve);user-select:none;outline-offset:3px}
+.mp-plot:focus-visible {outline:2px solid var(--curve);border-radius:4px}
+.mp-plot>* {position:absolute;pointer-events:none}
+.mp-plot svg {inset:0;display:block;width:100%;height:100%;overflow:visible}
+.mp-point {width:8px;height:8px;background:var(--curve);transform:translate(-50%,-50%);border-radius:50%;
+  box-shadow:0 0 0 5px color-mix(in srgb,var(--curve) 17%,transparent),0 0 0 1.5px var(--desk-card)}
+.mp-guide,.mp-news-mark {top:0;bottom:0;border-left:1px dashed var(--desk-muted)}
+.mp-news-mark {border-color:var(--mp-gold)}
+.mp-times {padding-top:6px;line-height:1.35}
+.mp-bar {width:clamp(8px,6%,22px);transform:translateX(-50%);min-height:2px;border-radius:3px;background:currentColor;opacity:.65}
+.mp-bar[data-active=true] {opacity:1}
+.mp-history:not([data-metric=odds]) .mp-bar[data-direction="1"] {color:var(--desk-up)}
+.mp-history:not([data-metric=odds]) .mp-bar[data-direction="-1"] {color:var(--desk-down)}
+.mp-book-range {font-size:13px;color:var(--desk-muted);padding:24px 0 12px}
+.mp-book-range b,.mp-book-range strong {color:var(--desk-text);font-weight:570}
+.mp-book-track {position:relative;margin:19px 0;background:var(--desk-line);height:7px;border-radius:6px}
+.mp-book-track span {position:absolute;background:var(--mp-blue);height:100%;min-width:1px}
+.mp-book-track i {position:absolute;width:12px;height:12px;transform:translateX(-50%);background:var(--mp-mint);border-radius:50%;box-shadow:0 0 0 2px var(--desk-card)}
+.mp-book-range small {display:block;text-align:center;margin-top:18px}
 .mp-story {display:block;border-top:1px solid var(--desk-line);padding:13px 0;margin-top:18px}
 .mp-story>span {font-size:12px;color:var(--desk-muted);gap:6px}
 .mp-story strong {margin:4px 0 0;display:block;font-size:16px;line-height:1.38;color:var(--desk-text);font-weight:575;letter-spacing:-.019em}
@@ -114,7 +143,7 @@
   .mp-wrap {grid-template-columns:minmax(0,2fr) minmax(295px,1fr);gap:12px}
   .mp-focus {grid-template-columns:minmax(0,1fr);padding:17px 20px 12px}
   .mp-chart {margin-top:10px}
-  .mp-trace {height:48px}
+  .mp-field {height:155px}
 }
 @media(max-width:940px){
   .mp-wrap {display:flex;flex-direction:column;gap:10px}
@@ -146,9 +175,10 @@
   .mp-brief .mp-contract small {font-size:11.5px}
   .mp-chart {border-block-start:1px solid var(--desk-line);padding-top:10px}
   .mp-numbers strong {font-size:18px}
-  .mp-trace {height:43px}
-  .mp-plot {margin-top:5px;gap:2px}
-  .mp-chart figcaption {font-size:11px;margin-top:3px}
+  .mp-numbers button {padding:2px 0 9px}
+  .mp-caption {min-height:32px;font-size:11.5px}
+  .mp-field {height:clamp(120px,32vw,166px)}
+  .mp-times {padding-top:4px;font-size:11px}
   .mp-story {padding:10px 0;margin-top:10px}
   .mp-story strong {font-size:14px}
   .mp-tools {margin:4px 0 12px}
@@ -160,7 +190,7 @@
 @media(max-width:366px){
   .mp-focus {padding-inline:12px}
   .mp-numbers strong {font-size:16px}
-  .mp-numbers small,.mp-numbers>div>span {font-size:11px}
+  .mp-numbers small,.mp-numbers button>span {font-size:11px}
   .mp-brief .mp-contract {font-size:13px}
   .mp-brief .mp-contract small {font-size:11px}
   .mp-tools>summary>span {font-size:11px}

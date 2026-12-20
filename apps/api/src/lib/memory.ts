@@ -77,6 +77,7 @@ export function fitMemory(input: Memory, now: number): Memory {
   let memory = pruneMemory(structuredClone(input), now), dropped = 0;
   while (Buffer.byteLength(JSON.stringify(memory)) > MAX_SNAPSHOT_BYTES) {
     if (memory.traces.length) memory.traces.shift();
+    else if (memory.hyperliquid?.minute_closes) delete memory.hyperliquid.minute_closes;
     else if (memory.polymarket) {
       delete memory.polymarket;
       memory.coverage.notes = [...memory.coverage.notes.filter(n => !n.startsWith("Polymarket ·")).slice(0, 19),

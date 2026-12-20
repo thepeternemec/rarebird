@@ -221,6 +221,38 @@ test("directory links stay aligned after late market cards replace the loading v
   expect(api.blockedWrites).toEqual([]);
 });
 
+test("one-minute trades and sampled books share one market request", async ({ page, api }) => {
+  const venue = hyperliquidFixture(), perp = venue.perps[0]!;
+  const perps = [{ ...perp, mark_history: [
+    { observed_at: "2026-11-30T14:50:00.000Z", mark_price: 45900, open_interest: 10050 },
+  ], minute_closes: { start: Date.parse(AT) - 3_600_000, closes: Array.from({ length: 61 }, (_, i) => 46000 + i) } }];
+  let requests = 0;
+  await page.route("**/api/markets?include=hyperliquid", route => {
+    requests++;
+    return route.fulfill({ json: { ...polymarketSnapshot(), generated_at: AT, hyperliquid: { ...venue, perps } } });
+  });
+  await page.goto("/app");
+  const chart = page.getByRole("figure", { name: "BTC market history" });
+  const slider = chart.getByRole("slider");
+  const mark = chart.getByRole("button", { name: /Perp mark/ });
+  await expect(mark).toContainText("$46,020");
+  await expect(slider).toHaveAttribute("aria-valuemax", "60");
+  await slider.press("ArrowLeft");
+  await expect(slider).toHaveAttribute("aria-valuetext", /14:59 UTC.*46,059/);
+  await chart.getByRole("button", { name: /Yes mid/ }).click();
+  await expect(slider).toHaveAttribute("aria-valuemax", "1");
+  await expect(slider.locator("svg")).toHaveCount(0);
+  await slider.press("Home");
+  await expect(slider).toHaveAttribute("aria-valuetext", /14:50 UTC.*50.1¢/);
+  await chart.getByRole("button", { name: /Open interest/ }).click();
+  await expect(slider).toHaveAttribute("aria-valuetext", /15:00 UTC.*10,000 BTC/);
+  await mark.click();
+  await expect(slider).toHaveAttribute("aria-valuetext", /15:00 UTC.*46,060/);
+  expect(requests).toBe(1);
+  expect(api.evaluations).toBe(0);
+  expect(api.blockedWrites).toEqual([]);
+});
+
 test("inspect the strike and trace open interest with the initial snapshot and no model read", async ({ page, api }) => {
   const market = polymarketSnapshot(), venue = hyperliquidFixture(), perp = venue.perps[0]!;
   const perps = [{ ...perp, mark_history: [
@@ -237,6 +269,7 @@ test("inspect the strike and trace open interest with the initial snapshot and n
   const pulse = page.getByRole("region", {name:"Market reactions"});
   await expect(pulse).toBeVisible();
   const timeline = pulse.getByRole("slider", {name:"BTC reaction timeline"});
+  await expect(timeline.locator("svg")).toHaveCount(0);
   await timeline.focus();
   await timeline.press("ArrowLeft");
   await expect(timeline).toHaveAttribute("aria-valuetext", /14:50 UTC.*45,900/);
