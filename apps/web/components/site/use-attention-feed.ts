@@ -38,7 +38,8 @@ export function useAttentionFeed(asset?: "equity" | "crypto", revision = 0, cloc
     const deadlines = [data.valid_until, ...(data.movements ?? []).map(row => row.expires_at), ...data.ranking.flatMap(row =>
       row.market ? [row.expires_at, row.market.expires_at] : [row.expires_at]),
       ...(data.news_discoveries ?? []).map(row => row.expires_at),
-      ...[...data.ranking, ...(data.news_discoveries ?? [])].flatMap(row => row.development ? [row.development.valid_until] : [])];
+      ...[...data.ranking, ...(data.news_discoveries ?? [])].flatMap(({development: d}) => d ?
+        [d.valid_until, ...[d.pairing, d.price_watch, d.sample_watch].flatMap(w => w ? [w.valid_until] : [])] : [])];
     const next = Math.min(...deadlines.map(value => Date.parse(value)).filter(at => at > now));
     if (!Number.isFinite(next)) return;
     const timer = window.setTimeout(() => setNow(Date.now()), Math.max(0, next - Date.now() + 1));

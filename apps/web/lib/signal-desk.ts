@@ -2,7 +2,7 @@ import type { HyperliquidPublicPerp, HyperliquidWorkspaceContract, HyperliquidWo
 import type { AttentionAssessmentFeedResponse, PriceWatch } from "@rarebird/contracts/attention-assessment";
 import type { OpeningCandidate } from "./prediction-openings";
 import { hyperliquidAt, hyperliquidWorkspaceHref } from "./market-workspace";
-import { currentPairing, currentPriceWatch, freshHeadline, isPriceRecap } from "./home-attention";
+import { currentPairing, currentPriceWatch, currentSampleWatch, freshHeadline, isPriceRecap } from "./home-attention";
 
 const minute = 60_000;
 const num = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
@@ -35,19 +35,31 @@ export function marketAttention(rows: OpeningCandidate[], stories: OpeningCandid
 }
 
 const clock = (at: string) => new Date(at).toISOString().slice(11, 16);
+export function rangeLabel(percent: number) {
+  return percent > 0 && percent < .01 ? "Under 0.01%" : percent >= .495 ? "Under 0.5%" : percent.toFixed(2) + "%";
+}
 function describeCloses(prices: PriceWatch["minute_prices"]) {
-  const percent = prices.range_percent;
-  const range = percent > 0 && percent < .01 ? "Under 0.01%" : percent >= .495 ? "Under 0.5%" : percent.toFixed(2) + "%";
+  const range = rangeLabel(prices.range_percent);
   const priceWindow = `${prices.count} one-minute closes (${clock(prices.from)}–${clock(prices.through)} UTC)`;
   return { range, description: `Hyperliquid perp range · ${range} across ${priceWindow}.` };
 }
 
 export function storyPriceWatch(row: OpeningCandidate, now: number) {
-  if (row.kind !== "crypto" || !isDeveloping(row) || !(Date.parse(row.expiresAt ?? "") > now)) return;
+  if (!asset(row) || !isDeveloping(row) || !(Date.parse(row.expiresAt ?? "") > now)) return;
+  const sample = currentSampleWatch(row.development, row.evidence[0], now,
+    row.kind === "crypto" ? "crypto" : "equity", row.id.slice("asset:".length));
+  if (sample) {
+    const points = sample.observations;
+    const range = rangeLabel(sample.range_percent);
+    const source = { coingecko: "CoinGecko", alpaca_iex: "Alpaca IEX", alpaca_sip: "Alpaca SIP" }[sample.source];
+    const interval = clock(points[0]!) + "–" + clock(points.at(-1)!) + " UTC";
+    return { label: "Sampled range", range, description: `${points.length} ${source} prices spanned ${range} around publication (${interval}). Moves between samples may be missed. Odds unverified.` };
+  }
+  if (row.kind !== "crypto") return;
   const watch = currentPriceWatch(row.development, row.evidence[0], now);
   if (!watch) return;
   const { range, description } = describeCloses(watch.minute_prices);
-  return { range, description: description + " Odds unverified." };
+  return { label: "1m close range", range, description: description + " Odds unverified." };
 }
 
 export function storyPairing(row: OpeningCandidate, now: number) {

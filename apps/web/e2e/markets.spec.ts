@@ -2,6 +2,28 @@ import { attentionFixture } from "./attention-fixtures";
 import { test, expect, NVDA, AAPL, BTC, ETH, PRICE_HISTORY, cryptoMarkets, AT } from "./fixtures";
 import { expectNoHorizontalOverflow, expectReadable, expectProviderSeries } from "./assertions";
 
+for (const kind of ["crypto","equity"] as const) test(`developing ${kind} report can lead movers before a measurable change`, async ({page, api}) => {
+  const data = attentionFixture(kind), lead = data.ranking[0]!, report = lead.news[0]!;
+  const path = kind === "crypto" ? "/app/crypto" : "/app/stocks";
+  lead.market = null;
+  report.title = kind === "crypto" ? "Bitcoin ETF filing enters final review" : "NVIDIA revises full-year guidance";
+  lead.development = { phase: "developing", report_id: report.report_id, published_at: report.published_at,
+    priority: 64, next_check: "Read the filing.", prior_report_id: null, valid_until: data.valid_until,
+    sample_watch: { beat_id: lead.beat_id, source: kind === "crypto" ? "coingecko" : "alpaca_iex",
+      observations: ["2026-11-30T14:50:00.000Z", data.generated_at], range_percent: 0, valid_until: data.valid_until } };
+  let reads = 0;
+  await page.route("**/api/{v2,public/snapshots}/attention?**", route => { reads++; return route.fulfill({ json: data }); });
+  await page.goto(path);
+  const leadBox = page.getByRole("complementary", {name: "Developing news"});
+  await expect(leadBox).toBeInViewport();
+  await expect(leadBox).toContainText("2 prices within 0.5% · Odds unverified");
+  await expect(leadBox.getByRole("link", {name: report.title})).toHaveAttribute("href", path + "?beat=" + lead.beat_id + "#asset-window");
+  await expect(leadBox.getByRole("link", {name: report.source})).toHaveAttribute("href", report.url);
+  await expectNoHorizontalOverflow(page);
+  expect(reads).toBe(1);
+  expect(api.evaluations).toBe(0);
+});
+
 test("one stock window combines the selected quote, measurements, reporting and metadata", async ({ page, api }) => {
   await page.goto(`/app/stocks?beat=${AAPL.beat_id}`);
   await expect(page.getByRole("heading", { level: 1, name: "Apple", exact: true })).toBeVisible();

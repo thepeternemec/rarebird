@@ -5,9 +5,9 @@ import { SEED_BEATS, developmentScope, CORE_REQUEST_SCHEMAS, SearchRequestSchema
 import { assetView, resolveResearchAssets } from "./research-core.js";
 import { NewsError } from "./env.js";
 import { readMemory } from "./blob-memory.js";
-import { newsBatchReady, RETENTION_MS, REFRESH_MS, useful, iso, pruneMemory, type Memory, type Quote, type Report } from "./memory.js";
+import { newsBatchReady, newsMatchingStatus, newsWorkerStatus, RETENTION_MS, REFRESH_MS, useful, iso, pruneMemory, type Memory, type Quote, type Report } from "./memory.js";
 import { headlineKey } from "./news-screen.js";
-import { attentionCandidates, pendingMappingCount } from "./refresh.js";
+import { attentionCandidates, mappingCounts } from "./refresh.js";
 import { newsDiscoveryPage, developmentRank } from "./attention-news-discovery.js";
 import { rankAttentionAssessments } from "./attention-assessment.js";
 import { workspaceMovements } from "./workspace-movements.js";
@@ -74,8 +74,8 @@ export function feedFor(memory: Memory, id: string, now: number, cursor?: string
   const page = all.slice(0, 50), issued = state?.issued ?? now;
   const position = page.at(-1)?.scores[id]?.sequence ?? state?.position ?? memory.sequence;
   const cursorValue = encode({ v: 1, asset: id, epoch: memory.epoch, mode: "changes", position: before ? memory.sequence : position, issued });
-  const relevant = memory.reports.filter(r => r.candidates.includes(id)), pending = pendingMappingCount(memory,id);
-  const status = !memory.generated_at ? "unavailable" : !pending && newsBatchReady(memory,now) ? "ready" : "partial";
+  const relevant = memory.reports.filter(r => r.candidates.includes(id)), { pending } = mappingCounts(memory, id);
+  const status = !memory.generated_at ? "unavailable" : newsBatchReady(memory, now, pending) ? "ready" : "partial";
   return { status, items: page.map(r => item(r, id)), cursor: cursorValue,
     history_cursor: page.length ? encode({ v: 1, asset: id, epoch: memory.epoch, mode: "history", position: Math.min(...page.map(r => r.scores[id]!.sequence)), issued }) : null,
     has_more: all.length > page.length, order: before ? "scoring_completion_descending" : "scoring_completion_ascending", window_hours: 12,
@@ -114,16 +114,16 @@ export function attentionFor(memory: Memory, raw: unknown, now: number, options?
       : "Early signals · No first-hour crypto story in this view passed both the news and market checks.");
   }
   const truncated = !!memory.coverage.reports_truncated || page.truncated || ranked.length > ranking.length || discoveries.length > visibleDiscoveries.length;
-  const pending = pendingMappingCount(memory, input.beat_id, input.asset);
-  const complete = !truncated && pending === 0 && newsBatchReady(memory,now);
-  const age = memory.generated_at ? now - Date.parse(memory.generated_at) : NaN;
+  const { pending, reserved } = mappingCounts(memory, input.beat_id, input.asset);
+  const complete = !truncated && newsBatchReady(memory, now, pending);
   return { status: !memory.generated_at ? "unavailable" : !ranking.length && !discoveries.length ? "empty" : complete ? "ready" : "partial", generated_at: memory.generated_at ?? iso(now),
     valid_until: iso(Math.min(now + REFRESH_MS, ...ranking.map(a => Date.parse(a.expires_at)), ...visibleDiscoveries.map(d => Date.parse(d.expires_at)))),
     policy: "combined-asset-attention", version: "1", ranking, news_discoveries: visibleDiscoveries, ...moves?.result(visibleDiscoveries),
     coverage: { candidate_assets: new Set(memory.reports.flatMap(r => r.candidates)).size, evaluated_assets: ranking.length,
       market_assets: Object.keys(memory.quotes).length, news_assets: new Set(memory.reports.flatMap(r => Object.keys(r.scores))).size,
       excluded_assets: 0, truncated, news_requests: memory.coverage.news_requests, news_succeeded: memory.coverage.news_sources,
-      pending_mappings: pending, worker_status: age >= 0 && age < REFRESH_MS + 120_000 ? memory.coverage.scoring : "stale",
+      pending_mappings: pending, reserved_unscored: reserved, eligible_discoveries: page.eligible,
+      matching_status: newsMatchingStatus(memory, now, pending), worker_status: newsWorkerStatus(memory, now),
       worker_last_success_at: memory.generated_at, notes: notes.slice(0, 20) }, limitations: LIMITATIONS };
 }
 export function assetOverview(memory: Memory, raw: unknown, now: number) {

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SEED_BEATS } from "@rarebird/contracts";
+import { SEED_BEATS, usefulAttentionEvidence } from "@rarebird/contracts";
+import { mappingPriority } from "./attention-news-discovery.js";
 import { emptyMemory, REFRESH_MS, RETENTION_MS } from "./memory.js";
 import { collectProviders } from "./providers.js";
 import { CRYPTO_FEEDS } from "./providers/cryptofeeds.js";
@@ -77,6 +78,39 @@ test("crypto-only ticker mentions become candidates without assumed identity or 
   assert.deepEqual(ids("sol"), [tickerId("SOL")]);
   for (const id of ["ambiguous", "lower", "stock"]) assert.deepEqual(ids(id), []);
   for (const report of batch.reports) assert.deepEqual(report.scores, {});
+});
+
+test("first-hour issuer and token actions enter the same screened queue without treating ticker text as a score", async () => {
+  const issuers = [
+    "NASDAQ:NVDA raises full-year guidance", "AAPL announces a $20B buyback", "TSLA to recall 350,000 vehicles",
+    "NYSE:CCOI agrees to acquire $700M worth of fiber",
+  ];
+  const tokens = ["ADA validators halt staking withdrawals", "ARB token unlock vote delayed", "Coinbase suspends ADA deposits"];
+  const rss = (title: string, i: number) => '<item><title>' + title + '</title><link>https://example.test/' + i
+    + '</link><pubDate>Sat, 19 Dec 2026 17:18:00 GMT</pubDate><source>Test publisher</source></item>';
+  const batch = await collect(now, url => {
+    const titles = url.hostname === "www.coindesk.com" ? [...tokens,
+      "ada validators halt staking withdrawals", "ADA validators travel to Washington", "DASH validators halt staking withdrawals",
+      "ONE token unlock vote delayed", "ADA price prediction after new vote", "XADA validators halt staking withdrawals",
+      "SUI validators halt staking withdrawals", "NYSE:ADA token unlock vote delayed"]
+      : url.searchParams.get("q")?.includes("stock earnings") ? [...issuers,
+        "ADA validators halt staking withdrawals", "aapl announces a buyback", "NOW raises full-year guidance",
+        "NYSE:SUI raises full-year guidance", "NASDAQ:NVDA price target increased", "AAPL gains 4% in trading"] : [];
+    return new Response("<rss><channel>" + titles.map(rss).join("") + "</channel></rss>");
+  });
+  assert.equal(batch.requests.length, 17);
+  assert.equal(batch.reports.length, 7);
+  const expected = [["NVDA"], ["AAPL"], ["TSLA"], ["CCOI"], ["ADA"], ["ARB"], ["ADA", "COIN"]];
+  for (const [i, title] of [...issuers, ...tokens].entries()) {
+    const report = batch.reports.find(r => r.title === title)!;
+    assert.deepEqual(report.candidates.map(id => SEED_BEATS.find(b => b.beat_id === id)!.ticker), expected[i], title);
+    assert.deepEqual(report.scores, {});
+    for (const id of report.candidates) {
+      assert.ok(mappingPriority(id, title, report.published_at, now) > 1, title);
+      assert.ok(usefulAttentionEvidence(id, { title, identity: .90, relevance: .65, materiality: .40 }));
+      assert.ok(!usefulAttentionEvidence(id, { title, identity: .89, relevance: .99, materiality: .99 }));
+    }
+  }
 });
 
 test("unavailable publishers and masquerading HTML are counted once and reported by safe identifiers", async () => {

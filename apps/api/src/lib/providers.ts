@@ -1,7 +1,7 @@
 import { boundedFetch } from "./bounded-fetch.js";
 export { boundedFetch } from "./bounded-fetch.js";
 import { createHash } from "node:crypto";
-import { SEED_BEATS, CRYPTO_CATALOG_PRICES } from "@rarebird/contracts";
+import { SEED_BEATS, CRYPTO_CATALOG_PRICES, discoveryHeadline } from "@rarebird/contracts";
 import { searchGoogleNews } from "./providers/googlenews.js";
 import { CRYPTO_FEEDS, assertFeedXml, buildNameIndex, matchAssets, parseFeed } from "./providers/cryptofeeds.js";
 import { RETENTION_MS, REFRESH_MS, iso, type Memory, type Quote, type Report } from "./memory.js";
@@ -32,20 +32,52 @@ async function limited<T>(tasks: Array<() => Promise<T>>, concurrency = 4) {
 }
 export type CollectionStats = { duration_ms: number; news_requests: number; news_succeeded: number; google_requests: number; feed_requests: number };
 export type Collection = { reports: Report[]; quotes: Quote[]; news_sources: number; notes: string[]; stats?: CollectionStats };
+
+// Require the action to belong to the symbol. A financial term elsewhere in
+// the headline is insufficient. Shared tickers have no owner in index.tickers.
+const ordinary = /\b(?:ALL|APP|ARE|CAN|CAR|CAT|COIN|COST|DATA|DOG|GAS|HAS|HOT|KEY|LINK|MAN|MEME|NEAR|NET|NFT|NOW|ONE|OUT|RED|RUN|SUN|TEAM|TECH|UNIT|WAY|WELL|WIN)\b/;
+const companyActions = [
+  /^\s+(?:raises|cuts|lifts|revises|withdraws)\s+(?:(?:full[- ]year|annual|quarterly|earnings|revenue|profit|FY\d*)\s+){0,2}guidance\b/i,
+  /^\s+(?:announces|approves|declares)\s+(?:an?\s+)?(?:new\s+)?(?:\$[\d,.]+(?:\s*(?:[bm]|billion|million))?\s+)?(?:buyback|dividend|share repurchase|merger)\b/i,
+  /^\s+(?:(?:to recall|recalls)\s+\d[\d,]*|agrees to (?:acquire|merge|buy))\b/i,
+];
+const chainAction = /^\s+(?:validators?\s+(?:halt|approve|vote|resume|reject|schedule)|token\s+(?:unlock|burn|issuance)|mainnet\s+(?:upgrade|launch|outage)|staking\s+(?:deposits|withdrawals))\b/i;
+function announcements(title: string, crypto: boolean) {
+  const found: string[] = [];
+  if (!discoveryHeadline(title)) return found;
+  for (const match of title.matchAll(/\b[A-Z][A-Z0-9]{2,9}(?=\)?\s)/g)) {
+    const symbol = match[0], id = index.tickers.get(symbol);
+    if (!id || (byId.get(id)?.asset === "crypto") !== crypto) continue;
+    const before = title.slice(0, match.index), after = title.slice(match.index + symbol.length).replace(/^\)/, "");
+    const exchange = /\b(?:NASDAQ|NYSE)\s*:\s*$/i.test(before);
+    if (/[/$-]\s*$/.test(before) || (exchange ? crypto : ordinary.test(symbol))) continue;
+    if (crypto && /^(?:BTC|ETH|SOL|AVAX|USDT|ZEC|DOGE|HYPE)$/.test(symbol)) continue; // existing alias guards below
+    const transfer = /\b(?:halts|freezes|suspends|resumes)\s+$/i.test(before) && /^\s+(?:deposits|withdrawals|trading)\b/i.test(after);
+    if (crypto ? chainAction.test(after) || transfer : companyActions.some(action => action.test(after))) found.push(id);
+  }
+  return found;
+}
+
 export function makeReport(title: string, url: string, source: string, published: string | null, now: number, candidates?: string[]): Report | null {
   if (!published || !validTime(published, now) || Date.parse(published) <= now - RETENTION_MS || !title.trim() || title.length > 500 || !source || source.length > 120 || url.length > 1000) return null;
   try { const u = new URL(url); if (!["http:", "https:"].includes(u.protocol) || u.username || u.password) return null; } catch { return null; }
-  const ids = [...new Set([...(candidates ?? []), ...matchAssets(title, index, 4).map(row => row.beat_id)])].filter(id => byId.has(id)).slice(0, 4);
+  // NASDAQ:NVDA names the issuer, not the exchange operator. Keep the
+  // publisher's exact title for deduplication, scoring and attribution.
+  const names = title.replace(/\b(?:NASDAQ|NYSE)\s*:\s*/gi, " ")
+    .replace(/\bprice targets?\b/gi, " ")
+    .replace(/\b[A-Z][A-Z0-9]{2,9}\b/g, code => index.tickers.get(code) === "" ? " " : code);
+  const ids = [...new Set([...(candidates ?? []), ...announcements(title, false),
+    ...matchAssets(names, index, 4).map(row => row.beat_id)])].filter(id => byId.has(id)).slice(0, 4);
   if (!ids.length) return null;
   return { id: `r_${hash(JSON.stringify([title.trim(), url, source]))}`, title: title.trim(), url, source, published_at: iso(Date.parse(published)), first_seen_at: iso(now), candidates: ids, scores: {} };
 }
 
-// Bare symbols are candidates only in crypto feeds and crypto-specific searches.
+// Bare crypto symbols are candidates only in crypto feeds and crypto-specific searches.
 // XRP and BNB already match catalog labels. Let the longest name win there
 // (e.g. BNB Attestation Service). Cashtags and trading pairs use matchAssets.
 function cryptoMentions(title: string): string[] {
   if (title.length > 500) return [];
-  const candidates: string[] = [];
+  const candidates = announcements(title, true);
   // An alias can nominate an asset for Jev, never supply identity by itself.
   // Keep the original headline, including its wording, for the actual judgment.
   const nominate = (ticker: string) => {

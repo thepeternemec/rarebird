@@ -396,6 +396,37 @@ test("minute price checks stay distinct from sampled odds and only appear on the
   }
 });
 
+test("stock and coin snapshot watches identify their source and expire without implying minute coverage", () => {
+  const Context = load(path.join(root, "components/site/report-context.tsx")).default;
+  for (const kind of ["stock", "crypto"]) {
+    const data = feed(), target = data.ranking[kind === "stock" ? 0 : 1], report = target.news[0];
+    target.market = null;
+    const until = new Date(NOW + 15_000).toISOString();
+    const current = (patch, now = NOW) => {
+      target.development = { phase: "developing", report_id: report.report_id, published_at: report.published_at,
+        priority: 8, valid_until: data.valid_until, prior_report_id: null, next_check: "Check the announcement.",
+        sample_watch: { beat_id: target.beat_id, source: kind === "stock" ? "alpaca_iex" : "coingecko",
+          observations: ["2026-11-30T14:50:00.000Z", AT], valid_until: until, range_percent: .21, ...patch } };
+      return openings.buildOpeningFeed(data, null, now).allCandidates.find(row => row.kind === kind);
+    };
+    const candidate = current({});
+    assert.equal(candidate.expiresAt, until);
+    assert.equal(desk.storyPairing(candidate, NOW), undefined);
+    const html = renderToStaticMarkup(React.createElement(Context, { row: candidate, feed: data, positions: [], now: NOW }));
+    assert.match(html, /Sampled range/);
+    assert.match(html, /0\.21%/);
+    assert.match(html, kind === "stock" ? /2 Alpaca IEX prices/ : /2 CoinGecko prices/);
+    assert.match(html, /Odds unverified/);
+    assert.doesNotMatch(html, /1m close|one-minute|Early signal/);
+    assert.equal(current({}, NOW + 15_000).development.sample_watch, undefined);
+    for (const bad of [{ beat_id: "unrelated" }, { range_percent: .5 }, { source: kind === "stock" ? "coingecko" : "alpaca_sip" },
+      { observations: [AT] }, { observations: [report.published_at, AT] }, { observations: ["2026-11-30T14:40:00.000Z", AT] },
+      { observations: [AT, until] }, { observations: ["2026-11-30T14:56:00.000Z", report.published_at] }]) {
+      assert.equal(current(bad).development.sample_watch, undefined);
+    }
+  }
+});
+
 test("price watch leads ordinary news with its own deadline and never implies verified odds", () => {
   const data = feed(), btc = data.ranking[1], report = btc.news[0];
   report.published_at = "2026-11-30T14:55:30.000Z";

@@ -28,7 +28,7 @@ export default function BrandMark({ className, size = 64 }: {
   size?: number;
   variant?: "portrait" | "mascot";
 }) {
-  return <img className={["brand-mark", className].filter(Boolean).join(" ")} src="/brand/r-logo-192.png" width={size} height={size} alt="" aria-hidden="true" decoding="async" />;
+  return <img className={["brand-mark", className].filter(Boolean).join(" ")} src="/brand/r-logo-192.png?v=c2e6ec2e" width={size} height={size} alt="" aria-hidden="true" decoding="async" />;
 }
 
 /** The supplied RAREBIRD wordmark, kept as vector; inverted in light mode. */

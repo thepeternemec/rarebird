@@ -3,6 +3,8 @@ import { useState, type ReactNode } from "react";
 import { ArrowUpRight, ChevronDown, ChevronRight } from "lucide-react";
 import { byMagnitude, moveWindow, percentMove, significant, windows, type Movement, type Movements, type Period } from "@/lib/movement";
 import AssetMark from "./asset-mark";
+import type { HomeAttentionEntry } from "@/lib/home-attention";
+import { workspaceAssetHref } from "@/lib/workspace-links";
 import "./movement-board.css";
 
 const clock = (at: number) => new Date(at).toISOString().slice(11, 16) + " UTC";
@@ -59,9 +61,25 @@ export function AssetMovement({ id, groups }: { id?: string; groups: Movements }
   </div>;
 }
 
+// Surface a development even when its asset has no visible percentage change.
+function DevelopingLead({ entry }: {entry?: HomeAttentionEntry}) {
+  const d = entry?.development, report = entry?.report;
+  if (!entry || !d || !report || d.phase === "moving" || entry.assessment?.finding === "conflicting_evidence") return null;
+  const count = d.sample_watch?.observations.length;
+  const context = d.pairing ? "Sampled range under 0.5% in price and 2 points in odds"
+    : d.price_watch ? "1m closes within 0.5% · Odds unverified"
+    : count ? `${count} prices within 0.5% · Odds unverified` : "Price reaction unconfirmed";
+  return <aside className="mv-lead" aria-label="Developing news">
+    <div><b>Developing · {entry.ticker}</b><span>{clock(Date.parse(report.published_at))}</span></div>
+    <Link href={workspaceAssetHref(entry.beat_id) + "#asset-window"} prefetch={false}>{report.title}</Link>
+    <small>{context}</small>
+    <a target="_blank" rel="noopener noreferrer" href={report.url}>{report.source} <ArrowUpRight size={13} aria-hidden="true"/></a>
+  </aside>;
+}
+
 const filters = ["All moves", "Gainers", "Losers", "With news"] as const;
-export default function MovementBoard({ stock, groups, loading, tools }: {
-  stock: boolean; groups: Movements; loading: boolean; tools: ReactNode;
+export default function MovementBoard({ stock, groups, loading, tools, lead }: {
+  stock: boolean; groups: Movements; loading: boolean; tools: ReactNode; lead?: HomeAttentionEntry;
 }) {
   const [picked, setPicked] = useState<Period | null>(null);
   const [filter, setFilter] = useState<typeof filters[number]>("All moves");
@@ -84,6 +102,7 @@ export default function MovementBoard({ stock, groups, loading, tools }: {
       <h1>{stock ? "Stock" : "Crypto"} movers</h1>
       {tools}
     </header>
+    {filter === "All moves" && <DevelopingLead entry={lead}/>}
     <div className="mv-subhead">
       <p>{!stamp ? (loading ? "Checking saved moves…" : "No moves in this window") :
         <>{source === "CoinGecko" ? <a href="https://www.coingecko.com/" target="_blank" rel="noreferrer">CoinGecko</a> : source} · {stamp}</>}</p>

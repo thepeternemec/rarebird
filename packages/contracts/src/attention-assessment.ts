@@ -67,6 +67,18 @@ const minutePrices = z.object({
 export const PriceWatchSchema = z.object({ minute_prices: minutePrices, valid_until: time });
 export type PriceWatch = z.infer<typeof PriceWatchSchema>;
 
+/** Sparse quotes straddling a specific report. Never substitute these for minute closes or odds. */
+export const SampleWatchSchema = z.object({
+  beat_id: z.string(), source: z.enum(["alpaca_iex", "alpaca_sip", "coingecko"]),
+  observations: z.array(time).min(2).max(8),
+  range_percent: finite.nonnegative().lt(.5), valid_until: time,
+}).refine(w => w.observations.every((stamp, i, times) => {
+  if (!i) return true;
+  const gap = Date.parse(stamp) - Date.parse(times[i - 1]!);
+  return gap > 0 && gap <= 720_000;
+}));
+export type SampleWatch = z.infer<typeof SampleWatchSchema>;
+
 /** Latest verified pair of an asset price and same-contract odds around publication. */
 export const EarlyPairingSchema = z.object({
   venues: z.array(z.enum(["polymarket", "hyperliquid"])).min(1).max(2),
@@ -80,6 +92,7 @@ export type EarlyPairing = z.infer<typeof EarlyPairingSchema>;
 export const DevelopmentSchema = z.object({
   pairing: EarlyPairingSchema.optional(),
   price_watch: PriceWatchSchema.optional(),
+  sample_watch: SampleWatchSchema.optional(),
   report_id: z.string(), published_at: time, valid_until: time,
   phase: z.enum(["developing", "follow_up", "moving"]),
   prior_report_id: z.string().nullable(), next_check: z.string().max(200),
@@ -144,6 +157,9 @@ export const AttentionAssessmentFeedResponseSchema = z.object({
     excluded_assets: z.number().int().nonnegative(), truncated: z.boolean(),
     news_requests: z.number().int().nonnegative().optional(), news_succeeded: z.number().int().nonnegative().optional(),
     pending_mappings: z.number().int().nonnegative().optional(),
+    reserved_unscored: z.number().int().nonnegative().optional(),
+    eligible_discoveries: z.number().int().nonnegative().optional(),
+    matching_status: z.enum(["ready", "partial", "disabled", "stale", "unavailable"]).optional(),
     worker_status: z.string(), worker_last_success_at: time.nullable(), notes: z.array(z.string()).optional(),
   }), limitations: z.array(z.string()),
   evaluation: z.object({

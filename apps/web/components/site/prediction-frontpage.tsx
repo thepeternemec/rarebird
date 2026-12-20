@@ -175,6 +175,11 @@ export default function PredictionFrontpage() {
   const { stories, links } = useMemo(() => storyIndex(feed?.allCandidates ?? [], now), [feed,now]);
   const [showCoverage,setShowCoverage]=useState(false);
   const health=sources?.attention?.coverage;
+  const matching = health?.matching_status ?? health?.worker_status;
+  const pending = health?.pending_mappings ?? 0;
+  const held = Math.min(health?.reserved_unscored ?? 0, pending);
+  const waiting = pending - held;
+  const displayed = sources?.attention?.news_discoveries?.length ?? 0;
   // A pair expires before its news item. Derive this line from the same
   // validated, current candidates as the cards, even in a tab left open.
   const early = showCoverage ? allCandidates.filter(row => storyPairing(row, now)).map(row => row.subject) : [];
@@ -387,15 +392,20 @@ export default function PredictionFrontpage() {
       <strong>Last news check · {time(health.worker_last_success_at)}</strong>
       <p>{counts ? `${counts.passed} of ${counts.total} news requests succeeded.` : "Request counts unavailable."}
         {" "}Rarebird checks feeds every 10 minutes. A successful check can return no new articles.</p>
-      {health.worker_status==="ready" && health.pending_mappings===0 && <p>No headline matches are waiting for scoring.</p>}
-      {health.worker_status==="disabled" && <p>AI scoring is paused.</p>}
-      {health.worker_status==="unavailable" && <p>AI scoring is unavailable.</p>}
-      {!!health.pending_mappings && <p>{health.pending_mappings} headline and asset {health.pending_mappings === 1 ? "match awaits" : "matches await"} scoring. Fresh developments get priority.</p>}
-      {health.worker_status==="partial" && !health.pending_mappings && <p>Some scoring is incomplete.</p>}
-      {health.truncated && <p>This snapshot reached its result limit. Only a selection of reports and signals is shown.</p>}
+      {matching==="ready" && health.pending_mappings===0 && <p>TypeSafe AI checked all selected headline matches in this view.</p>}
+      {matching==="disabled" && <p>AI scoring is paused.</p>}
+      {matching==="unavailable" && <p>AI scoring is unavailable.</p>}
+      {matching==="stale" && <p>These results are from an older scan.</p>}
+      {waiting > 0 && <p>{waiting} headline and asset {waiting === 1 ? "match awaits" : "matches await"} scoring. Fresh developments get priority.</p>}
+      {held > 0 && <p>{held} {held === 1 ? "match has" : "matches have"} no confirmed score after an earlier attempt. Rarebird skips automatic retries to avoid duplicate charges.</p>}
+      {matching==="partial" && !pending && <p>Some scoring is incomplete.</p>}
+      {health.eligible_discoveries != null && displayed < health.eligible_discoveries
+        ? <p>Showing {displayed} of {health.eligible_discoveries} qualifying discoveries. First-hour developments come first.</p>
+        : health.truncated && <p>This snapshot reached its result limit. Only a selection of reports and signals is shown.</p>}
       <p>Early signals · {early.length ? early.join(", ") : "No active pairs in this view."}</p>
       {!!watches.length && <p>Price watch · {watches.join(", ")} · Odds unverified.</p>}
-      {health.notes?.filter(note => !note.startsWith("Early signals ·")).map((note,i)=><p key={i}>{note}</p>)}
+      {health.notes?.filter(note => !note.startsWith("Early signals ·") &&
+        !(health.eligible_discoveries != null && note.includes("assets with qualifying reports"))).map((note,i)=><p key={i}>{note}</p>)}
     </div>}
     {!!allCandidates.length && <div className="of-filters" role="group" aria-label="Filter signals">
       {filters.filter(f => f.key === "top" || f.rows.length || f.key === "watching" && filter === "watching").map(f => <button key={f.key} type="button" aria-pressed={active.key === f.key}

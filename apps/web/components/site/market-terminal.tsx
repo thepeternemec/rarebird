@@ -244,7 +244,7 @@ export default function MarketTerminal({ selection, hyperliquid, snapshotTime }:
     {selection.unavailable && <p className="tw-selection-notice" role="status">That asset is unavailable. Search by its exact name or ticker.</p>}
     <div className="tw-layout">
       {assetsOpen && <button className="tw-sheet-backdrop" type="button" tabIndex={-1} aria-label="Close asset list" onClick={() => setAssetsOpen(false)} />}
-      {browsing ? <MovementBoard stock={isStock} groups={groups}
+      {browsing ? <MovementBoard stock={isStock} groups={groups} lead={topEntry}
         loading={screen.loading || (isStock ? !prices.stocks : crypto.loading)}
         tools={<div className="asset-tools">{controls}</div>}/> :
       <article ref={assetWindow} id="asset-window" tabIndex={-1} className="tw-asset-window" aria-label={`${focusedName} trader window`}>

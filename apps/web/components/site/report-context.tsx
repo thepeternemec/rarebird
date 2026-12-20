@@ -62,7 +62,7 @@ export default function ReportContext({ row, feed, now, related, positions, puls
       <div><span>{pairing.minute ? "1m close range" : "Price range"}</span><b>{pairing.minute?.range ?? "Under 0.5%"}</b></div>
       <div><span>{pairing.venue} odds range</span><b>Under 2 points</b></div>
     </div> : priceWatch ? <div className="rd-evidence">
-      <div><span>1m close range</span><b>{priceWatch.range}</b></div>
+      <div><span>{priceWatch.label}</span><b>{priceWatch.range}</b></div>
       <div><span>Odds</span><b>Unverified</b></div>
     </div> : perp ? <div className="rd-evidence">
       <div><span>Hyperliquid</span><b>Last {perp.minutes} min</b></div>

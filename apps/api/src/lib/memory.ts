@@ -1,7 +1,7 @@
 import { PolymarketPairsSchema, prunePolymarketPairs } from "./polymarket-pairs.js";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
-import { AttentionAssessmentSchema, EarlyPairingSchema, PriceWatchSchema } from "@rarebird/contracts";
+import { AttentionAssessmentSchema, EarlyPairingSchema, PriceWatchSchema, SampleWatchSchema } from "@rarebird/contracts";
 import type { TypeSafeTypedInput, TypeSafeTypedResult } from "./typesafe.js";
 import { HyperliquidMemorySchema, pruneHyperliquid } from "./hyperliquid.js";
 
@@ -17,6 +17,10 @@ export type Judgment = z.infer<typeof JudgmentSchema>;
 export const ReportSchema = z.object({ id: z.string(), title: z.string().max(500), url: z.string().url().max(1000), source: z.string().max(120),
   pairings: z.record(EarlyPairingSchema).optional(),
   price_watches: z.record(PriceWatchSchema).optional(),
+  sample_watches: z.record(SampleWatchSchema).optional(),
+  // Only the affected identities travel with unresolved headlines. Public
+  // reads must never load cost receipts or expose reservation identifiers.
+  reserved_assets: z.array(z.string()).max(4).optional(),
   published_at: at, first_seen_at: at, candidates: z.array(z.string()).max(4), moved_assets: z.array(z.string()).max(4).optional(), scores: z.record(JudgmentSchema) });
 export type Report = z.infer<typeof ReportSchema>;
 export const QuoteSchema = z.object({ beat_id: z.string(), symbol: z.string(), price: z.number().finite().positive(), observed_at: at, collected_at: at,
@@ -37,15 +41,29 @@ export const MemorySchema = z.object({ version: z.literal(1), epoch: z.string(),
   polymarket: PolymarketPairsSchema.optional(),
   coverage: z.object({ stock_quotes: z.number().int(), crypto_quotes: z.number().int(), news_sources: z.number().int().nonnegative(),
     news_requests: z.number().int().nonnegative().optional(), reports_truncated: z.boolean().optional(),
+    evaluation_failed: z.boolean().optional(),
     notes: z.array(z.string()).max(20), scoring: z.enum(["ready", "partial", "disabled", "unavailable"]) }) });
 export type Memory = Omit<z.infer<typeof MemorySchema>, "traces"> & { traces: Trace[] };
-// Legacy snapshots do not carry the number of attempted reads. Unknown cannot
-// be counted as a healthy sweep. Coverage always refers to this bounded scan.
-export function newsBatchReady(memory: Memory, now: number) {
-  const age = memory.generated_at ? now - Date.parse(memory.generated_at) : NaN;
-  return age >= 0 && age < REFRESH_MS + 120_000 && memory.coverage.news_sources > 0 &&
-    memory.coverage.news_sources === memory.coverage.news_requests && memory.coverage.scoring === "ready" &&
-    !memory.coverage.reports_truncated;
+export function newsWorkerStatus(memory: Memory, now: number) {
+  if (!memory.generated_at) return "unavailable";
+  const age = now - Date.parse(memory.generated_at);
+  return age >= 0 && age < REFRESH_MS + 120_000 ? memory.coverage.scoring : "stale";
+}
+
+// Only new snapshots distinguish a failed batch from work on another asset.
+// Older partial snapshots cannot safely be promoted to ready.
+export function newsMatchingStatus(memory: Memory, now: number, pending: number) {
+  const worker = newsWorkerStatus(memory, now);
+  if (worker !== "ready" && worker !== "partial") return worker;
+  if (pending || worker === "partial" && memory.coverage.evaluation_failed === undefined) return "partial";
+  return "ready";
+}
+
+// Missing source counts, incomplete checks and storage limits affect every scope.
+export function newsBatchReady(memory: Memory, now: number, scopedPending?: number) {
+  const status = scopedPending === undefined ? newsWorkerStatus(memory, now) : newsMatchingStatus(memory, now, scopedPending);
+  return status === "ready" && !memory.coverage.evaluation_failed && memory.coverage.news_sources > 0 &&
+    memory.coverage.news_sources === memory.coverage.news_requests && !memory.coverage.reports_truncated;
 }
 export const emptyMemory = (): Memory => ({ version: 1, epoch: randomUUID(), sequence: 0, generated_at: null, reports: [], quotes: {}, samples: {}, assessments: [], comparisons: [], traces: [],
   coverage: { stock_quotes: 0, crypto_quotes: 0, news_sources: 0, notes: ["No batch has been published."], scoring: "unavailable" } });

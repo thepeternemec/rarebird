@@ -5,6 +5,15 @@
 }
 .mv-board header { padding:18px var(--inset) 0; gap:8px; }
 .mv-board h1 { font-size:clamp(25px,2.1vw,34px); font-weight:640; line-height:1.15; letter-spacing:-.04em; }
+.mv-lead { margin:12px var(--inset); padding:10px 14px; border-left:2px solid var(--desk-blue);
+  background:color-mix(in srgb,var(--desk-blue) 7%,transparent); border-radius:0 10px 10px 0;
+  color:var(--desk-muted); font:500 13px/1.45 var(--font-sans); overflow-wrap:anywhere; }
+.mv-lead > div { display:flex; gap:4px 12px; flex-wrap:wrap; justify-content:space-between; }
+.mv-lead b,.mv-lead a:last-child { color:var(--desk-blue); }
+.mv-lead a:first-of-type { display:block; font-size:15px; font-weight:600; color:var(--desk-text); margin:4px 0; }
+.mv-lead small { font-size:inherit; margin-right:12px; }
+.mv-lead svg { display:inline; vertical-align:middle; }
+.mv-lead a:hover { text-decoration:underline; }
 .mv-subhead { padding:5px var(--inset) 12px; justify-content:space-between; flex-wrap:wrap; gap:10px; }
 .mv-subhead p,.mv-board .mv-note,.mv-focus p,.mv-none { color:var(--desk-muted); font:450 13px/1.45 var(--font-sans); }
 .mv-subhead a:hover { text-decoration:underline; }

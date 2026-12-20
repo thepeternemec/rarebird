@@ -7,19 +7,26 @@ export function newsCoverage(feed: AttentionAssessmentFeedResponse | null | unde
     return { label: "News unavailable", summary: "News unavailable", counts: null, current: false };
   }
   const health = feed.coverage;
-  if (health.worker_status === "stale" || !(Date.parse(feed.valid_until) > now)) {
+  const matching = health.matching_status ?? health.worker_status;
+  if (health.worker_status === "stale" || matching === "stale" || !(Date.parse(feed.valid_until) > now)) {
     return { label: "Refresh news", summary: "Refresh news", counts: null, current: false };
   }
   const { news_requests: total, news_succeeded: passed } = health;
   const counts = total != null && total > 0 && passed != null && passed <= total ? { passed, total } : null;
   const checks = counts ? `${counts.passed}/${counts.total} news checks` : "Checks unknown";
-  const scoring = health.worker_status === "disabled" ? "Scoring paused"
-    : health.worker_status === "unavailable" ? "Scoring unavailable" : null;
+  const scoring = matching === "disabled" ? "Scoring paused"
+    : matching === "unavailable" ? "Scoring unavailable" : null;
+  const pending = health.pending_mappings ?? 0;
+  const reserved = Math.min(pending, health.reserved_unscored ?? 0);
+  const shown = feed.news_discoveries?.length ?? 0;
   const limits: string[] = [];
   if (scoring) limits.push(scoring);
-  if (health.pending_mappings) limits.push(`${health.pending_mappings} awaiting scoring`);
-  else if (health.worker_status === "partial") limits.push("Scoring incomplete");
-  if (health.truncated) limits.push("Result limit reached");
+  if (pending > reserved) limits.push(`${pending - reserved} awaiting scoring`);
+  if (reserved) limits.push(`${reserved} unscored (no automatic retry)`);
+  if (!pending && matching === "partial") limits.push("Scoring incomplete");
+  if (health.eligible_discoveries != null && health.eligible_discoveries > shown) {
+    limits.push(`${shown} of ${health.eligible_discoveries} discoveries shown`);
+  } else if (health.truncated) limits.push("Result limit reached");
   if (!limits.length && feed.status === "partial" && (!counts || counts.passed === counts.total)) limits.push("Limited results");
   return { label: scoring ?? checks, summary: [checks, ...limits].join(" · "), counts, current: true };
 }

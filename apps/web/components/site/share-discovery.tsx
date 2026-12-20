@@ -52,7 +52,7 @@ export default function ShareDiscovery({ view, signal, asset, assessment, shared
   }
   async function copy(includeText: boolean) {
     setError(""); setFeedback("");
-    try { await navigator.clipboard.writeText(includeText ? `${text}\n\n${url}` : url); setFeedback(includeText ? "Finding copied. Paste it into Discord or your chat." : "Link copied."); }
+    try { await navigator.clipboard.writeText(includeText ? `${text}\n\n${url}` : url); setFeedback(includeText ? "Finding copied." : "Link copied."); }
     catch { setError("Clipboard unavailable. Select and copy the link below."); }
   }
   async function downloadCard() {
@@ -83,7 +83,7 @@ export default function ShareDiscovery({ view, signal, asset, assessment, shared
           <div className="rb-share-destinations">
             <a href={intents.x} target="_blank" rel="noopener noreferrer"><span aria-hidden="true">𝕏</span>Post on X<ArrowUpRight size={13} aria-hidden="true" /></a>
             <a href={intents.telegram} target="_blank" rel="noopener noreferrer"><Send size={16} aria-hidden="true" />Telegram<ArrowUpRight size={13} aria-hidden="true" /></a>
-            <button type="button" onClick={() => copy(true)}><Copy size={16} aria-hidden="true" />Copy for Discord / chat</button>
+            <button type="button" onClick={() => copy(true)}><Copy size={16} aria-hidden="true" />Copy finding</button>
             {signal && <button type="button" onClick={downloadCard}><Download size={16} aria-hidden="true" />Save card as PNG</button>}
             {nativeAvailable && <button type="button" onClick={nativeShare}><Share2 size={16} aria-hidden="true" />More apps</button>}
           </div>

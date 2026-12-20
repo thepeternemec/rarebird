@@ -137,7 +137,7 @@ body .rb-app.rb-app-terminal {
   height: 24px;
   margin-right: 10px;
   border-radius: 5px;
-  background: url("/brand/r-logo-48.png") center / contain no-repeat;
+  background: url("/brand/r-logo-48.png?v=c2e6ec2e") center / contain no-repeat;
 }
 .rb-loading-route { min-height: 60vh; display: grid; place-items: center; }
 

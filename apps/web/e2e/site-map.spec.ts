@@ -22,8 +22,11 @@ test("landing and trading pages share one footer with direct routes, support and
     await expect(footer).toHaveCount(1);
     await expect(footer.getByRole("link", { name: "Contact support" })).toHaveAttribute("href", "mailto:hello@rarebird.network");
     await expect(footer.getByRole("link", { name: "Site map" })).toHaveAttribute("href", "/sitemap");
+    const community = footer.getByRole("navigation", { name: "Community" });
+    await expect(community.getByRole("link")).toHaveCount(2);
+    await expect(footer.getByRole("navigation", { name: "Footer Developers" }).getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/thepeternemec/rarebird");
     for (const [label, url] of Object.entries(PROFILES)) {
-      await expect(footer.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", url);
+      await expect(community.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", url);
     }
     const destinations = await footer.locator("a").evaluateAll(nodes => nodes.map(a => a.getAttribute("href")!));
     expect(new Set(destinations).size).toBe(destinations.length);

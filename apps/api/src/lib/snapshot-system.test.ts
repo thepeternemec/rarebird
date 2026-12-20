@@ -446,6 +446,91 @@ test("low usage maps recent catalysts before recaps, borrowing vacant slots with
     row.development?.phase === "developing" && row.report.report_id === catalyst.id));
 });
 
+test("first-hour stocks and coins share saved quote watches without buying another judgment", async () => {
+  let now = base;
+  const repo = new MemoryRepository(new TestStore(), () => now);
+  const run = (price: number, stories = false) => refreshMemory(repo, { ...config, lowUsage: true }, {
+    collect: async () => ({
+      reports: stories ? [report("Apple raises full-year guidance", "outlook", apple, now - 4 * 60_000),
+        report("Solana schedules emergency network upgrade", "validators", sol, now - 4 * 60_000)] : [],
+      quotes: [quote(apple, now, price), quote(sol, now, price)], news_sources: 2, notes: [],
+    }), evaluate,
+  });
+  assert.equal((await run(100)).model_calls, 0);
+  now += REFRESH_MS;
+  assert.equal((await run(100.2, true)).model_calls, 2);
+  const rows = async (at = now) => AttentionAssessmentFeedResponseSchema.parse(attentionFor(await repo.read(), {}, at)).news_discoveries!;
+  const checked = await rows();
+  assert.equal(checked.length, 2);
+  for (const { development: d, beat_id, asset } of checked) {
+    assert.equal(d?.pairing, undefined);
+    assert.equal(d?.price_watch, undefined);
+    assert.equal(d?.sample_watch?.beat_id, beat_id);
+    assert.equal(d?.sample_watch?.source, asset === "equity" ? "alpaca_iex" : "coingecko");
+    assert.deepEqual(d?.sample_watch?.observations, [iso(base), iso(now)]);
+    assert.ok(Math.abs(d!.sample_watch!.range_percent - .2) < 1e-8);
+  }
+  assert.ok((await rows(now + 720_000)).every(row => !row.development?.sample_watch));
+  now += REFRESH_MS;
+  assert.equal((await run(100.3)).model_calls, 0);
+  assert.ok((await rows()).every(row => row.development?.sample_watch?.observations.length === 3));
+  now += REFRESH_MS;
+  assert.equal((await run(100.5)).model_calls, 0);
+  now += REFRESH_MS;
+  assert.equal((await run(100)).model_calls, 0);
+  const reversed = await rows();
+  assert.equal(reversed.length, 2);
+  assert.ok(reversed.every(row => row.development?.phase === "moving" && !row.development.sample_watch));
+});
+
+test("a first-interval catalyst can reach Jev before its first price update, then gain a watch without rescoring", async () => {
+  let now = base;
+  const repo = new MemoryRepository(new TestStore(), () => now);
+  const before = now - 60_000;
+  const first = report("Apple announces an emergency recall", "recall", apple, now);
+  const run = (quotes: Quote[], reports: typeof first[]) => refreshMemory(repo, { ...config, lowUsage: true }, {
+    collect: async () => ({ reports, quotes, news_sources: 1, notes: [] }), evaluate,
+  });
+  await run([quote(apple, before - 60_000, 100)], [first]);
+  const development = async () => attentionFor(await repo.read(), {asset:"equity"}, now).news_discoveries![0]?.development;
+  assert.equal((await development())?.phase, "developing");
+  assert.equal((await development())?.sample_watch, undefined);
+  now += REFRESH_MS;
+  assert.equal((await run([quote(apple, now, 100.1)], [])).model_calls, 0);
+  assert.equal((await development())?.sample_watch?.observations.length, 2);
+  now += REFRESH_MS;
+  await run([], []);
+  assert.equal((await development())?.sample_watch, undefined, "a missed batch clears certification");
+  now += REFRESH_MS;
+  await run([quote(apple, now, 100)], []);
+  assert.equal((await development())?.sample_watch, undefined, "a 20-minute gap cannot certify quiet prices");
+});
+
+test("a fresh filing gets a slot before an older quiet backlog within the eight-match limit", async () => {
+  let now = base;
+  const repo = new MemoryRepository(new TestStore(), () => now);
+  const stocks = ["NVDA","MSFT","AMZN","GOOGL","TSLA","META","IBM","AMD"].map(ticker => asset(ticker, "equity"));
+  const prices = () => stocks.map(beat => quote(beat, now, 100));
+  const low = { ...config, lowUsage: true };
+  for (let i = 0; i < 2; i++) {
+    await refreshMemory(repo, low, { collect: async () => ({ reports: [], quotes: prices(), news_sources: 1, notes: [] }), evaluate });
+    now += REFRESH_MS;
+  }
+  const delayed = stocks.map(beat => ({
+    ...report(beat.label + " raises guidance", beat.ticker, beat, base + 6 * 60_000),
+    candidates: [beat.beat_id], first_seen_at: iso(now),
+  }));
+  const first = report("Apple files a new antitrust settlement", "filing", apple, now);
+  const result = await refreshMemory(repo, low, {
+    collect: async () => ({ reports: [...delayed, first], quotes: prices(), news_sources: 1, notes: [] }), evaluate,
+  });
+  const memory = await repo.read();
+  assert.ok(memory.reports.find(r => r.id === first.id)?.scores[apple.beat_id]);
+  assert.equal(memory.reports.filter(r => Object.keys(r.scores).length).length, 8);
+  assert.equal(attentionFor(memory, {}, now).coverage.pending_mappings, 1);
+  assert.equal(result.model_calls, 2);
+});
+
 test("copies deliberately skipped by the mapping queue do not leave scoring permanently partial", async () => {
   const repo = new MemoryRepository(new TestStore(), () => base);
   const reports = ["one", "two"].map(slug => report("Solana schedules an upgrade", slug, sol));

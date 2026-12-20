@@ -79,7 +79,14 @@ export function developmentFor(candidate: Pick<AttentionCandidate, "beat_id" | "
     && Date.parse(prices.from) === Math.floor(published / 60_000) * 60_000
     && Date.parse(prices.through) >= published + 60_000 && Date.parse(prices.through) <= now
     && Date.parse(watch.valid_until) > now && Date.parse(watch.valid_until) <= Math.min(published + HOUR, Date.parse(prices.through) + 720_000);
-  return { phase, ...(paired ? { pairing: pair } : watching ? { price_watch: watch } : {}), report_id: report.report_id, published_at: report.published_at,
+  const sample = saved?.sample_watches?.[candidate.beat_id];
+  const through = Date.parse(sample?.observations.at(-1) ?? "");
+  const sampled = !moved && !pair && !watch && sample && sample.beat_id === candidate.beat_id
+    && saved?.published_at === report.published_at && Date.parse(sample.observations[0]!) < published
+    && Date.parse(sample.observations[1]!) > published && through >= published + 60_000 && through <= now
+    && Date.parse(sample.valid_until) > now && Date.parse(sample.valid_until) <= Math.min(published + HOUR, through + 720_000);
+  return { phase, ...(paired ? { pairing: pair } : watching ? { price_watch: watch } : sampled ? { sample_watch: sample } : {}),
+    report_id: report.report_id, published_at: report.published_at,
     valid_until: new Date(published + HOUR).toISOString(), prior_report_id: prior,
     priority: (90 * quality + (prior ? 10 : 0)) * 2 ** (-age / (HOUR / 2)), next_check: nextCheck(report.title) };
 }
@@ -87,7 +94,7 @@ export function developmentFor(candidate: Pick<AttentionCandidate, "beat_id" | "
 /** Keep routine news in the feed, behind recent developments. Never mix the heuristic with outcome odds. */
 export function developmentRank(row: { development?: Development }) {
   const d = row.development;
-  return !d || d.phase === "moving" ? 0 : (d.pairing ? 300 : d.price_watch ? 200 : 100) + d.priority;
+  return !d || d.phase === "moving" ? 0 : (d.pairing ? 300 : d.price_watch || d.sample_watch ? 200 : 100) + d.priority;
 }
 
 function order(a: AttentionNewsDiscovery, b: AttentionNewsDiscovery) {
@@ -151,6 +158,7 @@ export function currentNewsDiscoveries(value: unknown, now: number, asset?: stri
     if (n.development && Date.parse(n.development.valid_until) <= now) delete n.development;
     if (n.development?.pairing && Date.parse(n.development.pairing.valid_until) <= now) delete n.development.pairing;
     if (n.development?.price_watch && Date.parse(n.development.price_watch.valid_until) <= now) delete n.development.price_watch;
+    if (n.development?.sample_watch && Date.parse(n.development.sample_watch.valid_until) <= now) delete n.development.sample_watch;
     return [n];
   }).slice(0, limit);
 }

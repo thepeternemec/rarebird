@@ -340,7 +340,8 @@ test("a new crypto report leads without quotes, shows collection health and open
     known_at:AT,expires_at:asset.expires_at,priority:64,score_kind:"heuristic_evidence_priority_not_probability",
     development:{report_id:report.report_id,published_at:report.published_at,prior_report_id:null,phase:"developing",
       valid_until:new Date(Date.parse(AT)+30_000).toISOString(),priority:58,next_check:"Check the official filing for conditions."}}];
-  Object.assign(snapshot.coverage,{news_requests:17,news_succeeded:16,pending_mappings:8,notes:["1 of 17 news requests were unavailable (test)."]});
+  Object.assign(snapshot.coverage,{news_requests:17,news_succeeded:16,pending_mappings:9,reserved_unscored:1,
+    matching_status:"partial",eligible_discoveries:12,truncated:true,notes:["1 of 17 news requests were unavailable (test)."]});
   await page.route("**/api/{v2,public/snapshots}/attention?**",route=>route.fulfill({json:snapshot}));
   await page.route("**/api/markets?include=hyperliquid",route=>route.fulfill({status:503,json:{}}));
   let paid=0;
@@ -354,7 +355,9 @@ test("a new crypto report leads without quotes, shows collection health and open
   await expect(attention.getByRole("group",{name:"TypeSafe AI report scores out of 100"})).toContainText("Novelty82/100");
   await page.getByRole("button",{name:"News coverage details"}).click();
   await expect(page.locator("#news-health")).toContainText("16 of 17");
-  await expect(page.locator("#news-health")).toContainText("8");
+  await expect(page.locator("#news-health")).toContainText("8 headline and asset matches await scoring");
+  await expect(page.locator("#news-health")).toContainText("1 match has no confirmed score");
+  await expect(page.locator("#news-health")).toContainText("Showing 1 of 12 qualifying discoveries");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(paid).toBe(0);
 });

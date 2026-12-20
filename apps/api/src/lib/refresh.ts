@@ -85,7 +85,7 @@ export function attentionCandidates(memory: Memory, now: number,
         if (r.moved_assets?.includes(id) || score.novelty < .7 || score.materiality < .55
           || now - Date.parse(r.published_at) >= 3600_000) return 0;
         if (Date.parse(r.pairings?.[id]?.valid_until ?? "") > now) return 3;
-        if (Date.parse(r.price_watches?.[id]?.valid_until ?? "") > now) return 2;
+        if (Date.parse(r.price_watches?.[id]?.valid_until ?? r.sample_watches?.[id]?.valid_until ?? "") > now) return 2;
         return 1;
       };
       reports.sort((a, b) => tier(b) - tier(a));
@@ -113,10 +113,16 @@ function mergeCollection(previous: Memory, collection: Collection, now: number, 
   for (const report of memory.reports) {
     delete report.pairings;
     delete report.price_watches;
+    delete report.sample_watches;
+    delete report.reserved_assets;
   }
   for (const quote of collection.quotes) {
     const old = memory.quotes[quote.beat_id];
     if (old && Date.parse(old.observed_at) > Date.parse(quote.observed_at)) continue;
+    // Never splice a different instrument, feed or kind of price into the
+    // same measured path. A new series first needs its own baseline.
+    if (!old || old.provider !== quote.provider || old.feed !== quote.feed || old.provider_id !== quote.provider_id
+      || old.kind !== quote.kind || old.symbol !== quote.symbol) delete memory.samples[quote.beat_id];
     memory.quotes[quote.beat_id] = quote;
     if (now - Date.parse(quote.observed_at) < 70 * 60_000) {
       const rows = new Map((memory.samples[quote.beat_id] ?? []).map(([at, price]) => [at, price]));
@@ -152,8 +158,11 @@ function pendingMappings(memory: Memory, beatId?: string, asset?: "crypto" | "eq
   return pending;
 }
 
-export function pendingMappingCount(memory: Memory, beatId?: string, asset?: "crypto" | "equity") {
-  return pendingMappings(memory, beatId, asset).size;
+export function mappingCounts(memory: Memory, beatId?: string, asset?: "crypto" | "equity") {
+  const pending = pendingMappings(memory, beatId, asset);
+  let reserved = 0;
+  for (const { report, id } of pending.values()) if (report.reserved_assets?.includes(id)) reserved++;
+  return { pending: pending.size, reserved };
 }
 
 // Evaluate after collecting this run's books. A moved asset must leave both
@@ -181,11 +190,16 @@ function screenMoves(memory: Memory, reaction: NewsWindow, now: number) {
 
 function mappingQueue(memory: Memory, attempted: Set<string>, now: number, reaction?: NewsWindow): EventJob[] {
   const lowUsage = !!reaction;
-  const ranked = [...pendingMappings(memory).values()].map(({ report, id }) => ({
-    id, report, priority: mappingPriority(id, report.title, report.published_at, now),
-    state: reaction?.(id, report.published_at),
-  })).sort((a, b) => Number(b.state === "paired") - Number(a.state === "paired")
-    || b.priority - a.priority || Number(b.state === "price_only") - Number(a.state === "price_only")
+  const ranked = [...pendingMappings(memory).values()].map(({ report, id }) => {
+    const state = reaction?.(id, report.published_at);
+    // Keep paired evidence first. A catalyst just published may have no
+    // post-report quote yet. Give it a turn before older single-feed stories.
+    const firstInterval = lowUsage && now - Date.parse(report.published_at) < REFRESH_MS;
+    const measured = !!(reaction?.priceWatch(id, report.published_at) || reaction?.sampleWatch(id, report.published_at));
+    const priority = mappingPriority(id, report.title, report.published_at, now);
+    const tier = state === "paired" ? 3 : firstInterval && priority === 3 ? 2 : measured ? 1 : 0;
+    return { id, report, priority, tier };
+  }).sort((a, b) => b.tier - a.tier || b.priority - a.priority
     || Date.parse(b.report.published_at) - Date.parse(a.report.published_at));
   // Within a freshness band, give each asset one turn before a second
   // story about the same asset. Reserve equal shares for stocks and crypto,
@@ -271,7 +285,7 @@ function developingAssessments(candidates: AttentionCandidate[], memory: Memory,
       if (!development || development.phase === "moving") return [];
       const state = reaction(candidate.beat_id, item.published_at);
       if (state === "moved") return [];
-      const priority = development.priority + (state === "paired" ? 200 : state === "price_only" ? 10 : 0);
+      const priority = developmentRank({ development });
       return [{ item, key, priority }];
     }).sort((a, b) => b.priority - a.priority).slice(0, 3);
     if (!fresh.length) return [];
@@ -397,6 +411,10 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
         else {
           const watch = reaction.priceWatch(beat, report.published_at);
           if (watch) (report.price_watches ??= {})[beat] = watch;
+          else {
+            const sample = reaction.sampleWatch(beat, report.published_at);
+            if (sample) (report.sample_watches ??= {})[beat] = sample;
+          }
         }
       }
     }
@@ -415,8 +433,15 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
       }
       memory.assessments = rankAttentionAssessments(memory.assessments, now).slice(0, 64);
     } catch { failed = true; memory.coverage.notes.push("Combined assessments are partial; original saved findings keep their original expiry."); }
-    memory.coverage.scoring = failed || pendingMappingCount(memory) > 0 ? "partial" : "ready";
+    memory.coverage.evaluation_failed = failed;
+    memory.coverage.scoring = failed || pendingMappings(memory).size > 0 ? "partial" : "ready";
   } else memory.coverage.scoring = "disabled";
+  // A reservation with no saved score can reflect an ambiguous timeout.
+  // Keep the gap visible without promising a retry or spending again.
+  for (const report of memory.reports) {
+    const reserved = report.candidates.filter(id => !report.scores[id] && attempted.has(jobId("mapping", report.id, id)));
+    if (reserved.length) report.reserved_assets = reserved;
+  }
   memory.generated_at = iso(repo.clock());
   memory.coverage.notes = memory.coverage.notes.slice(0, 20);
   const published = await lease.publish(memory);

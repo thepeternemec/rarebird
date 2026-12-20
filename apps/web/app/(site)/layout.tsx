@@ -12,11 +12,11 @@ export const metadata: Metadata = {
   ...defaultMetadata,
   metadataBase: new URL(SITE_ORIGIN),
   icons: {
-    icon: [32, 48, 192, 512].map(size => ({
-      url: `/brand/r-logo-${size}.png`, type: "image/png", sizes: `${size}x${size}`,
+    icon: [16, 32, 48, 192, 512].map(size => ({
+      url: `/brand/r-logo-${size}.png?v=c2e6ec2e`, type: "image/png", sizes: `${size}x${size}`,
     })),
-    apple: { url: "/brand/r-logo-180.png", type: "image/png", sizes: "180x180" },
-    shortcut: "/favicon.ico",
+    apple: { url: "/apple-touch-icon.png?v=c2e6ec2e", type: "image/png", sizes: "180x180" },
+    shortcut: "/favicon.ico?v=c2e6ec2e",
   },
 };
 

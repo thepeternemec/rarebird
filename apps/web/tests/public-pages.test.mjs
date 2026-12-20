@@ -130,6 +130,21 @@ test("news checks distinguish a capped selection from missing sources, pending s
   assert.equal(readCoverage().summary, "News unavailable");
 });
 
+test("news matching separates other markets, selections and paid attempts without a saved result", () => {
+  const data = attentionFixture();
+  const summary = () => coverage.newsCoverage(data, attentionNow).summary;
+  Object.assign(data.coverage, { news_requests: 17, news_succeeded: 17, truncated: true,
+    worker_status: "partial", matching_status: "ready", pending_mappings: 0, reserved_unscored: 0, eligible_discoveries: 26 });
+  data.news_discoveries = Array.from({length: 10}, () => ({}));
+  assert.equal(summary(), "17/17 news checks · 10 of 26 discoveries shown");
+  Object.assign(data.coverage, { matching_status: "partial", pending_mappings: 3, reserved_unscored: 1 });
+  assert.equal(summary(), "17/17 news checks · 2 awaiting scoring · 1 unscored (no automatic retry) · 10 of 26 discoveries shown");
+  Object.assign(data.coverage, { pending_mappings: 1, truncated: false, eligible_discoveries: 10 });
+  assert.equal(summary(), "17/17 news checks · 1 unscored (no automatic retry)");
+  data.coverage.worker_status = "stale";
+  assert.equal(summary(), "Refresh news");
+});
+
 test("real asset panels honestly distinguish loading, empty, unavailable and expired snapshots", () => {
   const loading = renderAttention({ data: null, loading: true });
   assert.match(loading, /data-state="loading"/);

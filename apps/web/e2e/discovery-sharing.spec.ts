@@ -14,7 +14,8 @@ test("discovery sharing preserves identity, offers editable destinations, copies
  await expect(dialog).toBeVisible(); await expect(dialog.getByLabel("Public share link")).toHaveValue(`https://www.rarebird.network/discoveries/${id}`);
  await dialog.getByLabel("Your perspective", { exact: false }).fill("What would invalidate this?");
  for (const name of ["Post on X", "Telegram"]) { const href = await dialog.getByRole("link", { name, exact: false }).getAttribute("href"); expect(new URL(href!).searchParams.get("text")).toContain("My take: What would invalidate this?"); }
- await dialog.getByRole("button", { name: "Copy for Discord / chat" }).click();
+ await expect(dialog.getByRole("link")).toHaveCount(2);
+ await dialog.getByRole("button", { name: "Copy finding" }).click();
  expect(await page.evaluate(() => (window as unknown as { copied: string }).copied)).toContain(row.what_changed);
  expect(await page.evaluate(() => (window as unknown as { copied: string }).copied)).toContain("Assessed 2026-11-30 15:00 UTC");
  await expect(dialog.getByRole("status")).toContainText("Finding copied");

@@ -93,6 +93,22 @@ export function currentPriceWatch(d: Development | undefined, report: Timing | u
   return watch;
 }
 
+export function currentSampleWatch(d: Development | undefined, report: Timing | undefined, now: number,
+  asset: "crypto" | "equity", beat: string) {
+  const sample = d?.sample_watch;
+  if (!sample || !report || d.pairing || d.price_watch || d.phase === "moving" || sample.beat_id !== beat
+    || d.report_id !== report.report_id || d.published_at !== report.published_at
+    || (asset === "crypto" ? sample.source !== "coingecko" : !["alpaca_iex","alpaca_sip"].includes(sample.source))
+    || !(sample.range_percent >= 0 && sample.range_percent < .5) || !Number.isFinite(sample.range_percent)
+    || !unexpired(sample.valid_until, now) || !Array.isArray(sample.observations)) return;
+  const times = sample.observations.map(s => Date.parse(s)), published = Date.parse(report.published_at);
+  const last = times.at(-1)!;
+  if (times.length >= 2 && times.length <= 8 && times[0]! < published && times[1]! > published
+    && times.every((t, i) => !i || (t > times[i-1]! && t - times[i-1]! <= 12 * minute))
+    && last >= published + minute && last <= now
+    && Date.parse(sample.valid_until) <= Math.min(Date.parse(d.valid_until), published + 60 * minute, last + 12 * minute)) return sample;
+}
+
 export function currentPairing(d: Development | undefined, report: Timing | undefined, now: number) {
   const pair = d?.pairing;
   if (!pair || !d || !report || d.phase === "moving" || d.report_id !== report.report_id || d.published_at !== report.published_at
@@ -108,21 +124,22 @@ export function currentPairing(d: Development | undefined, report: Timing | unde
 }
 
 function currentDevelopment(d: Development | undefined, report: AttentionAssessment["news"][number] | AttentionNewsDiscovery["report"] | undefined,
-  now: number, allowPairing: boolean): Development | undefined {
+  now: number, asset: "crypto" | "equity", beat: string, allowWatch: boolean): Development | undefined {
   if (!d || !report || report.report_id !== d.report_id || report.published_at !== d.published_at
     || !unexpired(d.valid_until, now) || !(Date.parse(d.valid_until) <= Date.parse(d.published_at) + 3600_000)
     || !((report.novelty ?? 0) >= .7 && report.materiality >= .55)) return;
-  if (!d.pairing && !d.price_watch) return d;
-  const { pairing, price_watch, ...development } = d;
-  if (allowPairing && freshHeadline(report.title, report.published_at, report, now)) {
-    if (currentPairing(d, report, now)) return { ...development, pairing };
-    if (currentPriceWatch(d, report, now)) return { ...development, price_watch };
+  if (!d.pairing && !d.price_watch && !d.sample_watch) return d;
+  const { pairing, price_watch, sample_watch, ...development } = d;
+  if (allowWatch && freshHeadline(report.title, report.published_at, report, now)) {
+    if (asset === "crypto" && currentPairing(d, report, now)) return { ...development, pairing };
+    if (asset === "crypto" && currentPriceWatch(d, report, now)) return { ...development, price_watch };
+    if (currentSampleWatch(d, report, now, asset, beat)) return { ...development, sample_watch };
   }
   return development;
 }
 
 export function developmentPriority(d: Development | undefined) {
-  return d && d.phase !== "moving" ? (d.pairing ? 300 : d.price_watch ? 200 : 100) + d.priority : 0;
+  return d && d.phase !== "moving" ? (d.pairing ? 300 : d.price_watch || d.sample_watch ? 200 : 100) + d.priority : 0;
 }
 
 /** Compare the same development measure across both lists before applying the display limit. */
@@ -139,7 +156,7 @@ export function homeAttentionEntries(data: AttentionAssessmentFeedResponse | nul
     const lead = row.lead_report_id === undefined ? row.news[0] : row.news.find(n => n.report_id === row.lead_report_id);
     entries.push({ id: row.id, beat_id: row.beat_id, ticker: row.ticker, label: row.label, asset,
       assessment: row, report, market: currentMarket(row.market, now),
-      development: report ? currentDevelopment(row.development, lead, now, asset === "crypto" && row.finding !== "conflicting_evidence") : undefined });
+      development: report ? currentDevelopment(row.development, lead, now, asset, row.beat_id, row.finding !== "conflicting_evidence") : undefined });
   }
   for (const row of data.news_discoveries ?? []) {
     if (row.asset !== asset || !unexpired(row.expires_at, now)
@@ -151,9 +168,9 @@ export function homeAttentionEntries(data: AttentionAssessmentFeedResponse | nul
     // A qualified pair can also be a secondary report. Keep it independent
     // of the other lead's assessment, market move and commentary.
     if (existing && existing.ticker !== row.ticker) continue;
-    const development = currentDevelopment(row.development, row.report, now, asset === "crypto" && assessment?.finding !== "conflicting_evidence");
+    const development = currentDevelopment(row.development, row.report, now, asset, row.beat_id, assessment?.finding !== "conflicting_evidence");
     const lead = assessment?.lead_report_id === undefined ? assessment?.news[0]?.report_id : assessment.lead_report_id;
-    const independentWindow = (development?.pairing || development?.price_watch) && lead !== row.report.report_id;
+    const independentWindow = (development?.pairing || development?.price_watch || development?.sample_watch) && lead !== row.report.report_id;
     if (assessment && !independentWindow && (published <= Date.parse(existing?.report?.published_at ?? assessment.evaluated_at)
       || assessment.news.some(report => report.report_id === row.report.report_id))) continue;
     const current = row.development?.phase !== "moving" && freshHeadline(row.report.title, row.report.published_at, row.report, now);

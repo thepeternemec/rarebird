@@ -220,7 +220,7 @@ export function buildNameIndex(beats: readonly NameableBeat[]): AssetNameIndex {
     const ticker = beat.ticker.toUpperCase();
     if (/^[A-Z0-9]{2,10}$/.test(ticker)) {
       const owner = tickers.get(ticker);
-      tickers.set(ticker, owner && owner !== beat.beat_id ? "" : beat.beat_id);
+      tickers.set(ticker, owner !== undefined && owner !== beat.beat_id ? "" : beat.beat_id);
       tickerById.set(beat.beat_id, ticker);
     }
   }

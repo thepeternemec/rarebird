@@ -31,11 +31,10 @@ export type IndexablePath = typeof SITE_DIRECTORY[number]["pages"][number][0] | 
 export const INDEXABLE_PATHS: readonly IndexablePath[] = [
   ...SITE_DIRECTORY.flatMap(group => group.pages.map(([path]) => path)), "/sitemap",
 ];
+export const SOURCE_REPOSITORY = "https://github.com/thepeternemec/rarebird";
 export const PROFILES = {
-  GitHub: "https://github.com/thepeternemec/rarebird",
   X: "https://x.com/rarebird___",
   Telegram: "https://t.me/rarebirdnetwork",
-  Instagram: "https://www.instagram.com/rarebird.network",
 } as const;
 
 /** Use the same truthful description and identity in search results and shared links. */

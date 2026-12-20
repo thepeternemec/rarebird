@@ -1,4 +1,4 @@
-import type { EarlyPairing, PriceWatch } from "@rarebird/contracts";
+import { CRYPTO_CATALOG_PRICES, SEED_BEATS, type EarlyPairing, type PriceWatch, type SampleWatch } from "@rarebird/contracts";
 import { HYPERLIQUID_OBSERVATION_MS, hyperliquidWorkspaceSnapshot, privatePairMarks } from "./hyperliquid.js";
 import type { Memory } from "./memory.js";
 
@@ -7,11 +7,28 @@ export type NewsWindow = {
   (beat: string, published: string): Reaction;
   pairing(beat: string, published: string): EarlyPairing | undefined;
   priceWatch(beat: string, published: string): PriceWatch | undefined;
+  sampleWatch(beat: string, published: string): SampleWatch | undefined;
   minuteCoverage(): string | undefined;
 };
 type Sample = { at: number; value: number };
 const minute = 60_000;
 const maxGap = HYPERLIQUID_OBSERVATION_MS;
+const catalog = new Map(SEED_BEATS.map(b => [b.beat_id, b]));
+const coinIds = new Map(CRYPTO_CATALOG_PRICES.map(c => [c.beat_id, c.coingecko_id]));
+
+// Require the last sample to be the exact quote collected by this run.
+// A retained quote, midpoint or previous session close cannot prove a quiet window.
+function sampleSource(memory: Memory, id: string, end: Sample, batchStart: number, now: number): SampleWatch["source"] | undefined {
+  const q = memory.quotes[id], asset = catalog.get(id);
+  if (!asset || !q || q.beat_id !== id || q.symbol !== asset.ticker || Date.parse(q.observed_at) !== end.at ||
+    q.price !== end.value || !(Date.parse(q.collected_at) >= batchStart && Date.parse(q.collected_at) <= now)) return;
+  if (asset.asset === "crypto") {
+    if (q.provider === "coingecko" && q.kind === "reference_price" && q.provider_id && q.provider_id === coinIds.get(id)) return "coingecko";
+    return;
+  }
+  if ((asset.asset ?? "equity") !== "equity" || q.provider !== "alpaca" || (q.kind !== "trade" && q.kind !== "minute_close")) return;
+  return q.feed === "iex" ? "alpaca_iex" : q.feed === "sip" ? "alpaca_sip" : undefined;
+}
 
 // Bound the interval with the last point at or before publication and a fresh
 // later point. A post-only series can reveal a move but cannot establish calm.
@@ -128,11 +145,11 @@ export function newsWindow(memory: Memory, now: number, options: {
     const describe = (rows: typeof poly) => [...new Set(rows.map(t => t.ticker))].join(", ") || "none";
     onCoverage(`Polymarket · Fresh books ${describe(fresh)} · Two price-aligned samples ${describe(paired)}.`);
   }
-  const classify = (beat: string, timestamp: string): Exclude<Reaction, "paired"> | EarlyPairing | PriceWatch => {
+  const classify = (beat: string, timestamp: string): Exclude<Reaction, "paired"> | EarlyPairing | PriceWatch | SampleWatch => {
     const published = Date.parse(timestamp);
     if (!Number.isFinite(published) || published >= now) return "unknown";
     const prices = references(beat);
-    const reference = change(prices, published, now);
+    const reference = measure(prices, published, now);
     const perp = change(perps.get(beat) ?? [], published, now);
     const bars = trades.get(beat);
     // Inspect the entire path from the close at or just before publication.
@@ -161,7 +178,7 @@ export function newsWindow(memory: Memory, now: number, options: {
       if (odds === "moved") return "moved";
       if (!updated || !t.current || t.expires <= now || odds !== "quiet") continue;
       const at = (perp === "quiet" ? synchronized(t.samples, perps.get(beat)!, published, now) : undefined)
-        ?? (reference === "quiet" ? synchronized(t.samples, prices, published, now) : undefined)
+        ?? (typeof reference === "object" ? synchronized(t.samples, prices, published, now) : undefined)
         ?? (quiet && bars ? synchronized(t.samples, bars.points, published, now, true) : undefined);
       if (at !== undefined) record("polymarket", at, t.expires);
     }
@@ -192,8 +209,18 @@ export function newsWindow(memory: Memory, now: number, options: {
         venues: [...venues], observed_at: new Date(observed).toISOString(), valid_until };
       // All price and odds vetoes above still apply. Incomplete odds are unknown.
       if (minute_prices) return { minute_prices, valid_until };
+      // Reuse the full path only after the price and both venue vetoes.
+      // These timestamps are irregular and do not imply continuous coverage.
+      if (typeof reference === "object" && reference.from < published) {
+        const source = sampleSource(memory, beat, prices.at(-1)!, batchStart, now);
+        const observations = prices.filter(p => p.at >= reference.from).map(p => new Date(p.at).toISOString());
+        if (source && observations.length === reference.count) return {
+          beat_id: beat, source, observations, range_percent: reference.excursion,
+          valid_until: new Date(Math.min(until, reference.through + maxGap)).toISOString(),
+        };
+      }
     }
-    return quiet || reference === "quiet" || perp === "quiet" ? "price_only" : "unknown";
+    return quiet || typeof reference === "object" || perp === "quiet" ? "price_only" : "unknown";
   };
   // Both queues and saved, already-scored discoveries share the very same decision.
   const cache = new Map<string, ReturnType<typeof classify>>();
@@ -211,6 +238,9 @@ export function newsWindow(memory: Memory, now: number, options: {
     return typeof value === "object" && "venues" in value ? value : undefined;
   }, priceWatch(beat: string, published: string) {
     const value = inspect(beat, published);
-    return typeof value === "object" && !("venues" in value) ? value : undefined;
+    return typeof value === "object" && !("venues" in value) && "minute_prices" in value ? value : undefined;
+  }, sampleWatch(beat: string, published: string) {
+    const value = inspect(beat, published);
+    return typeof value === "object" && "observations" in value ? value : undefined;
   } });
 }
