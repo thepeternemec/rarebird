@@ -171,7 +171,7 @@
 .rd-more:hover { background: var(--desk-fill); }
 .rd-stories .of-report a { text-decoration: none; }
 .rd-stories .of-card .of-identity strong { letter-spacing: -.01em; }
-#perps:not(:empty) { margin-top: 36px; scroll-margin-top: 16px; }
+#perps:not(:empty) { margin-top: 36px; scroll-margin-top: 135px; }
 @media (max-width: 1070px) {
   .of-front-app .of-shell .rd-stories { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }

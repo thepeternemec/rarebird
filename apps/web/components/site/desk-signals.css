@@ -58,7 +58,6 @@
 .of-shell .of-quote-ring circle:first-child{stroke:var(--desk-line)}
 .of-opening-layer {--of-ink:#f5f7fb;--of-muted:#a4afbf;--of-mint:#8ef0d9;--of-copy:#c6c1d7;--of-violet:#cbbdff;--of-panel:#171921;--of-line:#2a2d39;color:var(--of-ink)}
 .dd-sample{position:absolute;width:6px;height:6px;border-radius:50%;background:currentColor;transform:translate(-50%,-50%)}
-@media(min-width:1350px){.of-grid:has(>li:nth-child(8)),.of-grid:has(>li:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:680px){
   .desk-signals-head h1{font-size:22px}
   .desk-feed-status>span{display:none}

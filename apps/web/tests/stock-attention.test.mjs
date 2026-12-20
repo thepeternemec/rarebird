@@ -153,7 +153,7 @@ test("executable source URLs never become clickable evidence links", () => {
 
 test("asset prices and reporting appear before the wider market feed, sharing the same refresh revision", () => {
   const source = readFileSync(new URL("../components/site/market-terminal.tsx", import.meta.url), "utf8");
-  assert.match(source, /const screen = useAttentionFeed\(isStock \? "equity" : "crypto", revision\)/);
+  assert.match(source, /const attention = useAttentionFeed\(isStock \? "equity" : "crypto", revision, "expiry"\)/);
   assert.match(source, /<MarketSpotlightPanel \{\.\.\.screen\} asset=\{isStock \? "equity" : "crypto"\} \/>/);
   assert.ok(source.indexOf('<div className="tw-main-price">') < source.indexOf("<MarketSpotlightPanel "));
   assert.ok(source.indexOf("<TraderEvidencePanel ") < source.indexOf("<MarketSpotlightPanel "));

@@ -137,14 +137,17 @@ export default function MarketPulse({rows,saved,watch,coverage}:{
   const [choice,choose]=useState("");
   useEffect(()=>{
     const key=new URLSearchParams(location.search).get("pulse");
-    if (key) choose(key);
+    if (key) {
+      choose(key);
+      document.getElementById("market-reactions")?.scrollIntoView({block:"start"});
+    }
   },[]);
   const pick=rows.find(r=>r.key===choice);
   const current=pick??rows[0];
   if (!current) return null;
   const target=current.watchTarget;
   const actions={saved:!!target && saved.has(target.id),watch:()=>{if(target)watch(target);}};
-  return <section className="mp-wrap" aria-label="Market reactions">
+  return <section className="mp-wrap" id="market-reactions" aria-label="Market reactions">
     <aside className="mp-queue">
       <header><Waves size={19}/><h2>Signal feed</h2><span>{rows.length}</span></header>
       {choice && !pick && <p role="status">That signal expired. Showing the latest available.</p>}

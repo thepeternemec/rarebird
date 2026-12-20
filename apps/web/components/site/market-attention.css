@@ -1,0 +1,101 @@
+/* The attention feed owns the first screen. Venue quotes are separate context. */
+.of-front-app .desk-signals-head h1 {
+  font-size:clamp(28px, 2.45vw, 38px); line-height:1.16; letter-spacing:-.045em;
+}
+.attention-description,.attention-venue-note {
+  margin:5px 0 0; color:var(--desk-muted); font:450 15px/1.45 var(--font-sans); letter-spacing:-.01em;
+}
+.attention-description span { white-space:nowrap; }
+.attention-description strong { font-weight:580; color:var(--desk-text); }
+.attention-venue-note { margin-top:14px; font-size:13px; }
+.of-front-app .of-shell .of-filters {
+  border-bottom:1px solid var(--desk-line); gap:22px; margin-top:16px;
+}
+.of-front-app .of-shell .of-filters button {
+  min-height:44px; padding:0 1px; border:0; border-bottom:2px solid transparent;
+  border-radius:0; background:none; color:var(--desk-muted); font-weight:545;
+}
+.of-front-app .of-shell .of-filters button:hover { color:var(--desk-text); }
+.of-front-app .of-shell .of-filters button[aria-pressed=true] {
+  border-color:var(--desk-blue); color:var(--desk-text);
+}
+.of-front-app .of-shell .of-filters button:focus-visible { outline-offset:-3px; }
+.attention-feature {
+  grid-column:1/-1; display:grid; grid-template-columns:minmax(0,1.8fr) minmax(348px,1fr);
+  align-items:start; gap:16px;
+}
+.of-shell .rd-stories .of-card .of-identity strong {
+  display:flex; align-items:center; gap:10px; white-space:normal; flex-wrap:wrap; row-gap:2px;
+}
+.attention-kind {
+  display:inline-flex; align-items:center; gap:6px; color:var(--desk-blue); font:540 12px/1.35 var(--font-sans); letter-spacing:0;
+}
+.attention-kind[data-active] { color: var(--desk-up); }
+.attention-kind[data-active]::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
+.attention-scores {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(12px,1.3vw,24px);
+  border-top:1px solid var(--desk-line); padding-top:14px; margin:0 0 16px;
+}
+.rd-evidence + .attention-scores { border:none; padding-top:0; }
+.attention-scores div { display:flex; flex-wrap:wrap; align-items:baseline; gap:3px 6px; justify-content:space-between; }
+.attention-scores span,.attention-scores small { color:var(--desk-muted); font:460 12px/1.4 var(--font-sans); }
+.attention-scores b { font-size:15px; font-weight:620; }
+.attention-scores small { font-size:11px; margin-left:2px; }
+.attention-scores i { flex:0 0 100%; height:4px; background:var(--desk-line); border-radius:3px; margin-top:3px; }
+.attention-scores i i { display:block; margin:0; background:var(--desk-blue); }
+.attention-scores div:nth-child(2) i i { background:var(--desk-up); }
+.attention-scores div:last-child i i { background:color-mix(in srgb,var(--desk-blue),#bd82ff 65%); }
+.of-front-app .of-shell .rd-stories .of-card-foot { margin-top:0; border-top:1px solid var(--desk-line); }
+.of-front-app .of-shell .rd-stories .of-card .of-check { margin-bottom:4px; }
+.of-front-app .of-card .rd-evidence { flex-wrap:wrap; }
+.of-front-app .of-shell .attention-feature .of-card {
+  padding:22px 24px 18px; border-color:color-mix(in srgb,var(--desk-line),var(--desk-blue) 30%);
+  background:linear-gradient(115deg,color-mix(in srgb,var(--desk-blue) 5%,transparent),transparent 75%),var(--desk-card);
+}
+.of-front-app .of-shell .attention-feature .of-card h3 {
+  max-width:32em; margin-top:16px; font-size:clamp(23px,2.1vw,32px); line-height:1.18; letter-spacing:-.035em; text-wrap:pretty;
+}
+.of-front-app .of-shell .attention-feature .of-identity strong { font-size:19px; }
+.attention-feature .attention-scores { gap:clamp(16px,2.6vw,42px); }
+.attention-feature .attention-scores b { font-size:18px; }
+.attention-feature .attention-scores span { font-size:13px; }
+.of-front-app .of-shell .attention-feature .of-card .of-open-button { background:#295ae8; color:white; }
+.of-front-app .of-shell .attention-feature .of-card .of-open-button:hover:not(:disabled) { background:#204ccc; }
+.of-front-app .of-shell .rd-stories .of-card .of-report { align-items:center; }
+.of-front-app .of-shell .rd-stories .of-card .of-report a { color:var(--desk-muted); }
+.of-front-app .of-shell .rd-stories .of-card .of-report a:hover { color:var(--desk-blue); }
+@media (min-width: 861px) {
+  .attention-feature .rd-context { position:relative; }
+  .attention-feature .rd-context .rd-sources { margin-top:0; }
+  .of-front-app .of-shell .attention-feature .of-card-foot { justify-content:flex-start; margin-top:auto; }
+  .attention-feature .of-card-foot :is(a,button) { max-width:192px; }
+}
+@media (max-width: 860px) {
+  .attention-feature { grid-template-columns:minmax(0,1fr); gap:12px; }
+}
+@media (max-width: 680px) {
+  .of-front-app .desk-signals-head h1 { font-size:clamp(20px,6.45vw,27px); }
+  .of-front-app .attention-description { margin-top:0; font-size:13px; }
+  .of-front-app .of-shell .of-filters { gap:18px; margin-top:7px; }
+  .of-front-app .of-shell .attention-feature .of-card { padding:15px; }
+  .of-front-app .of-shell .attention-feature .of-card h3 { font-size:21px; margin-top:10px; }
+  .attention-feature .attention-scores { gap:12px; }
+  .attention-scores div { flex-direction:column; align-items:flex-start; }
+  .attention-scores i { width:100%; flex:none; }
+  .attention-feature .attention-scores span { font-size:12px; }
+  .of-front-app .of-shell .attention-feature .of-identity strong { font-size:17px; }
+  .attention-kind { font-size:11px; }
+  .of-front-app .desk-health-toggle { max-width:none; font-size:12px; }
+  .desk-health-toggle .attention-checks { display:none; }
+}
+@media (max-width: 362px) {
+  .of-front-app .desk-signals-head { flex-wrap:wrap; }
+  .of-front-app .desk-feed-status { margin-left:auto; }
+  .of-front-app .of-shell .attention-feature .of-card { padding:12px; }
+  .of-front-app .of-shell .attention-feature .of-card h3 { font-size:19px; margin-top:6px; }
+  .of-front-app .of-shell .attention-feature .of-card .of-report { margin-block:0 6px; }
+  .attention-feature .attention-scores { padding-block:10px; }
+  .attention-scores { gap:7px; }
+  .attention-scores span, .attention-feature .attention-scores span { font-size:11px; }
+  .rd-stories .of-card-foot :is(a,button) { font-size:12px; }
+}

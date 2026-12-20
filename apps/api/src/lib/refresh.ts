@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { SEED_BEATS, type AttentionCandidate, type AttentionMarketObservation } from "@rarebird/contracts";
+import { SEED_BEATS, type AttentionCandidate, type AttentionMarketObservation, type Beat } from "@rarebird/contracts";
 import { collectPolymarketPairs, PolymarketPairsSchema, POLYMARKET_PAIR_BYTES } from "./polymarket-pairs.js";
 import { newsWindow, type NewsWindow } from "./news-window.js";
 import { screenReports, headlineKey } from "./news-screen.js";
@@ -59,7 +59,8 @@ function distinctReports(memory: Memory, reports: Report[]): Report[] {
       copies.add(key); return true;
     });
 }
-export function attentionCandidates(memory: Memory, now: number): AttentionCandidate[] {
+export function attentionCandidates(memory: Memory, now: number,
+  observe?: (asset: Beat, quote: Quote, market: AttentionMarketObservation | null, benchmark: Quote | undefined, hasNews: boolean) => void): AttentionCandidate[] {
   // Build once per snapshot instead of scanning thousands of quotes and the
   // entire report list for every asset on every attention read.
   const references = benchmarks(memory), byAsset = new Map<string, Report[]>();
@@ -72,7 +73,9 @@ export function attentionCandidates(memory: Memory, now: number): AttentionCandi
   const ids = new Set([...Object.keys(memory.quotes), ...byAsset.keys()]);
   return [...ids].flatMap(id => {
     const asset = assets.get(id); if (!asset || asset.asset && !["equity", "crypto"].includes(asset.asset)) return [];
-    const market = marketObservation(memory, memory.quotes[id], now, references);
+    const quote = memory.quotes[id], market = marketObservation(memory, quote, now, references);
+    // The workspace can rank these same measurements before Jev's eligibility cutoff.
+    if (quote) observe?.(asset, quote, market, references[quote.provider], byAsset.has(id));
     // Reserve room for active measurements before taking the six reports.
     // prepareAttentionCandidate restores chronological order for the model.
     const reports = distinctReports(memory, byAsset.get(id) ?? []).reverse();

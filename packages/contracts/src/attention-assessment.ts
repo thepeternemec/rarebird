@@ -116,10 +116,28 @@ export const AttentionNewsDiscoverySchema = z.object({
   priority: finite.min(0).max(100), score_kind: z.literal("heuristic_evidence_priority_not_probability"),
 });
 export type AttentionNewsDiscovery = z.infer<typeof AttentionNewsDiscoverySchema>;
+/** Saved observations for the workspace. These are independent of Jev ranking and news coverage. */
+export const AttentionMovementSchema = z.object({
+  beat_id: z.string().regex(/^b_[0-9a-f]{12}$/), ticker: z.string(), asset: AttentionAssetSchema,
+  window_start: time, window_end: time, expires_at: time, source: z.string(),
+  return_percent: finite, relative_return_percent: finite.nullable(),
+}).refine(row => {
+  const end = Date.parse(row.window_end), span = end - Date.parse(row.window_start);
+  return end < Date.parse(row.expires_at) && ((span >= 600_000 && span <= 1_200_000) || (row.asset === "crypto" && span === 3_600_000));
+});
+export type AttentionMovement = z.infer<typeof AttentionMovementSchema>;
+export const SessionMoveSchema = z.object({
+  beat_id: z.string().regex(/^b_[0-9a-f]{12}$/), ticker: z.string(), observed_at: time, return_percent: finite,
+});
+export type SessionMove = z.infer<typeof SessionMoveSchema>;
 export const AttentionAssessmentFeedResponseSchema = z.object({
   status: z.enum(["ready", "partial", "empty", "unavailable"]), generated_at: time, valid_until: time,
   policy: z.literal("combined-asset-attention"), version: z.literal("1"), ranking: z.array(AttentionAssessmentSchema),
   news_discoveries: z.array(AttentionNewsDiscoverySchema).max(20).optional(),
+  // v2 workspace only. Rank the short windows and the one-hour fallback independently.
+  movements: z.array(AttentionMovementSchema).max(36).optional(),
+  // Only for the equity desk. These prior-close returns can outlive an intraday observation.
+  session_moves: z.array(SessionMoveSchema).max(30).optional(),
   coverage: z.object({
     candidate_assets: z.number().int().nonnegative(), evaluated_assets: z.number().int().nonnegative(),
     market_assets: z.number().int().nonnegative(), news_assets: z.number().int().nonnegative(),

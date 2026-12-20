@@ -10,6 +10,7 @@ import { headlineKey } from "./news-screen.js";
 import { attentionCandidates, pendingMappingCount } from "./refresh.js";
 import { newsDiscoveryPage, developmentRank } from "./attention-news-discovery.js";
 import { rankAttentionAssessments } from "./attention-assessment.js";
+import { workspaceMovements } from "./workspace-movements.js";
 import { typeSafeAssetIds } from "./typesafe.js";
 
 const byId = new Map(SEED_BEATS.map(b => [b.beat_id, b]));
@@ -82,10 +83,11 @@ export function feedFor(memory: Memory, id: string, now: number, cursor?: string
       last_success_at: memory.generated_at, notes: ["Only saved identity ≥0.90, relevance ≥0.65 and materiality ≥0.40 are returned.", "Cursor order follows committed scoring sequence, including late-scored evidence; it does not depend on database timestamps.", ...memory.coverage.notes] },
     limitations: LIMITATIONS };
 }
-export function attentionFor(memory: Memory, raw: unknown, now: number): AttentionAssessmentFeedResponse {
+export function attentionFor(memory: Memory, raw: unknown, now: number, options?: { workspace: boolean }): AttentionAssessmentFeedResponse {
   const input = AttentionAssessmentQuerySchema.parse(raw);
   const matches = (row: { asset: string; beat_id: string }) => (!input.asset || row.asset === input.asset) && (!input.beat_id || row.beat_id === input.beat_id);
-  const page = newsDiscoveryPage(attentionCandidates(memory, now).filter(matches), now, memory);
+  const moves = options?.workspace ? workspaceMovements(memory, input, now) : undefined;
+  const page = newsDiscoveryPage(attentionCandidates(memory, now, moves?.observe).filter(matches), now, memory);
   const discoveries = page.rows.sort((a, b) => developmentRank(b) - developmentRank(a));
   const developments = new Map(discoveries.map(d => [d.beat_id, d.development]));
   const ranked = rankAttentionAssessments(memory.assessments.filter(a => matches(a) && Date.parse(a.expires_at) > now && Date.parse(a.evaluated_at) <= now), now)
@@ -117,7 +119,7 @@ export function attentionFor(memory: Memory, raw: unknown, now: number): Attenti
   const age = memory.generated_at ? now - Date.parse(memory.generated_at) : NaN;
   return { status: !memory.generated_at ? "unavailable" : !ranking.length && !discoveries.length ? "empty" : complete ? "ready" : "partial", generated_at: memory.generated_at ?? iso(now),
     valid_until: iso(Math.min(now + REFRESH_MS, ...ranking.map(a => Date.parse(a.expires_at)), ...visibleDiscoveries.map(d => Date.parse(d.expires_at)))),
-    policy: "combined-asset-attention", version: "1", ranking, news_discoveries: visibleDiscoveries,
+    policy: "combined-asset-attention", version: "1", ranking, news_discoveries: visibleDiscoveries, ...moves?.result(visibleDiscoveries),
     coverage: { candidate_assets: new Set(memory.reports.flatMap(r => r.candidates)).size, evaluated_assets: ranking.length,
       market_assets: Object.keys(memory.quotes).length, news_assets: new Set(memory.reports.flatMap(r => Object.keys(r.scores))).size,
       excluded_assets: 0, truncated, news_requests: memory.coverage.news_requests, news_succeeded: memory.coverage.news_sources,

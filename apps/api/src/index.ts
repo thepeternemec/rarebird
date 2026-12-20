@@ -67,7 +67,12 @@ app.get("/v2/:endpoint{.+}", async c => {
   const deadlines = [now + 30_000, ...memory.reports.map(r => Date.parse(r.published_at) + RETENTION_MS), ...Object.values(memory.quotes).map(q => Date.parse(q.collected_at) + RETENTION_MS), ...memory.assessments.map(a => Date.parse(a.expires_at)).filter(at => at > now)];
   const ttl = Math.max(0, Math.min(30, Math.floor((Math.min(...deadlines) - now) / 1000)));
   c.header("Cache-Control", ttl ? `public, max-age=0, s-maxage=${ttl}` : "no-store");
-  if (path === "attention") return c.json(attentionFor(memory, input, now));
+  if (path === "attention") {
+    const attention = attentionFor(memory, input, now, { workspace: true });
+    const remaining = Math.min(ttl, ...(attention.movements ?? []).map(row => Math.floor((Date.parse(row.expires_at) - now) / 1000)));
+    c.header("Cache-Control", remaining > 0 ? `public, max-age=0, s-maxage=${remaining}` : "no-store");
+    return c.json(attention);
+  }
   if (path === "asset-engine/feed" && id) return c.json(assetFeed(memory, id, now));
   if (path === "events") return c.json(eventFlow(memory, id, now));
   if (path === "typesafe-data") { c.header("Cache-Control", "no-store"); return c.json(typeSafeData(memory, id, now)); }

@@ -35,7 +35,7 @@ export function useAttentionFeed(asset?: "equity" | "crypto", revision = 0, cloc
   // The homepage has no countdown. Wake only when a visible value can expire.
   useEffect(() => {
     if (clockMode !== "expiry" || !data) return;
-    const deadlines = [data.valid_until, ...data.ranking.flatMap(row =>
+    const deadlines = [data.valid_until, ...(data.movements ?? []).map(row => row.expires_at), ...data.ranking.flatMap(row =>
       row.market ? [row.expires_at, row.market.expires_at] : [row.expires_at]),
       ...(data.news_discoveries ?? []).map(row => row.expires_at),
       ...[...data.ranking, ...(data.news_discoveries ?? [])].flatMap(row => row.development ? [row.development.valid_until] : [])];

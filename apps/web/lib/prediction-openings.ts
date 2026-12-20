@@ -13,6 +13,8 @@ export type OpeningEvidence = OpeningSubject["evidence"][number];
 /** The feed and server opening share the same bounded, serializable facts. */
 export type OpeningCandidate = OpeningSubject & {
   categoryLabel: string;
+  /** Only a complete, current assessment can supply a combined attention score. */
+  assessment?: { score: number; why: string; source?: string; url?: string };
   development?: Development;
   changeDirection: "up" | "down" | "flat" | null;
   guidance: InvestorGuidance;
@@ -135,6 +137,9 @@ function addAssetCandidates(candidates: OpeningCandidate[], feed: AttentionAsses
       marketCaption: window == null ? "Measured window unavailable" : `${between(window)} · measured move`,
       change: move == null ? null : `${signed(move)}%`, changeDirection: dir(move),
       guidance, href: workspaceAssetHref(row.beat_id) + "#asset-window", evidence: predictionEvidence(stories, !missingContext),
+      assessment: missingContext ? undefined : {
+        score: row.attention_score, why: row.why_now, source: market?.source, url: market?.source_url,
+      },
       development, observedAt: market?.observed_at ?? row.evaluated_at, expiresAt: earliest(development?.valid_until, feed.valid_until, row.expires_at, market?.expires_at, ...stories.map(story => story.expires_at)),
       positiveCase: `${row.ticker} moving higher`, jevModel: row.jev.model,
       priority: candidatePriority(guidance, row.discovery_priority ?? row.attention_score),

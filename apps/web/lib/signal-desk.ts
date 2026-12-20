@@ -13,6 +13,27 @@ const normalize = (text: string) => text.normalize("NFKC").toLowerCase().replace
 const isRecap = (row: OpeningCandidate) => row.development?.phase === "moving" || isPriceRecap(row.evidence[0]?.title ?? "");
 export const isDeveloping = (row: OpeningCandidate) => !!row.development && !isRecap(row);
 
+/** The story index deduplicates headlines, but has no price-only findings.
+ * Preserve the saved priority order in each stream. Only rotate ordinary
+ * reports, after every active development has had its place. */
+export function marketAttention(rows: OpeningCandidate[], stories: OpeningCandidate[]) {
+  const accepted = new Set(stories);
+  const news = rows.filter(row => asset(row) && accepted.has(row));
+  const developing = news.filter(isDeveloping);
+  const measured = rows.filter(row => asset(row) && row.change != null);
+  const reports = news.filter(row => !isDeveloping(row) && row.change == null && !isRecap(row));
+  const moves = measured.filter(row => !isDeveloping(row) && (!row.evidence.length || accepted.has(row)));
+  const firstKind = reports[0]?.kind;
+  const first = reports.filter(row => row.kind === firstKind);
+  const second = reports.filter(row => row.kind !== firstKind);
+  const ranked = [...developing];
+  for (let i = 0; i < Math.max(moves.length, first.length, second.length); i++) {
+    for (const stream of [moves, first, second]) if (stream[i]) ranked.push(stream[i]!);
+  }
+  ranked.push(...news.filter(row => row.change == null && isRecap(row)));
+  return { ranked, developing, measured, news };
+}
+
 const clock = (at: string) => new Date(at).toISOString().slice(11, 16);
 function describeCloses(prices: PriceWatch["minute_prices"]) {
   const percent = prices.range_percent;
@@ -130,7 +151,14 @@ export function nextCheck(row: OpeningCandidate) {
   if (/\b(?:ruling|lawsuit|court|approval)\b/i.test(title)) return "Check the decision for conditions, an effective date or a pending appeal.";
   if (/\b(?:deal|buyout|acqui\w+|merger)\b/i.test(title)) return "Check the filing for remaining approvals and the expected closing date.";
   if (/\b(?:revenue|guidance|quarter|earnings)\b/i.test(title)) return "Compare the company’s outlook with its previous guidance.";
-  if (/\b(?:recall|breach|exploit|hack)\b/i.test(title)) return "Look for a confirmed scope and an estimate of the financial impact.";
+  if (/\brecalls?\b/i.test(title)) return "Check which products are affected, when a fix is due and what it could cost.";
+  if (/\b(?:breach|exploit|hack)\b/i.test(title)) return "Look for a confirmed scope and an estimate of the financial impact.";
+  if (/\b(?:layoffs?|severance|job cuts|redundan(?:cy|cies)|workforce reductions?)\b/i.test(title))
+    return "Check how many jobs are affected and whether the company discloses restructuring costs.";
+  if (row.kind === "crypto" && /\b(?:sanctions?|restrictions?|restricts?|freezes?|blacklist(?:s|ed)?)\b/i.test(title))
+    return "Check which accounts are affected and whether the restrictions cover withdrawals or trading.";
+  if (row.kind === "crypto" && /\b(?:netflows?|inflows?|outflows?)\b/i.test(title))
+    return "Compare the next exchange flow with trading volume to see if the shift persists.";
   if (/\b(board|leadership|directors?)\b/i.test(title)) return "Check the filing for changes in voting control or capital allocation.";
   if (/\btargets?\b/i.test(title)) return "Compare the target and its deadline with the company’s previous guidance.";
   return saved ?? row.guidance.nextCheck;

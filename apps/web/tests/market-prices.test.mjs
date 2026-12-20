@@ -18,7 +18,7 @@ function load(path, overrides = {}) {
     if (name.endsWith(".css")) return {};
     if (name.startsWith("@/lib/")) return load("lib/" + name.slice(6) + ".ts", overrides);
     if (name === "./landing-lookup-data") return load("components/site/landing-lookup-data.ts", overrides);
-    if (name === "./related-hyperliquid-contracts" || name === "./perp-strip" || name === "./crypto-mark")
+    if (name === "./related-hyperliquid-contracts" || name === "./perp-strip" || name === "./crypto-mark" || name === "./asset-mark" || name === "./movement-board")
       return load("components/site/" + name.slice(2) + ".tsx", overrides);
     if (name === "./crypto-market-board") return load("components/site/crypto-market-board.tsx", overrides);
     if (name.startsWith("./")) return load("lib/" + name.slice(2) + ".ts", overrides);
@@ -58,7 +58,7 @@ function renderDesk(market = "equity", failed = false, extra = {}) {
     "./use-attention-feed": { useAttentionFeed: () => ({ data: { ranking: [] }, now: screen.now }) },
     "./signal-prices": { ...prices, useSignalPrices: () => ({ stocks: { data, failed }, refresh() {} }) },
   }).default;
-  return renderToStaticMarkup(createElement(Desk, { ...extra, selection: { market, asset: market === "equity" ? { ...contracts.SEED_BEATS.find(row => row.ticker === "NVDA"), asset: "equity" } : undefined } }));
+  return renderToStaticMarkup(createElement(Desk, { ...extra, selection: { market, asset: market === "equity" ? { ...contracts.SEED_BEATS.find(row => row.ticker === "NVDA"), asset: "equity" } : undefined, coinId: market === "crypto" ? "bitcoin" : undefined } }));
 }
 
 test("stock desk shows real prices with an inactive detector and removes the market-closed notice", () => {
@@ -77,7 +77,7 @@ test("crypto desk retains coin prices, daily changes and crypto links", () => {
   assert.ok(!/Hourly forecast|Forecast coverage|Kumo/.test(html));
 });
 
-test("the default Bitcoin workspace only opens unexpired HIP-4 contracts for its exact asset", () => {
+test("the selected Bitcoin workspace only opens unexpired HIP-4 contracts for its exact asset", () => {
   const beat = contracts.SEED_BEATS.find(row => row.ticker === "BTC" && row.asset === "crypto").beat_id;
   const snapshotTime = Date.parse(observed), expiry = new Date(snapshotTime + 600000).toISOString();
   const contract = { id: "hyperliquid:55:0", question: "BTC rule", ticker: "BTC", beat_id: beat, expiry, valid_until: expiry,
@@ -102,11 +102,11 @@ test("asset desk charts provider history and never invents samples for a single 
   assert.doesNotMatch(withSeries, /Hyperliquid mark/);
 });
 
-test("stock and crypto prices lead the desk and preserve full visible measurements", () => {
+test("stock and crypto detail preserves measurements behind a price disclosure", () => {
   for (const html of [renderDesk("equity"), renderDesk("crypto")]) {
     assert.match(html, /class="tw-main-price"/);
     assert.match(html, /class="tw-market-stats"/);
-    assert.doesNotMatch(html, /<details[^>]*class="tw-numbers-details"/);
+    assert.match(html, /<details class="mv-quote">/);
     assert.match(html, /href="#market-attention"/);
   }
 });

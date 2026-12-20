@@ -9,12 +9,14 @@ import { createPortal } from "react-dom";
 import DiscoveryDesk from "./discovery-desk";
 import SignalRadar from "./signal-radar";
 import MarketPulse from "./market-pulse";
+import { MovementPreview } from "./movement-board";
+import { movementRows, byMagnitude, significant } from "@/lib/movement";
 import { marketReactions, pulseEntries } from "@/lib/market-reactions";
 import { newsCoverage } from "@/lib/news-coverage";
 import { POLYMARKET_SOURCE_MS } from "@/lib/closing-bands";
 import "./market-pulse.css";
 import ReportContext from "./report-context";
-import { derivatives, isDeveloping, storyIndex, storyPairing, storyPriceWatch } from "@/lib/signal-desk";
+import { derivatives, isDeveloping, marketAttention, storyIndex, storyPairing, storyPriceWatch } from "@/lib/signal-desk";
 import { developmentScope } from "@rarebird/contracts/attention-assessment";
 import type { OpenedPrediction } from "@rarebird/api";
 import { buildOpeningFeed, searchOpeningCandidates, type OpeningCandidate, type OpeningFeed } from "@/lib/prediction-openings";
@@ -24,6 +26,7 @@ import CryptoMark from "./crypto-mark";
 import { MarketBoard, venueSnapshot } from "./home-polymarket-feed";
 import "./prediction-frontpage.css";
 import "./desk-signals.css";
+import "./market-attention.css";
 
 const count = (value: number) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
 const time = (value: string | null | undefined) => !value || !Number.isFinite(Date.parse(value)) ? "time unavailable"
@@ -54,8 +57,16 @@ function storedWatches(): WatchedOpening[] {
   } catch { return []; }
 }
 
-type Filter = "top" | "linked" | "developing" | "latest" | "watching" | OpeningCandidate["kind"];
+type Filter = "top" | "moves" | "linked" | "developing" | "latest" | "watching" | OpeningCandidate["kind"];
 const marketLabels = { crypto: "Crypto", stock: "Stocks", polymarket: "Polymarket", hyperliquid: "Hyperliquid" } as const;
+
+function FindingLabel({ row, now }: { row: OpeningCandidate; now: number }) {
+  const phase = storyPairing(row, now) ? "Early signal" : storyPriceWatch(row, now) ? "Price watch"
+    : isDeveloping(row) ? row.development?.phase === "follow_up" ? "Follow-up" : "Developing"
+    : row.change != null ? row.evidence.length ? "News + move" : "Market move"
+    : row.development?.phase === "moving" ? "Move observed" : "News discovery";
+  return <small className="attention-kind" data-active={isDeveloping(row) || undefined}>{phase}</small>;
+}
 
 function SignalMark({ candidate }: { candidate: OpeningCandidate }) {
   // A quoted contract is measured in cents. No evidence score is displayed as odds.
@@ -162,7 +173,6 @@ export default function PredictionFrontpage() {
     [desk,board,sources,feed,now]);
   const allCandidates = feed?.allCandidates ?? [];
   const { stories, links } = useMemo(() => storyIndex(feed?.allCandidates ?? [], now), [feed,now]);
-  const pulse = useMemo(()=>pulseEntries(reactions,stories,now),[reactions,stories,now]);
   const [showCoverage,setShowCoverage]=useState(false);
   const health=sources?.attention?.coverage;
   // A pair expires before its news item. Derive this line from the same
@@ -172,29 +182,41 @@ export default function PredictionFrontpage() {
   const { label: newsLabel, counts } = newsCoverage(sources?.attention, now);
 
   const [chartTarget, setChartTarget] = useState<{ticker: string} | null>(null);
-  const [visibleCount, setVisibleCount] = useState(6);
-  const developments = stories.filter(isDeveloping);
-  const latest = stories.filter(c => (c.kind === "stock" || c.kind === "crypto") && c.evidence[0])
+  const [extraCount, setExtraCount] = useState(0);
+  const { ranked, developing: developments, measured, news } = marketAttention(allCandidates, stories);
+  const latest = [...news]
     .sort((a, b) => Date.parse(b.evidence[0]!.published_at) - Date.parse(a.evidence[0]!.published_at));
   const latestPublication = latest[0]?.evidence[0]?.published_at;
   const saved = new Set(watchlist.map(w => w.id));
   const watching = allCandidates.filter(c => saved.has(c.id));
   const sharedCard = shared && allCandidates.find(c => c.id === shared.id && (c.evidence[0]?.report_id ?? null) === shared.report);
   const filters: { key: Filter; label: string; rows: OpeningCandidate[] }[] = [
-    { key: "top", label: "Top signals", rows: stories.length ? stories : feed?.candidates ?? [] },
+    { key: "top", label: "Top signals", rows: ranked },
     { key: "developing", label: `Developing · ${developments.length}`, rows: developments },
-    { key: "linked", label: "With markets", rows: stories.filter(c=>links.has(c.id)) },
+    { key: "moves", label: "Market moves", rows: measured },
     { key: "latest", label: "Latest reports", rows: latest },
+    { key: "linked", label: "With markets", rows: news.filter(c=>links.has(c.id)) },
     ...Object.entries(marketLabels).map(([key, label]) => ({ key: key as OpeningCandidate["kind"], label,
       rows: allCandidates.filter(c => c.kind === key) })),
     { key: "watching", label: `Watching · ${watching.length}`, rows: watching },
   ];
   const active = filters.find(f => f.key === filter && (f.rows.length || filter === "watching")) ?? filters[0]!;
   const candidates = sharedCard ? [sharedCard, ...active.rows.filter(c => c.id !== sharedCard.id).slice(0, 5)] : active.rows;
-  const visible = candidates.slice(0,visibleCount);
+  const movers = useMemo(() => {
+    const groups = movementRows({now, feed:sources?.attention});
+    const short = Array.from(groups.recent.values()).filter(significant);
+    const hourly = Array.from(groups.hour.values()).filter(significant);
+    if (!short.length && !hourly.length) return [];
+    return (short.length ? short : hourly).sort(byMagnitude).slice(0,5);
+  },[sources,now]);
+  const featured = !shared && active.key === "top" && !!ranked.length && movers.length > 0;
+  const visible = candidates.slice(0, (featured ? 4 : 6) + extraCount);
+  // The reactions desk should add market context, never repeat a visible news card.
+  const pulse = pulseEntries(reactions, stories.filter(row => !visible.includes(row)), now);
+  const venueView = active.key === "hyperliquid" || active.key === "polymarket";
   const feedLabel = loading ? "Reading all four markets…" : failed ? "Live sources unavailable"
-    : !candidates.length ? "No current openings"
-    : developments.length ? `${count(developments.length)} developing in the last hour`
+    : !candidates.length ? "No current findings"
+    : developments.length ? `${count(developments.length)} developing ${developments.length === 1 ? "story" : "stories"} in the last hour`
     : latestPublication ? `Latest lead · ${time(latestPublication)}`
     : feed?.attentionAvailable ? "No recent reports" : "Reporting unavailable";
   function choose(key: Filter) {
@@ -206,7 +228,7 @@ export default function PredictionFrontpage() {
       window.history.replaceState(window.history.state, "", url);
       setShared(null);
     }
-    setVisibleCount(6);
+    setExtraCount(0);
     setFilter(key);
   }
 
@@ -230,6 +252,8 @@ export default function PredictionFrontpage() {
 
   // One wake-up at the next expiry. No feed requests or model retries on a timer.
   const deskDeadlines = [
+    Date.parse(sources?.attention?.valid_until ?? ""),
+    ...(sources?.attention?.movements ?? []).map(m => Date.parse(m.expires_at)),
     Date.parse(board?.hyperliquid?.valid_until ?? ""),
     ...(board?.hyperliquid?.contracts ?? []).flatMap(contract => [Date.parse(contract.expiry), Date.parse(contract.valid_until)]),
     ...(board?.hyperliquid?.perps ?? []).map(perp => Date.parse(perp?.observed_at) + 12 * 60_000),
@@ -344,27 +368,21 @@ export default function PredictionFrontpage() {
       <span>{loading ? "Updating…" : allCandidates.length ? "Updated "+time(feed?.generatedAt) : "Awaiting data"}</span>
       {refreshControl}
     </>, freshnessHost)}
-    {!shared && filter !== "watching" && (pulse.length ? <>
-      <MarketPulse rows={pulse} saved={saved} watch={toggleWatch} coverage={newsLabel}/>
-      {board && <details className="mp-tools">
-        <summary>Market tools <span>Strikes, ranges &amp; positioning</span><ChevronDown size={16}/></summary>
-        {tools}
-      </details>}
-    </> : tools)}
     <section className="of-front of-front-app" id="openings" aria-labelledby="openings-title" data-state={feedState} aria-busy={loading}>
     <div className="of-shell">
     <div id="watching" className="desk-signals-head">
-      <h1 id="openings-title">What’s developing?</h1>
+      <h1 id="openings-title">Market attention</h1>
       <div className="desk-feed-status" role="status">
         <span>{feedLabel}</span>
         {health && <button className="desk-health-toggle" type="button" aria-expanded={showCoverage} aria-controls="news-health"
           aria-label="News coverage details" onClick={()=>setShowCoverage(v=>!v)}>
-          <span>{newsLabel}</span><ChevronDown size={14} aria-hidden="true"/>
+          {counts && newsLabel.endsWith(" news checks") ? <span>{counts.passed}/{counts.total}<span className="attention-checks"> news checks</span></span> : <span>{newsLabel}</span>}<ChevronDown size={14} aria-hidden="true"/>
         </button>}
         <div className="desk-mobile-refresh">{refreshControl}</div>
       </div>
     </div>
 
+    <p className="attention-description">News discoveries and market moves, together. <span>Selected with <strong>TypeSafe AI</strong>.</span></p>
     {health && <div id="news-health" hidden={!showCoverage}>
       <strong>Last news check · {time(health.worker_last_success_at)}</strong>
       <p>{counts ? `${counts.passed} of ${counts.total} news requests succeeded.` : "Request counts unavailable."}
@@ -380,7 +398,7 @@ export default function PredictionFrontpage() {
       {health.notes?.filter(note => !note.startsWith("Early signals ·")).map((note,i)=><p key={i}>{note}</p>)}
     </div>}
     {!!allCandidates.length && <div className="of-filters" role="group" aria-label="Filter signals">
-      {filters.filter(f => f.rows.length || f.key === "watching" && filter === "watching").map(f => <button key={f.key} type="button" aria-pressed={active.key === f.key}
+      {filters.filter(f => f.key === "top" || f.rows.length || f.key === "watching" && filter === "watching").map(f => <button key={f.key} type="button" aria-pressed={active.key === f.key}
         onClick={() => choose(f.key)}>{f.label}</button>)}
     </div>}
     {shared && !loading && !failed && <div className="of-shared" role="status">
@@ -404,6 +422,7 @@ export default function PredictionFrontpage() {
       <button className="of-watching-clear" type="button" onClick={() => setWatchlist([])}>Clear</button>
     </div>}
 
+    {!featured && !loading && !shared && active.key === "top" && movers.length > 0 && <MovementPreview rows={movers}/>}
     {sourceNote && !loading && <p className="of-source-note">{sourceNote}</p>}
     {loading && !feed ? <LoadingSketch /> : failed ? <div className="of-empty" role="status">
       <strong>The opening feed is temporarily unavailable.</strong>
@@ -414,8 +433,8 @@ export default function PredictionFrontpage() {
       <p>Star a signal to follow its price and reporting in this browser.</p>
       <button className="of-empty-action" type="button" onClick={()=>choose("top")}>Explore signals</button>
     </div> : !candidates.length ? <div className="of-empty" role="status">
-      <strong>{sources ? "This snapshot has no fresh opening." : "Reading the live feed…"}</strong>
-      <p>{sources ? "The saved evidence may have expired or coverage is partial. That is not a claim that nothing is happening. Refresh for the next snapshot." : "The feed is loading current market data and saved evidence."}</p>
+      <strong>No current attention findings</strong>
+      <p>{feed?.attentionAvailable ? "No stock or crypto signal passed the current evidence checks." : "Waiting for a fresh news and price assessment."} {board && "You can still explore venue data below."}</p>
       <button type="button" className="of-empty-action" onClick={refresh}>Refresh the feed</button>
     </div> : <>
       {opening && <div className="of-opening-layer" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}>
@@ -470,13 +489,16 @@ export default function PredictionFrontpage() {
         </>}
       </section>
       </div>}
-      <ol className="of-grid rd-stories" aria-label="One prediction feed across stocks, crypto, Polymarket and Hyperliquid">
-        {visible.map((candidate, index) => <li key={candidate.id} className={candidate.id === opening?.id ? "is-selected" : undefined}>
+      {venueView && <p className="attention-venue-note">These are venue quotes. TypeSafe AI scores the supporting reports where available.</p>}
+      <ol className="of-grid rd-stories" aria-label={venueView ? "Venue quotes" : "Current attention findings"}>
+        {visible.map((candidate, index) => <li key={candidate.id} className={featured && !index ? "attention-feature" : candidate.id === opening?.id ? "is-selected" : undefined}>
           <article className={`of-card ${index === 0 ? "of-card-lead" : ""}`} data-tone={candidate.guidance.tone} data-kind={candidate.kind} data-phase={candidate.development?.phase}>
             <header className="of-card-top">
               <SignalMark candidate={candidate} />
               <div className="of-identity">
-                <strong>{candidate.kind === "polymarket" ? candidate.categoryLabel : candidate.subject}</strong>
+                <strong>{candidate.kind === "polymarket" ? candidate.categoryLabel : candidate.subject}
+                  {(candidate.kind === "stock" || candidate.kind === "crypto") && <FindingLabel row={candidate} now={now}/>}
+                </strong>
                 <span>{candidate.kind === "polymarket" ? candidate.subject : candidate.categoryLabel}
                   {["stock", "crypto"].includes(candidate.kind) && candidate.subjectName !== candidate.subject && ` · ${candidate.subjectName}`}</span>
               </div>
@@ -492,7 +514,7 @@ export default function PredictionFrontpage() {
             {candidate.evidence[0] && (candidate.kind === "stock" || candidate.kind === "crypto") ?
               <div className="of-report"><a href={candidate.evidence[0].url} target="_blank" rel="noopener noreferrer">{candidate.evidence[0].source} ↗</a>
                 <time dateTime={candidate.evidence[0].published_at}>{time(candidate.evidence[0].published_at)}</time></div>
-              : <div className="of-report"><time dateTime={candidate.observedAt ?? undefined}>Observed {time(candidate.observedAt)}</time>
+              : <div className="of-report">{candidate.assessment?.url && <a href={candidate.assessment.url} target="_blank" rel="noopener noreferrer">{candidate.assessment.source} ↗</a>}<time dateTime={candidate.observedAt ?? undefined}>Observed {time(candidate.observedAt)}</time>
                 {candidate.change && candidate.kind !== "stock" && candidate.kind !== "crypto" &&
                   <strong data-direction={candidate.changeDirection}>{candidate.change}{candidate.kind === "polymarket" ? " · 24h" : " · book change"}</strong>}
               </div>}
@@ -505,13 +527,22 @@ export default function PredictionFrontpage() {
               </button>
             </footer>
           </article>
+          {featured && !index && <MovementPreview rows={movers}/>}
         </li>)}
       </ol>
-      {candidates.length > visibleCount && <button className="rd-more" type="button" onClick={()=>setVisibleCount(n=>n+6)}>Show more · {candidates.length-visibleCount} remaining</button>}
+      {candidates.length > visible.length && <button className="rd-more" type="button" onClick={()=>setExtraCount(n=>n+6)}>Show more · {candidates.length-visible.length} remaining</button>}
       <p className="of-footnote">Market prices may already reflect the news. AI briefs use a shared daily allowance.</p>
     </>}
     </div>
   </section>
+  {!shared && filter !== "watching" && (pulse.length ? <div className="attention-markets">
+    <h2>Market reactions</h2>
+    <MarketPulse rows={pulse} saved={saved} watch={toggleWatch} coverage={newsLabel}/>
+    {board && <details className="mp-tools">
+      <summary>Market tools <span>Strikes, ranges &amp; positioning</span><ChevronDown size={16}/></summary>
+      {tools}
+    </details>}
+  </div> : tools)}
   {!shared && filter !== "watching" && <div id="perps" tabIndex={-1}><DiscoveryDesk target={chartTarget} board={board} now={now} loading={loading}/></div>}
   <MarketBoard workspace snapshot={board} loading={loading} onRefresh={refresh} />
   </>;

@@ -3,7 +3,7 @@ import { eventFixture, EVENT_APPLE, EVENT_BITCOIN } from "./event-fixtures";
 import { expectNoHorizontalOverflow } from "./assertions";
 test("app entry and legacy topic link open one asset window with no event stream", async ({ page, api }) => {
   await page.goto("/app"); await expect(page).toHaveURL(/\/app$/);
-  await expect(page.getByRole("heading", { level: 1, name: "What’s developing?" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Market attention" })).toBeVisible();
   await expect(page.locator(".ef-event,.ae-headline")).toHaveCount(0);
   await page.goto(`/app?topic=${EVENT_BITCOIN}`);
   await expect(page).toHaveURL(new RegExp(`/app/crypto\\?beat=${EVENT_BITCOIN}`));

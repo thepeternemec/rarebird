@@ -1,4 +1,4 @@
-/* Stock and coin details use the same price-first layout, scoped to this desk. */
+/* Stock and coin detail, including the optional quote and chart. */
 #desk-search .asset-catalog, .asset-desk .asset-catalog {
   width: 100%; margin: 0; --catalog-height: 42px; --catalog-radius: 10px;
   --catalog-background: var(--desk-card); --catalog-ink: var(--desk-text); --catalog-muted: var(--desk-muted);
@@ -101,7 +101,7 @@
 .asset-compare[data-range=positive] a span::before, .asset-compare[data-range=positive] a i { left: 0; right: auto; }
 .asset-compare[data-range=negative] a span::before, .asset-compare[data-range=negative] a i { right: 0; left: auto; }
 
-/* Right rail. Sort only the items already loaded in the current watchlist view. */
+/* Right rail. Compare daily changes without opening a quote. */
 .asset-desk.tw-terminal .tw-watchlist { top: 126px; max-height: calc(100dvh - 146px); }
 .asset-desk .tw-watchlist-tabs { min-height: 52px; border-bottom-color: var(--desk-line); }
 .asset-desk .tw-watchlist-tabs button { font-size: 15px; font-weight: 580; }

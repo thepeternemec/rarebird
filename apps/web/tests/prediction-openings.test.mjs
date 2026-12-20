@@ -156,11 +156,35 @@ test("homepage previews markets and the app keeps its full signal search", () =>
   assert.match(home, /id="openings"/);
   assert.doesNotMatch(home, /<h1|of-pipeline|of-orbit|One opening|Astra|<form/);
   const app = renderToStaticMarkup(React.createElement(Frontpage));
-  assert.match(app, /<h1[^>]*>What’s/);
+  assert.match(app, /<h1[^>]*>Market attention<\/h1>/);
+  assert.match(app, /News discoveries and market moves, together\..*Selected with .*TypeSafe AI/);
   assert.match(app, /Ask your own question/);
   const [card] = openings.buildOpeningFeed(feed(), marketBody(), NOW).allCandidates.filter(c => c.kind === "polymarket");
   const second = { ...card, id: "same-story" };
   assert.deepEqual(Landing.distinctMarkets([card, second]), [card]);
+});
+
+test("Market attention includes price-only findings with news and excludes standalone contracts", () => {
+  const {marketAttention, storyIndex} = load(path.join(root, "lib/signal-desk.ts"));
+  const data = feed();
+  const moving = data.ranking[0];
+  moving.news = [];
+  moving.lead_report_id = null;
+  moving.finding = "unexplained_move";
+  const all = openings.buildOpeningFeed(data, marketBody(), NOW).allCandidates;
+  const {ranked, measured, news} = marketAttention(all, storyIndex(all, NOW).stories);
+  assert.deepEqual(ranked.map(r => r.subject).sort(), ["BTC","NVDA"]);
+  assert.equal(measured.length, 2);
+  assert.equal(news.length, 1);
+  const nvda = ranked.find(r => r.subject === "NVDA");
+  assert.equal(nvda.assessment.score, 72.5);
+  assert.equal(nvda.evidence.length, 0);
+  const Context = load(path.join(root, "components/site/report-context.tsx")).default;
+  const html = renderToStaticMarkup(React.createElement(Context, { row:nvda, positions:[], now:NOW, feed:data }));
+  assert.match(html, /72\.5/);
+  assert.match(html, /1\.50%/);
+  assert.doesNotMatch(html, /Novelty|Materiality/);
+  assert.deepEqual(marketAttention(all.filter(c=>c.kind==="hyperliquid"), []).ranked, []);
 });
 
 test("the app entry page now renders the unified opening instead of redirecting to a single market", async () => {

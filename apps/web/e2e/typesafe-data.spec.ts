@@ -6,6 +6,7 @@ test("all TypeSafe data stays in the stock window, including rejected mappings, 
   const record=typeSafeRecord();
   await page.route('**/api/v2/typesafe-data?**',route=>route.fulfill({json:envelope([record])}));
   await page.goto(`/app/stocks?beat=${AAPL.beat_id}`);
+  await page.getByRole('button',{name:'Load stored AI activity'}).click();
   const trace=page.getByRole('complementary',{name:'Complete TypeSafe input and output'});
   await expect(trace).toContainText('Identity: 1.0%'); await expect(trace).toContainText('Relevance: 2.0%');
   await expect(trace).toContainText('Same development: 0.0%'); await expect(trace).toContainText('Duplicate: 99.0%');
@@ -30,7 +31,8 @@ test("all TypeSafe data stays in the stock window, including rejected mappings, 
 test("empty asset coverage clearly labels the global engine and preserves historical payload gaps",async ({page,api})=>{
   const record=typeSafeRecord(); record.capture='legacy';record.input=null;record.output=null;record.asset_ids=['b_06c91290de1c'];
   await page.route('**/api/v2/typesafe-data?**',route=>route.fulfill({json:envelope(new URL(route.request().url()).searchParams.has('beat_id')?[]:[record])}));
-  await page.goto('/app/stocks');
+  await page.goto(`/app/stocks?beat=${AAPL.beat_id}`);
+  await page.getByRole('button',{name:'Load stored AI activity'}).click();
   await expect(page.getByLabel('TypeSafe data scope')).toHaveValue('all');
   await expect(page.locator('.td-scope')).toContainText('each call names its own candidate assets');
   const trace=page.locator('.td-trace'); await expect(trace).toContainText('The original request JSON was not saved');
@@ -43,7 +45,8 @@ test("older calls, pending and failed attempts remain inspectable without invent
   failed.status='failed'; failed.output=null;failed.stored_judgments=[];failed.failure_code='typesafe_invalid_response';failed.model=null;failed.input_tokens=null;failed.output_tokens=null;
   const pending={...failed,id:'a_00000000-0000-4000-8000-000000000003',status:'pending' as const,failure_code:null,completed_at:null};
   await page.route('**/api/v2/typesafe-data?**',route=>route.fulfill({json:new URL(route.request().url()).searchParams.has('before')?envelope([failed,pending]):envelope([first],'older-fixture')}));
-  await page.goto('/app/stocks'); await page.getByRole('button',{name:'Older calls',exact:true}).click();
+  await page.goto(`/app/stocks?beat=${AAPL.beat_id}`);
+  await page.getByRole('button',{name:'Load stored AI activity'}).click(); await page.getByRole('button',{name:'Older calls',exact:true}).click();
   await expect(page.locator('.td-trace')).toContainText('typesafe_invalid_response');
   await expect(page.locator('.td-trace')).toContainText('No validated answer was recorded');
   await expect(page.locator('.td-trace')).not.toContainText('0.0%');

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, afterEach, test } from "node:test";
-import { SEED_BEATS, AttentionAssessmentFeedResponseSchema, EventFlowResponseSchema, TypeSafeDataResponseSchema, type Beat } from "@rarebird/contracts";
+import { CRYPTO_CATALOG_PRICES, SEED_BEATS, AttentionAssessmentFeedResponseSchema, EventFlowResponseSchema, TypeSafeDataResponseSchema, type AttentionMovement, type Beat } from "@rarebird/contracts";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { MemoryRepository, type ObjectStore } from "./blob-memory.js";
@@ -88,6 +88,103 @@ test("tiny crypto percentages never become 100-times-larger anomaly watches; a r
   q.change_1h_percent = 1.2;
   assert.equal(marketObservation(memory, q, base)!.return_percent, 1.2); assert.equal(marketObservation(memory, q, base)!.unusual, true);
   assert.equal(marketObservation(memory, q, base)!.baseline_status, "insufficient");
+});
+
+test("workspace changes use the whole snapshot and rank by direction, horizon and asset without needing a Jev assessment", async () => {
+  const memory = emptyMemory(), at = Date.now();
+  memory.generated_at = iso(at);
+  const stocks = SEED_BEATS.filter(b => (b.asset ?? "equity") === "equity").slice(-24);
+  const coins = CRYPTO_CATALOG_PRICES.filter(row => row.coingecko_id).slice(-32);
+  for (const [i, beat] of stocks.entries()) {
+    const change = (i % 2 ? 1 : -1) * (i + 1);
+    memory.quotes[beat.beat_id] = { ...quote(beat, at, 100 + change / 100), change_percent: change };
+    memory.samples[beat.beat_id] = [[at - REFRESH_MS, 100]];
+  }
+  for (const [i, coin] of coins.entries()) {
+    const beat = SEED_BEATS.find(row => row.beat_id === coin.beat_id)!;
+    const change = (i % 2 ? 1 : -1) * (i + 1) / 100;
+    memory.quotes[beat.beat_id] = { ...quote(beat, at, 100 + change, -change), provider_id: coin.coingecko_id };
+    if (i < 16) memory.samples[beat.beat_id] = [[at - 20 * 60_000, 100]];
+  }
+  const api = createApi(async () => memory);
+  const read = async (q: string) => AttentionAssessmentFeedResponseSchema.parse(await (await api.request("/v2/attention" + q)).json());
+  const all = await read("");
+  assert.equal(all.status, "empty");
+  assert.equal(all.movements?.length, 36);
+  assert.equal(all.session_moves, undefined);
+  assert.ok(all.movements!.every(row => !("price" in row)));
+  for (const minutes of [10, 20, 60]) {
+    const group: AttentionMovement[] = all.movements!.filter(row => Date.parse(row.window_end) - Date.parse(row.window_start) === minutes * 60_000);
+    assert.equal(group.length, 12);
+    for (const side of [-1, 1]) {
+      const sorted = group.filter(row => Math.sign(row.return_percent) === side).map(row => Math.abs(row.return_percent));
+      assert.equal(sorted.length, 6);
+      assert.deepEqual(sorted, [...sorted].sort((a, b) => b - a));
+    }
+  }
+  const equity = await read("?asset=equity");
+  assert.equal(equity.movements?.length, 12);
+  assert.equal(equity.session_moves?.length, 20);
+  assert.equal(equity.session_moves?.[0]?.return_percent, 24);
+  assert.equal(equity.session_moves?.at(-1)?.return_percent, -5);
+  const pinned = await read("?beat_id=" + stocks[0]!.beat_id);
+  assert.deepEqual(pinned.movements?.map(row => row.beat_id), [stocks[0]!.beat_id]);
+  assert.equal(pinned.session_moves, undefined);
+  assert.deepEqual((await read("?asset=crypto&beat_id=" + stocks[0]!.beat_id)).movements, []);
+  const agent = AttentionAssessmentFeedResponseSchema.parse(await (await api.request("/v3/attention?asset=equity")).json());
+  assert.ok(!("movements" in agent) && !("session_moves" in agent));
+
+  // An accepted discovery should remain discoverable even when its move
+  // falls below both leader cutoffs, without assigning it a Jev assessment.
+  const story = report("Apple announces an unexpected $20 billion share buyback", "small-move", apple, at);
+  story.scores[apple.beat_id] = { identity: .98, relevance: .88, novelty: .82, materiality: .81,
+    favorable: .65, adverse: .1, model: "fixture", request_hash: "offline", scored_at: iso(at), sequence: 1 };
+  memory.reports.push(story);
+  memory.quotes[apple.beat_id] = { ...quote(apple, at, 100.01), change_percent: .01 };
+  memory.samples[apple.beat_id] = [[at - REFRESH_MS, 100]];
+  const quiet = await read("?asset=equity");
+  assert.ok(quiet.news_discoveries?.some(row => row.beat_id === apple.beat_id));
+  assert.ok(quiet.movements?.some(row => row.beat_id === apple.beat_id));
+  assert.ok(quiet.session_moves?.some(row => row.beat_id === apple.beat_id));
+  assert.equal(quiet.ranking.length, 0);
+});
+
+test("workspace movers exclude expired, flat, future and mismatched observations and align the benchmark", () => {
+  const memory = emptyMemory();
+  memory.generated_at = iso(base);
+  const get = () => attentionFor(memory, {}, base, { workspace: true }).movements!;
+  const q = quote(sol, base, 120, -.5);
+  memory.quotes[sol.beat_id] = q;
+  memory.quotes[btc.beat_id] = quote(btc, base, 95000, .25);
+  const oneHour = get().find(row => row.ticker === "SOL");
+  assert.equal(oneHour?.return_percent, -.5);
+  assert.equal(oneHour?.relative_return_percent, -.75);
+  assert.equal(get().find(row => row.ticker === "BTC")?.relative_return_percent, null);
+  memory.samples[sol.beat_id] = [[base - REFRESH_MS, 119.5]];
+  const short = get().find(row => row.ticker === "SOL")!;
+  assert.equal(short.window_start, iso(base - REFRESH_MS));
+  assert.equal(short.return_percent, (120 / 119.5 - 1) * 100);
+  assert.equal(short.relative_return_percent, null);
+  delete memory.samples[sol.beat_id];
+  for (const invalid of [{ provider_id: "bitcoin" }, { symbol: "ETH" }, { beat_id: btc.beat_id }, { observed_at: iso(base + 1) },
+    { observed_at: iso(base - 720_000) }, { collected_at: iso(base + 1) }, { collected_at: iso(base - 720_000) },
+    { change_1h_percent: null }, { change_1h_percent: 0 }, { change_1h_percent: .004 }]) {
+    memory.quotes[sol.beat_id] = { ...q, ...invalid };
+    assert.ok(!get().some(row => row.ticker === "SOL"));
+  }
+});
+
+test("prior-close movers use the newest New York trading date and never look like live observations", () => {
+  const memory = emptyMemory(), nvda = asset("NVDA", "equity"), amd = asset("AMD", "equity");
+  memory.generated_at = iso(base);
+  const get = () => attentionFor(memory, { asset: "equity" }, base, { workspace: true });
+  memory.quotes[amd.beat_id] = { ...quote(amd, base, 150), observed_at: "2026-12-10T20:45:00Z", change_percent: 11 };
+  memory.quotes[apple.beat_id] = { ...quote(apple, base, 120), observed_at: "2026-12-11T23:59:00Z", change_percent: -.5 };
+  memory.quotes[nvda.beat_id] = { ...quote(nvda, base, 110), observed_at: "2026-12-12T00:01:00Z", change_percent: 1.2 };
+  assert.deepEqual(get().movements, []);
+  assert.deepEqual(get().session_moves?.map(row => row.ticker), ["NVDA", "AAPL"]);
+  memory.quotes[amd.beat_id] = { ...quote(amd, base, 150), change_percent: 0 };
+  assert.deepEqual(get().session_moves, []);
 });
 
 test("concurrent schedulers acquire one lease; a stale owner cannot publish over its replacement", async () => {

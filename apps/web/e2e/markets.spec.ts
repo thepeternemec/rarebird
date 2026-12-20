@@ -1,4 +1,5 @@
-import { test, expect, NVDA, AAPL, BTC, PRICE_HISTORY, cryptoMarkets, AT } from "./fixtures";
+import { attentionFixture } from "./attention-fixtures";
+import { test, expect, NVDA, AAPL, BTC, ETH, PRICE_HISTORY, cryptoMarkets, AT } from "./fixtures";
 import { expectNoHorizontalOverflow, expectReadable, expectProviderSeries } from "./assertions";
 
 test("one stock window combines the selected quote, measurements, reporting and metadata", async ({ page, api }) => {
@@ -11,7 +12,8 @@ test("one stock window combines the selected quote, measurements, reporting and 
   await expect(page.locator(".tw-news")).toContainText("Cupertino's iPhone maker launches a new product");
   await expect(page.locator(".tw-inspector")).toContainText("97.3%");
   await expect(page.locator(".tw-inspector")).toContainText("TEST-ONLY-mapping-request");
-  await expect(page.locator(".tw-asset-window details")).toHaveCount(0);
+  await expect(page.locator(".tw-main-price")).toBeHidden();
+  await page.locator(".mv-quote summary").click();
   await expectReadable(page.locator(".tw-main-price > strong"));
   if (page.viewportSize()!.width > 1000) {
     await page.locator(".tw-metadata").scrollIntoViewIfNeeded();
@@ -63,6 +65,7 @@ test("crypto identity, supplied price history and reporting share the same windo
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bitcoin");
   await expect(page.locator(".tw-main-price")).toContainText("$63,456.78");
   await expect(page.locator(".tw-main-price")).toContainText("+2.34%");
+  await page.locator(".mv-quote summary").click();
   const chart = page.getByRole("img", { name: "Bitcoin recorded seven-day prices", exact: true });
   if (await chart.isVisible()) await expectProviderSeries(chart, PRICE_HISTORY);
   await expect(page.locator(".tw-market-stats")).toContainText("Market cap");
@@ -162,8 +165,78 @@ test.describe("empty source and midpoint quote", () => {
 test.describe("missing history", () => {
   test.use({ scenario: { history: "none" } });
   test("no chart is fabricated when the provider supplies no series", async ({ page }) => {
-    await page.goto("/app/crypto");
+    await page.goto("/app/crypto?coin=bitcoin");
     await expect(page.locator(".tw-main-price")).toContainText("$63,456.78");
     await expect(page.locator(".tw-price-history svg")).toHaveCount(0);
   });
+});
+
+test("coin moves rank all fresh observations before paging and switch direction, horizon and news locally", async ({ page, api }) => {
+  const snapshot = cryptoMarkets(), btc = snapshot.data.assets[0]!, eth = snapshot.data.assets[1]!;
+  // Put the biggest loser outside the first 50 catalog rows.
+  snapshot.data.assets = [btc, ...Array.from({ length: 51 }, (_, i) => ({...btc, id:"fixture-" + i, symbol:"f" + i})),
+    {...eth, change_1h:-.0823, change_24h:.029, market_cap_usd:1},
+    {...btc, id:"solana", symbol:"sol", change_1h:.99, observed_at:"2026-11-30T12:15:00Z"}];
+  let reads = 0;
+  await page.route(/\/(?:v2\/markets|public\/snapshots\/markets)(?:\?|$)/, route => {
+    reads++;
+    return route.fulfill({ json:snapshot });
+  });
+  await page.goto("/app/crypto");
+  const board = page.getByRole("region", {name:"Movement scanner"});
+  const list = board.getByRole("listitem");
+  await board.getByRole("button", {name:"1h",exact:true}).click();
+  await expect(list).toHaveCount(2);
+  await expect(list.first()).toContainText("ETH");
+  await expect(list.first()).toContainText("-8.23%");
+  await expect(list.first()).toContainText("+2.90%");
+  await expect(board).not.toContainText("$");
+  await expect(page.locator(".tw-main-price")).toHaveCount(0);
+  await board.getByRole("button", {name:"Gainers"}).click();
+  await expect(list).toHaveCount(1);
+  await expect(list.first()).toContainText("BTC");
+  await board.getByRole("button", {name:"With news"}).click();
+  await expect(list).toHaveCount(1);
+  await expect(list.first()).toContainText("TEST ONLY demand update");
+  await board.getByRole("button", {name:"Losers"}).click();
+  await expect(list.first()).toContainText("ETH");
+  await board.getByRole("button", {name:"24h",exact:true}).click();
+  await expect(list).toHaveCount(0);
+  await board.getByRole("button", {name:"All moves"}).click();
+  await expect(list.first()).toContainText("ETH");
+  await expectNoHorizontalOverflow(page);
+  expect(reads).toBe(1);
+  expect(api.reads.filter(r => /asset-engine|events/.test(r.path))).toHaveLength(0);
+  await board.getByRole("link",{name:/^ETH /}).click();
+  await expect(page).toHaveURL(new RegExp("beat="+ETH.beat_id+"#asset-window$"));
+  await expect(page.locator(".mv-focus")).toContainText("-8.23%");
+  await expect(page.locator(".tw-main-price")).toBeHidden();
+  expect(api.evaluations).toBe(0);
+});
+
+test("stock movers keep short changes separate from dated prior-close returns even without a model finding", async ({page,api}) => {
+  const data = attentionFixture("equity");
+  data.status = "empty";
+  data.ranking = [];
+  data.movements = [{ beat_id:NVDA.beat_id, ticker:"NVDA", asset:"equity",
+    window_start:"2026-11-30T14:48:00.000Z", window_end:AT, expires_at:data.valid_until,
+    source:"Alpaca iex", return_percent:-1.73, relative_return_percent:-1.2 }];
+  data.session_moves = [
+    {beat_id:AAPL.beat_id,ticker:"AAPL",observed_at:AT,return_percent:4.9},
+    {beat_id:NVDA.beat_id,ticker:"NVDA",observed_at:AT,return_percent:2.75}
+  ];
+  await page.route("**/api/{v2,public/snapshots}/attention?**", route => route.fulfill({json:data}));
+  await page.goto("/app/stocks");
+  const board = page.getByRole("region", {name:"Movement scanner"});
+  const first = board.getByRole("listitem").first();
+  await expect(first).toContainText("NVDA");
+  await expect(first).toContainText("-1.73%");
+  await expect(first).toContainText("12m");
+  await expect(first).not.toContainText("TypeSafe AI");
+  await board.getByRole("button",{name:"vs close", exact:true}).click();
+  await expect(first).toContainText("AAPL");
+  await expect(first).toContainText("+4.90%");
+  await expect(board).toContainText("Nov 30");
+  await expectNoHorizontalOverflow(page);
+  expect(api.evaluations).toBe(0);
 });

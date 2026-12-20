@@ -3,6 +3,42 @@ import { AT, ETH, hyperliquidFixture, polymarketSnapshot, expect, test } from ".
 
 test.use({ scenario: { attentionAsset: "crypto" } });
 
+test("Market attention leads with TypeSafe findings and includes moves without news", async ({page, api}) => {
+  const snapshot = attentionFixture("crypto");
+  const stock = attentionFixture("equity").ranking[0]!;
+  snapshot.ranking.push({ ...stock, id: "move-alone", news: [], lead_report_id: null, finding: "unexplained_move" });
+  let attentionReads = 0, marketReads = 0;
+  await page.route("**/api/{v2,public/snapshots}/attention?**", route => {
+    attentionReads++;
+    return route.fulfill({ json:snapshot });
+  });
+  await page.route("**/api/markets?include=hyperliquid", route => {
+    marketReads++;
+    return route.fulfill({ json: { ...polymarketSnapshot(), generated_at: AT, hyperliquid: hyperliquidFixture() } });
+  });
+  await page.goto("/app");
+  const front=page.getByRole("region", {name:"Market attention",exact:true});
+  await expect(front.getByRole("heading",{level:1})).toBeInViewport();
+  await expect(front).toContainText("News discoveries and market moves, together. Selected with TypeSafe AI.");
+  const cards=front.locator(".of-card");
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first().getByRole("heading")).toBeInViewport();
+  const move=cards.filter({hasText:"NVDA"});
+  await expect(move).toContainText("Market move");
+  await expect(move).toContainText("+1.50%");
+  await expect(move).toContainText("72.5/100");
+  await expect(move).not.toContainText("Novelty");
+  await expect(cards.filter({hasText:"BTC"})).toContainText("News + move");
+  await front.getByRole("button",{name:"Market moves",exact:true}).click();
+  await expect(cards).toHaveCount(2);
+  await front.getByRole("button",{name:"Latest reports"}).click();
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText("BTC");
+  expect([attentionReads,marketReads]).toEqual([1,1]);
+  expect(api.evaluations).toBe(0);
+  expect(api.blockedWrites).toEqual([]);
+});
+
 test("one explicit read per current opening, even across a pending close and reopen", async ({ page }) => {
   const requests: unknown[] = [];
   let release!: () => void;
@@ -78,7 +114,7 @@ test("returning visitors can isolate new developments without triggering analysi
   const cards = page.locator(".of-card");
   await expect(cards.first()).toContainText("New since last visit");
   await expect(cards.first()).toContainText(report.title);
-  await expect(page.locator(".mp-report").getByRole("heading", { name: report.title })).toBeInViewport();
+  await expect(cards.first().getByRole("heading", { name: report.title })).toBeInViewport();
   await expect(cards.first().getByRole("heading")).toBeVisible();
   await expect(cards.first()).toContainText("Check the official filing");
   await expect(cards.first().getByRole("link", { name: /Fixture Wire/ })).toHaveAttribute("href", report.url);
@@ -310,11 +346,12 @@ test("a new crypto report leads without quotes, shows collection health and open
   let paid=0;
   page.on("request",r=>{if(r.url().includes("/api/predictions/open")) paid++});
   await page.goto("/app");
-  const pulse=page.getByRole("region",{name:"Market reactions"});
-  await expect(pulse.getByRole("heading",{name:report.title})).toBeInViewport();
-  await expect(pulse).toContainText("Check the official filing");
-  await expect(pulse.getByRole("link",{name:/Fixture Wire/})).toHaveAttribute("href",report.url);
-  await expect(pulse.locator(".mp-chart")).toHaveCount(0);
+  const attention=page.getByRole("region",{name:"Market attention",exact:true});
+  await expect(attention.getByRole("heading",{name:report.title})).toBeInViewport();
+  await expect(attention).toContainText("Check the official filing");
+  await expect(attention.getByRole("link",{name:/Fixture Wire/})).toHaveAttribute("href",report.url);
+  await expect(attention.locator(".mp-chart")).toHaveCount(0);
+  await expect(attention.getByRole("group",{name:"TypeSafe AI report scores out of 100"})).toContainText("Novelty82/100");
   await page.getByRole("button",{name:"News coverage details"}).click();
   await expect(page.locator("#news-health")).toContainText("16 of 17");
   await expect(page.locator("#news-health")).toContainText("8");
@@ -349,16 +386,20 @@ for (const paired of [true, false]) test(`minute-backed news and the coverage su
   });
   await page.route("**/api/markets?include=hyperliquid", route => route.fulfill({ status: 503, json: {} }));
   await page.goto("/app");
-  const pulse = page.getByRole("region", { name: "Market reactions" });
-  await expect(pulse).toContainText("3 one-minute closes");
-  await expect(pulse).toContainText(paired ? "Polymarket" : "Odds unverified");
+  const card = page.getByRole("region", { name: "Market attention", exact:true }).locator(".of-card").first();
+  await expect(card).toContainText(paired ? "Early signal" : "Price watch");
+  await card.getByText("View evidence").click();
+  await expect(card).toContainText("3 one-minute closes");
+  await expect(card).toContainText(paired ? "Polymarket" : "Odds unverified");
+  if (!paired) await expect(card).not.toContainText("No verified price window");
   await page.getByRole("button", { name: "News coverage details" }).click();
   await expect(page.locator("#news-health")).toContainText(paired ? "Early signals · BTC" : "No active pairs");
   if (!paired) await expect(page.locator("#news-health")).toContainText("Price watch · BTC · Odds unverified");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.clock.setFixedTime(new Date(Date.parse(AT) + 16_000));
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  await expect(pulse).toContainText("No paired price");
+  await expect(card).toContainText("No verified price window");
+  await expect(card).not.toContainText(/Early signal|Price watch/);
   await expect(page.locator("#news-health")).not.toContainText("Early signals · BTC", { timeout: 1200 });
   await expect(page.locator("#news-health")).not.toContainText("Price watch · BTC");
   expect(reads).toBe(1);
