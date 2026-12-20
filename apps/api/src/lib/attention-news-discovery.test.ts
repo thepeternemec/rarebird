@@ -111,3 +111,19 @@ test("discovery truncation reflects overflow of unique eligible assets in the re
   assert.equal(page.truncated, false);
   assert.equal(new Set(page.rows.map(r => r.beat_id)).size, 10);
 });
+
+test("fresh developments can use empty slots but cannot crowd out the other asset class", () => {
+  const recent = { ...candidate().news[0]!, published_at: iso(-500_000), known_at: iso(-400_000), scored_at: iso(-300_000) };
+  const rows = (asset: "crypto" | "equity", n: number) => SEED_BEATS
+    .filter(a => (a.asset ?? "equity") === asset && evidenceIdentitySupported(a.beat_id, recent.title)).slice(0, n)
+    .map(a => ({ ...candidate(), ...a, asset, news: [{ ...recent, report_id: a.beat_id }] }));
+  const crypto = rows("crypto", 15);
+  const page = newsDiscoveryPage([...crypto, ...rows("equity", 5)], now);
+  assert.equal(page.rows.length, 20);
+  assert.equal(page.truncated, false);
+  const busy = newsDiscoveryPage([...crypto, ...rows("equity", 15)], now);
+  assert.equal(busy.rows.length, 20);
+  assert.equal(busy.eligible, 30);
+  assert.equal(busy.rows.filter(r => r.asset === "equity").length, 10);
+  assert.equal(busy.truncated, true);
+});

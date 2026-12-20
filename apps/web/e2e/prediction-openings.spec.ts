@@ -322,7 +322,7 @@ test("a new crypto report leads without quotes, shows collection health and open
   expect(paid).toBe(0);
 });
 
-test("minute-backed news and the coverage summary expire together without another request", async ({ page, api }) => {
+for (const paired of [true, false]) test(`minute-backed news and the coverage summary expire together without another request (${paired ? "paired" : "price watch"})`, async ({ page, api }) => {
   const snapshot = attentionFixture("crypto");
   const asset = snapshot.ranking[0]!, source = asset.news[0]!;
   const report = { ...source, title: "Bitcoin ETF enters final review", model: "TEST_ONLY", request_hash: "test",
@@ -334,7 +334,14 @@ test("minute-backed news and the coverage summary expire together without anothe
       valid_until: snapshot.valid_until, priority: 58, next_check: "Check the filing.",
       pairing: { venues: ["polymarket"], observed_at: AT, valid_until: new Date(Date.parse(AT) + 15_000).toISOString(),
         minute_prices: { source: "hyperliquid_perp", from: report.published_at, through: AT, count: 3, range_percent: .18 } } } }];
-  snapshot.coverage.notes = ["Early signals · BTC · Sampled price stayed within 0.5% and odds within 2 percentage points around publication."];
+  if (paired) {
+    snapshot.coverage.notes = ["Early signals · BTC · Sampled price stayed within 0.5% and odds within 2 percentage points around publication."];
+  } else {
+    const development = snapshot.news_discoveries[0]!.development!;
+    const { valid_until, minute_prices } = development.pairing!;
+    development.price_watch = { valid_until, minute_prices: minute_prices! };
+    delete development.pairing;
+  }
   let reads = 0;
   await page.route("**/api/{v2,public/snapshots}/attention?**", route => {
     reads++;
@@ -344,14 +351,16 @@ test("minute-backed news and the coverage summary expire together without anothe
   await page.goto("/app");
   const pulse = page.getByRole("region", { name: "Market reactions" });
   await expect(pulse).toContainText("3 one-minute closes");
-  await expect(pulse).toContainText("Polymarket");
+  await expect(pulse).toContainText(paired ? "Polymarket" : "Odds unverified");
   await page.getByRole("button", { name: "News coverage details" }).click();
-  await expect(page.locator("#news-health")).toContainText("Early signals · BTC");
+  await expect(page.locator("#news-health")).toContainText(paired ? "Early signals · BTC" : "No active pairs");
+  if (!paired) await expect(page.locator("#news-health")).toContainText("Price watch · BTC · Odds unverified");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.clock.setFixedTime(new Date(Date.parse(AT) + 16_000));
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect(pulse).toContainText("No paired price");
   await expect(page.locator("#news-health")).not.toContainText("Early signals · BTC", { timeout: 1200 });
+  await expect(page.locator("#news-health")).not.toContainText("Price watch · BTC");
   expect(reads).toBe(1);
   expect(api.evaluations).toBe(0);
   expect(api.blockedWrites).toEqual([]);

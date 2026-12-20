@@ -129,7 +129,7 @@ test("accepted headline-only discoveries keep an asset class visible when no com
   assert.ok(cryptoRow, "headline-only crypto remains visible");
   assert.equal(cryptoRow.guidance.verdict, "Headline to verify");
   assert.equal(cryptoRow.guidance.quality, "unverified");
-  assert.equal(cryptoRow.marketValue, "No measured move");
+  assert.equal(cryptoRow.marketValue, "Headline only");
   assert.equal(cryptoRow.evidence.length, 1);
 });
 
@@ -370,6 +370,36 @@ test("minute price checks stay distinct from sampled odds and only appear on the
     { through: "2026-11-30T14:56:00.000Z", count: 2 }, { through: "2026-11-30T15:01:00.000Z", count: 7 }]) {
     assert.equal(current(bad).development.pairing, undefined);
   }
+});
+
+test("price watch leads ordinary news with its own deadline and never implies verified odds", () => {
+  const data = feed(), btc = data.ranking[1], report = btc.news[0];
+  report.published_at = "2026-11-30T14:55:30.000Z";
+  const minute_prices = { source: "hyperliquid_perp", from: "2026-11-30T14:55:00.000Z", through: AT, count: 6, range_percent: .178 };
+  const until = new Date(NOW + 15_000).toISOString();
+  const current = (patch, now = NOW) => {
+    btc.development = { phase: "developing", report_id: report.report_id, published_at: report.published_at,
+      priority: 8, valid_until: data.valid_until, prior_report_id: null, next_check: "Read the filing.",
+      price_watch: { valid_until: until, minute_prices: { ...minute_prices, ...patch } } };
+    return openings.buildOpeningFeed(data, null, now).allCandidates.find(row => row.kind === "crypto");
+  };
+  const candidate = current({});
+  assert.equal(desk.storyPairing(candidate, NOW), undefined);
+  assert.equal(candidate.expiresAt, until);
+  const news = { ...candidate, id: "just-news", development: { ...candidate.development, price_watch: undefined },
+    evidence: [{ ...candidate.evidence[0], report_id: "just-news", title: "Solana amendments enter review", published_at: AT }] };
+  assert.equal(desk.storyIndex([news, candidate], NOW).stories[0].id, candidate.id);
+  const { pulseEntries } = load(path.join(root, "lib/market-reactions.ts"));
+  const Pulse = load(path.join(root, "components/site/market-pulse.tsx")).default;
+  const html = renderToStaticMarkup(React.createElement(Pulse, {rows: pulseEntries([], [candidate], NOW), saved: new Set()}));
+  assert.match(html, /Price watch/);
+  assert.match(html, /0\.18% across 6 one-minute closes/);
+  assert.match(html, /Odds unverified/);
+  assert.doesNotMatch(html, /Early signal|Price \+ odds|Sampled odds/);
+  for (const bad of [{ count: 2 }, { range_percent: .5 }, { from: report.published_at }])
+    assert.equal(current(bad).development.price_watch, undefined);
+  assert.equal(current({}, NOW + 15_000).development.price_watch, undefined);
+  assert.equal(desk.storyPriceWatch(candidate, NOW + 15_000), undefined);
 });
 
 test("the newest independent report keeps the shared asset opening ID without inheriting an old move", () => {

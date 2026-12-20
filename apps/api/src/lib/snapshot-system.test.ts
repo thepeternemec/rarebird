@@ -366,6 +366,7 @@ test("a noise-only sweep never calls TypeSafe, including the comparison path", a
     report("Bitcoin jumps 8% in latest rally", "rally", btc),
     report("Bitcoin jumps 10% in latest rally", "rally2", btc),
     report("Bitcoin price prediction for next week", "target", btc),
+    report("Bitcoin price forecast after ETF approval", "etf-target", btc),
     report("How to buy Bitcoin in 5 easy steps", "guide", btc),
     report("Sponsored: Best coins to buy instead of Bitcoin", "ad", btc),
     report("Golden Apple teaching award announced", "award"),
@@ -644,7 +645,7 @@ test("Polymarket paired with a reference price leads both queues and a later odd
   assert.equal(attentionFor(saved, { beat_id: btc.beat_id }, now).news_discoveries?.[0]?.development?.phase, "moving");
 });
 
-test("saved minute closes pair BTC with Polymarket and a reversed 0.5% move stops both AI queues", async () => {
+for (const withBaseline of [true, false]) test(`minute closes with ${withBaseline ? "paired odds" : "no odds baseline"} expire and a reversal stops both AI queues`, async () => {
   let now = base;
   const minute = 60_000, repo = new MemoryRepository(new TestStore(), () => now);
   const fetcher: typeof fetch = async (_url, init) => {
@@ -663,7 +664,7 @@ test("saved minute closes pair BTC with Polymarket and a reversed 0.5% move stop
   };
   // Start collecting marks on the second tick so only the closes supply the pre-news price.
   const run = (reports: ReturnType<typeof report>[]) => refreshMemory(repo, {
-    ...config, lowUsage: true, polymarket: true, hyperliquid: now > base, minuteCandles: true,
+    ...config, lowUsage: true, polymarket: withBaseline || now > base, hyperliquid: now > base, minuteCandles: true,
   }, {
     collect: async () => ({ reports, quotes: [], news_sources: 2, notes: [] }),
     collectHyperliquid: async (previous, time) => collectHyperliquid({
@@ -685,10 +686,15 @@ test("saved minute closes pair BTC with Polymarket and a reversed 0.5% move stop
   assert.ok(saved.coverage.notes.some(n => /One-minute price checks · BTC · 1 news window checked · 0 reached/.test(n)));
   assert.equal(saved.hyperliquid?.context_series[btc.beat_id]?.length, 1);
   const active = attentionFor(saved, { beat_id: btc.beat_id }, now).news_discoveries?.[0]?.development;
-  assert.deepEqual(active?.pairing?.venues, ["polymarket"]);
-  assert.deepEqual(active?.pairing?.minute_prices, {
+  assert.deepEqual(active?.pairing?.venues, withBaseline ? ["polymarket"] : undefined);
+  assert.equal(!!active?.price_watch, !withBaseline);
+  assert.deepEqual((active?.pairing ?? active?.price_watch)?.minute_prices, {
     source: "hyperliquid_perp", from: news.published_at, through: iso(now), count: 6, range_percent: 0,
   });
+  const expired = attentionFor(saved, { beat_id: btc.beat_id }, now + 12 * minute).news_discoveries?.[0]?.development;
+  assert.equal(expired?.phase, "developing");
+  assert.equal(expired?.price_watch, undefined);
+  assert.equal(expired?.pairing, undefined);
   now += REFRESH_MS;
   const update = report("Bitcoin fund files revised terms", "update", btc, now - 4 * minute);
   assert.equal((await run([update])).model_calls, 0);
@@ -698,6 +704,7 @@ test("saved minute closes pair BTC with Polymarket and a reversed 0.5% move stop
   const moved = attentionFor(after, { beat_id: btc.beat_id }, now).news_discoveries?.[0]?.development;
   assert.equal(moved?.phase, "moving");
   assert.equal(moved?.pairing, undefined);
+  assert.equal(moved?.price_watch, undefined);
 });
 
 test("a just-scored headline can qualify on a later tick without paying for another judgment", async () => {

@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, ChevronLeft, ChevronRight, RefreshCw, Newspaper, Landmark } from "lucide-react";
 import { buildOpeningFeed, type OpeningCandidate } from "@/lib/prediction-openings";
+import { newsCoverage } from "@/lib/news-coverage";
 import { HomeAssetAttentionPanel } from "./home-asset-attention";
 import { MarketBoard, venueSnapshot } from "./home-polymarket-feed";
 import { useOpeningSnapshot } from "./use-opening-snapshot";
-import { derivatives, isDeveloping, storyCue, storyIndex, storyPairing } from "@/lib/signal-desk";
+import { derivatives, isDeveloping, storyCue, storyIndex, storyPairing, storyPriceWatch } from "@/lib/signal-desk";
 import CryptoMark from "./crypto-mark";
 import ShareDiscovery from "./share-discovery";
 
@@ -68,7 +69,8 @@ function PriceStrip({ positions }: { positions: Position[] }) {
 function SignalPreview({ story, market, now }: { story: OpeningCandidate; market?: OpeningCandidate; now: number }) {
   const report = story.evidence[0]!;
   const pairing = storyPairing(story, now);
-  const label = pairing ? "Early signal" : storyCue(story);
+  const priceWatch = storyPriceWatch(story, now);
+  const label = pairing ? "Early signal" : priceWatch ? "Price watch" : storyCue(story);
   return <article className="flight-signal">
     <div className="flight-signal-head">
       {story.kind === "crypto" ? <CryptoMark ticker={story.subject} /> : <Landmark size={21} aria-hidden="true" />}
@@ -82,6 +84,7 @@ function SignalPreview({ story, market, now }: { story: OpeningCandidate; market
       <time dateTime={report.published_at}>{new Date(report.published_at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })} · {utc(report.published_at)}</time>
     </div>
     {pairing ? <p>{pairing.minute?.description ?? `Price and sampled odds on ${pairing.venue} stayed in a narrow range through ${pairing.time} UTC.`}</p>
+      : priceWatch ? <p>{priceWatch.description}</p>
       : market ? <a className="flight-related" href={market.href}>
         <small>Related market · {market.categoryLabel}</small>
         {market.title} <ArrowUpRight size={14} aria-hidden="true" />
@@ -134,7 +137,8 @@ export default function HomeSignals() {
   const preview = stories.filter(row => row.kind === "crypto" || row.kind === "stock").slice(0, 3);
   const index = Math.max(0, markets.findIndex(m => m.id === selected));
   const current = markets[index];
-  const newsStatus = feed?.attentionAvailable && feed.generatedAt ? `As of ${utc(feed.generatedAt)}` : "News unavailable";
+  const news = newsCoverage(sources?.attention, now);
+  const newsStatus = news.current && feed?.generatedAt ? `As of ${utc(feed.generatedAt)}` : news.label;
   const oddsStatus = current?.observedAt ? `Odds · ${utc(current.observedAt)}` : "No matched reports";
   const refresh = () => setRevision(n => n + 1);
   const move = (offset: number) => setSelected(markets[(index + offset + markets.length) % markets.length]!.id);
@@ -188,11 +192,12 @@ export default function HomeSignals() {
           <div className="flight-cards">{preview.map(story =>
             <SignalPreview key={story.id} story={story} market={links.get(story.id)?.[0]} now={now} />
           )}</div>
-          <div className="story-meta"><span>Partial coverage · Reports scored by TypeSafe AI</span>
+          <div className="story-meta"><span>{news.summary} · Scored by TypeSafe AI</span>
             <a href="/app">All signals <ArrowUpRight size={16} aria-hidden="true" /></a></div>
         </> : <div className="story-empty" role="status">
           {loading ? "Matching reports to markets…" : <>
-            <p>{feed?.attentionAvailable ? "No current reports passed the signal checks." : "The latest news snapshot is unavailable."}</p>
+            <p>{news.current ? "No current reports passed the signal checks." : "The latest news snapshot is unavailable."}</p>
+            {news.current && <p>{news.summary}</p>}
             <button type="button" className="flight-text" onClick={() => setTab("Compare venues")}>See market quotes <ArrowUpRight size={16} aria-hidden="true" /></button>
           </>}
         </div>}
@@ -200,13 +205,14 @@ export default function HomeSignals() {
         <div className="story-current" aria-live="polite" aria-busy={loading}>
           {current ? <MarketStory key={current.id} market={current} /> : <div className="story-empty">
             {loading ? "Matching reports to markets…" : <>
-              <p>{!feed?.marketsAvailable ? "Polymarket quotes are unavailable right now." : !feed.attentionAvailable ? "News coverage is unavailable for this snapshot." : "No current headlines match the available markets."}</p>
+              <p>{!feed?.marketsAvailable ? "Polymarket quotes are unavailable right now." : !news.current ? "News coverage is unavailable for this snapshot." : "No current headlines match the available markets."}</p>
+              {news.current && <p>{news.summary}</p>}
               <a className="flight-text" href="/app/markets?venue=polymarket">Explore markets <ArrowUpRight size={16} /></a>
             </>}
           </div>}
         </div>
         {current && <div className="story-meta">
-          <span>{index + 1} / {markets.length} · Partial coverage · Prices from Polymarket</span>
+          <span>{index + 1} / {markets.length} · {news.summary} · Prices from Polymarket</span>
           <a href="/app/markets?venue=polymarket">All Polymarket questions <ArrowUpRight size={15} aria-hidden="true" /></a>
         </div>}
       </> : tab === "Compare venues" ?

@@ -59,6 +59,12 @@ The deployed app runs without Supabase or OAuth credentials. Earlier account rec
 
 ## Low usage production collection
 
+The worker keeps 17 scheduled news requests. Five searches use a two-hour window to retain overlap for syndicated headlines. One targets first-hour ticker and network terms for the eight paired crypto assets. Two groups of twelve equity names cover the same stock rotation. Crypto aliases such as Ether in an ETF headline and XRPL in a validator vote only nominate candidates for identity scoring.
+
+The combined discovery response holds up to 20 assets. Each asset class has ten reserved places. Fresh developments can use empty places from the other class. Within each asset, active paired reports and price watches take priority before the six-report cutoff. If the response still omits eligible assets, the coverage notes give the number displayed and the number available.
+
+A price watch uses the same one-minute closes and movement vetoes as pairing. It reports a narrow price range when there is insufficient synchronized evidence about odds. It expires on the earliest deadline for the report or prices. A later batch can confirm a pair without another model judgment, or remove the watch if a move appears.
+
 Production stock and crypto collection runs once every ten minutes through the authenticated `/api/cron/refresh` handler. `RAREBIRD_LOW_USAGE=true` limits a batch to eight new headline and asset matches, two report comparisons and at most two TypeSafe requests. Only headlines published in the last hour can enter the scoring queue. Stocks and crypto share slots evenly and can borrow unused capacity. Each asset gets one turn before another story on the same asset. The second request is reserved for combined attention so mapping work cannot consume the entire batch.
 
 Production daily reservations are capped at 288 pipeline model requests and 13,000 typed questions. These are maximums, not spending or coverage guarantees. Failed or ambiguous attempts remain reserved. Budget exhaustion still permits collection and publishes partial scoring. The separate existing on-demand Polymarket judge retains its independent daily cap.

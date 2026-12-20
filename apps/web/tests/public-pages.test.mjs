@@ -25,8 +25,10 @@ const ui = load(read("components/site/public-page.tsx"), {
   "./interface-icons": icons,
 });
 const attentionSource = read("components/site/home-asset-attention.tsx");
+const coverage = load(read("lib/news-coverage.ts"));
 const attention = load(attentionSource, {
   "@/lib/home-attention": load(read("lib/home-attention.ts")),
+  "@/lib/news-coverage": coverage,
   "./use-attention-feed": { useAttentionFeed: () => ({ data: null, loading: true, failed: false, now: Date.parse("2026-11-30T15:00:00Z") }) },
   "./home-asset-attention.css": {},
 });
@@ -93,7 +95,7 @@ test("real asset panels preserve saved scores, observation windows, exact report
     const data = attentionFixture(asset), row = data.ranking[0];
     const html = renderAttention({ asset, data });
     assert.match(html, /data-state="ready"/);
-    assert.match(html, /Partial coverage/);
+    assert.match(html, /Scoring incomplete/);
     assert.match(html, /72\.5<small>attention \/100<\/small>/);
     assert.match(html, /\+1\.50%/);
     assert.match(html, /5 min move/);
@@ -103,6 +105,29 @@ test("real asset panels preserve saved scores, observation windows, exact report
     assert.ok(html.includes(`href="/app/${asset === "crypto" ? "crypto" : "stocks"}?beat=${encodeURIComponent(row.beat_id)}#asset-window"`));
     assert.doesNotMatch(html, /\$1\.50|24.hour|72\.5%|No current move measurement/);
   }
+});
+
+test("news checks distinguish a capped selection from missing sources, pending scoring and stale data", () => {
+  const data = attentionFixture();
+  const readCoverage = () => coverage.newsCoverage(data, attentionNow);
+  Object.assign(data.coverage, { news_requests: 17, news_succeeded: 17, truncated: true, worker_status: "ready", pending_mappings: 0 });
+  assert.equal(readCoverage().summary, "17/17 news checks · Result limit reached");
+  assert.match(renderAttention({ data }), /17\/17 news checks · Result limit reached/);
+  Object.assign(data.coverage, { news_succeeded: 16, worker_status: "partial", pending_mappings: 4 });
+  assert.equal(readCoverage().summary, "16/17 news checks · 4 awaiting scoring · Result limit reached");
+  Object.assign(data.coverage, { news_succeeded: 17, truncated: false, worker_status: "ready", pending_mappings: 0 });
+  data.status = "ready";
+  assert.equal(readCoverage().summary, "17/17 news checks");
+  data.status = "empty";
+  data.ranking = [];
+  assert.equal(readCoverage().current, true);
+  assert.equal(readCoverage().summary, "17/17 news checks");
+  data.coverage.news_requests = 0;
+  assert.equal(readCoverage().counts, null);
+  data.coverage.worker_status = "stale";
+  assert.equal(readCoverage().summary, "Refresh news");
+  data.status = "unavailable";
+  assert.equal(readCoverage().summary, "News unavailable");
 });
 
 test("real asset panels honestly distinguish loading, empty, unavailable and expired snapshots", () => {

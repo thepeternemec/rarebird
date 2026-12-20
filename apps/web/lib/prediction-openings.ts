@@ -79,18 +79,20 @@ function addAssetCandidates(candidates: OpeningCandidate[], feed: AttentionAsses
         headline: "Fresh reporting worth a closer look",
         why: entry.development?.pairing
           ? "The report passed the evidence checks. Saved price and odds samples bracket its publication."
+          : entry.development?.price_watch
+          ? "Hyperliquid one-minute closes stayed within a 0.5% range around publication. There are too few comparable odds samples to check the market reaction."
           : `The newest accepted report is “${report.title.slice(0, 220)}”. Its identity, relevance and materiality scores pass Rarebird's evidence gates, but there is no combined attention assessment for this asset yet.`,
         nextCheck: "Read the original report and wait for a measured market response.",
         risk: "A relevant headline alone is not a forecast; the market may already reflect it.",
         quality: "unverified", qualityLabel: "Evidence only · unverified",
         evidenceNote: `${report.source} · accepted Jev report scores`,
-        method: "This is a headline-only read built from accepted Jev report scores. It is not a combined attention assessment or an outcome probability.",
+        method: "Jev scores the report. Rarebird checks available price and odds samples separately. Neither provides an outcome probability.",
       };
       candidates.push({
         id: `asset:${discovery.beat_id}`, kind: guidance.kind as "stock" | "crypto", categoryLabel: CATEGORY[guidance.kind as OpeningKind],
         subject: discovery.ticker, subjectName: discovery.label, title: report.title,
-        marketValue: entry.development?.pairing ? "Price + odds" : "No measured move",
-        marketCaption: entry.development?.pairing ? "Sampled around publication" : "Headline-only · no price assessment",
+        marketValue: entry.development?.pairing ? "Price + odds" : entry.development?.price_watch ? "Price watch" : "Headline only",
+        marketCaption: entry.development?.pairing ? "Sampled around publication" : entry.development?.price_watch ? "One-minute closes · Odds unverified" : "No price assessment",
         change: null, changeDirection: null, guidance,
         href: workspaceAssetHref(discovery.beat_id) + "#asset-window",
         evidence: predictionEvidence([report]),
@@ -227,6 +229,7 @@ export function buildOpeningFeed(feed: AttentionAssessmentFeedResponse | null, m
     // Rebuild at the earlier deadline. An asset may switch to a different
     // lead, so its open brief and any cached reading must expire too.
     if (d.pairing) candidate.expiresAt = earliest(candidate.expiresAt, d.pairing.valid_until);
+    if (d.price_watch) candidate.expiresAt = earliest(candidate.expiresAt, d.price_watch.valid_until);
     candidate.guidance.nextCheck = d.next_check;
     if (d.phase !== "moving") {
       candidate.guidance.verdict = d.phase === "follow_up" ? "New development" : "Developing";

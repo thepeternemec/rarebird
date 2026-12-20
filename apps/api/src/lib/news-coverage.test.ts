@@ -5,6 +5,7 @@ import { emptyMemory, iso, MemorySchema, type Memory } from "./memory.js";
 import { attentionFor, feedFor } from "./read-model.js";
 import { makeReport } from "./providers.js";
 import { snapshotStatus } from "./status.js";
+import { attentionCandidates } from "./refresh.js";
 
 const now = Date.parse("2026-12-19T17:20:30Z");
 const sol = SEED_BEATS.find(b => b.asset==="crypto" && b.ticker==="SOL")!;
@@ -20,6 +21,25 @@ function healthy(): Memory {
   return memory;
 }
 const attention=(m: Memory,at=now)=>AttentionAssessmentFeedResponseSchema.parse(attentionFor(m,{},at));
+test("six newer routine headlines cannot displace a verified active development", () => {
+  const m = healthy(), original = m.reports[0]!, id = sol.beat_id;
+  original.published_at = iso(now - 9 * 60_000);
+  original.pairings = { [id]: { venues: ["polymarket"], observed_at: iso(now), valid_until: iso(now + 60_000) } };
+  for (let i = 0; i < 6; i++) {
+    const copy = makeReport("Solana routine validator bulletin " + i, "https://example.org/" + i, "Network News",
+      iso(now - (i + 1) * 60_000), now - 10_000, [id])!;
+    copy.scores[id] = { ...original.scores[id]!, novelty: .45, sequence: i + 2 };
+    m.reports.push(copy);
+  }
+  const news = attentionCandidates(m, now).find(row => row.beat_id === id)!.news;
+  assert.equal(news.length, 6);
+  assert.equal(news.at(-1)?.report_id, original.id);
+  const lead = attention(m).news_discoveries![0]!;
+  assert.equal(lead.report.report_id, original.id);
+  assert.deepEqual(lead.development?.pairing?.venues, ["polymarket"]);
+  assert.equal(attention(m, now + 60_000).news_discoveries![0]?.development?.pairing, undefined);
+});
+
 test("a complete batch reports its real scope and a development without a price or combined judgment",()=>{
   const m=healthy(), r=attention(m);
   assert.equal(r.news_discoveries?.[0]?.development?.phase,"developing");

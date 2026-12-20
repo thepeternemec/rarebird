@@ -99,6 +99,11 @@ export function attentionFor(memory: Memory, raw: unknown, now: number): Attenti
   const visibleDiscoveries = discoveries.slice(0, input.limit);
   const paired = visibleDiscoveries.filter(row => row.development?.pairing).map(row => row.ticker);
   const notes = [...memory.coverage.notes];
+  if (page.eligible > visibleDiscoveries.length) {
+    notes.unshift(`Showing ${visibleDiscoveries.length} of ${page.eligible} assets with qualifying reports. First-hour developments take priority.`);
+  }
+  if (memory.coverage.reports_truncated) notes.unshift("The saved report limit was reached during collection.");
+  if (ranked.length > ranking.length) notes.unshift(`Showing ${ranking.length} of ${ranked.length} active assessments.`);
   if (paired.length) notes.unshift(`Early signals · ${paired.join(", ")} · Sampled price stayed within 0.5% and odds within 2 percentage points around publication.`);
   else if (memory.generated_at && (!input.asset || input.asset === "crypto") && memory.polymarket) {
     const waiting = visibleDiscoveries.filter(row => row.asset === "crypto" && row.development && row.development.phase !== "moving");

@@ -46,14 +46,24 @@ export function makeReport(title: string, url: string, source: string, published
 function cryptoMentions(title: string): string[] {
   if (title.length > 500) return [];
   const candidates: string[] = [];
+  // An alias can nominate an asset for Jev, never supply identity by itself.
+  // Keep the original headline, including its wording, for the actual judgment.
+  const nominate = (ticker: string) => {
+    const id = index.tickers.get(ticker);
+    if (id && byId.get(id)?.asset === "crypto") candidates.push(id);
+  };
+  if (/\bXRPL\b/.test(title) && /\b(?:amendments?|validators?|ledger|upgrade|mainnet|halt|outage|transactions?|vot(?:e|es|ing))\b/i.test(title)) nominate("XRP");
+  if (/\bether\b/i.test(title) && /\b(?:ETFs?|staking|unstaking|validators?|crypto|blockchain|withdrawals?|treasury|futures)\b/i.test(title)
+    && !/\b(?:wrapped|staked|synthetic)\s+ether\b/i.test(title)) nominate("ETH");
   for (const match of title.matchAll(/\b(?:BTC|ETH|SOL|AVAX|USDT|ZEC|DOGE|HYPE)\b/g)) {
     const before = title.slice(0, match.index);
     if (/[/-]\s*$/.test(before)) continue;
+    if (match[0] === "ETH" && /^\s+Z[uü]rich\b/i.test(title.slice(match.index + 3))) continue;
+    if (match[0] === "ZEC" && /\b(?:elections?|electoral|ballots?|voters?)\b/i.test(title)) continue;
     if (match[0] === "DOGE" && (/\bbaby\s+$/i.test(before)
       || /\b(?:government|federal|agency|agencies|department|white house|taxpayers?)\b/i.test(title))) continue;
     if (match[0] === "HYPE" && !/^\s+(?:tokens?|ETFs?|staking|unlocks?|burns?|buybacks?|perps?|futures)\b/i.test(title.slice(match.index + 4))) continue;
-    const id = index.tickers.get(match[0]);
-    if (id && byId.get(id)?.asset === "crypto") candidates.push(id);
+    nominate(match[0]);
   }
   return candidates;
 }
@@ -67,13 +77,19 @@ export async function collectProviders(_previous: Memory, now: number, fetcher: 
     Array.from({ length: count }, (_, i) => catalog[(slot * count + i) % catalog.length]!.label);
   const stockNames = rotate(equities, 24);
   const queries = [
-    { id: "google-stocks", crypto: false, when: "1d", keywords: ["stock earnings", "stock buyback", "merger agreement", "FDA approval", "earnings guidance", "dividend increase", "analyst upgrade", "investor lawsuit"] },
+    { id: "google-stocks", crypto: false, when: "2h", keywords: ["stock earnings", "stock buyback", "merger agreement", "FDA approval", "earnings guidance", "dividend increase", "analyst upgrade", "investor lawsuit"] },
     { id: "google-crypto", crypto: true, when: "2h", keywords: [
       "Bitcoin", "Ethereum", "Solana", "XRP", "Dogecoin", "BNB", "Hyperliquid", "Zcash",
       "crypto hack", "token unlock", "crypto ETF", "crypto regulation", "stablecoin", "exchange listing", "protocol upgrade", "token burn",
     ] },
-    ...[0, 1, 2].map(i => ({ id: `google-stocks-${i + 1}`, crypto: false, when: "1d", keywords: stockNames.slice(i * 8, i * 8 + 8) })),
-    { id: "google-coins", crypto: true, when: "1d", keywords: rotate(coins, 8) },
+    // Keep all 24 rotating equities. Two groups of twelve leave one of the
+    // six searches for ticker-led first-hour reports missing from name searches.
+    { id: "google-paired", crypto: true, when: "1h", keywords: [
+      "BTC ETF", "BTC withdrawals", "ETH staking", "Ether ETF", "SOL staking", "SOL validators", "XRP Ledger", "XRPL",
+      "BNB Chain", "DOGE deposits", "DOGE ETF", "HYPE token", "HYPE staking", "ZEC", "Zcash",
+    ] },
+    ...[0, 1].map(i => ({ id: `google-stocks-${i + 1}`, crypto: false, when: "2h", keywords: stockNames.slice(i * 12, i * 12 + 12) })),
+    { id: "google-coins", crypto: true, when: "2h", keywords: rotate(coins, 8) },
   ];
   const googleTasks = queries.map(q => async () => (await searchGoogleNews(q.keywords, { when: q.when, maxAttempts: 1, requestTimeoutMs: 8000 }, request)).flatMap(a => {
       const row = makeReport(a.title, a.url, a.source.title, a.dateTime, now, q.crypto ? cryptoMentions(a.title) : undefined); return row ? [row] : [];

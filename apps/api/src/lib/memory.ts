@@ -1,7 +1,7 @@
 import { PolymarketPairsSchema, prunePolymarketPairs } from "./polymarket-pairs.js";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
-import { AttentionAssessmentSchema, EarlyPairingSchema } from "@rarebird/contracts";
+import { AttentionAssessmentSchema, EarlyPairingSchema, PriceWatchSchema } from "@rarebird/contracts";
 import type { TypeSafeTypedInput, TypeSafeTypedResult } from "./typesafe.js";
 import { HyperliquidMemorySchema, pruneHyperliquid } from "./hyperliquid.js";
 
@@ -16,6 +16,7 @@ export const JudgmentSchema = z.object({ identity: score, relevance: score, nove
 export type Judgment = z.infer<typeof JudgmentSchema>;
 export const ReportSchema = z.object({ id: z.string(), title: z.string().max(500), url: z.string().url().max(1000), source: z.string().max(120),
   pairings: z.record(EarlyPairingSchema).optional(),
+  price_watches: z.record(PriceWatchSchema).optional(),
   published_at: at, first_seen_at: at, candidates: z.array(z.string()).max(4), moved_assets: z.array(z.string()).max(4).optional(), scores: z.record(JudgmentSchema) });
 export type Report = z.infer<typeof ReportSchema>;
 export const QuoteSchema = z.object({ beat_id: z.string(), symbol: z.string(), price: z.number().finite().positive(), observed_at: at, collected_at: at,

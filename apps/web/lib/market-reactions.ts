@@ -3,7 +3,7 @@ import { freshHeadline, isPriceRecap } from "./home-attention";
 import { reactionMarkets, type ClosingBand } from "./closing-bands";
 import { hyperliquidAt, hyperliquidWorkspaceHref } from "./market-workspace";
 import type { OpeningCandidate, OpeningEvidence } from "./prediction-openings";
-import { storyPairing, type derivatives } from "./signal-desk";
+import { storyPairing, storyPriceWatch, type derivatives } from "./signal-desk";
 
 type Position = ReturnType<typeof derivatives>["positions"][number];
 type Tick = Position["values"][number];
@@ -221,6 +221,7 @@ export type NewsLead = {
   key: string; tag: string; ticker: string; report: OpeningEvidence;
   watchTarget: OpeningCandidate; next: string;
   pairing?: ReturnType<typeof storyPairing>;
+  priceWatch?: ReturnType<typeof storyPriceWatch>;
 };
 
 // A first-hand quote is optional for news discovery. Only display a saved,
@@ -239,13 +240,14 @@ export function pulseEntries(reactions: Reaction[], stories: OpeningCandidate[],
     // The worker verifies the asset and report, not any particular strike
     // on this screen. Keep that observation on its own news card.
     const pairing=storyPairing(asset,now);
-    const linked=!pairing && reactions.find(r=>r.asset?.id===asset.id && r.news?.item.report_id===report.report_id);
+    const priceWatch=storyPriceWatch(asset,now);
+    const linked=!pairing && !priceWatch && reactions.find(r=>r.asset?.id===asset.id && r.news?.item.report_id===report.report_id);
     if (linked) {
       featured.push(linked);
       paired.add(linked);
     } else {
-      featured.push({key:"news-"+report.report_id,tag:pairing?"Price + odds":d.phase==="follow_up"?"Follow-up":"Developing",
-        ticker:asset.subject,report,watchTarget:asset,next:d.next_check,pairing});
+      featured.push({key:"news-"+report.report_id,tag:pairing?"Price + odds":priceWatch?"Price watch":d.phase==="follow_up"?"Follow-up":"Developing",
+        ticker:asset.subject,report,watchTarget:asset,next:d.next_check,pairing,priceWatch});
     }
     storyIds.add(d.report_id);
     if (featured.length===3) break;

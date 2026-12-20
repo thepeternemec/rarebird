@@ -10,10 +10,11 @@ import DiscoveryDesk from "./discovery-desk";
 import SignalRadar from "./signal-radar";
 import MarketPulse from "./market-pulse";
 import { marketReactions, pulseEntries } from "@/lib/market-reactions";
+import { newsCoverage } from "@/lib/news-coverage";
 import { POLYMARKET_SOURCE_MS } from "@/lib/closing-bands";
 import "./market-pulse.css";
 import ReportContext from "./report-context";
-import { derivatives, isDeveloping, storyIndex, storyPairing } from "@/lib/signal-desk";
+import { derivatives, isDeveloping, storyIndex, storyPairing, storyPriceWatch } from "@/lib/signal-desk";
 import { developmentScope } from "@rarebird/contracts/attention-assessment";
 import type { OpenedPrediction } from "@rarebird/api";
 import { buildOpeningFeed, searchOpeningCandidates, type OpeningCandidate, type OpeningFeed } from "@/lib/prediction-openings";
@@ -167,12 +168,8 @@ export default function PredictionFrontpage() {
   // A pair expires before its news item. Derive this line from the same
   // validated, current candidates as the cards, even in a tab left open.
   const early = showCoverage ? allCandidates.filter(row => storyPairing(row, now)).map(row => row.subject) : [];
-  const attempts=health?.news_requests, succeeded=health?.news_succeeded;
-  const hasCounts=attempts!=null && attempts>0 && succeeded!=null && succeeded<=attempts;
-  const newsLabel=!health || sources?.attention?.status==="unavailable" ? "News unavailable" :
-    health.worker_status==="stale" || Date.parse(sources?.attention?.valid_until??"")<=now ? "Refresh news" :
-    health.worker_status==="disabled" ? "Scoring paused" :
-    hasCounts ? `${succeeded}/${attempts} news checks` : sources?.attention?.status==="ready" ? "News checked" : "Limited news";
+  const watches = showCoverage ? allCandidates.filter(row => storyPriceWatch(row, now)).map(row => row.subject) : [];
+  const { label: newsLabel, counts } = newsCoverage(sources?.attention, now);
 
   const [chartTarget, setChartTarget] = useState<{ticker: string} | null>(null);
   const [visibleCount, setVisibleCount] = useState(6);
@@ -370,12 +367,16 @@ export default function PredictionFrontpage() {
 
     {health && <div id="news-health" hidden={!showCoverage}>
       <strong>Last news check · {time(health.worker_last_success_at)}</strong>
-      <p>{hasCounts ? `${succeeded} of ${attempts} news requests succeeded.` : "Request counts unavailable."}
-        {" "}Feeds are checked every 10 minutes. A successful check can return no new articles.</p>
+      <p>{counts ? `${counts.passed} of ${counts.total} news requests succeeded.` : "Request counts unavailable."}
+        {" "}Rarebird checks feeds every 10 minutes. A successful check can return no new articles.</p>
+      {health.worker_status==="ready" && health.pending_mappings===0 && <p>No headline matches are waiting for scoring.</p>}
+      {health.worker_status==="disabled" && <p>AI scoring is paused.</p>}
+      {health.worker_status==="unavailable" && <p>AI scoring is unavailable.</p>}
       {!!health.pending_mappings && <p>{health.pending_mappings} headline and asset {health.pending_mappings === 1 ? "match awaits" : "matches await"} scoring. Fresh developments get priority.</p>}
       {health.worker_status==="partial" && !health.pending_mappings && <p>Some scoring is incomplete.</p>}
-      {health.truncated && <p>Only a selection of available results fits this snapshot.</p>}
+      {health.truncated && <p>This snapshot reached its result limit. Only a selection of reports and signals is shown.</p>}
       <p>Early signals · {early.length ? early.join(", ") : "No active pairs in this view."}</p>
+      {!!watches.length && <p>Price watch · {watches.join(", ")} · Odds unverified.</p>}
       {health.notes?.filter(note => !note.startsWith("Early signals ·")).map((note,i)=><p key={i}>{note}</p>)}
     </div>}
     {!!allCandidates.length && <div className="of-filters" role="group" aria-label="Filter signals">

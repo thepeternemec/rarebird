@@ -16,7 +16,7 @@ async function batch(at: number, stories: Record<string, string[]> = {}) {
     if (url.hostname === "data.alpaca.markets") return Response.json({});
     const query = url.searchParams.get("q");
     if (query) queries.push(query);
-    const source = query?.includes("when:2h") ? "fresh" : query ? "other" : url.hostname;
+    const source = query?.includes("token unlock") ? "fresh" : query?.includes("when:1h") ? "paired" : query ? "other" : url.hostname;
     const items = (stories[source] ?? []).map((title, i) => `<item><title>${title}</title>
       <link>https://example.test/${source}/${i}</link><pubDate>${new Date(at - 60_000).toUTCString()}</pubDate>
       <source>News desk</source></item>`).join("");
@@ -28,7 +28,7 @@ async function batch(at: number, stories: Record<string, string[]> = {}) {
 test("the two-hour search includes all paired coins every pass without more requests", async () => {
   for (const at of [now, now + REFRESH_MS]) {
     const { queries, stats } = await batch(at);
-    const fresh = queries.filter(q => q.includes("when:2h"));
+    const fresh = queries.filter(q => q.includes("when:2h") && q.includes("token unlock"));
     assert.equal(fresh.length, 1);
     for (const term of ["Bitcoin", "Ethereum", "Solana", "XRP", "Dogecoin", "BNB", "Hyperliquid", "Zcash", "token unlock", "crypto hack"])
       assert.ok(fresh[0]!.includes(`"${term}"`), term);
@@ -70,6 +70,23 @@ test("paired headlines produce unscored candidates only for the named instrument
 test("a separate mention still counts when a ticker also appears as a quote currency", async () => {
   const { reports } = await batch(now, { fresh: ["DOGE/XRP trading suspended pending XRP Ledger upgrade"] });
   assert.deepEqual(reports[0]?.candidates, [coin("DOGE"), coin("XRP")]);
+});
+
+test("the dedicated search recovers unambiguous aliases without assuming a trade or a score", async () => {
+  const { reports } = await batch(now, { paired: [
+    "Spot Ether ETF receives approval for staking",
+    "XRPL validators propose a transaction fee amendment",
+    "Wrapped Ether protocol votes to adjust withdrawals",
+    "ETH Zurich announces research project",
+    "ZEC issues new election rules",
+    "XRPL Foundation appoints a new director",
+  ] });
+  assert.deepEqual(reports.filter(r => r.candidates.includes(coin("ETH"))).map(r => r.title),
+    ["Spot Ether ETF receives approval for staking"]);
+  assert.deepEqual(reports.filter(r => r.candidates.includes(coin("XRP"))).map(r => r.title),
+    ["XRPL validators propose a transaction fee amendment"]);
+  assert.ok(!reports.some(r => r.candidates.includes(coin("ZEC"))));
+  assert.ok(reports.every(r => !Object.keys(r.scores).length && !r.pairings));
 });
 
 test("ordinary words, agency stories, exchange names and incidental tickers stay out", async () => {

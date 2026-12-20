@@ -1,4 +1,4 @@
-import type { EarlyPairing } from "@rarebird/contracts";
+import type { EarlyPairing, PriceWatch } from "@rarebird/contracts";
 import { HYPERLIQUID_OBSERVATION_MS, hyperliquidWorkspaceSnapshot, privatePairMarks } from "./hyperliquid.js";
 import type { Memory } from "./memory.js";
 
@@ -6,6 +6,7 @@ export type Reaction = "paired" | "price_only" | "unknown" | "moved";
 export type NewsWindow = {
   (beat: string, published: string): Reaction;
   pairing(beat: string, published: string): EarlyPairing | undefined;
+  priceWatch(beat: string, published: string): PriceWatch | undefined;
   minuteCoverage(): string | undefined;
 };
 type Sample = { at: number; value: number };
@@ -127,7 +128,7 @@ export function newsWindow(memory: Memory, now: number, options: {
     const describe = (rows: typeof poly) => [...new Set(rows.map(t => t.ticker))].join(", ") || "none";
     onCoverage(`Polymarket · Fresh books ${describe(fresh)} · Two price-aligned samples ${describe(paired)}.`);
   }
-  const classify = (beat: string, timestamp: string): Exclude<Reaction, "paired"> | EarlyPairing => {
+  const classify = (beat: string, timestamp: string): Exclude<Reaction, "paired"> | EarlyPairing | PriceWatch => {
     const published = Date.parse(timestamp);
     if (!Number.isFinite(published) || published >= now) return "unknown";
     const prices = references(beat);
@@ -181,13 +182,17 @@ export function newsWindow(memory: Memory, now: number, options: {
       }
     }
     if (quiet) until = Math.min(until, quiet.through + maxGap);
-    if (venues.size && until > now) return {
-      ...(quiet ? { minute_prices: {
-        source: "hyperliquid_perp" as const, from: new Date(quiet.from).toISOString(),
-        through: new Date(quiet.through).toISOString(), count: quiet.count, range_percent: quiet.excursion,
-      } } : {}),
-      venues: [...venues], observed_at: new Date(observed).toISOString(), valid_until: new Date(until).toISOString(),
+    const minute_prices = quiet && {
+      source: "hyperliquid_perp" as const, from: new Date(quiet.from).toISOString(),
+      through: new Date(quiet.through).toISOString(), count: quiet.count, range_percent: quiet.excursion,
     };
+    if (until > now) {
+      const valid_until = new Date(until).toISOString();
+      if (venues.size) return { ...(minute_prices ? { minute_prices } : {}),
+        venues: [...venues], observed_at: new Date(observed).toISOString(), valid_until };
+      // All price and odds vetoes above still apply. Incomplete odds are unknown.
+      if (minute_prices) return { minute_prices, valid_until };
+    }
     return quiet || reference === "quiet" || perp === "quiet" ? "price_only" : "unknown";
   };
   // Both queues and saved, already-scored discoveries share the very same decision.
@@ -200,9 +205,12 @@ export function newsWindow(memory: Memory, now: number, options: {
   };
   return Object.assign((beat: string, published: string): Reaction => {
     const value = inspect(beat, published);
-    return typeof value === "string" ? value : "paired";
+    return typeof value === "string" ? value : "venues" in value ? "paired" : "price_only";
   }, { minuteCoverage, pairing(beat: string, published: string) {
     const value = inspect(beat, published);
-    return typeof value === "string" ? undefined : value;
+    return typeof value === "object" && "venues" in value ? value : undefined;
+  }, priceWatch(beat: string, published: string) {
+    const value = inspect(beat, published);
+    return typeof value === "object" && !("venues" in value) ? value : undefined;
   } });
 }

@@ -13,10 +13,14 @@ const priceOnly = /\b(?:price (?:surge|spike|plunge|drop|rally|slump)|shorts? (?
 
 export function mappingPriority(beat: string, title: string, published: string, now: number): number {
   if (!evidenceIdentitySupported(beat, title) || noise.test(title)) return 0;
+  // A forecast that mentions an incident still fails the discovery filter.
+  // Leave the scarce scoring slots for the incident and its follow-ups.
+  if (!discoveryHeadline(title)) return 0;
   const concrete = catalyst.test(title);
-  if (!concrete && (!discoveryHeadline(title) || recap.test(title) || priceOnly.test(title))) return 0;
+  const commentary = recap.test(title) || priceOnly.test(title);
+  if (!concrete && commentary) return 0;
   if (now - Date.parse(published) >= HOUR) return 1;
-  return concrete ? 3 : 2;
+  return concrete && !commentary ? 3 : 2;
 }
 
 function nextCheck(title: string): string {
@@ -69,7 +73,13 @@ export function developmentFor(candidate: Pick<AttentionCandidate, "beat_id" | "
   const paired = !moved && pair && saved?.published_at === report.published_at
     && Date.parse(pair.observed_at) >= published + 60_000 && Date.parse(pair.observed_at) <= now
     && Date.parse(pair.valid_until) > now && Date.parse(pair.valid_until) <= published + HOUR;
-  return { phase, ...(paired ? { pairing: pair } : {}), report_id: report.report_id, published_at: report.published_at,
+  const watch = saved?.price_watches?.[candidate.beat_id];
+  const prices = watch?.minute_prices;
+  const watching = !moved && !pair && watch && prices && saved?.published_at === report.published_at
+    && Date.parse(prices.from) === Math.floor(published / 60_000) * 60_000
+    && Date.parse(prices.through) >= published + 60_000 && Date.parse(prices.through) <= now
+    && Date.parse(watch.valid_until) > now && Date.parse(watch.valid_until) <= Math.min(published + HOUR, Date.parse(prices.through) + 720_000);
+  return { phase, ...(paired ? { pairing: pair } : watching ? { price_watch: watch } : {}), report_id: report.report_id, published_at: report.published_at,
     valid_until: new Date(published + HOUR).toISOString(), prior_report_id: prior,
     priority: (90 * quality + (prior ? 10 : 0)) * 2 ** (-age / (HOUR / 2)), next_check: nextCheck(report.title) };
 }
@@ -77,7 +87,7 @@ export function developmentFor(candidate: Pick<AttentionCandidate, "beat_id" | "
 /** Keep routine news in the feed, behind recent developments. Never mix the heuristic with outcome odds. */
 export function developmentRank(row: { development?: Development }) {
   const d = row.development;
-  return !d || d.phase === "moving" ? 0 : (d.pairing ? 300 : 100) + d.priority;
+  return !d || d.phase === "moving" ? 0 : (d.pairing ? 300 : d.price_watch ? 200 : 100) + d.priority;
 }
 
 function order(a: AttentionNewsDiscovery, b: AttentionNewsDiscovery) {
@@ -111,7 +121,16 @@ export function newsDiscoveryPage(candidates: AttentionCandidate[], now: number,
   }
   const eligible = [...best.values()].sort(order);
   const rows = ["equity", "crypto"].flatMap(asset => eligible.filter(row => row.asset === asset).slice(0, 10));
-  return { rows, truncated: rows.length < eligible.length };
+  // Keep the 20-item payload bound. Only a fresh development can borrow
+  // a vacant slot, so a busy class cannot crowd out the other class.
+  if (rows.length < 20 && rows.length < eligible.length) {
+    const shown = new Set(rows);
+    for (const row of eligible) {
+      if (rows.length === 20 || !developmentRank(row)) break;
+      if (!shown.has(row)) rows.push(row);
+    }
+  }
+  return { rows, eligible: eligible.length, truncated: rows.length < eligible.length };
 }
 
 export function newsDiscoveries(candidates: AttentionCandidate[], now: number, memory?: Memory): AttentionNewsDiscovery[] {
@@ -131,6 +150,7 @@ export function currentNewsDiscoveries(value: unknown, now: number, asset?: stri
       || n.known_at !== null && (Date.parse(n.known_at) > now || Date.parse(n.known_at) < Date.parse(n.report.published_at))) return [];
     if (n.development && Date.parse(n.development.valid_until) <= now) delete n.development;
     if (n.development?.pairing && Date.parse(n.development.pairing.valid_until) <= now) delete n.development.pairing;
+    if (n.development?.price_watch && Date.parse(n.development.price_watch.valid_until) <= now) delete n.development.price_watch;
     return [n];
   }).slice(0, limit);
 }

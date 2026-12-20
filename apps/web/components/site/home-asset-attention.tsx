@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ArrowUpRight, ChartNoAxesCombined, Clock3, Newspaper, Orbit, RefreshCw } from "lucide-react";
 import type { AttentionAssessmentFeedResponse } from "@rarebird/contracts";
 import { homeAttentionEntries } from "@/lib/home-attention";
+import { newsCoverage } from "@/lib/news-coverage";
 import { useAttentionFeed } from "./use-attention-feed";
 import "./home-asset-attention.css";
 
@@ -24,7 +25,7 @@ export function HomeAssetAttentionPanel({ asset, data, now, loading = false, fai
       <div className="home-attention-identity"><span className="home-attention-icon">{crypto ? <Orbit size={22} aria-hidden="true" /> : <ChartNoAxesCombined size={22} aria-hidden="true" />}</span><div><span className="home-attention-eyebrow">{crypto ? "Digital assets" : "Public companies"}</span><h3 id={`${asset}-attention-title`}>{name} attention</h3></div></div>
       <a className="home-attention-explore" href={path} aria-label={`Open ${crypto ? "crypto" : "stocks"} workspace`}>Explore <ArrowUpRight size={15} aria-hidden="true" /></a>
     </header>
-    <div className="home-attention-statusbar"><span role="status"><i aria-hidden="true" />{loading ? "Reading feed…" : !current ? "Snapshot unavailable" : current.status === "partial" ? "Partial coverage" : entries.length ? "Saved findings" : "No current findings"}</span><button type="button" disabled={loading} onClick={onRefresh} aria-label={`Refresh ${name.toLowerCase()} attention`}><RefreshCw size={12} aria-hidden="true" />Refresh</button></div>
+    <div className="home-attention-statusbar"><span role="status"><i aria-hidden="true" />{loading ? "Reading feed…" : !current ? "Snapshot unavailable" : newsCoverage(current, now).summary}</span><button type="button" disabled={loading} onClick={onRefresh} aria-label={`Refresh ${name.toLowerCase()} attention`}><RefreshCw size={12} aria-hidden="true" />Refresh</button></div>
     {loading && !entries.length ? <div className="home-attention-skeletons" aria-hidden="true">{[0, 1, 2, 3].map(i => <div className="home-attention-skeleton" key={i}><span /><span /><span /></div>)}</div> : entries.length ? <ol className="home-attention-list" aria-label={`${name} attention findings`}>{entries.map(entry => {
       const href = `${path}?beat=${encodeURIComponent(entry.beat_id)}#asset-window`;
       const market = entry.market, move = market?.return_percent;

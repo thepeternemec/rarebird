@@ -1,8 +1,8 @@
 import type { HyperliquidPublicPerp, HyperliquidWorkspaceContract, HyperliquidWorkspaceSnapshot } from "@rarebird/api";
-import type { AttentionAssessmentFeedResponse } from "@rarebird/contracts/attention-assessment";
+import type { AttentionAssessmentFeedResponse, PriceWatch } from "@rarebird/contracts/attention-assessment";
 import type { OpeningCandidate } from "./prediction-openings";
 import { hyperliquidAt, hyperliquidWorkspaceHref } from "./market-workspace";
-import { currentPairing, freshHeadline, isPriceRecap } from "./home-attention";
+import { currentPairing, currentPriceWatch, freshHeadline, isPriceRecap } from "./home-attention";
 
 const minute = 60_000;
 const num = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
@@ -13,20 +13,32 @@ const normalize = (text: string) => text.normalize("NFKC").toLowerCase().replace
 const isRecap = (row: OpeningCandidate) => row.development?.phase === "moving" || isPriceRecap(row.evidence[0]?.title ?? "");
 export const isDeveloping = (row: OpeningCandidate) => !!row.development && !isRecap(row);
 
+const clock = (at: string) => new Date(at).toISOString().slice(11, 16);
+function describeCloses(prices: PriceWatch["minute_prices"]) {
+  const percent = prices.range_percent;
+  const range = percent > 0 && percent < .01 ? "Under 0.01%" : percent >= .495 ? "Under 0.5%" : percent.toFixed(2) + "%";
+  const priceWindow = `${prices.count} one-minute closes (${clock(prices.from)}–${clock(prices.through)} UTC)`;
+  return { range, description: `Hyperliquid perp range · ${range} across ${priceWindow}.` };
+}
+
+export function storyPriceWatch(row: OpeningCandidate, now: number) {
+  if (row.kind !== "crypto" || !isDeveloping(row) || !(Date.parse(row.expiresAt ?? "") > now)) return;
+  const watch = currentPriceWatch(row.development, row.evidence[0], now);
+  if (!watch) return;
+  const { range, description } = describeCloses(watch.minute_prices);
+  return { range, description: description + " Odds unverified." };
+}
+
 export function storyPairing(row: OpeningCandidate, now: number) {
   if (row.kind !== "crypto" || !isDeveloping(row) || !(Date.parse(row.expiresAt ?? "") > now)) return;
   const pair = currentPairing(row.development, row.evidence[0], now);
   if (!pair) return;
   const venue = pair.venues.map(v => v === "polymarket" ? "Polymarket" : "Hyperliquid").join(" and ");
-  const clock = (at: string) => new Date(at).toISOString().slice(11, 16);
   const time = clock(pair.observed_at);
   const prices = pair.minute_prices;
   if (!prices) return { venue, time };
-  // Rounding must not turn a small excursion into zero or cross the cutoff.
-  const percent = prices.range_percent;
-  const range = percent > 0 && percent < .01 ? "Under 0.01%" : percent >= .495 ? "Under 0.5%" : percent.toFixed(2) + "%";
-  const priceWindow = `${prices.count} one-minute closes (${clock(prices.from)}–${clock(prices.through)} UTC)`;
-  const description = `Hyperliquid perp range · ${range} across ${priceWindow}. Sampled odds on ${venue} varied by less than 2 points through ${time} UTC.`;
+  const { range, description: measured } = describeCloses(prices);
+  const description = `${measured} Sampled odds on ${venue} varied by less than 2 points through ${time} UTC.`;
   return { venue, time, minute: { range, description } };
 }
 
@@ -66,7 +78,8 @@ export function storyIndex(rows: OpeningCandidate[], now = Date.now()) {
   }
   const tier = (row: OpeningCandidate) => {
     if (isRecap(row)) return 0;
-    if (storyPairing(row, now)) return 7;
+    if (storyPairing(row, now)) return 8;
+    if (storyPriceWatch(row, now)) return 7;
     if (/\.\.\.$|…$/.test(row.title.trim())) return 1;
     if (row.development) return 6;
     const report = row.evidence[0];

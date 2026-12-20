@@ -57,22 +57,29 @@ export const AttentionJevScoresSchema = z.object({
   meaningful: probability.nullable(), current_attention: probability.nullable(), news_significance: probability.nullable(),
   market_support: probability.nullable(), contradiction: probability.nullable(),
 });
+const minutePrices = z.object({
+  source: z.literal("hyperliquid_perp"), from: time, through: time,
+  count: z.number().int().min(2).max(61), range_percent: finite.nonnegative().lt(.5),
+}).refine(p => Date.parse(p.from) % 60_000 === 0 &&
+  Date.parse(p.through) - Date.parse(p.from) === (p.count - 1) * 60_000);
+
+/** A measured price window alone never confirms an odds reaction. */
+export const PriceWatchSchema = z.object({ minute_prices: minutePrices, valid_until: time });
+export type PriceWatch = z.infer<typeof PriceWatchSchema>;
+
 /** Latest verified pair of an asset price and same-contract odds around publication. */
 export const EarlyPairingSchema = z.object({
   venues: z.array(z.enum(["polymarket", "hyperliquid"])).min(1).max(2),
   observed_at: time, valid_until: time,
   // Optional independent trade range. Odds retain their own sampling cadence.
-  minute_prices: z.object({
-    source: z.literal("hyperliquid_perp"), from: time, through: time,
-    count: z.number().int().min(2).max(61), range_percent: finite.nonnegative().lt(.5),
-  }).refine(p => Date.parse(p.from) % 60_000 === 0 &&
-    Date.parse(p.through) - Date.parse(p.from) === (p.count - 1) * 60_000).optional(),
+  minute_prices: minutePrices.optional(),
 });
 export type EarlyPairing = z.infer<typeof EarlyPairingSchema>;
 
 /** A read-time discovery label, scoped to a single saved report and asset. */
 export const DevelopmentSchema = z.object({
   pairing: EarlyPairingSchema.optional(),
+  price_watch: PriceWatchSchema.optional(),
   report_id: z.string(), published_at: time, valid_until: time,
   phase: z.enum(["developing", "follow_up", "moving"]),
   prior_report_id: z.string().nullable(), next_check: z.string().max(200),

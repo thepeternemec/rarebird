@@ -2,7 +2,7 @@ import { ArrowUpRight, ChevronDown } from "lucide-react";
 import type { AttentionAssessmentFeedResponse } from "@rarebird/contracts/attention-assessment";
 import { money, signed, rounded, type Reaction } from "@/lib/market-reactions";
 import type { OpeningCandidate } from "@/lib/prediction-openings";
-import { type derivatives, evidenceTiming, nextCheck, reportPosition, storyCue, storyPairing } from "@/lib/signal-desk";
+import { type derivatives, evidenceTiming, nextCheck, reportPosition, storyCue, storyPairing, storyPriceWatch } from "@/lib/signal-desk";
 
 const clock = (at: number) => new Date(at).toISOString().slice(11,16);
 function Return({ label, value }: {label: string; value: number}) {
@@ -17,6 +17,7 @@ export default function ReportContext({ row, feed, now, related, positions, puls
 }) {
   const lead = row.evidence[0];
   const pairing = storyPairing(row, now);
+  const priceWatch = storyPriceWatch(row, now);
   const timing = evidenceTiming(row, feed, now);
   const perp = timing ? null : reportPosition(row,positions);
   const links = related?.filter(other => other.id !== row.id);
@@ -32,6 +33,9 @@ export default function ReportContext({ row, feed, now, related, positions, puls
     {pairing ? <div className="rd-evidence">
       <div><span>{pairing.minute ? "1m close range" : "Price range"}</span><b>{pairing.minute?.range ?? "Under 0.5%"}</b></div>
       <div><span>{pairing.venue} odds range</span><b>Under 2 points</b></div>
+    </div> : priceWatch ? <div className="rd-evidence">
+      <div><span>1m close range</span><b>{priceWatch.range}</b></div>
+      <div><span>Odds</span><b>Unverified</b></div>
     </div> : perp ? <div className="rd-evidence">
       <div><span>Hyperliquid</span><b>Last {perp.minutes} min</b></div>
       <Return label="Perp price" value={perp.price}/>

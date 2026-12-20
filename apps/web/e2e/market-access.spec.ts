@@ -44,7 +44,7 @@ test("homepage renders a saved crypto finding, then clears it on expiry", async 
   const bitcoin = board.getByRole("article").filter({ hasText: "BTC" });
   await expect(bitcoin.getByRole("link", { name: "Inspect BTC evidence" })).toHaveAttribute("href", "/app/crypto?beat=b_06c91290de1c#asset-window");
   await expect(bitcoin).toContainText("+1.50%");
-  await expect(board).toContainText("Partial coverage");
+  await expect(board).toContainText("Scoring incomplete");
   await page.clock.setFixedTime(new Date("2026-11-30T15:02:00Z"));
   await page.reload();
   await page.getByRole("button", { name: "Stocks & crypto" }).click();

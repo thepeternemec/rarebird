@@ -32,15 +32,21 @@ test("every batch searches timely crypto catalysts and rotates both asset classe
     assert.equal(batch.stats?.news_succeeded, 17);
     assert.ok(batch.requests.some(u => u.hostname === "www.cnbc.com"));
     assert.ok(batch.requests.some(u => u.hostname === "feeds.content.dowjones.io"));
-    const fresh = batch.queries.find(q => q.includes("when:2h"));
+    assert.ok(batch.queries.every(q => /when:[12]h$/.test(q)));
+    const fresh = batch.queries.find(q => q.includes("when:2h") && q.includes("token unlock"));
     for (const keyword of ["token unlock", "Bitcoin", "Ethereum", "Solana", "Hyperliquid"]) assert.ok(fresh?.includes(keyword), keyword);
-    const rotating = batch.queries.filter(q => q !== fresh && !q.includes("stock earnings"));
-    assert.equal(rotating.length, 4);
+    const paired = batch.queries.filter(q => q.includes("when:1h"));
+    assert.equal(paired.length, 1);
+    for (const keyword of ["BTC ETF", "Ether ETF", "SOL validators", "XRPL", "BNB Chain", "DOGE ETF", "HYPE token", "ZEC"])
+      assert.ok(paired[0]!.includes('"' + keyword + '"'), keyword);
+    const rotating = batch.queries.filter(q => q !== fresh && q !== paired[0] && !q.includes("stock earnings"));
+    assert.equal(rotating.length, 3);
     let coins = 0;
     for (const q of rotating) {
       const labels = Array.from(q.matchAll(/"([^"]+)"/g), match => match[1]!);
-      assert.equal(labels.length, 8);
-      if (labels.every(name => crypto.has(name))) coins++;
+      const isCrypto = labels.every(name => crypto.has(name));
+      assert.equal(labels.length, isCrypto ? 8 : 12);
+      if (isCrypto) coins++;
       for (const label of labels) names.add(label);
     }
     assert.equal(coins, 1);

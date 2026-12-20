@@ -8,7 +8,7 @@ import { iso, pruneMemory, REFRESH_MS, MAX_SNAPSHOT_BYTES, useful, type Memory, 
 import { collectProviders, type Collection } from "./providers.js";
 import { eventQuestions, jobId, pairJob, candidateSimilarity, type EventJob } from "./event-flow.js";
 import { TYPESAFE_MODEL, evaluateTypeSafeTyped, type TypeSafeTypedInput, type TypeSafeTypedResult } from "./typesafe.js";
-import { buildAttentionInput, candidateFingerprint, composeAttentionAssessment, prepareAttentionCandidate, rankAttentionAssessments } from "./attention-assessment.js";
+import { buildAttentionInput, candidateFingerprint, composeAttentionAssessment, MAX_ATTENTION_NEWS, prepareAttentionCandidate, rankAttentionAssessments } from "./attention-assessment.js";
 import { developmentFor, developmentRank, mappingPriority } from "./attention-news-discovery.js";
 import { trackAttentionDiscovery } from "./attention-discovery.js";
 import type { TypeSafeUsageLedger } from "./typesafe-usage.js";
@@ -73,7 +73,21 @@ export function attentionCandidates(memory: Memory, now: number): AttentionCandi
   return [...ids].flatMap(id => {
     const asset = assets.get(id); if (!asset || asset.asset && !["equity", "crypto"].includes(asset.asset)) return [];
     const market = marketObservation(memory, memory.quotes[id], now, references);
-    const news = distinctReports(memory, byAsset.get(id) ?? []).slice(-6).reverse().map(r => {
+    // Reserve room for active measurements before taking the six reports.
+    // prepareAttentionCandidate restores chronological order for the model.
+    const reports = distinctReports(memory, byAsset.get(id) ?? []).reverse();
+    if (reports.length > MAX_ATTENTION_NEWS) {
+      const tier = (r: Report) => {
+        const score = r.scores[id]!;
+        if (r.moved_assets?.includes(id) || score.novelty < .7 || score.materiality < .55
+          || now - Date.parse(r.published_at) >= 3600_000) return 0;
+        if (Date.parse(r.pairings?.[id]?.valid_until ?? "") > now) return 3;
+        if (Date.parse(r.price_watches?.[id]?.valid_until ?? "") > now) return 2;
+        return 1;
+      };
+      reports.sort((a, b) => tier(b) - tier(a));
+    }
+    const news = reports.slice(0, MAX_ATTENTION_NEWS).map(r => {
       const j = r.scores[id]!;
       return { report_id: r.id, title: r.title, url: r.url, source: r.source, published_at: r.published_at, known_at: r.first_seen_at,
         identity: j.identity, relevance: j.relevance, novelty: j.novelty, materiality: j.materiality, cluster_reports: 1, model: j.model, request_hash: j.request_hash, scored_at: j.scored_at };
@@ -93,7 +107,10 @@ function mergeCollection(previous: Memory, collection: Collection, now: number, 
   const screen = screenReports([...byReport.values()], memory.comparisons, attempted, now, freshOnly);
   memory.reports = screen.reports.slice(0, 500);
   // A pair expires on a missed run. Rebuild only from the current batch.
-  for (const report of memory.reports) delete report.pairings;
+  for (const report of memory.reports) {
+    delete report.pairings;
+    delete report.price_watches;
+  }
   for (const quote of collection.quotes) {
     const old = memory.quotes[quote.beat_id];
     if (old && Date.parse(old.observed_at) > Date.parse(quote.observed_at)) continue;
@@ -374,6 +391,10 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
         if (!useful(score) || score.novelty < .70 || score.materiality < .55 || report.moved_assets?.includes(beat)) continue;
         const pairing = reaction.pairing(beat, report.published_at);
         if (pairing) (report.pairings ??= {})[beat] = pairing;
+        else {
+          const watch = reaction.priceWatch(beat, report.published_at);
+          if (watch) (report.price_watches ??= {})[beat] = watch;
+        }
       }
     }
     const now = repo.clock(), candidates = attentionCandidates(memory, now);

@@ -1,4 +1,5 @@
 import { test, expect, AT, polymarketSnapshot, hyperliquidFixture } from "./fixtures";
+import { attentionFixture } from "./attention-fixtures";
 import { expectNoHorizontalOverflow, expectWithinViewportX } from "./assertions";
 
 const feedName = "Questions worth watching.";
@@ -194,13 +195,39 @@ test("the ticker uses real minute closes, links to the chart, and expires withou
   expect(api.evaluations).toBe(0);
 });
 
+test("price watch on a first-hour discovery does not promote missing odds to a pair", async ({ page, api }) => {
+  const snapshot = attentionFixture("crypto");
+  const asset = snapshot.ranking[0]!, report = asset.news[0]!;
+  report.title = "Bitcoin ETF enters final review";
+  asset.development = { phase: "developing", report_id: report.report_id, published_at: report.published_at,
+    valid_until: snapshot.valid_until, priority: 58, prior_report_id: null, next_check: "Check the filing.",
+    price_watch: { valid_until: new Date(Date.parse(AT) + 15_000).toISOString(),
+      minute_prices: { source: "hyperliquid_perp", from: report.published_at, through: AT, count: 3, range_percent: .18 } } };
+  await page.route("**/api/{v2,public/snapshots}/attention?**", route => route.fulfill({ json: snapshot }));
+  await page.goto("/");
+  const card = page.locator(".flight-signal").first();
+  await expect(card).toContainText("Price watch");
+  await expect(card).toContainText("Odds unverified");
+  await expect(card).not.toContainText("Early signal");
+  await expectNoHorizontalOverflow(page);
+  await page.clock.setFixedTime(new Date(Date.parse(AT) + 16_000));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(card).not.toContainText("Price watch");
+  expect(api.evaluations).toBe(0);
+});
+
 test("Polymarket pairs one report with a real outcome and preserves the exact contract without inference", async ({ page, api }) => {
   const snapshot = polymarketSnapshot();
+  const attention = attentionFixture();
+  Object.assign(attention.coverage, { news_requests: 17, news_succeeded: 17, worker_status: "ready", pending_mappings: 0, truncated: true });
+  await page.route("**/api/{v2,public/snapshots}/attention?**", route => route.fulfill({ json: attention }));
   const question = "Will NVIDIA reach the target by Friday?";
   const contract = { ...snapshot.markets[9]!, question, description: "TEST ONLY: use the closing price on Friday." };
   await page.route("**/api/markets?include=hyperliquid", route => route.fulfill({ json: { ...snapshot, markets: [contract] } }));
   await page.goto("/");
+  await expect(page.locator(".story-meta")).toContainText("17/17 news checks · Result limit reached");
   await page.getByRole("button", { name: "Polymarket", exact: true }).click();
+  await expect(page.locator(".story-meta")).toContainText("17/17 news checks · Result limit reached");
   const story = page.locator(".story-card");
   await expect(story).toContainText(question);
   await expect(story).toContainText("Team A price");

@@ -73,7 +73,27 @@ function currentMarket(market: AttentionMarketObservation | null, now: number): 
   return market;
 }
 
-export function currentPairing(d: Development | undefined, report: { report_id: string; published_at: string } | undefined, now: number) {
+type Timing = { report_id: string; published_at: string };
+const minute = 60_000;
+function validCloses(prices: NonNullable<Development["price_watch"]>["minute_prices"], published: number, now: number) {
+  if (!prices || prices.source !== "hyperliquid_perp" || !Number.isInteger(prices.count)
+    || prices.count < 2 || prices.count > 61 || !Number.isFinite(prices.range_percent)
+    || prices.range_percent < 0 || prices.range_percent >= .5) return false;
+  const from = Date.parse(prices.from), through = Date.parse(prices.through);
+  return from === Math.floor(published / minute) * minute && through === from + (prices.count - 1) * minute
+    && through >= published + minute && through <= now && now - through < 12 * minute;
+}
+
+export function currentPriceWatch(d: Development | undefined, report: Timing | undefined, now: number) {
+  const watch = d?.price_watch;
+  if (!d || d.pairing || !watch || !report || d.phase === "moving" || d.report_id !== report.report_id
+    || d.published_at !== report.published_at || !unexpired(d.valid_until, now) || !unexpired(watch.valid_until, now)
+    || !validCloses(watch.minute_prices, Date.parse(report.published_at), now)
+    || Date.parse(watch.valid_until) > Math.min(Date.parse(d.valid_until), Date.parse(watch.minute_prices.through) + 12 * minute)) return;
+  return watch;
+}
+
+export function currentPairing(d: Development | undefined, report: Timing | undefined, now: number) {
   const pair = d?.pairing;
   if (!pair || !d || !report || d.phase === "moving" || d.report_id !== report.report_id || d.published_at !== report.published_at
     || !unexpired(d.valid_until, now) || !unexpired(pair.valid_until, now) || !atOrBefore(pair.observed_at, now)
@@ -82,16 +102,8 @@ export function currentPairing(d: Development | undefined, report: { report_id: 
   // A minute check belongs to this exact report. Never fall back to a
   // generic quiet pair if its advertised minute window is inconsistent.
   const prices = pair.minute_prices;
-  if (prices !== undefined) {
-    if (!prices || prices.source !== "hyperliquid_perp" || !Number.isInteger(prices.count)
-      || prices.count < 2 || prices.count > 61 || !Number.isFinite(prices.range_percent)
-      || prices.range_percent < 0 || prices.range_percent >= .5) return;
-    const minute = 60_000, published = Date.parse(report.published_at);
-    const from = Date.parse(prices.from), through = Date.parse(prices.through);
-    if (from !== Math.floor(published / minute) * minute || through !== from + (prices.count - 1) * minute
-      || through < published + minute || through > now || now - through >= 12 * minute
-      || Date.parse(pair.observed_at) < published + minute) return;
-  }
+  const published = Date.parse(report.published_at);
+  if (prices !== undefined && (!validCloses(prices, published, now) || Date.parse(pair.observed_at) < published + minute)) return;
   return pair;
 }
 
@@ -100,13 +112,17 @@ function currentDevelopment(d: Development | undefined, report: AttentionAssessm
   if (!d || !report || report.report_id !== d.report_id || report.published_at !== d.published_at
     || !unexpired(d.valid_until, now) || !(Date.parse(d.valid_until) <= Date.parse(d.published_at) + 3600_000)
     || !((report.novelty ?? 0) >= .7 && report.materiality >= .55)) return;
-  if (!d.pairing || (allowPairing && freshHeadline(report.title, report.published_at, report, now) && currentPairing(d, report, now))) return d;
-  const { pairing, ...development } = d;
+  if (!d.pairing && !d.price_watch) return d;
+  const { pairing, price_watch, ...development } = d;
+  if (allowPairing && freshHeadline(report.title, report.published_at, report, now)) {
+    if (currentPairing(d, report, now)) return { ...development, pairing };
+    if (currentPriceWatch(d, report, now)) return { ...development, price_watch };
+  }
   return development;
 }
 
 export function developmentPriority(d: Development | undefined) {
-  return d && d.phase !== "moving" ? (d.pairing ? 300 : 100) + d.priority : 0;
+  return d && d.phase !== "moving" ? (d.pairing ? 300 : d.price_watch ? 200 : 100) + d.priority : 0;
 }
 
 /** Compare the same development measure across both lists before applying the display limit. */
@@ -137,8 +153,8 @@ export function homeAttentionEntries(data: AttentionAssessmentFeedResponse | nul
     if (existing && existing.ticker !== row.ticker) continue;
     const development = currentDevelopment(row.development, row.report, now, asset === "crypto" && assessment?.finding !== "conflicting_evidence");
     const lead = assessment?.lead_report_id === undefined ? assessment?.news[0]?.report_id : assessment.lead_report_id;
-    const independentPair = development?.pairing && lead !== row.report.report_id;
-    if (assessment && !independentPair && (published <= Date.parse(existing?.report?.published_at ?? assessment.evaluated_at)
+    const independentWindow = (development?.pairing || development?.price_watch) && lead !== row.report.report_id;
+    if (assessment && !independentWindow && (published <= Date.parse(existing?.report?.published_at ?? assessment.evaluated_at)
       || assessment.news.some(report => report.report_id === row.report.report_id))) continue;
     const current = row.development?.phase !== "moving" && freshHeadline(row.report.title, row.report.published_at, row.report, now);
     if (current) fresh.set(row, published);
