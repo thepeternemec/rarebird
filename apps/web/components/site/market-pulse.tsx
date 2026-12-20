@@ -120,7 +120,7 @@ function ReportSignal({lead,saved,watch}:{lead:NewsLead; saved:boolean; watch:()
     </div>
     <div className="mp-check"><b>Watch next</b><p>{lead.next}</p>
       <span>{pairing
-        ? `Samples through ${pairing.time} UTC show a price range under 0.5%. Odds on ${pairing.venue} varied by less than 2 points.`
+        ? pairing.minute?.description ?? `Samples through ${pairing.time} UTC show a price range under 0.5%. Odds on ${pairing.venue} varied by less than 2 points.`
         : "No paired price and odds samples for this report yet."}</span></div>
     <div className="mp-bottom">
       <details className="mp-proof"><summary>Why it’s here <ChevronDown size={16}/></summary>

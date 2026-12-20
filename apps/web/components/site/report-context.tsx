@@ -30,7 +30,7 @@ export default function ReportContext({ row, feed, now, related, positions, puls
   const scores = lead.scores;
   return <div className="rd-context">
     {pairing ? <div className="rd-evidence">
-      <div><span>Price range</span><b>Under 0.5%</b></div>
+      <div><span>{pairing.minute ? "1m close range" : "Price range"}</span><b>{pairing.minute?.range ?? "Under 0.5%"}</b></div>
       <div><span>{pairing.venue} odds range</span><b>Under 2 points</b></div>
     </div> : perp ? <div className="rd-evidence">
       <div><span>Hyperliquid</span><b>Last {perp.minutes} min</b></div>
@@ -65,7 +65,7 @@ export default function ReportContext({ row, feed, now, related, positions, puls
       {timing && <p>Report at {clock(Date.parse(lead.published_at))} UTC. Price measured {clock(timing.start)}–{clock(timing.end)} UTC. {timing.phase === "before"
         ? "This move predates the report." : timing.phase === "overlap" ? "The window includes trading before and after the story." : "Timing alone doesn’t show what caused the move."}</p>}
       {perp && <p>Hyperliquid mark and open interest from {clock(perp.start)} to {clock(perp.end)} UTC. Both measurements follow publication. Other events could explain the move.</p>}
-      {pairing && <p>Price and market odds were sampled around publication through {pairing.time} UTC. Moves between samples can be missed.</p>}
+      {pairing && <p>{pairing.minute?.description ?? `Price and market odds were sampled around publication through ${pairing.time} UTC.`} Moves between samples can be missed.</p>}
       {!pairing && !timing && !perp && <p>No verified price window for this report.</p>}
       {scores && <p>{row.jevModel ?? "Jev"} rated the report {Math.round(scores.novelty*100)}/100 for novelty and {Math.round(scores.materiality*100)}/100 for materiality. These scores describe the reporting.</p>}
       {row.evidence.slice(1).map(item=><a href={item.url} key={item.report_id} target="_blank" rel="noopener noreferrer"><span>{item.source} · {item.title}</span><ArrowUpRight size={16}/></a>)}

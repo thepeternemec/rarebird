@@ -1,6 +1,6 @@
 # Core API
 
-Public access is paused until early 2027. The snapshot implementation provides exactly five advertised MCP tools and corresponding REST operations. All are read-only; none collect, invoke a model, configure monitoring, notify or trade.
+The snapshot implementation provides five public MCP tools and corresponding REST operations. All are read-only; none collect, invoke a model, configure monitoring, notify or trade.
 
 | Tool | REST |
 | --- | --- |
@@ -19,6 +19,15 @@ rows to surface fresh stories. A `moving` phase means a move was observed
 near the report. None of these labels establish cause or predict a return.
 Ask `rarebird_research` “What’s hot in crypto?” or “What’s developing in
 stocks?” for up to three current developments from the saved evidence.
+
+For an early pairing, check `development.pairing.venues`, `observed_at` and
+`valid_until`. The optional `minute_prices` object identifies the
+`hyperliquid_perp` source, first and last close boundaries (`from` and
+`through`), `count` and `range_percent`. For example, `0.18` means the range
+of trade closes was 0.18% of the starting close. An omitted object means
+no confirmed minute range. Odds are checked on the ten-minute schedule.
+Changes between samples can be missed. Discard expired pairings even when
+the underlying report is still available.
 
 Asset combines price, accepted news, attention and independent coverage. Missing prices remain unavailable; old observations remain stale. News never substitutes for a quote. Research leads with clear text and uncertainty, grounded in the saved snapshot. Structured evidence is included for agents; human-facing MCP text lists supporting evidence only when requested. A semantic Jev score is not a calibrated probability of hitting a future price target.
 

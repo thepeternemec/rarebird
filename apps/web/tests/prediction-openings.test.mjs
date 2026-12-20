@@ -336,6 +336,42 @@ test("pairing follows the exact current lead and expires before the underlying r
   }
 });
 
+test("minute price checks stay distinct from sampled odds and only appear on the paired report", () => {
+  const data = feed(), btc = data.ranking[1], report = btc.news[0];
+  report.published_at = "2026-11-30T14:55:30.000Z";
+  const prices = { source: "hyperliquid_perp", from: "2026-11-30T14:55:00.000Z", through: AT, count: 6, range_percent: .178 };
+  const pairing = { venues: ["polymarket"], observed_at: "2026-11-30T14:59:54.000Z",
+    valid_until: new Date(NOW + 15_000).toISOString() };
+  const current = (patch, now = NOW) => {
+    btc.development = { phase: "developing", report_id: report.report_id, published_at: report.published_at,
+      priority: 80, valid_until: data.valid_until, prior_report_id: null, next_check: "Read the filing.",
+      pairing: { ...pairing, minute_prices: { ...prices, ...patch } } };
+    return openings.buildOpeningFeed(data, null, now).allCandidates.find(row => row.kind === "crypto");
+  };
+  const candidate = current({});
+  const { pulseEntries } = load(path.join(root, "lib/market-reactions.ts"));
+  const Pulse = load(path.join(root, "components/site/market-pulse.tsx")).default;
+  const Context = load(path.join(root, "components/site/report-context.tsx")).default;
+  for (const html of [renderToStaticMarkup(React.createElement(Pulse, { rows: pulseEntries([], [candidate], NOW), saved: new Set() })),
+    renderToStaticMarkup(React.createElement(Context, { row: candidate, feed: data, positions: [], now: NOW }))]) {
+    assert.match(html, /Hyperliquid perp range · 0\.18%/);
+    assert.match(html, /6 one-minute closes/);
+    assert.match(html, /14:55–15:00 UTC/);
+    assert.match(html, /Sampled odds on Polymarket/);
+    assert.match(html, /14:59 UTC/);
+    assert.match(html, /2 points/);
+    assert.doesNotMatch(html, /one-minute odds|continuous|no move/i);
+  }
+  assert.equal(desk.storyPairing(current({ range_percent: .49999 }), NOW).minute.range, "Under 0.5%");
+  assert.equal(desk.storyPairing(current({ range_percent: .001 }), NOW).minute.range, "Under 0.01%");
+  assert.equal(current({}, NOW + 15_000).development.pairing, undefined);
+  for (const bad of [{ count: 5 }, { source: "other" }, { range_percent: -.1 }, { range_percent: .5 },
+    { from: "2026-11-30T14:56:00.000Z", count: 5 }, { from: report.published_at },
+    { through: "2026-11-30T14:56:00.000Z", count: 2 }, { through: "2026-11-30T15:01:00.000Z", count: 7 }]) {
+    assert.equal(current(bad).development.pairing, undefined);
+  }
+});
+
 test("the newest independent report keeps the shared asset opening ID without inheriting an old move", () => {
   const data = feed(), btc = data.ranking[1];
   const report = { ...btc.news[0], report_id: "new-filing", title: "Issuer submits revised Bitcoin fund filing",

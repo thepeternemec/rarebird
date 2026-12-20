@@ -51,8 +51,8 @@ fetches request only missing minutes, normally ten. The public perp has
 at the last full minute of a fresh mark observation. Its `start` is the first
 close boundary in Unix milliseconds. The mark and the last trade can differ.
 The price chart falls back to sampled marks on gaps or invalid responses.
-Open interest and Yes quotes stay at their observed cadence. The trade closes never
-change the mark comparisons, news scoring or signal ranking.
+Open interest and Yes quotes stay at their observed cadence. The worker reuses these closes for the separate
+[early news checks](VERCEL_SNAPSHOTS.md). HIP-4 comparisons still use marks.
 
 Set `RAREBIRD_MINUTE_CANDLES=false` to disable just the minute reads. Before
 rolling back to an older strict snapshot reader, let the current worker

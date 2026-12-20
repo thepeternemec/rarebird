@@ -644,6 +644,62 @@ test("Polymarket paired with a reference price leads both queues and a later odd
   assert.equal(attentionFor(saved, { beat_id: btc.beat_id }, now).news_discoveries?.[0]?.development?.phase, "moving");
 });
 
+test("saved minute closes pair BTC with Polymarket and a reversed 0.5% move stops both AI queues", async () => {
+  let now = base;
+  const minute = 60_000, repo = new MemoryRepository(new TestStore(), () => now);
+  const fetcher: typeof fetch = async (_url, init) => {
+    const { type, req } = JSON.parse(String(init?.body));
+    if (type === "outcomeMeta") return Response.json({ outcomes: [], questions: [] });
+    if (type === "metaAndAssetCtxs") return Response.json([{ universe: [{ name: "BTC" }] }, [{
+      markPx: "46000", oraclePx: "46000", funding: "0", openInterest: "500", dayNtlVlm: "5000",
+    }]]);
+    assert.equal(type, "candleSnapshot");
+    return Response.json(Array.from({ length: (req.endTime + 1 - req.startTime) / minute }, (_, i) => {
+      const t = req.startTime + i * minute;
+      // Only the 12:17 close moves. Both ten-minute marks and both books stay flat.
+      const c = t + minute === base + 17 * minute ? "46230" : "46000";
+      return { t, T: t + minute - 1, s: "BTC", i: "1m", c, n: 10 };
+    }));
+  };
+  // Start collecting marks on the second tick so only the closes supply the pre-news price.
+  const run = (reports: ReturnType<typeof report>[]) => refreshMemory(repo, {
+    ...config, lowUsage: true, polymarket: true, hyperliquid: now > base, minuteCandles: true,
+  }, {
+    collect: async () => ({ reports, quotes: [], news_sources: 2, notes: [] }),
+    collectHyperliquid: async (previous, time) => collectHyperliquid({
+      previous, now: time, minuteCandles: true, dependencies: { fetcher, clock: () => now },
+    }),
+    collectPolymarket: async previous => ({
+      checked_at: now, catalog_at: base, tracks: [{ ticker: "BTC", beat_id: btc.beat_id, condition: "0x" + "1".repeat(64),
+        token: "123", expires: base + 3600_000, strike: 46000, current: true,
+        samples: [...(previous?.tracks[0]?.samples ?? []), { at: now, value: 50 }] }],
+    }),
+    evaluate,
+  });
+  assert.equal((await run([])).model_calls, 0);
+  now += REFRESH_MS;
+  const news = report("Bitcoin fund publishes updated rules", "terms", btc, now - 4 * minute);
+  assert.equal((await run([news])).model_calls, 2);
+  const saved = await repo.read();
+  assert.equal(saved.hyperliquid?.minute_closes?.[btc.beat_id]?.closes.length, 61);
+  assert.ok(saved.coverage.notes.some(n => /One-minute price checks · BTC · 1 news window checked · 0 reached/.test(n)));
+  assert.equal(saved.hyperliquid?.context_series[btc.beat_id]?.length, 1);
+  const active = attentionFor(saved, { beat_id: btc.beat_id }, now).news_discoveries?.[0]?.development;
+  assert.deepEqual(active?.pairing?.venues, ["polymarket"]);
+  assert.deepEqual(active?.pairing?.minute_prices, {
+    source: "hyperliquid_perp", from: news.published_at, through: iso(now), count: 6, range_percent: 0,
+  });
+  now += REFRESH_MS;
+  const update = report("Bitcoin fund files revised terms", "update", btc, now - 4 * minute);
+  assert.equal((await run([update])).model_calls, 0);
+  const after = await repo.read();
+  assert.ok(after.coverage.notes.some(n => /One-minute price checks · BTC · 2 news windows checked · 2 reached/.test(n)));
+  assert.ok(!after.reports.some(r => r.id === update.id));
+  const moved = attentionFor(after, { beat_id: btc.beat_id }, now).news_discoveries?.[0]?.development;
+  assert.equal(moved?.phase, "moving");
+  assert.equal(moved?.pairing, undefined);
+});
+
 test("a just-scored headline can qualify on a later tick without paying for another judgment", async () => {
   let now = base, mid = 52;
   const repo = new MemoryRepository(new TestStore(), () => now);

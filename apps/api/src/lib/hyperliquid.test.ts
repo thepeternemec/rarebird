@@ -249,6 +249,18 @@ test("first-hour ranking requires the exact fresh contract and catches odds reve
   await collect();
   const check = () => newsWindow(memory, clock)(id, published);
   assert.equal(check(), "paired");
+  const closes = Array<number>(61).fill(100);
+  memory.hyperliquid!.minute_closes = { [id]: { start: clock - hour, closes } };
+  closes[54] = 105;
+  assert.equal(check(), "paired", "an earlier spike before publication doesn't taint a fresh story");
+  assert.deepEqual(newsWindow(memory, clock).pairing(id, published), {
+    venues: ["hyperliquid"], observed_at: iso(clock), valid_until: iso(clock + 12 * 60_000),
+    minute_prices: { source: "hyperliquid_perp", from: published, through: iso(clock), count: 6, range_percent: 0 },
+  });
+  closes[56] = 100.3;
+  closes[57] = 99.8;
+  assert.equal(check(), "moved", "a 0.5% intrawindow range vetoes flat marks even after a reversal");
+  delete memory.hyperliquid!.minute_closes;
   assert.equal(newsWindow(memory, clock + tenMinutes, { batchStart: clock + tenMinutes })(id, published),
     "price_only", "a carried-over HIP-4 book cannot certify this batch");
   const poly = { checked_at: clock, catalog_at: now, tracks: [{
@@ -311,4 +323,76 @@ test("incomplete or stale price samples do not certify a quiet window", () => {
   assert.equal(check(), "moved");
   memory.samples[id] = [[now - 16 * 60_000, 100], [now, 100]];
   assert.equal(check(), "unknown", "gap longer than a sampling interval plus grace");
+});
+
+test("completed minute trades can independently align Polymarket books without a prior mark", async () => {
+  const memory = emptyMemory(), context = oneContext(), id = context.beat_id, minute = 60_000;
+  // Only a current mark, no previous reference or mark. A full history of
+  // trades may be returned on the very first scheduled candle request.
+  const fetcher: typeof fetch = async (_url, init) => {
+    const { type } = JSON.parse(String(init?.body));
+    return Response.json(type === "outcomeMeta" ? meta() : ctxs("46020"));
+  };
+  memory.hyperliquid = await collectHyperliquid({ now, dependencies: { fetcher, clock: () => now } });
+  const prices = { start: now - hour, closes: Array<number>(61).fill(100) };
+  memory.hyperliquid.minute_closes = { [id]: prices };
+  const samples = [{ at: now - tenMinutes, value: 32 }, { at: now, value: 33 }];
+  const track = { ticker: "BTC" as const, beat_id: id, condition: "0x" + "1".repeat(64), token: "123",
+    strike: 46000, expires: now + hour, current: true, samples };
+  memory.polymarket = { checked_at: now, catalog_at: now, tracks: [track] };
+  const notes: string[] = [];
+  const check = () => newsWindow(memory, now, { batchStart: now - 30_000, onCoverage: n => notes.push(n) });
+  const first = iso(now - minute);
+  prices.closes[60] = 100.25;
+  assert.equal(check()(id, first), "paired", "exact close beats a preceding minute within tolerance");
+  assert.deepEqual(check().pairing(id, first), {
+    venues: ["polymarket"], observed_at: iso(now), valid_until: iso(now + 12 * minute),
+    minute_prices: { source: "hyperliquid_perp", from: first, through: iso(now), count: 2, range_percent: .25 },
+  });
+  assert.match(notes.join(" "), /Two price-aligned samples BTC/);
+  assert.equal(check()(id, iso(now - minute + 1)), "unknown", "a full minute must elapse after publication");
+  const news = iso(now - 4.5 * minute);
+  assert.equal(check()(id, news), "paired");
+  assert.equal(check()(id, iso(now - tenMinutes - 1)), "price_only", "odds need their own baseline");
+  assert.equal(check()("different", news), "unknown");
+  track.current = false;
+  assert.equal(check()(id, news), "price_only", "no carried book");
+  track.current = true;
+  samples[1]!.value = 34;
+  assert.equal(check()(id, news), "moved", "odds still veto minute prices");
+  samples[1]!.value = 33;
+  samples[0]!.at = now - 14 * minute;
+  assert.equal(check()(id, news), "price_only", "minute data cannot fill an odds gap");
+  samples[0]!.at = now - tenMinutes;
+  prices.closes[57] = 101;
+  assert.equal(check()(id, news), "moved");
+  assert.equal(check().pairing(id, news), undefined);
+  prices.closes[57] = 100;
+  memory.samples[id] = [[now - tenMinutes, 46000], [now, 47000]];
+  assert.equal(check()(id, news), "moved", "never mix the level of a trade with a reference, or ignore a reference swing");
+  delete memory.samples[id];
+  prices.start -= minute;
+  assert.equal(check()(id, news), "unknown", "a stale tail cannot stand in for the latest close");
+  prices.start += 2 * minute;
+  prices.closes.shift();
+  assert.equal(check()(id, news), "unknown", "require the complete hour");
+});
+
+test("never use a close after an odds sample or on the wrong side of publication", async () => {
+  const memory = emptyMemory(), id = oneContext().beat_id, minute = 60_000;
+  const fetcher: typeof fetch = async (_url, init) =>
+    Response.json(JSON.parse(String(init?.body)).type === "outcomeMeta" ? meta() : ctxs("46020"));
+  memory.hyperliquid = await collectHyperliquid({ now, dependencies: { fetcher, clock: () => now } });
+  memory.hyperliquid.minute_closes = { [id]: { start: now - hour, closes: Array<number>(61).fill(100) } };
+  const news = iso(now - 3.75 * minute);
+  const samples = [{ at: now - tenMinutes, value: 32 }, { at: now - 3.5 * minute, value: 32 }, { at: now, value: 33 }];
+  memory.polymarket = { checked_at: now, catalog_at: now, tracks: [{
+    ticker: "BTC", beat_id: id, condition: "0x" + "1".repeat(64), token: "123",
+    strike: 46000, expires: now + hour, current: true, samples,
+  }] };
+  assert.equal(newsWindow(memory, now)(id, news), "price_only");
+  samples.splice(1, 1);
+  assert.equal(newsWindow(memory, now)(id, news), "paired");
+  memory.polymarket.checked_at = now + minute;
+  assert.equal(newsWindow(memory, now + minute, { batchStart: now + 1 })(id, news), "unknown", "no recycled candles");
 });

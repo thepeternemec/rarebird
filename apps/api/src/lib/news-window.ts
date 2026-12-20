@@ -6,6 +6,7 @@ export type Reaction = "paired" | "price_only" | "unknown" | "moved";
 export type NewsWindow = {
   (beat: string, published: string): Reaction;
   pairing(beat: string, published: string): EarlyPairing | undefined;
+  minuteCoverage(): string | undefined;
 };
 type Sample = { at: number; value: number };
 const minute = 60_000;
@@ -14,12 +15,12 @@ const maxGap = HYPERLIQUID_OBSERVATION_MS;
 // Bound the interval with the last point at or before publication and a fresh
 // later point. A post-only series can reveal a move but cannot establish calm.
 // Check every saved observation, including a spike that subsequently reversed.
-function change(points: Sample[], published: number, now: number, odds = false) {
+function measure(points: Sample[], published: number, now: number, odds = false) {
   const relevant = points.filter(p => p.at >= published - maxGap && p.at <= now && p.value > 0 && Number.isFinite(p.value));
   const anchor = relevant.filter(p => p.at <= published).at(-1) ?? relevant[0];
   const last = relevant.at(-1);
   if (!anchor || !last || last.at <= published || last.at - anchor.at < minute) return "unknown";
-  let min = anchor.value, max = anchor.value, previous = anchor.at;
+  let min = anchor.value, max = anchor.value, previous = anchor.at, count = 1, excursion = 0;
   let complete = anchor.at <= published && last.at - published >= minute && now - last.at < maxGap;
   for (const point of relevant) {
     if (point.at <= anchor.at) continue;
@@ -27,29 +28,39 @@ function change(points: Sample[], published: number, now: number, odds = false) 
     previous = point.at;
     min = Math.min(min, point.value);
     max = Math.max(max, point.value);
-    const excursion = odds ? max - min : (max - min) / anchor.value * 100;
+    count++;
+    excursion = odds ? max - min : (max - min) / anchor.value * 100;
     if (excursion >= (odds ? 2 : .5) - 1e-8) return "moved";
   }
-  return complete ? "quiet" : "unknown";
+  return complete ? { from: anchor.at, through: last.at, count, excursion } : "unknown";
+}
+
+function change(points: Sample[], published: number, now: number, odds = false) {
+  const result = measure(points, published, now, odds);
+  return typeof result === "string" ? result : "quiet";
 }
 
 // All the observations in the window need a contemporaneous price from one
 // source. Never pair two timestamps on opposite sides of the headline.
-function alignedPrices(odds: Sample[], prices: Sample[], published?: number) {
+function alignedPrices(odds: Sample[], prices: Sample[], published?: number, closes = false) {
   const aligned: Sample[] = [];
   for (const quote of odds) {
-    const price = prices.find(p => Math.abs(p.at - quote.at) <= minute &&
-      (published === undefined || (p.at <= published) === (quote.at <= published)));
-    if (!price || price.at <= (aligned.at(-1)?.at ?? 0)) return [];
+    // A trade bar is only known at its close. At an exact boundary use that
+    // close, never the previous one or the end of a still-open minute.
+    const sameSide = (p: Sample) => published === undefined || (p.at <= published) === (quote.at <= published);
+    const price = closes
+      ? prices[Math.floor((quote.at - prices[0]!.at) / minute)]
+      : prices.find(p => Math.abs(p.at - quote.at) <= minute && sameSide(p));
+    if (!price || !sameSide(price) || price.at <= (aligned.at(-1)?.at ?? 0)) return [];
     aligned.push(price);
   }
   return aligned;
 }
 
-function synchronized(odds: Sample[], prices: Sample[], published: number, now: number) {
+function synchronized(odds: Sample[], prices: Sample[], published: number, now: number, closes = false) {
   const start = odds.filter(p => p.at <= published).length - 1;
   if (start < 0) return;
-  const aligned = alignedPrices(odds.slice(start), prices, published);
+  const aligned = alignedPrices(odds.slice(start), prices, published, closes);
   if (change(aligned, published, now) === "quiet") return Math.min(odds.at(-1)!.at, aligned.at(-1)!.at);
 }
 
@@ -64,6 +75,25 @@ export function newsWindow(memory: Memory, now: number, options: {
   const perps = new Map(snapshot?.perps.map(p => [p.beat_id, p.mark_history?.map(row =>
     ({ at: Date.parse(row.observed_at), value: row.mark_price })) ?? []]));
   for (const [beat, marks] of privatePairMarks(memory.hyperliquid, now)) perps.set(beat, marks);
+  // Snapshot validation already checks the exact asset, positive closes,
+  // receipt time, and final boundary. Require the complete hour as well.
+  // Never splice a trade close into a series of marks or reference prices.
+  const trades = new Map<string, { points: Sample[]; current: boolean }>();
+  const tickers: string[] = [];
+  for (const p of snapshot?.perps ?? []) {
+    const bars = p.minute_closes;
+    if (bars?.closes.length !== 61) continue;
+    const points = bars.closes.map((value, i) => ({ at: bars.start + i * minute, value }));
+    const current = Date.parse(p.observed_at) >= batchStart && now - points.at(-1)!.at < maxGap;
+    trades.set(p.beat_id, { points, current });
+    if (current) tickers.push(p.ticker);
+  }
+  // classify() is memoized by asset and publication, shared by both queues.
+  let checked = 0, moved = 0;
+  function minuteCoverage() {
+    if (!tickers.length) return;
+    return `One-minute price checks · ${tickers.join(", ")} · ${checked} news ${checked === 1 ? "window" : "windows"} checked · ${moved} reached a 0.5% range. Odds are sampled every 10 minutes.`;
+  }
   const books = (snapshot?.contracts ?? []).flatMap(c => {
     if (c.rule.settlement_kind !== "mark" || !c.quote || c.quote.thin_book.active || !c.quote_history?.length) return [];
     const marks = perps.get(c.beat_id) ?? [];
@@ -89,8 +119,10 @@ export function newsWindow(memory: Memory, now: number, options: {
     };
     const paired = fresh.filter(t => {
       const odds = t.samples.slice(-2);
-      return consecutive(odds) && [perps.get(t.beat_id) ?? [], references(t.beat_id)]
-        .some(prices => consecutive(alignedPrices(odds, prices)));
+      if (!consecutive(odds)) return false;
+      const bars = trades.get(t.beat_id);
+      return [perps.get(t.beat_id) ?? [], references(t.beat_id)].some(prices => consecutive(alignedPrices(odds, prices)))
+        || (bars?.current && consecutive(alignedPrices(odds, bars.points, undefined, true)));
     });
     const describe = (rows: typeof poly) => [...new Set(rows.map(t => t.ticker))].join(", ") || "none";
     onCoverage(`Polymarket · Fresh books ${describe(fresh)} · Two price-aligned samples ${describe(paired)}.`);
@@ -101,7 +133,16 @@ export function newsWindow(memory: Memory, now: number, options: {
     const prices = references(beat);
     const reference = change(prices, published, now);
     const perp = change(perps.get(beat) ?? [], published, now);
-    if (reference === "moved" || perp === "moved") return "moved";
+    const bars = trades.get(beat);
+    // Inspect the entire path from the close at or just before publication.
+    // Reversals between book samples disqualify an otherwise quiet pair.
+    const path = bars && measure(bars.points, published, now);
+    if (bars?.current && path !== "unknown") {
+      checked++;
+      if (path === "moved") moved++;
+    }
+    if (reference === "moved" || perp === "moved" || path === "moved") return "moved";
+    const quiet = bars?.current && typeof path === "object" ? path : undefined;
     const venues = new Set<EarlyPairing["venues"][number]>();
     let observed = now, until = published + 3600_000;
     function record(venue: EarlyPairing["venues"][number], at: number, expires: number) {
@@ -119,7 +160,8 @@ export function newsWindow(memory: Memory, now: number, options: {
       if (odds === "moved") return "moved";
       if (!updated || !t.current || t.expires <= now || odds !== "quiet") continue;
       const at = (perp === "quiet" ? synchronized(t.samples, perps.get(beat)!, published, now) : undefined)
-        ?? (reference === "quiet" ? synchronized(t.samples, prices, published, now) : undefined);
+        ?? (reference === "quiet" ? synchronized(t.samples, prices, published, now) : undefined)
+        ?? (quiet && bars ? synchronized(t.samples, bars.points, published, now, true) : undefined);
       if (at !== undefined) record("polymarket", at, t.expires);
     }
     for (const book of books) {
@@ -138,10 +180,15 @@ export function newsWindow(memory: Memory, now: number, options: {
         record("hyperliquid", Math.min(Date.parse(last.observed_at), Date.parse(last.mark_observed_at)), book.expires);
       }
     }
+    if (quiet) until = Math.min(until, quiet.through + maxGap);
     if (venues.size && until > now) return {
+      ...(quiet ? { minute_prices: {
+        source: "hyperliquid_perp" as const, from: new Date(quiet.from).toISOString(),
+        through: new Date(quiet.through).toISOString(), count: quiet.count, range_percent: quiet.excursion,
+      } } : {}),
       venues: [...venues], observed_at: new Date(observed).toISOString(), valid_until: new Date(until).toISOString(),
     };
-    return reference === "quiet" || perp === "quiet" ? "price_only" : "unknown";
+    return quiet || reference === "quiet" || perp === "quiet" ? "price_only" : "unknown";
   };
   // Both queues and saved, already-scored discoveries share the very same decision.
   const cache = new Map<string, ReturnType<typeof classify>>();
@@ -154,7 +201,7 @@ export function newsWindow(memory: Memory, now: number, options: {
   return Object.assign((beat: string, published: string): Reaction => {
     const value = inspect(beat, published);
     return typeof value === "string" ? value : "paired";
-  }, { pairing(beat: string, published: string) {
+  }, { minuteCoverage, pairing(beat: string, published: string) {
     const value = inspect(beat, published);
     return typeof value === "string" ? undefined : value;
   } });

@@ -13,7 +13,7 @@ import { marketReactions, pulseEntries } from "@/lib/market-reactions";
 import { POLYMARKET_SOURCE_MS } from "@/lib/closing-bands";
 import "./market-pulse.css";
 import ReportContext from "./report-context";
-import { derivatives, isDeveloping, storyIndex } from "@/lib/signal-desk";
+import { derivatives, isDeveloping, storyIndex, storyPairing } from "@/lib/signal-desk";
 import { developmentScope } from "@rarebird/contracts/attention-assessment";
 import type { OpenedPrediction } from "@rarebird/api";
 import { buildOpeningFeed, searchOpeningCandidates, type OpeningCandidate, type OpeningFeed } from "@/lib/prediction-openings";
@@ -164,6 +164,9 @@ export default function PredictionFrontpage() {
   const pulse = useMemo(()=>pulseEntries(reactions,stories,now),[reactions,stories,now]);
   const [showCoverage,setShowCoverage]=useState(false);
   const health=sources?.attention?.coverage;
+  // A pair expires before its news item. Derive this line from the same
+  // validated, current candidates as the cards, even in a tab left open.
+  const early = showCoverage ? allCandidates.filter(row => storyPairing(row, now)).map(row => row.subject) : [];
   const attempts=health?.news_requests, succeeded=health?.news_succeeded;
   const hasCounts=attempts!=null && attempts>0 && succeeded!=null && succeeded<=attempts;
   const newsLabel=!health || sources?.attention?.status==="unavailable" ? "News unavailable" :
@@ -372,7 +375,8 @@ export default function PredictionFrontpage() {
       {!!health.pending_mappings && <p>{health.pending_mappings} headline and asset {health.pending_mappings === 1 ? "match awaits" : "matches await"} scoring. Fresh developments get priority.</p>}
       {health.worker_status==="partial" && !health.pending_mappings && <p>Some scoring is incomplete.</p>}
       {health.truncated && <p>Only a selection of available results fits this snapshot.</p>}
-      {health.notes?.map((note,i)=><p key={i}>{note}</p>)}
+      <p>Early signals · {early.length ? early.join(", ") : "No active pairs in this view."}</p>
+      {health.notes?.filter(note => !note.startsWith("Early signals ·")).map((note,i)=><p key={i}>{note}</p>)}
     </div>}
     {!!allCandidates.length && <div className="of-filters" role="group" aria-label="Filter signals">
       {filters.filter(f => f.rows.length || f.key === "watching" && filter === "watching").map(f => <button key={f.key} type="button" aria-pressed={active.key === f.key}

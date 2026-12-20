@@ -154,6 +154,8 @@ function screenMoves(memory: Memory, reaction: NewsWindow, now: number) {
     });
     return candidates.length ? [{ ...report, candidates, ...(seen.size ? { moved_assets: [...seen] } : {}) }] : [];
   });
+  const coverage = reaction.minuteCoverage();
+  if (coverage) memory.coverage.notes.push(coverage);
   if (moved) memory.coverage.notes.push(`Skipped ${moved} ${moved === 1 ? "match" : "matches"} after a price swing of at least 0.5% or an odds swing of at least 2 percentage points.`);
 }
 

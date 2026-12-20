@@ -61,6 +61,12 @@ export const AttentionJevScoresSchema = z.object({
 export const EarlyPairingSchema = z.object({
   venues: z.array(z.enum(["polymarket", "hyperliquid"])).min(1).max(2),
   observed_at: time, valid_until: time,
+  // Optional independent trade range. Odds retain their own sampling cadence.
+  minute_prices: z.object({
+    source: z.literal("hyperliquid_perp"), from: time, through: time,
+    count: z.number().int().min(2).max(61), range_percent: finite.nonnegative().lt(.5),
+  }).refine(p => Date.parse(p.from) % 60_000 === 0 &&
+    Date.parse(p.through) - Date.parse(p.from) === (p.count - 1) * 60_000).optional(),
 });
 export type EarlyPairing = z.infer<typeof EarlyPairingSchema>;
 

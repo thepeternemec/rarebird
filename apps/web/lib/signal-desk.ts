@@ -18,8 +18,16 @@ export function storyPairing(row: OpeningCandidate, now: number) {
   const pair = currentPairing(row.development, row.evidence[0], now);
   if (!pair) return;
   const venue = pair.venues.map(v => v === "polymarket" ? "Polymarket" : "Hyperliquid").join(" and ");
-  const time = new Date(pair.observed_at).toISOString().slice(11, 16);
-  return { venue, time };
+  const clock = (at: string) => new Date(at).toISOString().slice(11, 16);
+  const time = clock(pair.observed_at);
+  const prices = pair.minute_prices;
+  if (!prices) return { venue, time };
+  // Rounding must not turn a small excursion into zero or cross the cutoff.
+  const percent = prices.range_percent;
+  const range = percent > 0 && percent < .01 ? "Under 0.01%" : percent >= .495 ? "Under 0.5%" : percent.toFixed(2) + "%";
+  const priceWindow = `${prices.count} one-minute closes (${clock(prices.from)}–${clock(prices.through)} UTC)`;
+  const description = `Hyperliquid perp range · ${range} across ${priceWindow}. Sampled odds on ${venue} varied by less than 2 points through ${time} UTC.`;
+  return { venue, time, minute: { range, description } };
 }
 
 // A shared report alone can join unrelated assets. Require the same asset in
@@ -133,7 +141,7 @@ function position(row: HyperliquidPublicPerp, now: number) {
   if (!first || !end || end.at !== last || last - first.at < minute) return null;
   const price = delta(first.mark, end.mark), interest = delta(first.oi, end.oi);
   if (!num(price) || !num(interest)) return null;
-  // Closed trades are for display only. Mark-based comparisons stay on their original clock.
+  // The worker checks closes separately for early news. Chart returns still use marks.
   const history = row.minute_closes;
   const minuteCloses = history && Number.isSafeInteger(history.start) && Array.isArray(history.closes)
     && history.closes.length === 61 && history.start + 60 * minute === Math.floor(last / minute) * minute

@@ -79,6 +79,19 @@ export function currentPairing(d: Development | undefined, report: { report_id: 
     || !unexpired(d.valid_until, now) || !unexpired(pair.valid_until, now) || !atOrBefore(pair.observed_at, now)
     || !(Date.parse(pair.observed_at) > Date.parse(d.published_at))
     || !Array.isArray(pair.venues) || !pair.venues.length || pair.venues.some(v => v !== "polymarket" && v !== "hyperliquid")) return;
+  // A minute check belongs to this exact report. Never fall back to a
+  // generic quiet pair if its advertised minute window is inconsistent.
+  const prices = pair.minute_prices;
+  if (prices !== undefined) {
+    if (!prices || prices.source !== "hyperliquid_perp" || !Number.isInteger(prices.count)
+      || prices.count < 2 || prices.count > 61 || !Number.isFinite(prices.range_percent)
+      || prices.range_percent < 0 || prices.range_percent >= .5) return;
+    const minute = 60_000, published = Date.parse(report.published_at);
+    const from = Date.parse(prices.from), through = Date.parse(prices.through);
+    if (from !== Math.floor(published / minute) * minute || through !== from + (prices.count - 1) * minute
+      || through < published + minute || through > now || now - through >= 12 * minute
+      || Date.parse(pair.observed_at) < published + minute) return;
+  }
   return pair;
 }
 
