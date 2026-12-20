@@ -29,10 +29,31 @@ function change(points: Sample[], published: number, now: number, odds = false) 
   return complete ? "quiet" : "unknown";
 }
 
+// All the observations in the window need a contemporaneous price from one
+// source. Never pair two timestamps on opposite sides of the headline.
+function alignedPrices(odds: Sample[], prices: Sample[], published?: number) {
+  const aligned: Sample[] = [];
+  for (const quote of odds) {
+    const price = prices.find(p => Math.abs(p.at - quote.at) <= minute &&
+      (published === undefined || (p.at <= published) === (quote.at <= published)));
+    if (!price || price.at <= (aligned.at(-1)?.at ?? 0)) return [];
+    aligned.push(price);
+  }
+  return aligned;
+}
+
+function synchronized(odds: Sample[], prices: Sample[], published: number, now: number) {
+  const start = odds.filter(p => p.at <= published).length - 1;
+  return start >= 0 && change(alignedPrices(odds.slice(start), prices, published), published, now) === "quiet";
+}
+
 /** One read of the already collected market data per worker run. Prices on
  * different venues never form a return. Rolling odds changes cannot substitute
  * for dated observations of the same outcome, strike, side and expiry. */
-export function newsWindow(memory: Memory, now: number): NewsWindow {
+export function newsWindow(memory: Memory, now: number, options: {
+  batchStart?: number; onCoverage?: (note: string) => void;
+} = {}): NewsWindow {
+  const { batchStart = 0, onCoverage } = options;
   const snapshot = hyperliquidWorkspaceSnapshot(memory.hyperliquid, now);
   const perps = new Map(snapshot?.perps.map(p => [p.beat_id, p.mark_history?.map(row =>
     ({ at: Date.parse(row.observed_at), value: row.mark_price })) ?? []]));
@@ -46,19 +67,52 @@ export function newsWindow(memory: Memory, now: number): NewsWindow {
         && marks.some(p => p.at === Date.parse(row.mark_observed_at) && p.value === row.mark_price);
     });
     if (valid.at(-1) !== c.quote_history.at(-1)) return [];
-    return [{ beat: c.beat_id, paired: valid, times: series.filter(q => q.rule_hash === c.rule_hash).map(q => Date.parse(q.observed_at)) }];
+    const received = series.at(-1)?.received_at;
+    const current = !!received && Date.parse(received) >= batchStart;
+    return [{ beat: c.beat_id, current, paired: valid, times: series.filter(q => q.rule_hash === c.rule_hash).map(q => Date.parse(q.observed_at)) }];
   });
+  const references = (id: string) => (memory.samples[id] ?? []).map(([at, value]) => ({ at, value }));
+  const poly = (memory.polymarket?.tracks ?? []).filter(t => t.expires > now);
+  const updated = (memory.polymarket?.checked_at ?? 0) >= batchStart;
+  if (memory.polymarket && onCoverage) {
+    const fresh = poly.filter(t => updated && t.current && now - (t.samples.at(-1)?.at ?? 0) < maxGap);
+    const consecutive = (rows: Sample[]) => {
+      const [a, b] = rows;
+      return a && b && b.at - a.at >= minute && b.at - a.at <= maxGap && now - b.at < maxGap;
+    };
+    const paired = fresh.filter(t => {
+      const odds = t.samples.slice(-2);
+      return consecutive(odds) && [perps.get(t.beat_id) ?? [], references(t.beat_id)]
+        .some(prices => consecutive(alignedPrices(odds, prices)));
+    });
+    const describe = (rows: typeof poly) => rows.map(t => t.ticker).join(", ") || "none";
+    onCoverage(`Polymarket · Fresh books ${describe(fresh)} · Two price-aligned samples ${describe(paired)}.`);
+  }
   const classify: NewsWindow = (beat, timestamp) => {
     const published = Date.parse(timestamp);
     if (!Number.isFinite(published) || published >= now) return "unknown";
-    const reference = change((memory.samples[beat] ?? []).map(([at, value]) => ({ at, value })), published, now);
+    const prices = references(beat);
+    const reference = change(prices, published, now);
     const perp = change(perps.get(beat) ?? [], published, now);
     if (reference === "moved" || perp === "moved") return "moved";
     let result: Reaction = reference === "quiet" || perp === "quiet" ? "price_only" : "unknown";
+    for (const old of memory.polymarket?.retired ?? []) {
+      if (old.beat_id === beat && change(old.samples, published, now, true) === "moved") return "moved";
+    }
+    for (const t of poly) {
+      if (t.beat_id !== beat) continue;
+      const odds = change(t.samples, published, now, true);
+      // A missed batch cannot certify calm, but a recorded swing still counts.
+      if (odds === "moved") return "moved";
+      if (!updated || !t.current || odds !== "quiet") continue;
+      if ((perp === "quiet" && synchronized(t.samples, perps.get(beat)!, published, now)) ||
+          (reference === "quiet" && synchronized(t.samples, prices, published, now))) result = "paired";
+    }
     for (const book of books) {
       if (book.beat !== beat) continue;
       const odds = change(book.paired.map(p => ({ at: Date.parse(p.observed_at), value: p.midpoint_cents })), published, now, true);
       if (odds === "moved") return "moved";
+      if (!book.current) continue;
       // A synchronized pair straddling publication is not a before/after pair.
       const aligned = book.paired.filter(p => (Date.parse(p.observed_at) <= published) === (Date.parse(p.mark_observed_at) <= published));
       const mark = change(aligned.map(p => ({ at: Date.parse(p.mark_observed_at), value: p.mark_price })), published, now);

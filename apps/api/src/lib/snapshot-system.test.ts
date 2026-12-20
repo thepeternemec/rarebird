@@ -585,3 +585,61 @@ test("an older quiet HIP-4 match leads both queues and a later odds-only move pr
   assert.ok(requests.every(input => !JSON.stringify(input.state).includes(update.id)));
   assert.equal(attentionFor(saved, { beat_id: btc.beat_id }, now).news_discoveries?.[0]?.development?.phase, "moving");
 });
+
+test("Polymarket needs one leased low-use scoring run, and a failure cannot signal fresh quotes", async () => {
+  let now = base, calls = 0;
+  const repo = new MemoryRepository(new TestStore(), () => now);
+  const run = (options = {}) => refreshMemory(repo, { ...config, lowUsage: true, polymarket: true, ...options }, {
+    collect: async () => ({ reports: [], quotes: [quote(btc, now, 46000)], news_sources: 2, notes: [] }),
+    collectPolymarket: async () => {
+      calls++;
+      if (calls > 1) throw new Error("offline");
+      return { checked_at: now, catalog_at: now, tracks: [{ ticker: "BTC", beat_id: btc.beat_id, condition: "0x" + "1".repeat(64),
+        token: "123", expires: now + 3600_000, strike: 46000, current: true, samples: [{ at: now, value: 50 }] }] };
+    },
+    evaluate: async () => { throw new Error("never score an empty queue"); },
+  });
+  assert.equal((await run()).model_calls, 0);
+  assert.equal((await run()).status, "skipped");
+  assert.ok((await repo.read()).coverage.notes.some(n => n.includes("Fresh books BTC")));
+  now += REFRESH_MS;
+  assert.equal((await run()).status, "published");
+  const saved = await repo.read();
+  assert.equal(saved.polymarket?.tracks[0]?.current, false);
+  assert.equal(saved.quotes[btc.beat_id]?.price, 46000);
+  for (const disabled of [{ scoring: false }, { lowUsage: false }, { polymarket: false }]) {
+    now += REFRESH_MS;
+    await run(disabled);
+    assert.equal((await repo.read()).polymarket, undefined);
+  }
+  assert.equal(calls, 2);
+});
+
+test("Polymarket paired with a reference price leads both queues and a later odds swing stops both", async () => {
+  let now = base, odds = 50;
+  const repo = new MemoryRepository(new TestStore(), () => now);
+  const requests: TypeSafeTypedInput[] = [];
+  const run = (reports: ReturnType<typeof report>[]) => refreshMemory(repo, { ...config, lowUsage: true, polymarket: true }, {
+    collect: async () => ({ reports, quotes: [quote(btc, now, 46000)], news_sources: 2, notes: [] }),
+    collectPolymarket: async previous => ({
+      checked_at: now, catalog_at: base, tracks: [{ ticker: "BTC", beat_id: btc.beat_id, condition: "0x" + "1".repeat(64),
+        token: "123", expires: base + 3600_000, strike: 46000, current: true,
+        samples: [...(previous?.tracks[0]?.samples ?? []), { at: now, value: odds }] }],
+    }),
+    evaluate: async (input, ledger) => { requests.push(input); return evaluate!(input, ledger); },
+  });
+  await run([]);
+  now += REFRESH_MS;
+  const news = report("Bitcoin fund publishes updated rules", "terms", btc, now - 4 * 60_000);
+  await run([report("Solana confirms an emergency upgrade", "upgrade", sol, now), news]);
+  assert.equal(requests.length, 2);
+  assert.equal((requests[0]!.state as any).tasks[0].left.report_id, news.id);
+  assert.equal((requests[1]!.state as any).candidates[0].beat_id, btc.beat_id);
+  now += REFRESH_MS; odds = 52; requests.length = 0;
+  const update = report("Bitcoin fund files revised terms", "update", btc, now - 4 * 60_000);
+  await run([update]);
+  const saved = await repo.read();
+  assert.ok(!saved.reports.some(r => r.id === update.id));
+  assert.ok(requests.every(input => !JSON.stringify(input.state).includes(update.id)));
+  assert.equal(attentionFor(saved, { beat_id: btc.beat_id }, now).news_discoveries?.[0]?.development?.phase, "moving");
+});

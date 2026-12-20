@@ -249,6 +249,17 @@ test("first-hour ranking requires the exact fresh contract and catches odds reve
   await collect();
   const check = () => newsWindow(memory, clock)(id, published);
   assert.equal(check(), "paired");
+  assert.equal(newsWindow(memory, clock + tenMinutes, { batchStart: clock + tenMinutes })(id, published),
+    "price_only", "a carried-over HIP-4 book cannot certify this batch");
+  const poly = { checked_at: clock, catalog_at: now, tracks: [{
+    ticker: "BTC" as const, beat_id: id, condition: "0x" + "1".repeat(64), token: "123", strike: 46000, expires: now + hour,
+    current: true, samples: [{ at: now, value: 32 }, { at: clock, value: 34 }],
+  }] };
+  memory.polymarket = poly;
+  assert.equal(check(), "moved", "Polymarket overrides a quiet HIP-4 book");
+  poly.tracks[0]!.samples[1]!.value = 32;
+  assert.equal(check(), "paired", "venues can have very different levels");
+  delete memory.polymarket;
   assert.equal(newsWindow(memory, clock)("unrelated", published), "unknown");
   assert.equal(newsWindow(memory, clock)(id, iso(now - 1)), "unknown", "no baseline at publication");
   assert.equal(newsWindow(memory, clock)(id, iso(clock - 1)), "unknown", "too soon to confirm a quiet interval");
@@ -271,6 +282,9 @@ test("first-hour ranking requires the exact fresh contract and catches odds reve
   const ask = Object.values(block.books)[0]!.asks[0]!;
   ask.size = "1";
   assert.equal(check(), "price_only", "thin current book");
+  memory.polymarket = poly;
+  assert.equal(check(), "paired", "the Hyperliquid mark supports Polymarket independently of the HIP-4 book");
+  delete memory.polymarket;
   ask.size = "200";
   assert.equal(newsWindow(memory, clock + 12 * 60_000)(id, published), "unknown", "stale book and mark");
   clock += tenMinutes; mid = 52;
@@ -279,6 +293,10 @@ test("first-hour ranking requires the exact fresh contract and catches odds reve
   clock += tenMinutes; mid = 50;
   await collect();
   assert.equal(check(), "moved", "a reversal is not a quiet market");
+  poly.tracks[0]!.samples.push({ at: clock - tenMinutes, value: 32 }, { at: clock, value: 32 });
+  poly.checked_at = clock;
+  memory.polymarket = poly;
+  assert.equal(check(), "moved", "HIP-4 overrides quiet Polymarket odds");
 });
 
 test("incomplete or stale price samples do not certify a quiet window", () => {

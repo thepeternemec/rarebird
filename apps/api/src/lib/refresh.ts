@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { SEED_BEATS, type AttentionCandidate, type AttentionMarketObservation } from "@rarebird/contracts";
+import { collectPolymarketPairs, PolymarketPairsSchema } from "./polymarket-pairs.js";
 import { newsWindow, type NewsWindow } from "./news-window.js";
 import { screenReports, headlineKey } from "./news-screen.js";
 import { MemoryRepository } from "./blob-memory.js";
@@ -16,7 +17,7 @@ import { collectHyperliquid, HYPERLIQUID_MAX_BYTES, type HyperliquidMemory } fro
 const assets = new Map(SEED_BEATS.map(b => [b.beat_id, b]));
 const titleKey = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").trim();
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
-export type BatchConfig = { scoring: boolean; questionCap: number; callCap: number; lowUsage?: boolean; hyperliquid?: boolean };
+export type BatchConfig = { scoring: boolean; questionCap: number; callCap: number; lowUsage?: boolean; hyperliquid?: boolean; polymarket?: boolean };
 export type Evaluate = (input: TypeSafeTypedInput, ledger: TypeSafeUsageLedger) => Promise<TypeSafeTypedResult>;
 
 function benchmarks(memory: Memory) {
@@ -259,6 +260,7 @@ function developingAssessments(candidates: AttentionCandidate[], memory: Memory,
 
 const original = (r: Report) => ({ report_id: r.id, title: r.title, url: r.url, source: r.source, published_at: r.published_at, first_seen_at: r.first_seen_at });
 export async function refreshMemory(repo: MemoryRepository, config: BatchConfig, dependencies: {
+  collectPolymarket?: typeof collectPolymarketPairs;
   collect?: typeof collectProviders; evaluate?: Evaluate; collectHyperliquid?: (previous: HyperliquidMemory | undefined, now: number) => Promise<HyperliquidMemory>;
 } = {}) {
   const lease = await repo.acquire(); if (!lease) return { status: "skipped", reason: "Already attempted this interval or another batch owns the lease." };
@@ -271,7 +273,7 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
   if (config.hyperliquid) {
     if (repo.clock() - start > 100_000) hyperliquidResult = { status: "skipped", reason: "time_budget" };
     // A refresh replaces the previous book. Diagnostic traces are optional at publication.
-    else if (Buffer.byteLength(JSON.stringify({ ...memory, traces: [], hyperliquid: null })) + HYPERLIQUID_MAX_BYTES > MAX_SNAPSHOT_BYTES) hyperliquidResult = { status: "skipped", reason: "snapshot_space" };
+    else if (Buffer.byteLength(JSON.stringify({ ...memory, traces: [], hyperliquid: null, polymarket: null })) + HYPERLIQUID_MAX_BYTES > MAX_SNAPSHOT_BYTES) hyperliquidResult = { status: "skipped", reason: "snapshot_space" };
     else {
       const prior = memory.hyperliquid;
       try {
@@ -285,6 +287,20 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
       }
     }
   } else delete memory.hyperliquid;
+
+  // Share the existing lease and snapshot. Book collection never runs on user reads.
+  if (config.polymarket && config.lowUsage && config.scoring) {
+    for (const t of memory.polymarket?.tracks ?? []) t.current = false;
+    const space = Buffer.byteLength(JSON.stringify({ ...memory, traces: [], polymarket: null })) + 4096 <= MAX_SNAPSHOT_BYTES;
+    if (space && repo.clock() - start <= 110_000) {
+      try {
+        const block = await (dependencies.collectPolymarket ?? collectPolymarketPairs)(memory.polymarket, repo.clock);
+        memory.polymarket = PolymarketPairsSchema.parse(block);
+      } catch {
+        memory.coverage.notes.push("Polymarket books unavailable this run.");
+      }
+    } else memory.coverage.notes.push("Polymarket sampling skipped to keep this run within budget.");
+  } else delete memory.polymarket;
   const evaluate = dependencies.evaluate ?? ((input, ledger) => evaluateTypeSafeTyped(input, fetch, { scope: "events", ledger }));
   let questions = 0, calls = 0;
   const judge = async (input: TypeSafeTypedInput, keys: string[]) => {
@@ -303,7 +319,7 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
   if (config.scoring) {
     // One small mapping/comparison request leaves the second request for combined attention.
     const checkTime = repo.clock();
-    const reaction = config.lowUsage ? newsWindow(memory, checkTime) : undefined;
+    const reaction = config.lowUsage ? newsWindow(memory, checkTime, { batchStart: start, onCoverage: note => memory.coverage.notes.push(note) }) : undefined;
     if (reaction) screenMoves(memory, reaction, checkTime);
     const mappings = mappingQueue(memory, attempted, checkTime, reaction);
     if (reaction && mappings.length) {
@@ -370,12 +386,13 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
     scoring: published.coverage.scoring, news_sources: collection.news_sources, news_collection: collection.stats ?? null, hyperliquid: hyperliquidResult };
 }
 
-export async function runRefresh() {
+export async function runRefresh(options: { polymarketPairs?: boolean } = {}) {
   // Deployment never starts collection by accident. Preview environments cannot spend production model/provider budgets.
   if (process.env.RAREBIRD_PIPELINE_ENABLED !== "true" || process.env.VERCEL_ENV !== "production") return { status: "disabled" };
   const integer = (name: string, fallback: number, max: number) => { const value = Number(process.env[name] ?? fallback); if (!Number.isSafeInteger(value) || value < 1 || value > max) throw new Error("invalid_pipeline_budget"); return value; };
   return refreshMemory(new MemoryRepository(), { lowUsage: process.env.RAREBIRD_LOW_USAGE === "true",
     scoring: process.env.RAREBIRD_SCORING_ENABLED === "true" && !!process.env.TYPESAFE_API_KEY,
     questionCap: integer("RAREBIRD_DAILY_QUESTION_CAP", 30000, 50000), callCap: integer("RAREBIRD_DAILY_MODEL_CALL_CAP", 480, 480),
+    polymarket: options.polymarketPairs === true && process.env.RAREBIRD_POLYMARKET_PAIRS !== "false",
     hyperliquid: process.env.RAREBIRD_HYPERLIQUID_ENABLED === "true" });
 }

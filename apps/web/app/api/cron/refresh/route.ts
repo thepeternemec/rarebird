@@ -1,3 +1,4 @@
+import deploymentMode from "../../../../../../deployment-mode.json";
 import { timingSafeEqual } from "node:crypto";
 import { runRefresh, storageFailure } from "@rarebird/api";
 export const runtime = "nodejs";
@@ -9,7 +10,7 @@ export async function GET(request: Request) {
   const actual = Buffer.from(request.headers.get("authorization") ?? ""), expected = Buffer.from(`Bearer ${secret}`);
   if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return Response.json({ error: "unauthorized" }, { status: 401, headers });
   try {
-    const result = await runRefresh();
+    const result = await runRefresh({ polymarketPairs: deploymentMode.polymarketPairs });
     console.info("Snapshot refresh", result);
     return Response.json(result, { headers });
   }

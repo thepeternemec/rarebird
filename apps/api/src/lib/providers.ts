@@ -1,3 +1,5 @@
+import { boundedFetch } from "./bounded-fetch.js";
+export { boundedFetch } from "./bounded-fetch.js";
 import { createHash } from "node:crypto";
 import { SEED_BEATS, CRYPTO_CATALOG_PRICES } from "@rarebird/contracts";
 import { searchGoogleNews } from "./providers/googlenews.js";
@@ -20,20 +22,6 @@ const nullable = (value: unknown) => finite(value) ? value : null;
 const object = (value: unknown): Record<string, any> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, any> : {};
 const validTime = (value: unknown, now: number): value is string => typeof value === "string" && Number.isFinite(Date.parse(value)) && Date.parse(value) <= now;
 
-/** Fixed provider URLs, no retries, bounded response bodies and one deadline for the entire batch. */
-export function boundedFetch(fetcher: typeof fetch, deadline: AbortSignal): typeof fetch {
-  return async (url, init) => {
-    const response = await fetcher(url, { ...init, redirect: "error", signal: AbortSignal.any([deadline, init?.signal ?? AbortSignal.timeout(8000)]) });
-    if (!response.ok || !response.body) return response;
-    const length = Number(response.headers.get("content-length"));
-    if (length > 2_000_000) { await response.body.cancel(); throw new Error("provider_response_too_large"); }
-    const chunks: Uint8Array[] = [], reader = response.body.getReader(); let bytes = 0;
-    try { while (true) { const result = await reader.read(); if (result.done) break; bytes += result.value.byteLength;
-      if (bytes > 2_000_000) throw new Error("provider_response_too_large"); chunks.push(result.value); } }
-    catch (error) { await reader.cancel().catch(() => {}); throw error; }
-    return new Response(Buffer.concat(chunks), { status: response.status, headers: response.headers });
-  };
-}
 async function limited<T>(tasks: Array<() => Promise<T>>, concurrency = 4) {
   const results: PromiseSettledResult<T>[] = new Array(tasks.length); let cursor = 0;
   await Promise.all(Array.from({ length: Math.min(concurrency, tasks.length) }, async () => {
