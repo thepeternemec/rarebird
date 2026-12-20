@@ -276,6 +276,66 @@ test("moves rounding to zero have no directional sign or color in cards or evide
 
 const desk = load(path.join(root, "lib/signal-desk.ts"));
 
+test("a paired non-lead can head Discover independently, then lose only the pairing at its deadline", () => {
+  const data = feed(), [stock, btc] = data.ranking;
+  const development = report => ({ report_id: report.report_id, published_at: report.published_at, phase: "developing",
+    priority: 90, valid_until: data.valid_until, next_check: "Read the filing.", prior_report_id: null });
+  stock.development = development(stock.news[0]);
+  const report = { ...btc.news[0], report_id: "filing", title: "Issuer files revised Bitcoin ETF terms",
+    published_at: "2026-11-30T14:55:30.000Z", scored_at: AT };
+  const pairing = { venues: ["polymarket"], observed_at: AT, valid_until: new Date(NOW + 15_000).toISOString() };
+  btc.lead_report_id = btc.news[0].report_id;
+  btc.news.push(report);
+  data.news_discoveries = [{ ...btc, report, known_at: AT, priority: 5, development: { ...development(report), priority: 5, pairing } }];
+  const built = openings.buildOpeningFeed(data, marketBody(), NOW);
+  const candidate = built.allCandidates[0];
+  assert.equal(candidate.evidence[0].report_id, report.report_id);
+  assert.equal(candidate.change, null);
+  assert.equal(candidate.evidence[0].attention, null);
+  assert.equal(built.validUntil, pairing.valid_until);
+  assert.ok(built.allCandidates.slice(1).every(row => !row.development?.pairing));
+  const { stories } = desk.storyIndex(built.allCandidates, NOW);
+  assert.equal(stories[0], candidate);
+  const { pulseEntries } = load(path.join(root, "lib/market-reactions.ts"));
+  const otherMarket = { key: "another-contract", asset: candidate, news: { item: candidate.evidence[0] } };
+  const leads = pulseEntries([otherMarket], stories, NOW);
+  assert.equal(leads[0].report.report_id, report.report_id);
+  assert.equal(leads[1], otherMarket);
+  const Pulse = load(path.join(root, "components/site/market-pulse.tsx")).default;
+  const Context = load(path.join(root, "components/site/report-context.tsx")).default;
+  for (const html of [renderToStaticMarkup(React.createElement(Pulse, { rows: [leads[0]], saved: new Set() })),
+    renderToStaticMarkup(React.createElement(Context, { row: candidate, feed: data, positions: [], now: NOW }))]) {
+    assert.match(html, /Polymarket/);
+    assert.match(html, /0\.5%/);
+    assert.match(html, /2 points/);
+    assert.doesNotMatch(html, /No paired|Report only|No verified price window|Yes odds/);
+  }
+  const later = openings.buildOpeningFeed(data, marketBody(), NOW + 15_000);
+  assert.equal(later.allCandidates[0].kind, "stock");
+  assert.equal(later.allCandidates.find(row => row.kind === "crypto").evidence[0].report_id, btc.lead_report_id);
+  btc.finding = "conflicting_evidence";
+  assert.ok(openings.buildOpeningFeed(data, marketBody(), NOW).allCandidates.every(row => !row.development?.pairing));
+});
+
+test("pairing follows the exact current lead and expires before the underlying report", () => {
+  const data = feed(), btc = data.ranking[1], report = btc.news[0];
+  const pairing = { venues: ["hyperliquid", "polymarket"], observed_at: AT, valid_until: new Date(NOW + 10_000).toISOString() };
+  const d = { report_id: report.report_id, published_at: report.published_at, phase: "developing", priority: 5,
+    valid_until: data.valid_until, next_check: "Read the filing.", prior_report_id: null, pairing };
+  const current = (patch, now = NOW) => {
+    btc.development = { ...d, ...patch };
+    return openings.buildOpeningFeed(data, null, now).allCandidates.find(row => row.kind === "crypto");
+  };
+  assert.deepEqual(current({}).development.pairing, pairing);
+  const later = current({}, NOW + 10_000);
+  assert.equal(later.development.phase, "developing");
+  assert.equal(later.development.pairing, undefined);
+  for (const patch of [{ phase: "moving" }, { report_id: "wrong" }, { published_at: AT },
+    { pairing: { ...pairing, observed_at: new Date(NOW + 1).toISOString() } }, { pairing: { ...pairing, venues: [] } }]) {
+    assert.equal(current(patch).development?.pairing, undefined);
+  }
+});
+
 test("the newest independent report keeps the shared asset opening ID without inheriting an old move", () => {
   const data = feed(), btc = data.ranking[1];
   const report = { ...btc.news[0], report_id: "new-filing", title: "Issuer submits revised Bitcoin fund filing",

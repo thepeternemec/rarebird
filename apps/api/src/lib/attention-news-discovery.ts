@@ -59,12 +59,17 @@ export function developmentFor(candidate: Pick<AttentionCandidate, "beat_id" | "
   // a post-report move. Keep the separate near-publication excursion guard.
   const subsequentMove = candidate.market?.unusual === true && Date.parse(candidate.market.window_start) >= published
     && Date.parse(candidate.market.window_end) <= now;
-  const moved = memory?.reports.find(row => row.id === report.report_id)?.moved_assets?.includes(candidate.beat_id)
+  const saved = memory?.reports.find(row => row.id === report.report_id);
+  const moved = saved?.moved_assets?.includes(candidate.beat_id)
     || subsequentMove || !!anchor && samples.some(([at, price]) =>
     at >= published && Math.abs(price / anchor[1] - 1) >= .01);
   const phase = moved ? "moving" : prior ? "follow_up" : "developing";
   const quality = report.identity * report.relevance * report.novelty * report.materiality;
-  return { phase, report_id: report.report_id, published_at: report.published_at,
+  const pair = saved?.pairings?.[candidate.beat_id];
+  const paired = !moved && pair && saved?.published_at === report.published_at
+    && Date.parse(pair.observed_at) >= published + 60_000 && Date.parse(pair.observed_at) <= now
+    && Date.parse(pair.valid_until) > now && Date.parse(pair.valid_until) <= published + HOUR;
+  return { phase, ...(paired ? { pairing: pair } : {}), report_id: report.report_id, published_at: report.published_at,
     valid_until: new Date(published + HOUR).toISOString(), prior_report_id: prior,
     priority: (90 * quality + (prior ? 10 : 0)) * 2 ** (-age / (HOUR / 2)), next_check: nextCheck(report.title) };
 }
@@ -72,7 +77,7 @@ export function developmentFor(candidate: Pick<AttentionCandidate, "beat_id" | "
 /** Keep routine news in the feed, behind recent developments. Never mix the heuristic with outcome odds. */
 export function developmentRank(row: { development?: Development }) {
   const d = row.development;
-  return !d || d.phase === "moving" ? 0 : 100 + d.priority;
+  return !d || d.phase === "moving" ? 0 : (d.pairing ? 300 : 100) + d.priority;
 }
 
 function order(a: AttentionNewsDiscovery, b: AttentionNewsDiscovery) {
@@ -125,6 +130,7 @@ export function currentNewsDiscoveries(value: unknown, now: number, asset?: stri
       || Date.parse(n.report.published_at) > now || Date.parse(n.report.scored_at) > now || Date.parse(n.report.scored_at) < Date.parse(n.report.published_at)
       || n.known_at !== null && (Date.parse(n.known_at) > now || Date.parse(n.known_at) < Date.parse(n.report.published_at))) return [];
     if (n.development && Date.parse(n.development.valid_until) <= now) delete n.development;
+    if (n.development?.pairing && Date.parse(n.development.pairing.valid_until) <= now) delete n.development.pairing;
     return [n];
   }).slice(0, limit);
 }

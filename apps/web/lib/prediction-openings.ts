@@ -77,7 +77,9 @@ function addAssetCandidates(candidates: OpeningCandidate[], feed: AttentionAsses
       const guidance: InvestorGuidance = {
         kind: asset === "crypto" ? "crypto" : "stock", subject: discovery.ticker, verdict: "Headline to verify", tone: "watch",
         headline: "Fresh reporting worth a closer look",
-        why: `The newest accepted report is “${report.title.slice(0, 220)}”. Its identity, relevance and materiality scores pass Rarebird's evidence gates, but there is no combined attention assessment for this asset yet.`,
+        why: entry.development?.pairing
+          ? "The report passed the evidence checks. Saved price and odds samples bracket its publication."
+          : `The newest accepted report is “${report.title.slice(0, 220)}”. Its identity, relevance and materiality scores pass Rarebird's evidence gates, but there is no combined attention assessment for this asset yet.`,
         nextCheck: "Read the original report and wait for a measured market response.",
         risk: "A relevant headline alone is not a forecast; the market may already reflect it.",
         quality: "unverified", qualityLabel: "Evidence only · unverified",
@@ -86,8 +88,10 @@ function addAssetCandidates(candidates: OpeningCandidate[], feed: AttentionAsses
       };
       candidates.push({
         id: `asset:${discovery.beat_id}`, kind: guidance.kind as "stock" | "crypto", categoryLabel: CATEGORY[guidance.kind as OpeningKind],
-        subject: discovery.ticker, subjectName: discovery.label, title: report.title, marketValue: "No measured move",
-        marketCaption: "Headline-only · no price assessment", change: null, changeDirection: null, guidance,
+        subject: discovery.ticker, subjectName: discovery.label, title: report.title,
+        marketValue: entry.development?.pairing ? "Price + odds" : "No measured move",
+        marketCaption: entry.development?.pairing ? "Sampled around publication" : "Headline-only · no price assessment",
+        change: null, changeDirection: null, guidance,
         href: workspaceAssetHref(discovery.beat_id) + "#asset-window",
         evidence: predictionEvidence([report]),
         development: entry.development,
@@ -220,6 +224,9 @@ export function buildOpeningFeed(feed: AttentionAssessmentFeedResponse | null, m
   for (const candidate of all) {
     const d = candidate.development;
     if (!d) continue;
+    // Rebuild at the earlier deadline. An asset may switch to a different
+    // lead, so its open brief and any cached reading must expire too.
+    if (d.pairing) candidate.expiresAt = earliest(candidate.expiresAt, d.pairing.valid_until);
     candidate.guidance.nextCheck = d.next_check;
     if (d.phase !== "moving") {
       candidate.guidance.verdict = d.phase === "follow_up" ? "New development" : "Developing";

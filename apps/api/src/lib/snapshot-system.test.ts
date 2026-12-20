@@ -643,3 +643,37 @@ test("Polymarket paired with a reference price leads both queues and a later odd
   assert.ok(requests.every(input => !JSON.stringify(input.state).includes(update.id)));
   assert.equal(attentionFor(saved, { beat_id: btc.beat_id }, now).news_discoveries?.[0]?.development?.phase, "moving");
 });
+
+test("a just-scored headline can qualify on a later tick without paying for another judgment", async () => {
+  let now = base, mid = 52;
+  const repo = new MemoryRepository(new TestStore(), () => now);
+  const xrp = asset("XRP", "crypto");
+  const story = makeReport("XRP treasury files revised terms", "https://example.com/new-terms", "Fixture publisher",
+    iso(base + REFRESH_MS - 30_000), base + REFRESH_MS, [xrp.beat_id])!;
+  const run = (withNews = false) => refreshMemory(repo, { ...config, lowUsage: true, polymarket: true }, {
+    collect: async () => ({ reports: withNews ? [story] : [], quotes: [quote(xrp, now, .8)], news_sources: 2, notes: [] }),
+    collectPolymarket: async previous => ({
+      checked_at: now, catalog_at: base, tracks: [{ ticker: "XRP", beat_id: xrp.beat_id, condition: "0x" + "5".repeat(64),
+        token: "456", expires: base + 3600_000, strike: .8, current: true,
+        samples: [...(previous?.tracks[0]?.samples ?? []), { at: now, value: mid }] }],
+    }),
+    evaluate,
+  });
+  const read = async (at = now) => attentionFor(await repo.read(), { beat_id: xrp.beat_id }, at);
+  await run();
+  now += REFRESH_MS;
+  await run(true);
+  assert.equal((await read()).news_discoveries?.[0]?.development?.pairing, undefined);
+  now += REFRESH_MS;
+  assert.equal((await run()).model_calls, 0);
+  const active = await read();
+  assert.deepEqual(active.news_discoveries?.[0]?.development?.pairing?.venues, ["polymarket"]);
+  assert.ok(active.coverage.notes?.some(n => n.includes("Early signals") && n.includes("XRP")));
+  assert.equal((await read(now + 12 * 60_000)).news_discoveries?.[0]?.development?.pairing, undefined);
+  now += REFRESH_MS;
+  mid += 2;
+  assert.equal((await run()).model_calls, 0);
+  const moved = (await read()).news_discoveries?.[0]?.development;
+  assert.equal(moved?.phase, "moving");
+  assert.equal(moved?.pairing, undefined);
+});

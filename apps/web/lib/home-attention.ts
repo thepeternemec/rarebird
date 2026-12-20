@@ -73,14 +73,27 @@ function currentMarket(market: AttentionMarketObservation | null, now: number): 
   return market;
 }
 
-function currentDevelopment(d: Development | undefined, report: Pick<AttentionAssessment["news"][number], "report_id" | "novelty" | "materiality" | "published_at"> | undefined, now: number) {
-  return d && report && report.report_id === d.report_id && report.published_at === d.published_at
-    && unexpired(d.valid_until, now) && Date.parse(d.valid_until) <= Date.parse(d.published_at) + 3600_000
-    && (report.novelty ?? 0) >= .7 && report.materiality >= .55 ? d : undefined;
+export function currentPairing(d: Development | undefined, report: { report_id: string; published_at: string } | undefined, now: number) {
+  const pair = d?.pairing;
+  if (!pair || !d || !report || d.phase === "moving" || d.report_id !== report.report_id || d.published_at !== report.published_at
+    || !unexpired(d.valid_until, now) || !unexpired(pair.valid_until, now) || !atOrBefore(pair.observed_at, now)
+    || !(Date.parse(pair.observed_at) > Date.parse(d.published_at))
+    || !Array.isArray(pair.venues) || !pair.venues.length || pair.venues.some(v => v !== "polymarket" && v !== "hyperliquid")) return;
+  return pair;
+}
+
+function currentDevelopment(d: Development | undefined, report: AttentionAssessment["news"][number] | AttentionNewsDiscovery["report"] | undefined,
+  now: number, allowPairing: boolean): Development | undefined {
+  if (!d || !report || report.report_id !== d.report_id || report.published_at !== d.published_at
+    || !unexpired(d.valid_until, now) || !(Date.parse(d.valid_until) <= Date.parse(d.published_at) + 3600_000)
+    || !((report.novelty ?? 0) >= .7 && report.materiality >= .55)) return;
+  if (!d.pairing || (allowPairing && freshHeadline(report.title, report.published_at, report, now) && currentPairing(d, report, now))) return d;
+  const { pairing, ...development } = d;
+  return development;
 }
 
 export function developmentPriority(d: Development | undefined) {
-  return d && d.phase !== "moving" ? 100 + d.priority : 0;
+  return d && d.phase !== "moving" ? (d.pairing ? 300 : 100) + d.priority : 0;
 }
 
 /** Compare the same development measure across both lists before applying the display limit. */
@@ -97,7 +110,7 @@ export function homeAttentionEntries(data: AttentionAssessmentFeedResponse | nul
     const lead = row.lead_report_id === undefined ? row.news[0] : row.news.find(n => n.report_id === row.lead_report_id);
     entries.push({ id: row.id, beat_id: row.beat_id, ticker: row.ticker, label: row.label, asset,
       assessment: row, report, market: currentMarket(row.market, now),
-      development: report ? currentDevelopment(row.development, lead, now) : undefined });
+      development: report ? currentDevelopment(row.development, lead, now, asset === "crypto" && row.finding !== "conflicting_evidence") : undefined });
   }
   for (const row of data.news_discoveries ?? []) {
     if (row.asset !== asset || !unexpired(row.expires_at, now)
@@ -106,16 +119,19 @@ export function homeAttentionEntries(data: AttentionAssessmentFeedResponse | nul
     const assessment = existing?.assessment;
     const published = Date.parse(row.report.published_at);
     // A snapshot can reassess old news after the new report was published.
-    // Compare the actual leads and keep independent evidence separate. A
-    // missing or rejected lead still requires publication after evaluation.
+    // A qualified pair can also be a secondary report. Keep it independent
+    // of the other lead's assessment, market move and commentary.
     if (existing && existing.ticker !== row.ticker) continue;
-    if (assessment && (published <= Date.parse(existing?.report?.published_at ?? assessment.evaluated_at)
+    const development = currentDevelopment(row.development, row.report, now, asset === "crypto" && assessment?.finding !== "conflicting_evidence");
+    const lead = assessment?.lead_report_id === undefined ? assessment?.news[0]?.report_id : assessment.lead_report_id;
+    const independentPair = development?.pairing && lead !== row.report.report_id;
+    if (assessment && !independentPair && (published <= Date.parse(existing?.report?.published_at ?? assessment.evaluated_at)
       || assessment.news.some(report => report.report_id === row.report.report_id))) continue;
     const current = row.development?.phase !== "moving" && freshHeadline(row.report.title, row.report.published_at, row.report, now);
     if (current) fresh.set(row, published);
     entries.push({ id: `news:${row.beat_id}:${row.report.report_id}`, beat_id: row.beat_id, ticker: row.ticker,
       label: row.label, asset, assessment: null, discovery: row, report: reportFields(row.report), market: null,
-      development: currentDevelopment(row.development, row.report, now) });
+      development });
   }
   const freshAt = (entry: HomeAttentionEntry) => entry.discovery ? fresh.get(entry.discovery) ?? 0 : 0;
   return entries.sort((a, b) => developmentPriority(b.development) - developmentPriority(a.development) || freshAt(b) - freshAt(a))

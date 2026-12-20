@@ -186,10 +186,12 @@ const NON_IDENTIFYING = new Set([
   "curve", "sand", "mana", "one", "link", "dot", "atom", "arb", "gmx", "optimism",
 ]);
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const quoteCurrency = "(?:USD[TC]?|BTC|ETH|EUR|BNB|XRP)";
+const marketForm = new RegExp(`\\$?\\b([A-Za-z0-9]{2,10})\\s*[/-]\\s*${quoteCurrency}\\b|\\$([A-Za-z0-9]{2,10})\\b`, "g");
 /** $TICKER, TICKER/USD…, or a parenthesised (TICKER): the author named the instrument. */
 function explicitTickerForm(title: string, ticker: string): boolean {
   const symbol = escapeRegExp(ticker);
-  return new RegExp(`\\$${symbol}\\b|\\b${symbol}\\s*[/-]\\s*(?:USD[T]?|BTC|ETH|EUR|USDC)\\b|\\(\\s*${symbol}\\s*\\)`, "i").test(title);
+  return new RegExp(`\\$${symbol}\\b|\\b${symbol}\\s*[/-]\\s*${quoteCurrency}\\b|\\(\\s*${symbol}\\s*\\)`, "i").test(title);
 }
 /** "Optimism token", "Safe network": the word is attached to an identifying noun. */
 function namingForm(title: string, phrase: string): boolean {
@@ -237,7 +239,16 @@ export interface AssetMatch {
  * A phrase shared by several assets is dropped rather than assigned to all of them.
  */
 export function matchAssets(title: string, index: AssetNameIndex, limit = 3): AssetMatch[] {
-  const words = normalize(title).split(" ").filter(Boolean);
+  // An instrument quoted in XRP or BNB does not also name the quote asset.
+  // Strip just that occurrence before the label search, preserving any others.
+  const symbols: string[] = [];
+  const names = title.replace(marketForm, (form, base, cashtag) => {
+    const symbol = (base ?? cashtag).toUpperCase();
+    if (!index.tickers.has(symbol)) return form;
+    symbols.push(symbol);
+    return base ?? form;
+  });
+  const words = normalize(names).split(" ").filter(Boolean);
   if (!words.length) return [];
   const spans: Array<{ start: number; end: number; beat_id: string; phrase: string }> = [];
   for (let start = 0; start < words.length; start++) {
@@ -264,9 +275,7 @@ export function matchAssets(title: string, index: AssetNameIndex, limit = 3): As
     chosen.push({ beat_id: span.beat_id, via: "name", phrase: span.phrase });
   }
   if (chosen.length < limit) {
-    const explicit = /\$([A-Za-z0-9]{2,10})\b|\b([A-Za-z0-9]{2,10})\s*[/-]\s*(?:USD[T]?|BTC|ETH|EUR|USDC)\b/g;
-    for (const match of title.matchAll(explicit)) {
-      const symbol = (match[1] ?? match[2] ?? "").toUpperCase();
+    for (const symbol of symbols) {
       const beatId = index.tickers.get(symbol);
       if (!beatId || seen.has(beatId)) continue;
       seen.add(beatId);

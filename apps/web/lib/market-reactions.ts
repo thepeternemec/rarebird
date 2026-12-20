@@ -3,7 +3,7 @@ import { freshHeadline, isPriceRecap } from "./home-attention";
 import { reactionMarkets, type ClosingBand } from "./closing-bands";
 import { hyperliquidAt, hyperliquidWorkspaceHref } from "./market-workspace";
 import type { OpeningCandidate, OpeningEvidence } from "./prediction-openings";
-import type { derivatives } from "./signal-desk";
+import { storyPairing, type derivatives } from "./signal-desk";
 
 type Position = ReturnType<typeof derivatives>["positions"][number];
 type Tick = Position["values"][number];
@@ -220,6 +220,7 @@ export function marketReactions(positions: Position[],snapshot: HyperliquidWorks
 export type NewsLead = {
   key: string; tag: string; ticker: string; report: OpeningEvidence;
   watchTarget: OpeningCandidate; next: string;
+  pairing?: ReturnType<typeof storyPairing>;
 };
 
 // A first-hand quote is optional for news discovery. Only display a saved,
@@ -235,13 +236,16 @@ export function pulseEntries(reactions: Reaction[], stories: OpeningCandidate[],
     const report=asset.evidence.find(e=>e.report_id===d.report_id && e.published_at===d.published_at);
     if (!report?.scores || !(report.scores.identity>=.9 && report.scores.relevance>=.65)
       || !freshHeadline(report.title,report.published_at,report.scores,now)) continue;
-    const linked=reactions.find(r=>r.asset?.id===asset.id && r.news?.item.report_id===report.report_id);
+    // The worker verifies the asset and report, not any particular strike
+    // on this screen. Keep that observation on its own news card.
+    const pairing=storyPairing(asset,now);
+    const linked=!pairing && reactions.find(r=>r.asset?.id===asset.id && r.news?.item.report_id===report.report_id);
     if (linked) {
       featured.push(linked);
       paired.add(linked);
     } else {
-      featured.push({key:"news-"+report.report_id,tag:d.phase==="follow_up"?"Follow-up":"Developing",
-        ticker:asset.subject,report,watchTarget:asset,next:d.next_check});
+      featured.push({key:"news-"+report.report_id,tag:pairing?"Price + odds":d.phase==="follow_up"?"Follow-up":"Developing",
+        ticker:asset.subject,report,watchTarget:asset,next:d.next_check,pairing});
     }
     storyIds.add(d.report_id);
     if (featured.length===3) break;

@@ -97,6 +97,15 @@ export function attentionFor(memory: Memory, raw: unknown, now: number): Attenti
     }).sort((a, b) => developmentRank(b) - developmentRank(a));
   const ranking = ranked.slice(0, input.limit);
   const visibleDiscoveries = discoveries.slice(0, input.limit);
+  const paired = visibleDiscoveries.filter(row => row.development?.pairing).map(row => row.ticker);
+  const notes = [...memory.coverage.notes];
+  if (paired.length) notes.unshift(`Early signals · ${paired.join(", ")} · Sampled price stayed within 0.5% and odds within 2 percentage points around publication.`);
+  else if (memory.generated_at && (!input.asset || input.asset === "crypto") && memory.polymarket) {
+    const waiting = visibleDiscoveries.filter(row => row.asset === "crypto" && row.development && row.development.phase !== "moving");
+    notes.push(waiting.length
+      ? `Early signals · ${waiting.map(row => row.ticker).join(", ")} still need comparable price and odds samples around publication.`
+      : "Early signals · No first-hour crypto story in this view passed both the news and market checks.");
+  }
   const truncated = !!memory.coverage.reports_truncated || page.truncated || ranked.length > ranking.length || discoveries.length > visibleDiscoveries.length;
   const pending = pendingMappingCount(memory, input.beat_id, input.asset);
   const complete = !truncated && pending === 0 && newsBatchReady(memory,now);
@@ -108,7 +117,7 @@ export function attentionFor(memory: Memory, raw: unknown, now: number): Attenti
       market_assets: Object.keys(memory.quotes).length, news_assets: new Set(memory.reports.flatMap(r => Object.keys(r.scores))).size,
       excluded_assets: 0, truncated, news_requests: memory.coverage.news_requests, news_succeeded: memory.coverage.news_sources,
       pending_mappings: pending, worker_status: age >= 0 && age < REFRESH_MS + 120_000 ? memory.coverage.scoring : "stale",
-      worker_last_success_at: memory.generated_at, notes: memory.coverage.notes }, limitations: LIMITATIONS };
+      worker_last_success_at: memory.generated_at, notes: notes.slice(0, 20) }, limitations: LIMITATIONS };
 }
 export function assetOverview(memory: Memory, raw: unknown, now: number) {
   const resolved = resolveAsset(AssetRequestSchema.parse(raw).asset); if (!resolved.asset) return resolved.issue;

@@ -130,6 +130,13 @@ const canonicalDecimal = (raw: unknown, positiveValue = false) => {
 const cryptoAssets = SEED_BEATS.filter(row => row.asset === "crypto" && ["BTC", "ETH", "SOL", "HYPE"].includes(row.ticker));
 const assetBySymbol = new Map(cryptoAssets.map(row => [row.ticker, row]));
 const assetByBeat = new Map(cryptoAssets.map(row => [row.beat_id, row]));
+// Only the context batch includes these additional assets. Contract selection
+// and the public workspace still use the four assets indexed above.
+const pairAssets = ["XRP", "DOGE", "BNB", "ZEC"].flatMap(ticker => {
+  const matches = SEED_BEATS.filter(row => row.asset === "crypto" && row.ticker === ticker);
+  return matches.length === 1 ? matches : [];
+});
+const contextAssets = [...cryptoAssets, ...pairAssets];
 const iso = (ms: number) => new Date(ms).toISOString();
 const finiteTime = (value: unknown) => typeof value === "string" && Number.isFinite(Date.parse(value)) ? Date.parse(value) : NaN;
 
@@ -264,19 +271,20 @@ export function parseHyperliquidContexts(raw: unknown, receivedAt: string): { co
   const universe = meta.universe;
   if (!Array.isArray(universe) || universe.length !== contexts.length) return null;
   const indexes = new Map<string, number | null>();
-  for (const target of assetBySymbol.keys()) indexes.set(target, null);
+  for (const asset of contextAssets) indexes.set(asset.ticker, null);
   let dropped = 0;
   for (let i = 0; i < universe.length; i++) {
     const row = universe[i] as Record<string, unknown> | null;
     const name = row && typeof row === "object" && typeof row.name === "string" ? row.name : null;
     if (name && indexes.has(name)) {
-      if (indexes.get(name) !== null) indexes.set(name, -1);
-      else if (row && row.isDelisted !== true) indexes.set(name, i);
-      else dropped++;
+      if (indexes.get(name) !== null || (row?.isDelisted !== undefined && row.isDelisted !== false)) {
+        indexes.set(name, -1);
+        dropped++;
+      } else indexes.set(name, i);
     }
   }
   const result: HyperliquidPerp[] = [];
-  for (const asset of cryptoAssets) {
+  for (const asset of contextAssets) {
     const index = indexes.get(asset.ticker);
     if (index === undefined || index === null || index < 0) continue;
     const row = contexts[index];
@@ -352,6 +360,25 @@ export function pruneHyperliquid(input: HyperliquidMemory | undefined, now: numb
       && finiteTime(row.received_at) > now - HYPERLIQUID_SAMPLE_MS && finiteTime(row.received_at) <= now)
       .sort((a, b) => finiteTime(a.observed_at) - finiteTime(b.observed_at)).slice(-8)]).filter(([, rows]) => Array.isArray(rows) && rows.length));
   return { ...input, contracts, contexts, books, context_series, observations };
+}
+
+/** Worker-only marks from the same receipt-clock series as the public perps. */
+export function privatePairMarks(block: HyperliquidMemory | undefined, now: number): Map<string, { at: number; value: number }[]> {
+  const marks = new Map<string, { at: number; value: number }[]>();
+  if (!block) return marks;
+  for (const { beat_id, ticker } of pairAssets) {
+    const context = block.contexts[beat_id];
+    if (context?.beat_id !== beat_id || context.symbol !== ticker) continue;
+    const end = finiteTime(context.observed_at);
+    if (!(end <= now && now - end < HYPERLIQUID_OBSERVATION_MS)) continue;
+    const points = (block.context_series[beat_id] ?? []).map(row => ({ at: finiteTime(row.observed_at), value: Number(row.mark) }))
+      .filter(p => p.at > now - HYPERLIQUID_SAMPLE_MS && p.at <= now).slice(-8);
+    const last = points.at(-1);
+    if (last?.at !== end || last.value !== Number(context.mark)) continue;
+    if (points.some((p, i) => !Number.isFinite(p.value) || p.value <= 0 || (i > 0 && p.at <= points[i - 1]!.at))) continue;
+    marks.set(beat_id, points);
+  }
+  return marks;
 }
 
 /**
@@ -452,13 +479,14 @@ export async function collectHyperliquid(options: {
   const oldObservations = before.observations as Record<string, HyperliquidObservationSchemaType[]>;
   const [catalogResult, contextResult] = await Promise.allSettled([
     infoPost(fetcher, { type: "outcomeMeta" }, 1024 * 1024, state, overall),
-    infoPost(fetcher, { type: "metaAndAssetCtxs" }, 512 * 1024, state, overall),
+    infoPost(fetcher, { type: "metaAndAssetCtxs" }, 512 * 1024, state, overall)
+      .then(raw => parseHyperliquidContexts(raw, iso(clock()))),
   ]);
   let catalogGood = false, contextGood = false;
   let parsedCatalog: HyperliquidCandidate[] = [];
   let freshContexts: HyperliquidPerp[] = [];
   if (contextResult.status === "fulfilled") {
-    const parsed = parseHyperliquidContexts(contextResult.value, iso(clock()));
+    const parsed = contextResult.value;
     if (parsed) { contextGood = true; freshContexts = parsed.contexts; dropped += parsed.dropped; }
     else { dropped++; notes.push("Perpetual contexts did not match the provider universe; Hyperliquid context was withheld."); }
   } else notes.push("Perpetual contexts were unavailable; saved observations keep their original expiry.");
@@ -534,6 +562,12 @@ export async function collectHyperliquid(options: {
   };
   if (selected.length === 0 && (catalogGood || contextGood)) block.status = catalogGood && contextGood ? "ready" : "partial";
   block = HyperliquidMemorySchema.parse(pruneHyperliquid(block, clock()) ?? block);
+  // Keep the existing public books and their histories ahead of private marks.
+  for (const { beat_id } of pairAssets) {
+    if (Buffer.byteLength(JSON.stringify(block)) <= HYPERLIQUID_MAX_BYTES) return block;
+    delete block.contexts[beat_id];
+    delete block.context_series[beat_id];
+  }
   if (Buffer.byteLength(JSON.stringify(block)) > HYPERLIQUID_MAX_BYTES) {
     const stats = block.stats;
     return { version: 1, generated_at: iso(clock()), status: "partial", stats, contexts: {}, context_series: {}, contracts: {}, books: {}, observations: {},

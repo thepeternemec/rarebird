@@ -2,7 +2,7 @@ import type { HyperliquidPublicPerp, HyperliquidWorkspaceContract, HyperliquidWo
 import type { AttentionAssessmentFeedResponse } from "@rarebird/contracts/attention-assessment";
 import type { OpeningCandidate } from "./prediction-openings";
 import { hyperliquidAt, hyperliquidWorkspaceHref } from "./market-workspace";
-import { freshHeadline, isPriceRecap } from "./home-attention";
+import { currentPairing, freshHeadline, isPriceRecap } from "./home-attention";
 
 const minute = 60_000;
 const num = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
@@ -12,6 +12,15 @@ const asset = (row: OpeningCandidate) => row.kind === "crypto" || row.kind === "
 const normalize = (text: string) => text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const isRecap = (row: OpeningCandidate) => row.development?.phase === "moving" || isPriceRecap(row.evidence[0]?.title ?? "");
 export const isDeveloping = (row: OpeningCandidate) => !!row.development && !isRecap(row);
+
+export function storyPairing(row: OpeningCandidate, now: number) {
+  if (row.kind !== "crypto" || !isDeveloping(row) || !(Date.parse(row.expiresAt ?? "") > now)) return;
+  const pair = currentPairing(row.development, row.evidence[0], now);
+  if (!pair) return;
+  const venue = pair.venues.map(v => v === "polymarket" ? "Polymarket" : "Hyperliquid").join(" and ");
+  const time = new Date(pair.observed_at).toISOString().slice(11, 16);
+  return { venue, time };
+}
 
 // A shared report alone can join unrelated assets. Require the same asset in
 // the question, too. Never match short stock symbols such as F or ON as prose.
@@ -49,6 +58,7 @@ export function storyIndex(rows: OpeningCandidate[], now = Date.now()) {
   }
   const tier = (row: OpeningCandidate) => {
     if (isRecap(row)) return 0;
+    if (storyPairing(row, now)) return 7;
     if (/\.\.\.$|…$/.test(row.title.trim())) return 1;
     if (row.development) return 6;
     const report = row.evidence[0];

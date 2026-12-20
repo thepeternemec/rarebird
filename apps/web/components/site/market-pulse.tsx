@@ -163,7 +163,7 @@ function Signal({r,saved,watch}:{r:Reaction; saved:boolean; watch:()=>void}) {
 }
 
 function ReportSignal({lead,saved,watch}:{lead:NewsLead; saved:boolean; watch:()=>void}) {
-  const {watchTarget:asset,report}=lead;
+  const {watchTarget:asset,report,pairing}=lead;
   return <article className="mp-focus mp-report">
     <header>
       <CryptoMark ticker={lead.ticker}/>
@@ -180,7 +180,9 @@ function ReportSignal({lead,saved,watch}:{lead:NewsLead; saved:boolean; watch:()
       <a className="mp-source" href={report.url} target="_blank" rel="noopener noreferrer">{report.source} <ArrowUpRight size={14}/></a>
     </div>
     <div className="mp-check"><b>Watch next</b><p>{lead.next}</p>
-      <span>No paired price and odds samples for this report yet.</span></div>
+      <span>{pairing
+        ? `Samples through ${pairing.time} UTC show a price range under 0.5%. Odds on ${pairing.venue} varied by less than 2 points.`
+        : "No paired price and odds samples for this report yet."}</span></div>
     <div className="mp-bottom">
       <details className="mp-proof"><summary>Why it’s here <ChevronDown size={16}/></summary>
         <div><p>Jev rated this report {Math.round(report.scores!.novelty*100)}/100 for novelty and {Math.round(report.scores!.materiality*100)}/100 for materiality. These scores describe the reporting. The market may already have reacted.</p></div>

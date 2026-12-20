@@ -41,12 +41,17 @@ export function makeReport(title: string, url: string, source: string, published
 }
 
 // Bare symbols are candidates only in crypto feeds and crypto-specific searches.
-// Ignore pair denominators and ambiguous words (HYPE still needs $HYPE or Hyperliquid).
+// XRP and BNB already match catalog labels. Let the longest name win there
+// (e.g. BNB Attestation Service). Cashtags and trading pairs use matchAssets.
 function cryptoMentions(title: string): string[] {
   if (title.length > 500) return [];
   const candidates: string[] = [];
-  for (const match of title.matchAll(/\b(?:BTC|ETH|SOL|AVAX|USDT|ZEC)\b/g)) {
-    if (/[/-]\s*$/.test(title.slice(0, match.index))) continue;
+  for (const match of title.matchAll(/\b(?:BTC|ETH|SOL|AVAX|USDT|ZEC|DOGE|HYPE)\b/g)) {
+    const before = title.slice(0, match.index);
+    if (/[/-]\s*$/.test(before)) continue;
+    if (match[0] === "DOGE" && (/\bbaby\s+$/i.test(before)
+      || /\b(?:government|federal|agency|agencies|department|white house|taxpayers?)\b/i.test(title))) continue;
+    if (match[0] === "HYPE" && !/^\s+(?:tokens?|ETFs?|staking|unlocks?|burns?|buybacks?|perps?|futures)\b/i.test(title.slice(match.index + 4))) continue;
     const id = index.tickers.get(match[0]);
     if (id && byId.get(id)?.asset === "crypto") candidates.push(id);
   }
@@ -63,7 +68,10 @@ export async function collectProviders(_previous: Memory, now: number, fetcher: 
   const stockNames = rotate(equities, 24);
   const queries = [
     { id: "google-stocks", crypto: false, when: "1d", keywords: ["stock earnings", "stock buyback", "merger agreement", "FDA approval", "earnings guidance", "dividend increase", "analyst upgrade", "investor lawsuit"] },
-    { id: "google-crypto", crypto: true, when: "2h", keywords: ["Bitcoin", "Ethereum", "Solana", "Hyperliquid", "crypto hack", "token unlock", "crypto ETF", "crypto regulation", "stablecoin", "exchange listing", "protocol upgrade", "token burn"] },
+    { id: "google-crypto", crypto: true, when: "2h", keywords: [
+      "Bitcoin", "Ethereum", "Solana", "XRP", "Dogecoin", "BNB", "Hyperliquid", "Zcash",
+      "crypto hack", "token unlock", "crypto ETF", "crypto regulation", "stablecoin", "exchange listing", "protocol upgrade", "token burn",
+    ] },
     ...[0, 1, 2].map(i => ({ id: `google-stocks-${i + 1}`, crypto: false, when: "1d", keywords: stockNames.slice(i * 8, i * 8 + 8) })),
     { id: "google-coins", crypto: true, when: "1d", keywords: rotate(coins, 8) },
   ];

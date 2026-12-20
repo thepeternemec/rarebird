@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { SEED_BEATS, type AttentionCandidate, type AttentionMarketObservation } from "@rarebird/contracts";
-import { collectPolymarketPairs, PolymarketPairsSchema } from "./polymarket-pairs.js";
+import { collectPolymarketPairs, PolymarketPairsSchema, POLYMARKET_PAIR_BYTES } from "./polymarket-pairs.js";
 import { newsWindow, type NewsWindow } from "./news-window.js";
 import { screenReports, headlineKey } from "./news-screen.js";
 import { MemoryRepository } from "./blob-memory.js";
@@ -92,6 +92,8 @@ function mergeCollection(previous: Memory, collection: Collection, now: number, 
   // Keep the newest evidence within a strict size bound. A bounded scan is disclosed, never described as exhaustive.
   const screen = screenReports([...byReport.values()], memory.comparisons, attempted, now, freshOnly);
   memory.reports = screen.reports.slice(0, 500);
+  // A pair expires on a missed run. Rebuild only from the current batch.
+  for (const report of memory.reports) delete report.pairings;
   for (const quote of collection.quotes) {
     const old = memory.quotes[quote.beat_id];
     if (old && Date.parse(old.observed_at) > Date.parse(quote.observed_at)) continue;
@@ -291,10 +293,11 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
   // Share the existing lease and snapshot. Book collection never runs on user reads.
   if (config.polymarket && config.lowUsage && config.scoring) {
     for (const t of memory.polymarket?.tracks ?? []) t.current = false;
-    const space = Buffer.byteLength(JSON.stringify({ ...memory, traces: [], polymarket: null })) + 4096 <= MAX_SNAPSHOT_BYTES;
+    const space = Buffer.byteLength(JSON.stringify({ ...memory, traces: [], polymarket: null })) + POLYMARKET_PAIR_BYTES <= MAX_SNAPSHOT_BYTES;
     if (space && repo.clock() - start <= 110_000) {
       try {
         const block = await (dependencies.collectPolymarket ?? collectPolymarketPairs)(memory.polymarket, repo.clock);
+        if (Buffer.byteLength(JSON.stringify(block)) > POLYMARKET_PAIR_BYTES) throw new Error("pairing_size_limit");
         memory.polymarket = PolymarketPairsSchema.parse(block);
       } catch {
         memory.coverage.notes.push("Polymarket books unavailable this run.");
@@ -327,7 +330,7 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
       const states = mappings.map(j => reaction(j.beat_id!, byId.get(j.left_report_id)!.published_at));
       const paired = states.filter(s => s === "paired").length;
       const prices = states.filter(s => s === "price_only").length;
-      memory.coverage.notes.push(`First-hour picks · ${paired} below 0.5% in price and 2 points in odds · ${prices} with price only · ${states.length - prices - paired} without comparable samples.`);
+      memory.coverage.notes.push(`New matches selected for AI · ${paired} with quiet price and odds · ${prices} with price only · ${states.length - prices - paired} without comparable samples.`);
     }
     const queue = [...mappings, ...pairQueue(memory, mappings, attempted, config.lowUsage ? 2 : 8)];
     const batches: EventJob[][] = [];
@@ -360,6 +363,16 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
         });
         memory.comparisons = memory.comparisons.slice(-160);
       } catch { failed = true; memory.coverage.notes.push("Some mappings or comparisons were not completed; reserved or ambiguous requests are not retried automatically."); }
+    }
+    // A report may have been scored seconds after publication. Recheck its
+    // measurements on subsequent runs independently of the model ledger.
+    if (reaction) for (const report of memory.reports) {
+      if (checkTime - Date.parse(report.published_at) >= 3600_000) continue;
+      for (const [beat, score] of Object.entries(report.scores)) {
+        if (!useful(score) || score.novelty < .70 || score.materiality < .55 || report.moved_assets?.includes(beat)) continue;
+        const pairing = reaction.pairing(beat, report.published_at);
+        if (pairing) (report.pairings ??= {})[beat] = pairing;
+      }
     }
     const now = repo.clock(), candidates = attentionCandidates(memory, now);
     const planned = reaction ? developingAssessments(candidates, memory, reaction, attempted, now)

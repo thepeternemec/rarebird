@@ -1,8 +1,12 @@
-import { HYPERLIQUID_OBSERVATION_MS, hyperliquidWorkspaceSnapshot } from "./hyperliquid.js";
+import type { EarlyPairing } from "@rarebird/contracts";
+import { HYPERLIQUID_OBSERVATION_MS, hyperliquidWorkspaceSnapshot, privatePairMarks } from "./hyperliquid.js";
 import type { Memory } from "./memory.js";
 
 export type Reaction = "paired" | "price_only" | "unknown" | "moved";
-export type NewsWindow = (beat: string, published: string) => Reaction;
+export type NewsWindow = {
+  (beat: string, published: string): Reaction;
+  pairing(beat: string, published: string): EarlyPairing | undefined;
+};
 type Sample = { at: number; value: number };
 const minute = 60_000;
 const maxGap = HYPERLIQUID_OBSERVATION_MS;
@@ -44,7 +48,9 @@ function alignedPrices(odds: Sample[], prices: Sample[], published?: number) {
 
 function synchronized(odds: Sample[], prices: Sample[], published: number, now: number) {
   const start = odds.filter(p => p.at <= published).length - 1;
-  return start >= 0 && change(alignedPrices(odds.slice(start), prices, published), published, now) === "quiet";
+  if (start < 0) return;
+  const aligned = alignedPrices(odds.slice(start), prices, published);
+  if (change(aligned, published, now) === "quiet") return Math.min(odds.at(-1)!.at, aligned.at(-1)!.at);
 }
 
 /** One read of the already collected market data per worker run. Prices on
@@ -57,6 +63,7 @@ export function newsWindow(memory: Memory, now: number, options: {
   const snapshot = hyperliquidWorkspaceSnapshot(memory.hyperliquid, now);
   const perps = new Map(snapshot?.perps.map(p => [p.beat_id, p.mark_history?.map(row =>
     ({ at: Date.parse(row.observed_at), value: row.mark_price })) ?? []]));
+  for (const [beat, marks] of privatePairMarks(memory.hyperliquid, now)) perps.set(beat, marks);
   const books = (snapshot?.contracts ?? []).flatMap(c => {
     if (c.rule.settlement_kind !== "mark" || !c.quote || c.quote.thin_book.active || !c.quote_history?.length) return [];
     const marks = perps.get(c.beat_id) ?? [];
@@ -69,13 +76,13 @@ export function newsWindow(memory: Memory, now: number, options: {
     if (valid.at(-1) !== c.quote_history.at(-1)) return [];
     const received = series.at(-1)?.received_at;
     const current = !!received && Date.parse(received) >= batchStart;
-    return [{ beat: c.beat_id, current, paired: valid, times: series.filter(q => q.rule_hash === c.rule_hash).map(q => Date.parse(q.observed_at)) }];
+    return [{ beat: c.beat_id, current, expires: Date.parse(c.expiry), paired: valid, times: series.filter(q => q.rule_hash === c.rule_hash).map(q => Date.parse(q.observed_at)) }];
   });
   const references = (id: string) => (memory.samples[id] ?? []).map(([at, value]) => ({ at, value }));
-  const poly = (memory.polymarket?.tracks ?? []).filter(t => t.expires > now);
+  const poly = (memory.polymarket?.tracks ?? []).filter(t => (t.opens ?? 0) <= now);
   const updated = (memory.polymarket?.checked_at ?? 0) >= batchStart;
   if (memory.polymarket && onCoverage) {
-    const fresh = poly.filter(t => updated && t.current && now - (t.samples.at(-1)?.at ?? 0) < maxGap);
+    const fresh = poly.filter(t => updated && t.current && t.expires > now && now - (t.samples.at(-1)?.at ?? 0) < maxGap);
     const consecutive = (rows: Sample[]) => {
       const [a, b] = rows;
       return a && b && b.at - a.at >= minute && b.at - a.at <= maxGap && now - b.at < maxGap;
@@ -85,17 +92,23 @@ export function newsWindow(memory: Memory, now: number, options: {
       return consecutive(odds) && [perps.get(t.beat_id) ?? [], references(t.beat_id)]
         .some(prices => consecutive(alignedPrices(odds, prices)));
     });
-    const describe = (rows: typeof poly) => rows.map(t => t.ticker).join(", ") || "none";
+    const describe = (rows: typeof poly) => [...new Set(rows.map(t => t.ticker))].join(", ") || "none";
     onCoverage(`Polymarket · Fresh books ${describe(fresh)} · Two price-aligned samples ${describe(paired)}.`);
   }
-  const classify: NewsWindow = (beat, timestamp) => {
+  const classify = (beat: string, timestamp: string): Exclude<Reaction, "paired"> | EarlyPairing => {
     const published = Date.parse(timestamp);
     if (!Number.isFinite(published) || published >= now) return "unknown";
     const prices = references(beat);
     const reference = change(prices, published, now);
     const perp = change(perps.get(beat) ?? [], published, now);
     if (reference === "moved" || perp === "moved") return "moved";
-    let result: Reaction = reference === "quiet" || perp === "quiet" ? "price_only" : "unknown";
+    const venues = new Set<EarlyPairing["venues"][number]>();
+    let observed = now, until = published + 3600_000;
+    function record(venue: EarlyPairing["venues"][number], at: number, expires: number) {
+      venues.add(venue);
+      observed = Math.min(observed, at);
+      until = Math.min(until, expires, at + maxGap);
+    }
     for (const old of memory.polymarket?.retired ?? []) {
       if (old.beat_id === beat && change(old.samples, published, now, true) === "moved") return "moved";
     }
@@ -104,9 +117,10 @@ export function newsWindow(memory: Memory, now: number, options: {
       const odds = change(t.samples, published, now, true);
       // A missed batch cannot certify calm, but a recorded swing still counts.
       if (odds === "moved") return "moved";
-      if (!updated || !t.current || odds !== "quiet") continue;
-      if ((perp === "quiet" && synchronized(t.samples, perps.get(beat)!, published, now)) ||
-          (reference === "quiet" && synchronized(t.samples, prices, published, now))) result = "paired";
+      if (!updated || !t.current || t.expires <= now || odds !== "quiet") continue;
+      const at = (perp === "quiet" ? synchronized(t.samples, perps.get(beat)!, published, now) : undefined)
+        ?? (reference === "quiet" ? synchronized(t.samples, prices, published, now) : undefined);
+      if (at !== undefined) record("polymarket", at, t.expires);
     }
     for (const book of books) {
       if (book.beat !== beat) continue;
@@ -119,16 +133,29 @@ export function newsWindow(memory: Memory, now: number, options: {
       const start = book.times.filter(t => t <= published).at(-1);
       const complete = start !== undefined && book.times.every(t =>
         t < start || aligned.some(p => Date.parse(p.observed_at) === t));
-      if (complete && odds === "quiet" && mark === "quiet") result = "paired";
+      if (complete && odds === "quiet" && mark === "quiet") {
+        const last = aligned.at(-1)!;
+        record("hyperliquid", Math.min(Date.parse(last.observed_at), Date.parse(last.mark_observed_at)), book.expires);
+      }
     }
-    return result;
+    if (venues.size && until > now) return {
+      venues: [...venues], observed_at: new Date(observed).toISOString(), valid_until: new Date(until).toISOString(),
+    };
+    return reference === "quiet" || perp === "quiet" ? "price_only" : "unknown";
   };
-  // The queues and diagnostics reuse the same decision for a given asset and time.
-  const cache = new Map<string, Reaction>();
-  return (beat, published) => {
+  // Both queues and saved, already-scored discoveries share the very same decision.
+  const cache = new Map<string, ReturnType<typeof classify>>();
+  const inspect = (beat: string, published: string) => {
     const key = beat + ":" + published;
     const value = cache.get(key) ?? classify(beat, published);
     cache.set(key, value);
     return value;
   };
+  return Object.assign((beat: string, published: string): Reaction => {
+    const value = inspect(beat, published);
+    return typeof value === "string" ? value : "paired";
+  }, { pairing(beat: string, published: string) {
+    const value = inspect(beat, published);
+    return typeof value === "string" ? undefined : value;
+  } });
 }

@@ -57,8 +57,16 @@ export const AttentionJevScoresSchema = z.object({
   meaningful: probability.nullable(), current_attention: probability.nullable(), news_significance: probability.nullable(),
   market_support: probability.nullable(), contradiction: probability.nullable(),
 });
+/** Latest verified pair of an asset price and same-contract odds around publication. */
+export const EarlyPairingSchema = z.object({
+  venues: z.array(z.enum(["polymarket", "hyperliquid"])).min(1).max(2),
+  observed_at: time, valid_until: time,
+});
+export type EarlyPairing = z.infer<typeof EarlyPairingSchema>;
+
 /** A read-time discovery label, scoped to a single saved report and asset. */
 export const DevelopmentSchema = z.object({
+  pairing: EarlyPairingSchema.optional(),
   report_id: z.string(), published_at: time, valid_until: time,
   phase: z.enum(["developing", "follow_up", "moving"]),
   prior_report_id: z.string().nullable(), next_check: z.string().max(200),
