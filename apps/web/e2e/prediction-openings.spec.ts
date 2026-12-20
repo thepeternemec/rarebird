@@ -330,13 +330,13 @@ test("inspect the strike and trace open interest with the initial snapshot and n
   expect(api.blockedWrites).toEqual([]);
 });
 
-test("a new crypto report leads without quotes, shows collection health and opens its source without AI", async ({page,api}) => {
-  const snapshot = attentionFixture("crypto");
+for (const kind of ["crypto", "equity"] as const) test(`a new ${kind} report leads without quotes, shows collection health and opens its source without AI`, async ({page,api}) => {
+  const snapshot = attentionFixture(kind);
   const asset = snapshot.ranking[0]!, source = asset.news[0]!;
-  const report = { ...source, report_id:"new-filing", title:"Bitcoin ETF enters final review", source:"Fixture Wire",
+  const report = { ...source, report_id:"new-filing", title:kind === "crypto" ? "Bitcoin ETF enters final review" : "NVIDIA files a new supply agreement", source:"Fixture Wire",
     novelty:.82, materiality:.77, model:"TEST_ONLY",request_hash:"test",scored_at:AT,product:.8,recency_weight:1,contribution:.8 };
   snapshot.ranking = [];
-  snapshot.news_discoveries=[{beat_id:asset.beat_id,ticker:asset.ticker,label:asset.label,asset:"crypto",report,
+  snapshot.news_discoveries=[{beat_id:asset.beat_id,ticker:asset.ticker,label:asset.label,asset:kind,report,
     known_at:AT,expires_at:asset.expires_at,priority:64,score_kind:"heuristic_evidence_priority_not_probability",
     development:{report_id:report.report_id,published_at:report.published_at,prior_report_id:null,phase:"developing",
       valid_until:new Date(Date.parse(AT)+30_000).toISOString(),priority:58,next_check:"Check the official filing for conditions."}}];
@@ -358,6 +358,9 @@ test("a new crypto report leads without quotes, shows collection health and open
   await expect(page.locator("#news-health")).toContainText("8 headline and asset matches await scoring");
   await expect(page.locator("#news-health")).toContainText("1 match has no confirmed score");
   await expect(page.locator("#news-health")).toContainText("Showing 1 of 12 qualifying discoveries");
+  await expect(page.locator("#news-health")).toContainText(kind === "crypto" ? "Developing crypto · BTC" : "Developing stocks · NVDA");
+  await expect(page.locator("#news-health")).toContainText("Price reaction unconfirmed");
+  await expect(page.locator("#news-health")).not.toContainText(/Price watch|Price \+ odds/);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(paid).toBe(0);
 });
@@ -396,14 +399,16 @@ for (const paired of [true, false]) test(`minute-backed news and the coverage su
   await expect(card).toContainText(paired ? "Polymarket" : "Odds unverified");
   if (!paired) await expect(card).not.toContainText("No verified price window");
   await page.getByRole("button", { name: "News coverage details" }).click();
-  await expect(page.locator("#news-health")).toContainText(paired ? "Early signals · BTC" : "No active pairs");
+  await expect(page.locator("#news-health")).toContainText(paired ? "Price + odds · BTC" : "Price watch · BTC");
+  await expect(page.locator("#news-health")).not.toContainText(/Price reaction unconfirmed|No active pairs/);
   if (!paired) await expect(page.locator("#news-health")).toContainText("Price watch · BTC · Odds unverified");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.clock.setFixedTime(new Date(Date.parse(AT) + 16_000));
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect(card).toContainText("No verified price window");
   await expect(card).not.toContainText(/Early signal|Price watch/);
-  await expect(page.locator("#news-health")).not.toContainText("Early signals · BTC", { timeout: 1200 });
+  await expect(page.locator("#news-health")).toContainText("Developing crypto · BTC · Price reaction unconfirmed", { timeout: 1200 });
+  await expect(page.locator("#news-health")).not.toContainText("Price + odds · BTC");
   await expect(page.locator("#news-health")).not.toContainText("Price watch · BTC");
   expect(reads).toBe(1);
   expect(api.evaluations).toBe(0);

@@ -40,17 +40,22 @@ const companyActions = [
   /^\s+(?:raises|cuts|lifts|revises|withdraws)\s+(?:(?:full[- ]year|annual|quarterly|earnings|revenue|profit|FY\d*)\s+){0,2}guidance\b/i,
   /^\s+(?:announces|approves|declares)\s+(?:an?\s+)?(?:new\s+)?(?:\$[\d,.]+(?:\s*(?:[bm]|billion|million))?\s+)?(?:buyback|dividend|share repurchase|merger)\b/i,
   /^\s+(?:(?:to recall|recalls)\s+\d[\d,]*|agrees to (?:acquire|merge|buy))\b/i,
+  /^\s+(?:wins|secures|signs|lands)\s+(?:[\w$.,-]+\s+){0,4}(?:contract|deal|agreement)\b/i,
 ];
 const chainAction = /^\s+(?:validators?\s+(?:halt|approve|vote|resume|reject|schedule)|token\s+(?:unlock|burn|issuance)|mainnet\s+(?:upgrade|launch|outage)|staking\s+(?:deposits|withdrawals))\b/i;
 function announcements(title: string, crypto: boolean) {
   const found: string[] = [];
   if (!discoveryHeadline(title)) return found;
-  for (const match of title.matchAll(/\b[A-Z][A-Z0-9]{2,9}(?=\)?\s)/g)) {
+  for (const match of title.matchAll(/\b[A-Z][A-Z0-9]{1,9}(?=\)?(?:\s|$|[,;]))/g)) {
     const symbol = match[0], id = index.tickers.get(symbol);
     if (!id || (byId.get(id)?.asset === "crypto") !== crypto) continue;
     const before = title.slice(0, match.index), after = title.slice(match.index + symbol.length).replace(/^\)/, "");
     const exchange = /\b(?:NASDAQ|NYSE)\s*:\s*$/i.test(before);
-    if (/[/$-]\s*$/.test(before) || (exchange ? crypto : ordinary.test(symbol))) continue;
+    if (/[/$-]\s*$/.test(before) || (exchange ? crypto : symbol.length < 3 || ordinary.test(symbol))) continue;
+    if (exchange && /\b(?:stock split|share repurchase|buyback|merger|acquisition) (?:for|by|of) (?:NASDAQ|NYSE):\s*$/i.test(before)) {
+      found.push(id);
+      continue;
+    }
     if (crypto && /^(?:BTC|ETH|SOL|AVAX|USDT|ZEC|DOGE|HYPE)$/.test(symbol)) continue; // existing alias guards below
     const transfer = /\b(?:halts|freezes|suspends|resumes)\s+$/i.test(before) && /^\s+(?:deposits|withdrawals|trading)\b/i.test(after);
     if (crypto ? chainAction.test(after) || transfer : companyActions.some(action => action.test(after))) found.push(id);
@@ -64,6 +69,8 @@ export function makeReport(title: string, url: string, source: string, published
   // NASDAQ:NVDA names the issuer, not the exchange operator. Keep the
   // publisher's exact title for deduplication, scoring and attribution.
   const names = title.replace(/\b(?:NASDAQ|NYSE)\s*:\s*/gi, " ")
+    .replace(/\b(?:Nasdaq[- ]?(?:100|Composite)|CME_MINI)\b/gi, " ")
+    .replace(/(?:[$€£]\s*|\d\.)3M\b/gi, " ")
     .replace(/\bprice targets?\b/gi, " ")
     .replace(/\b[A-Z][A-Z0-9]{2,9}\b/g, code => index.tickers.get(code) === "" ? " " : code);
   const ids = [...new Set([...(candidates ?? []), ...announcements(title, false),
@@ -109,7 +116,10 @@ export async function collectProviders(_previous: Memory, now: number, fetcher: 
     Array.from({ length: count }, (_, i) => catalog[(slot * count + i) % catalog.length]!.label);
   const stockNames = rotate(equities, 24);
   const queries = [
-    { id: "google-stocks", crypto: false, when: "2h", keywords: ["stock earnings", "stock buyback", "merger agreement", "FDA approval", "earnings guidance", "dividend increase", "analyst upgrade", "investor lawsuit"] },
+    { id: "google-stocks", crypto: false, when: "2h", keywords: [
+      "stock earnings", "raises guidance", "cuts guidance", "buyback", "merger agreement", "FDA approval",
+      "recall", "agrees to acquire", "wins contract", "NASDAQ", "NYSE",
+    ] },
     { id: "google-crypto", crypto: true, when: "2h", keywords: [
       "Bitcoin", "Ethereum", "Solana", "XRP", "Dogecoin", "BNB", "Hyperliquid", "Zcash",
       "crypto hack", "token unlock", "crypto ETF", "crypto regulation", "stablecoin", "exchange listing", "protocol upgrade", "token burn",
@@ -123,9 +133,28 @@ export async function collectProviders(_previous: Memory, now: number, fetcher: 
     ...[0, 1].map(i => ({ id: `google-stocks-${i + 1}`, crypto: false, when: "2h", keywords: stockNames.slice(i * 12, i * 12 + 12) })),
     { id: "google-coins", crypto: true, when: "2h", keywords: rotate(coins, 8) },
   ];
-  const googleTasks = queries.map(q => async () => (await searchGoogleNews(q.keywords, { when: q.when, maxAttempts: 1, requestTimeoutMs: 8000 }, request)).flatMap(a => {
-      const row = makeReport(a.title, a.url, a.source.title, a.dateTime, now, q.crypto ? cryptoMentions(a.title) : undefined); return row ? [row] : [];
-    }));
+  // Count source results separately from matches. A healthy request can
+  // return nothing recent, or fresh headlines with no tracked asset.
+  const timelyChecks = new Set<string>();
+  let entries = 0, stockMatches = 0, cryptoMatches = 0;
+  function collectItem(check: string, crypto: boolean, title: string, url: string, publisher: string, published: string | null) {
+    const age = now - Date.parse(published ?? "");
+    if (!(age >= 0 && age < RETENTION_MS)) return [];
+    const row = makeReport(title, url, publisher, published, now, crypto ? cryptoMentions(title) : undefined);
+    if (age < 3600_000) {
+      timelyChecks.add(check);
+      entries++;
+      for (const id of row?.candidates ?? []) {
+        if (byId.get(id)?.asset === "crypto") cryptoMatches++;
+        else stockMatches++;
+      }
+    }
+    return row ? [row] : [];
+  }
+  const googleTasks = queries.map(q => async () => {
+    const articles = await searchGoogleNews(q.keywords, { when: q.when, maxAttempts: 1, requestTimeoutMs: 8000 }, request);
+    return articles.flatMap(a => collectItem(q.id, q.crypto, a.title, a.url, a.source.title, a.dateTime));
+  });
   const feeds = [...CRYPTO_FEEDS, ...MARKET_FEEDS];
   const feedTasks = feeds.map(feed => async () => {
       const response = await request(feed.url, { headers: { Accept: "application/rss+xml, application/xml", "User-Agent": "Rarebird/1.0 (+https://www.rarebird.network)" } });
@@ -133,10 +162,7 @@ export async function collectProviders(_previous: Memory, now: number, fetcher: 
       const xml = await response.text();
       assertFeedXml(xml);
       const crypto = CRYPTO_FEEDS.includes(feed);
-      return parseFeed(xml, feed.publisher).flatMap(a => {
-        const row = makeReport(a.title, a.url, a.publisher, a.published_at, now, crypto ? cryptoMentions(a.title) : undefined);
-        return row ? [row] : [];
-      });
+      return parseFeed(xml, feed.publisher).flatMap(a => collectItem(feed.id, crypto, a.title, a.url, a.publisher, a.published_at));
     });
   const marketTasks: Array<() => Promise<Quote[]>> = [];
   const key = process.env.ALPACA_API_KEY ?? process.env.APCA_API_KEY_ID, secret = process.env.ALPACA_SECRET_KEY ?? process.env.APCA_API_SECRET_KEY;
@@ -188,6 +214,12 @@ export async function collectProviders(_previous: Memory, now: number, fetcher: 
   const news = [...google, ...feedResults];
   const sources = news.filter(r => r.status === "fulfilled");
   const failedMarkets = market.filter(r => r.status === "rejected").length;
+  if (sources.length) {
+    const matches = (n: number, label: string) => `${n} ${label} ${n === 1 ? "match" : "matches"}`;
+    notes.push(entries
+      ? `First hour across all feeds · ${entries} ${entries === 1 ? "entry" : "entries"} from ${timelyChecks.size} ${timelyChecks.size === 1 ? "check" : "checks"} · ${matches(stockMatches, "stock")} · ${matches(cryptoMatches, "crypto")} before filtering.`
+      : "No feed entries published in the past hour were found in the successful checks.");
+  }
   if (sources.length !== news.length) {
     // Publish only our fixed source identifiers. Responses and exception
     // messages can contain arbitrary third-party text or request URLs.

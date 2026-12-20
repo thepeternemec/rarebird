@@ -5,6 +5,13 @@ const HOUR = 3600_000;
 type Story = AttentionCandidate["news"][number];
 const recap = /\b(?:recap|round[- ]?up|technical analysis|price (?:analysis|update|action)|market wrap|what happened|why .{0,55}(?:up|down|rallied|fell|rose)|(?:surges?|jumps?|rallies|rallied|soars?|plunges?|drops?|tumbles?|slides?|gains?|falls?|rises?|rose|fell|climbs?|dips?|down|up)\s+(?:over |nearly |more than )?\d+(?:\.\d+)?\s*(?:%|percent)|hits? (?:a )?(?:new |record |all[- ]time )?(?:high|low))(?=\W|$)/i;
 
+// A percentage describing operations can be the news itself. Only mask that
+// specific clause, so a separate share or token move still rules out "early".
+const operatingChange = /\b(?:earnings|sales|revenue|profits?|issuance|token supply)\s+(?:up|down)\s+\d+(?:\.\d+)?\s*(?:%|percent\b)/gi;
+const isRecap = (title: string) => recap.test(title.replace(operatingChange, " "));
+const quotePage = /\blive exchange rate\b|\bprice at\b.*\bprediction market\b|\b(?:could|will|can) .{1,50} (?:reach|hit) \$[\d,.]+/i;
+const announcement = /\b(?:depegs?|(?:loses?|lost) (?:its |the )?peg|stock split|share repurchase|(?:wins|secures|signs|lands)\s+(?:[\w$.,-]+\s+){0,4}(?:contract|deal|agreement))\b/i;
+
 // A mixed headline can carry a material fact even when it also reports a price move.
 // This helps select evidence for Jev. It never asserts that markets have not reacted.
 const catalyst = /\b(?:approv(?:es?|ed|al)|fil(?:es|ed|ing)|ruling|lawsuit|settlement|votes?|proposal|upgrad(?:e|es|ed)|mainnet|launch(?:es|ed)?|list(?:s|ing)|delist(?:s|ing)|hack(?:ed)?|exploit(?:ed)?|breach|halts?|outage|suspend(?:s|ed)?|resum(?:es|ed)|unlock(?:s|ed)?|burn(?:s|ed)?|treasury|issuance|merger|acquir(?:es|ed)|buyback|guidance|recalls?|earnings|revenue|sales|profit|inflows?|outflows?|withdrawals?|indictment|arrested|rejects?|denies|delays?|cancels?|bankruptcy|resign(?:s|ed)?)\b/i;
@@ -12,12 +19,12 @@ const noise = /\b(?:how to (?:buy|sell|trade|stake|mine)|beginners?['’]? guide
 const priceOnly = /\b(?:price (?:surge|spike|plunge|drop|rally|slump)|shorts? (?:crushed|squeezed)|why (?:is|are) .{1,60} (?:rising|falling|surging|crashing)|(?:bullish|bearish|recovery) signal|(?:price|token) (?:breaks?|crosses?|nears?|reclaims?|hits?) \$)/i;
 
 export function mappingPriority(beat: string, title: string, published: string, now: number): number {
-  if (!evidenceIdentitySupported(beat, title) || noise.test(title)) return 0;
+  if (!evidenceIdentitySupported(beat, title) || noise.test(title) || quotePage.test(title)) return 0;
   // A forecast that mentions an incident still fails the discovery filter.
   // Leave the scarce scoring slots for the incident and its follow-ups.
   if (!discoveryHeadline(title)) return 0;
-  const concrete = catalyst.test(title);
-  const commentary = recap.test(title) || priceOnly.test(title);
+  const concrete = catalyst.test(title) || announcement.test(title);
+  const commentary = isRecap(title) || priceOnly.test(title);
   if (!concrete && commentary) return 0;
   if (now - Date.parse(published) >= HOUR) return 1;
   return concrete && !commentary ? 3 : 2;
@@ -44,7 +51,7 @@ export function developmentFor(candidate: Pick<AttentionCandidate, "beat_id" | "
     || !(Date.parse(report.known_at) >= published && Date.parse(report.known_at) <= now)
     || !(Date.parse(report.scored_at) >= published && Date.parse(report.scored_at) <= now)
     || !usefulAttentionEvidence(candidate.beat_id, report) || report.novelty < .70 || report.materiality < .55
-    || !discoveryHeadline(report.title) || recap.test(report.title)) return undefined;
+    || !discoveryHeadline(report.title) || isRecap(report.title) || quotePage.test(report.title)) return undefined;
 
   let prior: string | null = null;
   for (const pair of memory?.comparisons ?? []) {

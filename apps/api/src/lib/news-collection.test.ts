@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { SEED_BEATS, usefulAttentionEvidence } from "@rarebird/contracts";
 import { mappingPriority } from "./attention-news-discovery.js";
 import { emptyMemory, REFRESH_MS, RETENTION_MS } from "./memory.js";
-import { collectProviders } from "./providers.js";
+import { collectProviders, makeReport } from "./providers.js";
 import { CRYPTO_FEEDS } from "./providers/cryptofeeds.js";
 
 const now = Date.parse("2026-12-19T17:20:00Z");
@@ -33,7 +33,12 @@ test("every batch searches timely crypto catalysts and rotates both asset classe
     assert.equal(batch.stats?.news_succeeded, 17);
     assert.ok(batch.requests.some(u => u.hostname === "www.cnbc.com"));
     assert.ok(batch.requests.some(u => u.hostname === "feeds.content.dowjones.io"));
-    assert.ok(batch.queries.every(q => /when:[12]h$/.test(q)));
+    // A long disjunction with the time limit at the end returned months-old
+    // results. The window must precede every group, including name rotations.
+    assert.ok(batch.queries.every(q => /^when:[12]h \("[^"]+"(?: OR "[^"]+")+\)$/.test(q)));
+    const stocks = batch.queries.find(q => q.includes('"stock earnings"'))!;
+    for (const term of ["raises guidance", "cuts guidance", "agrees to acquire", "buyback", "wins contract"])
+      assert.ok(stocks.includes('"' + term + '"'), term);
     const fresh = batch.queries.find(q => q.includes("when:2h") && q.includes("token unlock"));
     for (const keyword of ["token unlock", "Bitcoin", "Ethereum", "Solana", "Hyperliquid"]) assert.ok(fresh?.includes(keyword), keyword);
     const paired = batch.queries.filter(q => q.includes("when:1h"));
@@ -55,6 +60,24 @@ test("every batch searches timely crypto catalysts and rotates both asset classe
   for (const b of SEED_BEATS) {
     if (!b.asset || b.asset === "equity" || b.asset === "crypto") assert.ok(names.has(b.label), b.label);
   }
+});
+
+test("first-hour collection distinguishes timely results from possible matches and counts no future dates", async () => {
+  const entry = (title: string, age: number) => '<item><title>' + title + '</title><link>https://example.test/' + age +
+    '</link><pubDate>' + new Date(now - age).toUTCString() + '</pubDate><source>Wire</source></item>';
+  const batch = await collect(now, url => {
+    const body = url.hostname === "www.coindesk.com" ? entry("BTC validators schedule a vote", 90_000)
+      + entry("Ethereum upgrade reminder", 3600_000) + entry("Bitcoin ETF decision", -120_000)
+      : url.searchParams.get("q")?.includes('"stock earnings"') ? entry("NVDA raises guidance", 100_000)
+        + entry("Local zoo opens a reptile exhibit", 200_000) : "";
+    return new Response("<rss><channel>" + body + "</channel></rss>");
+  });
+  assert.equal(batch.requests.length, 17);
+  assert.equal(batch.reports.length, 3); // Include the older original for copy detection.
+  assert.match(batch.notes.join(" "), /First hour across all feeds · 3 entries from 2 checks · 1 stock match · 1 crypto match before filtering/);
+  const quiet = await collect(now);
+  assert.equal(quiet.news_sources, 17);
+  assert.match(quiet.notes.join(" "), /No feed entries published in the past hour/);
 });
 
 test("crypto-only ticker mentions become candidates without assumed identity or publication", async () => {
@@ -111,6 +134,31 @@ test("first-hour issuer and token actions enter the same screened queue without 
       assert.ok(!usefulAttentionEvidence(id, { title, identity: .89, relevance: .99, materiality: .99 }));
     }
   }
+});
+
+test("specific issuer actions nominate exchange symbols without mistaking index names or dollar amounts for companies", () => {
+  const tickers = (title: string) => makeReport(title, "https://example.test/issuer", "Wire", new Date(now - 90_000).toISOString(), now)
+    ?.candidates.map(id => SEED_BEATS.find(b => b.beat_id === id)!.ticker) ?? [];
+  assert.deepEqual(tickers("NASDAQ:NVDA secures $2B defense contract"), ["NVDA"]);
+  assert.deepEqual(tickers("Board approves stock split for NYSE:GM"), ["GM"]);
+  assert.deepEqual(tickers("Netflix (NASDAQ: NFLX) signs $18.3M deal"), ["NFLX"]);
+  assert.deepEqual(tickers("3M announces a $3M buyback"), ["MMM"]);
+  assert.deepEqual(tickers("Nasdaq announces a share buyback"), ["NDAQ"]);
+  for (const title of ["New Nasdaq-100 index outlook", "CME_MINI:NQ1! outlook", "NASDAQ:NVDA analyst price target",
+    "NYSE:SUI secures $2B defense contract", "NASDAQ:NVDA.X wins contract", "NASDAQ:ADA wins contract"])
+    assert.deepEqual(tickers(title), [], title);
+});
+
+test("conversion tables and dated bets do not spend a news slot ahead of genuine developments", () => {
+  const btc = tickerId("BTC"), at = new Date(now - 60_000).toISOString();
+  for (const title of ["1 BTC to BURN - Bitcoin to BURN Live Exchange Rate",
+    "Bitcoin price at Dec 20, 2026 at 1pm EST Crypto Prediction Market",
+    "Could Bitcoin Reach $300,000 Again This Month?", "Bitcoin has rallied 9% in a day"]) {
+    assert.equal(mappingPriority(btc, title, at, now), 0, title);
+  }
+  for (const title of ["Bitcoin exchange secures a new custody deal", "Bitcoin stablecoin loses its peg",
+    "Bitcoin developers test emergency upgrade", "Bitcoin exchange rate rule approved by SEC"])
+    assert.equal(mappingPriority(btc, title, at, now), 3, title);
 });
 
 test("unavailable publishers and masquerading HTML are counted once and reported by safe identifiers", async () => {

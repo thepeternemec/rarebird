@@ -59,7 +59,11 @@ The deployed app runs without Supabase or OAuth credentials. Earlier account rec
 
 ## Low usage production collection
 
-The worker keeps 17 scheduled news requests. Five searches use a two-hour window to retain overlap for syndicated headlines. One targets first-hour ticker and network terms for the eight paired crypto assets. Two groups of twelve equity names cover the same stock rotation. Crypto aliases such as Ether in an ETF headline and XRPL in a validator vote only nominate candidates for identity scoring.
+Each run makes 17 news requests across six Google News searches and eleven publisher feeds. The time limit comes first in each search, followed by a group of quoted terms. A trailing time limit on long queries returned months-old results during testing. The worker always checks publication times locally.
+
+Five searches use a two-hour window to retain overlap for syndicated headlines. One targets first-hour ticker and network terms for the eight paired crypto assets. Two groups of twelve equity names and one group of eight coins rotate through the catalog. An additional stock search checks for guidance changes, contracts, deals, recalls and exchange mentions across the catalog each run. Candidate selection still requires a tracked asset. Currency conversion pages, price bets and forecasts are filtered before AI scoring.
+
+News coverage distinguishes successful requests from feed entries published in the last hour. The first-hour totals cover all feeds before filtering. The same article can appear in more than one result and name several assets, so these counts do not measure unique events or AI calls. The app lists developing stories with an unconfirmed price reaction separately from price watches and measured price-and-odds pairs. A story may qualify before a second price observation arrives. It takes additional evidence to verify a quiet price or odds range.
 
 The combined discovery response holds up to 20 assets. Each asset class has ten reserved places. Fresh developments can use empty places from the other class. Within each asset, active paired reports and price watches take priority before the six-report cutoff. If the response still omits eligible assets, the coverage notes give the number displayed and the number available.
 

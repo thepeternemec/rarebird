@@ -68,6 +68,26 @@ function FindingLabel({ row, now }: { row: OpeningCandidate; now: number }) {
   return <small className="attention-kind" data-active={isDeveloping(row) || undefined}>{phase}</small>;
 }
 
+// A pair or price watch can expire before its story. Classify each deduplicated
+// development once, using the same clock and evidence as the card.
+function DevelopmentSummary({ rows, now }: { rows: OpeningCandidate[]; now: number }) {
+  const pairs: string[] = [], watches: string[] = [], stocks: string[] = [], coins: string[] = [];
+  for (const row of rows) {
+    if (row.evidence[0]?.attention?.finding === "conflicting_evidence" || !(Date.parse(row.expiresAt ?? "") > now)) continue;
+    if (storyPairing(row, now)) pairs.push(row.subject);
+    else if (storyPriceWatch(row, now)) watches.push(row.subject);
+    else if (row.kind === "stock") stocks.push(row.subject);
+    else if (row.kind === "crypto") coins.push(row.subject);
+  }
+  if (!pairs.length && !watches.length && !stocks.length && !coins.length) return <p>No qualifying first-hour stories in this view.</p>;
+  return <>
+    {!!pairs.length && <p>Price + odds · {pairs.join(", ")} · Sampled price range below 0.5%, odds range below 2 points.</p>}
+    {!!watches.length && <p>Price watch · {watches.join(", ")} · Odds unverified.</p>}
+    {!!stocks.length && <p>Developing stocks · {stocks.join(", ")} · Price reaction unconfirmed.</p>}
+    {!!coins.length && <p>Developing crypto · {coins.join(", ")} · Price reaction unconfirmed.</p>}
+  </>;
+}
+
 function SignalMark({ candidate }: { candidate: OpeningCandidate }) {
   // A quoted contract is measured in cents. No evidence score is displayed as odds.
   if (candidate.kind === "polymarket" || candidate.kind === "hyperliquid") {
@@ -180,10 +200,6 @@ export default function PredictionFrontpage() {
   const held = Math.min(health?.reserved_unscored ?? 0, pending);
   const waiting = pending - held;
   const displayed = sources?.attention?.news_discoveries?.length ?? 0;
-  // A pair expires before its news item. Derive this line from the same
-  // validated, current candidates as the cards, even in a tab left open.
-  const early = showCoverage ? allCandidates.filter(row => storyPairing(row, now)).map(row => row.subject) : [];
-  const watches = showCoverage ? allCandidates.filter(row => storyPriceWatch(row, now)).map(row => row.subject) : [];
   const { label: newsLabel, counts } = newsCoverage(sources?.attention, now);
 
   const [chartTarget, setChartTarget] = useState<{ticker: string} | null>(null);
@@ -402,8 +418,7 @@ export default function PredictionFrontpage() {
       {health.eligible_discoveries != null && displayed < health.eligible_discoveries
         ? <p>Showing {displayed} of {health.eligible_discoveries} qualifying discoveries. First-hour developments come first.</p>
         : health.truncated && <p>This snapshot reached its result limit. Only a selection of reports and signals is shown.</p>}
-      <p>Early signals · {early.length ? early.join(", ") : "No active pairs in this view."}</p>
-      {!!watches.length && <p>Price watch · {watches.join(", ")} · Odds unverified.</p>}
+      {showCoverage && feed?.attentionAvailable && <DevelopmentSummary rows={developments} now={now}/>}
       {health.notes?.filter(note => !note.startsWith("Early signals ·") &&
         !(health.eligible_discoveries != null && note.includes("assets with qualifying reports"))).map((note,i)=><p key={i}>{note}</p>)}
     </div>}

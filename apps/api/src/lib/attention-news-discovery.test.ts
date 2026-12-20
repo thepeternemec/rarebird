@@ -50,6 +50,19 @@ test("one discovery per exact asset avoids duplicates and the snapshot is bounde
   assert.ok(newsDiscoveries(coins, now).length <= 10);
 });
 
+test("changes to issuance and earnings are not price recaps, even when reported as a percentage", () => {
+  const c = candidate();
+  for (const [title, expected] of [
+    ["Bitcoin issuance down 10% under newly approved plan", true],
+    ["Bitcoin miner earnings up 5% and raises Q4 guidance", true],
+    ["Bitcoin up 5% after new issuance proposal", false],
+    ["Bitcoin miner earnings up 5%, stock jumps 8%", false],
+  ] as const) {
+    Object.assign(c.news[0]!, { title, published_at: iso(-300_000), known_at: iso(-220_000), scored_at: iso(-200_000) });
+    assert.equal(!!newsDiscoveries([c], now)[0]?.development, expected, title);
+  }
+});
+
 test("an actionable new fact leads a high-scoring recap until its original one-hour window ends", () => {
   const c = candidate(), base = c.news[0]!;
   c.news = [

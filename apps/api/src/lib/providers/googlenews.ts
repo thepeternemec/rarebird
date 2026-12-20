@@ -102,19 +102,19 @@ export interface GoogleNewsOptions {
   ceid?: string;
 }
 
-/**
- * One query, one topic. Google has no OR-batching across topics, so a catalog
- * of N costs N requests — but they are free, which is the whole point.
- */
+/** Keep the window ahead of the entire group. Long OR searches with a
+ * trailing window can fill the response with results months out of date.
+ * The worker still checks the publisher timestamp independently. */
 export async function searchGoogleNews(
   keywords: string[],
   options: GoogleNewsOptions = {},
   fetchImpl: typeof fetch = fetch,
 ): Promise<ProviderArticle[]> {
   const when = options.when ?? "1d";
-  // Quoted so a multi-word name is matched as a phrase.
-  const query = `${keywords.map((k) => `"${k}"`).join(" OR ")} when:${when}`;
-  const url = `${ENDPOINT}?q=${encodeURIComponent(query)}&hl=${options.hl ?? "en-US"}&gl=${options.gl ?? "US"}&ceid=${options.ceid ?? "US:en"}`;
+  const query = `when:${when} (${keywords.map((k) => `"${k}"`).join(" OR ")})`;
+  const url = ENDPOINT + "?" + new URLSearchParams({
+    q: query, hl: options.hl ?? "en-US", gl: options.gl ?? "US", ceid: options.ceid ?? "US:en",
+  });
 
   // Google rate-limits (429) under load, and a 5xx is usually transient. Retry
   // rather than dropping a topic for the whole cycle — a silently skipped topic
