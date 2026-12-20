@@ -30,6 +30,7 @@ const MOBILE_LINKS = NAVIGATION_LINKS.filter(link =>
 
 /** `insideApp` hides the redundant "Open app" entry: the visitor is already there. */
 export default function HomeNavigation({ active, contentId = "home-title", insideApp = false }: { active?: string; contentId?: string; insideApp?: boolean }) {
+  const home = active === "/" && !insideApp;
   const [expanded, setExpanded] = useState<string | null>(null);
   const nav = useRef<HTMLElement>(null);
   const closeTimer = useRef<number | null>(null);
@@ -89,6 +90,11 @@ export default function HomeNavigation({ active, contentId = "home-title", insid
         </form>}
       </div>}
       <div className="rb-home-nav-links">
+        {home && <>
+          <a href="#openings">Signal feed</a>
+          <a href="/app/markets">Markets</a>
+          <a href="#pricing">Pricing</a>
+        </>}
         {GROUPS.map(group => <div className="rb-home-nav-group" key={group.label} onPointerEnter={() => openGroup(group.label)} onPointerLeave={scheduleClose}>
           <button type="button" aria-expanded={expanded === group.label} aria-controls={`${id}-${group.label}`} onClick={() => setExpanded(expanded === group.label ? null : group.label)}>{group.label}<PixelChevronDown /></button>
           <div className="rb-home-nav-popover" id={`${id}-${group.label}`} hidden={expanded !== group.label}>
@@ -96,9 +102,9 @@ export default function HomeNavigation({ active, contentId = "home-title", insid
             <div className="rb-home-nav-options">{group.links.map(link => <a key={link.href} href={link.href} onClick={() => setExpanded(null)}><span className="rb-home-nav-link-icon"><link.icon size={20} strokeWidth={1.5} aria-hidden="true" /></span><span><strong>{link.label}</strong><small>{link.description}</small></span><PixelArrowUpRight size={14} /></a>)}</div>
           </div>
         </div>)}
-        <a href="/pricing" aria-current={active === "/pricing" ? "page" : undefined}>Pricing</a>
+        {!home && <a href="/pricing" aria-current={active === "/pricing" ? "page" : undefined}>Pricing</a>}
       </div>
-      {!insideApp && <form className="rb-quick-search" role="search" action={MARKETS_HREF}>
+      {!insideApp && !home && <form className="rb-quick-search" role="search" action={MARKETS_HREF}>
         <Search size={16} aria-hidden="true" />
         <input type="search" name="q" maxLength={80} required placeholder="Search markets" aria-label="Search markets" />
         <select aria-label="Market type" defaultValue={MARKETS_HREF} onChange={event => {
@@ -110,15 +116,14 @@ export default function HomeNavigation({ active, contentId = "home-title", insid
         </select>
       </form>}
       <div className="rb-home-nav-actions">
-        {active === "/" && <a className="flight-plan-link" href="#pricing">Pricing</a>}
-        <a className="rb-home-nav-docs" href="/docs" aria-current={active?.startsWith("/docs") ? "page" : undefined}>Docs</a>
+        {!home && <a className="rb-home-nav-docs" href="/docs" aria-current={active?.startsWith("/docs") ? "page" : undefined}>Docs</a>}
         <ThemeToggle />
         {insideApp && (active === "/app/crypto" || active === "/app/stocks"
           ? <div id="desk-asset-watchlist" />
           : <a className="desk-watch-link" href="/app#watching" aria-label="Watchlist"><Star size={16} aria-hidden="true" /><span>Watchlist</span></a>)}
         {!insideApp && <a className="rb-home-nav-open" href="/app">Open app <PixelArrowUpRight size={14} /></a>}
       </div>
-      <MobileNavigation links={MOBILE_LINKS} variant="landing" insideApp={insideApp} active={active} showAppLink={!insideApp} />
+      <MobileNavigation links={home ? [...WORKSPACE_LINKS, ...MOBILE_LINKS] : MOBILE_LINKS} variant="landing" insideApp={insideApp} active={active} showAppLink={!insideApp} />
     </nav>
     {insideApp ? <nav className="rb-app-nav" aria-label="Rarebird workspace">
       <Link href="/app" prefetch={false} aria-current={active === "/app" ? "page" : undefined}><Flame size={17} />Discover</Link>
@@ -129,7 +134,7 @@ export default function HomeNavigation({ active, contentId = "home-title", insid
       </Link>
       <a href="/app#signals"><Columns2 size={16} />Compare venues</a>
       {active === "/app" && <div id="desk-freshness" />}
-    </nav> : <nav className="rb-app-nav" aria-label="Rarebird workspace">
+    </nav> : home ? null : <nav className="rb-app-nav" aria-label="Rarebird workspace">
       <Link href="/" prefetch={false} aria-current={active === "/" ? "page" : undefined} aria-label="Overview">
         <span className="desk-full-label">Overview</span><span className="desk-phone-label">Home</span>
       </Link>

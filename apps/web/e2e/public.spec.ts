@@ -31,20 +31,21 @@ test("docs sidebar changes pages without reloading or returning to the hero", as
 test("landing links to prediction markets and explains the limits of a score", async ({ page }) => {
   await page.goto("/");
   const hero = page.locator("[data-page-hero]");
-  await expect(hero.getByRole("link", { name: "Explore prediction markets", exact: true })).toHaveAttribute("href", "/app/markets");
-  await expect(hero.getByRole("link", { name: "Explore crypto", exact: true })).toHaveAttribute("href", "/app/crypto");
+  await expect(hero.getByRole("link", { name: "Explore signals", exact: true })).toHaveAttribute("href", "/app");
+  await expect(hero).toContainText("Polymarket and Hyperliquid");
+  await page.getByRole("button", { name: "Compare venues" }).click();
   await expect(page.getByRole("region", { name: "Questions worth watching.", exact: true })).toBeVisible();
-  const question = page.locator("summary").filter({ hasText: "chance of winning" });
+  const question = page.locator("summary").filter({ hasText: "60¢" });
   await question.focus();
   await question.press("Enter");
-  await expect(page.getByText(/Relevance measures/)).toBeVisible();
+  await expect(page.getByText(/TypeSafe AI evaluates/)).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
 
 test("the chosen theme changes rendered surfaces and persists across reload and navigation", async ({ page }, testInfo) => {
   const initial = testInfo.project.use.colorScheme === "light" ? "light" : "dark";
   const next = initial === "light" ? "dark" : "light";
-  const expectedCanvas = { dark: "rgb(33, 33, 33)", light: "rgb(250, 250, 250)" };
+  const expectedCanvas = { dark: "rgb(11, 12, 16)", light: "rgb(255, 255, 255)" };
   const body = page.locator("body");
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-theme", initial);
@@ -94,7 +95,7 @@ test(`desktop navigation dropdown is keyboard reachable and Escape restores the 
   await expect(nav.getByRole("link", { name: "Rarebird on GitHub", exact: true, includeHidden: true })).toHaveCount(0);
   if (navigationPath === "/") await expect(nav.locator(".rb-home-nav-actions").getByRole("link", { name: "Open app", exact: true })).toHaveAttribute("href", "/app");
   else await expect(nav.locator(".rb-home-nav-actions").getByRole("link", { name: "Open app", exact: true })).toHaveCount(0);
-  await expect(nav.locator(".rb-home-nav-actions").getByRole("link", { name: "Docs", exact: true })).toBeVisible();
+  if (navigationPath !== "/") await expect(nav.locator(".rb-home-nav-actions").getByRole("link", { name: "Docs", exact: true })).toBeVisible();
   await page.keyboard.press("Tab");
   expect(await panel.evaluate(element => element.contains(document.activeElement))).toBe(true);
   await page.keyboard.press("Escape");
@@ -116,7 +117,12 @@ test(`mobile navigation is a real keyboard-trapped dialog with Escape, scroll lo
   await expect(page.locator("body")).toHaveCSS("overflow", "hidden");
   await expect(dialog.getByRole("button", { name: "Close navigation menu", exact: true })).toBeFocused();
   await expectWithinViewportX(dialog);
-  await expect(dialog.getByRole("link", { name: /^(Prediction engine|How it works|Stocks|Crypto|Source code|Jev API)(?:\s|$)/, includeHidden: true })).toHaveCount(0);
+  if (navigationPath === "/") {
+    await expect(dialog.getByRole("link", { name: /^Crypto / })).toHaveAttribute("href", "/app/crypto");
+    await expect(dialog.getByRole("link", { name: /^Stocks / })).toHaveAttribute("href", "/app/stocks");
+  } else {
+    await expect(dialog.getByRole("link", { name: /^(Prediction engine|How it works|Stocks|Crypto|Source code|Jev API)(?:\s|$)/, includeHidden: true })).toHaveCount(0);
+  }
   await expect(dialog.getByRole("link", { name: /^Service status/ })).toHaveAttribute("href", "/status");
   await expect(dialog.getByRole("link", { name: /^Site map/ })).toHaveAttribute("href", "/sitemap");
   if (navigationPath === "/") {

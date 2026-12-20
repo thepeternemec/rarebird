@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, ChevronLeft, ChevronRight, RefreshCw, Newspaper } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, RefreshCw, Newspaper, Landmark } from "lucide-react";
 import { buildOpeningFeed, type OpeningCandidate } from "@/lib/prediction-openings";
 import { HomeAssetAttentionPanel } from "./home-asset-attention";
 import { MarketBoard, venueSnapshot } from "./home-polymarket-feed";
 import { useOpeningSnapshot } from "./use-opening-snapshot";
+import { derivatives, isDeveloping, storyCue, storyIndex, storyPairing } from "@/lib/signal-desk";
+import CryptoMark from "./crypto-mark";
 import ShareDiscovery from "./share-discovery";
 
-const tabs = ["Polymarket", "Compare venues", "Stocks & crypto"] as const;
+const tabs = ["Top stories", "Polymarket", "Compare venues", "Stocks & crypto"] as const;
+const shortLabels = ["Top", "Polymarket", "Venues", "Assets"];
 const utc = (at: string) => new Date(at).toISOString().slice(11, 16) + " UTC";
 
 // Each card leads with a different story. Keep the existing evidence order on each contract.
@@ -20,6 +23,72 @@ export function distinctMarkets(rows: OpeningCandidate[]) {
     seen.add(report.report_id);
     return true;
   }).slice(0, 12);
+}
+
+type Position = ReturnType<typeof derivatives>["positions"][number];
+
+function PriceStrip({ positions }: { positions: Position[] }) {
+  if (!positions.length) return null;
+  return <nav className="flight-tape" aria-label="Hyperliquid perpetual prices">
+    <div className="flight-width">
+      {positions.map(row => {
+        const history = row.minuteCloses;
+        const closes = history?.closes;
+        const values = closes ?? row.values.map(v => v.price);
+        const price = values.at(-1)!;
+        const change = (price / values[0]! - 1) * 100;
+        const minutes = closes ? 60 : row.minutes;
+        const from = Math.min(...values), span = Math.max(...values) - from;
+        const points = closes?.map((price, i) => `${i * 2},${span ? (32 - (price - from) / span * 28).toFixed(1) : 18}`).join(" ");
+        const at = history ? history.start + 60 * 60_000 : row.observed;
+        const observed = new Date(at).toISOString();
+        return <a key={row.id} href={`/app?perp=${row.ticker}#perps`} data-move={change < 0 ? "down" : change > 0 ? "up" : "flat"}
+          title={`Hyperliquid · ${closes ? "1-minute closes" : "Mark price"} · ${utc(observed)}`}>
+          <CryptoMark ticker={row.ticker} />
+          <div className="flight-quote">
+            <div><b>{row.ticker}</b><span>Perp</span></div>
+            <div><strong>{price.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: price < 100 ? 3 : 2 })}</strong>
+              <span>{change > 0 ? "+" : ""}{change.toFixed(Math.abs(change) < .01 && change ? 3 : 2)}%</span>
+              <small>{minutes === 60 ? "1h" : `${minutes}m`}</small></div>
+          </div>
+          {points && <svg viewBox="0 0 120 36" className="flight-chart" aria-hidden="true">
+            <defs><linearGradient id={`fill-${row.ticker}`} x1="0" x2="0" y1="0" y2="1">
+              <stop stopColor="currentColor" stopOpacity=".24" /><stop offset="1" stopColor="currentColor" stopOpacity="0" />
+            </linearGradient></defs>
+            <polygon points={`0,36 ${points} 120,36`} fill={`url(#fill-${row.ticker})`}/>
+            <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          </svg>}
+          <time className="sr-only" dateTime={observed}>{utc(observed)}</time>
+        </a>;
+      })}
+    </div>
+  </nav>;
+}
+
+function SignalPreview({ story, market, now }: { story: OpeningCandidate; market?: OpeningCandidate; now: number }) {
+  const report = story.evidence[0]!;
+  const pairing = storyPairing(story, now);
+  const label = pairing ? "Early signal" : storyCue(story);
+  return <article className="flight-signal">
+    <div className="flight-signal-head">
+      {story.kind === "crypto" ? <CryptoMark ticker={story.subject} /> : <Landmark size={21} aria-hidden="true" />}
+      <strong>{story.subject}</strong>
+      <span data-active={!!pairing || isDeveloping(story)}>{label}</span>
+      <ShareDiscovery signal={story} compact />
+    </div>
+    <h3><a href={story.href}>{report.title}</a></h3>
+    <div className="flight-byline">
+      <a href={report.url} target="_blank" rel="noopener noreferrer">{report.source} <ArrowUpRight size={13} aria-hidden="true" /></a>
+      <time dateTime={report.published_at}>{new Date(report.published_at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })} · {utc(report.published_at)}</time>
+    </div>
+    {pairing ? <p>{pairing.minute?.description ?? `Price and sampled odds on ${pairing.venue} stayed in a narrow range through ${pairing.time} UTC.`}</p>
+      : market ? <a className="flight-related" href={market.href}>
+        <small>Related market · {market.categoryLabel}</small>
+        {market.title} <ArrowUpRight size={14} aria-hidden="true" />
+        <small>{market.marketCaption} · {market.marketValue}{market.observedAt && ` · ${utc(market.observedAt)}`}</small>
+      </a> : null}
+    <a className="flight-text" href={story.href}>View signal <ArrowUpRight size={16} aria-hidden="true" /></a>
+  </article>;
 }
 
 function MarketStory({ market }: { market: OpeningCandidate }) {
@@ -50,27 +119,37 @@ function MarketStory({ market }: { market: OpeningCandidate }) {
 
 export default function HomeSignals() {
   const [revision, setRevision] = useState(0);
-  const [tab, setTab] = useState<typeof tabs[number]>("Polymarket");
+  const [tab, setTab] = useState<typeof tabs[number]>("Top stories");
   const [selected, setSelected] = useState("");
   const { sources, loading, now, setNow } = useOpeningSnapshot(revision);
   const feed = useMemo(() => sources && buildOpeningFeed(sources.attention, sources.markets, now), [sources, now]);
   const board = useMemo(() => sources && venueSnapshot(sources.markets), [sources]);
   const markets = useMemo(() => distinctMarkets(feed?.allCandidates ?? []), [feed]);
+  const positions = useMemo(() => {
+    const { positions } = derivatives(board?.hyperliquid, now);
+    const order = ["BTC", "ETH", "SOL", "HYPE"];
+    return positions.sort((a, b) => order.indexOf(a.ticker) - order.indexOf(b.ticker));
+  }, [board, now]);
+  const { stories, links } = useMemo(() => storyIndex(feed?.allCandidates ?? [], now), [feed, now]);
+  const preview = stories.filter(row => row.kind === "crypto" || row.kind === "stock").slice(0, 3);
   const index = Math.max(0, markets.findIndex(m => m.id === selected));
   const current = markets[index];
+  const newsStatus = feed?.attentionAvailable && feed.generatedAt ? `As of ${utc(feed.generatedAt)}` : "News unavailable";
+  const oddsStatus = current?.observedAt ? `Odds · ${utc(current.observedAt)}` : "No matched reports";
   const refresh = () => setRevision(n => n + 1);
   const move = (offset: number) => setSelected(markets[(index + offset + markets.length) % markets.length]!.id);
 
   useEffect(() => {
     const attentionExpiry = Date.parse(sources?.attention?.valid_until ?? "");
-    const deadline = Math.min(Date.parse(feed?.validUntil ?? "") || Infinity,
-      attentionExpiry > now ? attentionExpiry : Infinity);
+    const venueExpiry = Date.parse(board?.hyperliquid?.valid_until ?? "");
+    const deadline = Math.min(...[Date.parse(feed?.validUntil ?? ""), attentionExpiry, venueExpiry,
+      ...positions.map(position => position.observed + 12 * 60_000)].filter(at => at > now));
     if (!Number.isFinite(deadline)) return;
     const expire = () => { if (Date.now() >= deadline) setNow(Date.now()); };
-    const timer = window.setTimeout(expire, Math.max(0, deadline - Date.now()));
+    const timer = window.setTimeout(expire, Math.max(0, Math.min(2_147_483_647, deadline - Date.now())));
     document.addEventListener("visibilitychange", expire);
     return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", expire); };
-  }, [feed, sources, now, setNow]);
+  }, [feed, sources, board, positions, now, setNow]);
 
   useEffect(() => {
     function restore() {
@@ -85,38 +164,56 @@ export default function HomeSignals() {
     return () => window.removeEventListener("hashchange", restore);
   }, []);
 
-  return <section className="flight-width flight-feed" id="openings" aria-labelledby="feed-title">
-    <div className="flight-feed-head">
-      <h2 id="feed-title">Market feed</h2>
-      <div className="flight-switch" role="group" aria-label="Select feed">
-        {tabs.map(name => <button key={name} type="button" aria-pressed={tab === name} onClick={() => setTab(name)}>{name}</button>)}
-      </div>
-      {tab === "Polymarket" && <div className="flight-feed-tools">
-        <span role="status">{loading ? "Updating…" : current?.observedAt ? `Odds · ${utc(current.observedAt)}` : "No matched reports"}</span>
-        <button type="button" onClick={refresh} disabled={loading} aria-label="Refresh market feed"><RefreshCw size={15} /></button>
-        {markets.length > 1 && <>
-          <button type="button" aria-label="Previous story" onClick={() => move(-1)}><ChevronLeft size={17} /></button>
-          <button type="button" aria-label="Next story" onClick={() => move(1)}><ChevronRight size={17} /></button>
-        </>}
-      </div>}
-    </div>
-    {tab === "Polymarket" ? <>
-      <div className="story-current" aria-live="polite" aria-busy={loading}>
-        {current ? <MarketStory key={current.id} market={current} /> : <div className="story-empty">
-          {loading ? "Matching reports to markets…" : <>
-            <p>{!feed?.marketsAvailable ? "Polymarket quotes are unavailable right now." : !feed.attentionAvailable ? "News coverage is unavailable for this snapshot." : "No current headlines match the available markets."}</p>
-            <a className="flight-text" href="/app/markets?venue=polymarket">Explore markets <ArrowUpRight size={16} /></a>
+  return <>
+    <PriceStrip positions={positions} />
+    <section className="flight-width flight-feed" id="openings" aria-labelledby="feed-title">
+      <div className="flight-feed-head">
+        <h2 id="feed-title">Market feed</h2>
+        <div className="flight-switch" role="group" aria-label="Select feed">
+          {tabs.map((name, i) => <button key={name} type="button" aria-label={name} aria-pressed={tab === name} onClick={() => setTab(name)}>
+            <span className="flight-wide-tab">{name}</span><span className="flight-compact-tab">{shortLabels[i]}</span>
+          </button>)}
+        </div>
+        {(tab === "Top stories" || tab === "Polymarket") && <div className="flight-feed-tools">
+          <span role="status">{loading ? "Updating…" : tab === "Top stories" ? newsStatus : oddsStatus}</span>
+          <button type="button" onClick={refresh} disabled={loading} aria-label="Refresh market feed"><RefreshCw size={15} /></button>
+          {tab === "Polymarket" && markets.length > 1 && <>
+            <button type="button" aria-label="Previous story" onClick={() => move(-1)}><ChevronLeft size={17} /></button>
+            <button type="button" aria-label="Next story" onClick={() => move(1)}><ChevronRight size={17} /></button>
           </>}
         </div>}
       </div>
-      {current && <div className="story-meta">
-        <span>{index + 1} / {markets.length} · Partial coverage · Prices from Polymarket</span>
-        <a href="/app/markets?venue=polymarket">All Polymarket questions <ArrowUpRight size={15} aria-hidden="true" /></a>
-      </div>}
-    </> : tab === "Compare venues" ?
-      <MarketBoard snapshot={board} loading={loading} onRefresh={refresh} /> :
-      <div id="asset-attention" className="home-attention-panels">
-        {(["equity", "crypto"] as const).map(asset => <HomeAssetAttentionPanel key={asset} asset={asset} data={sources?.attention ?? null} now={now} loading={loading} onRefresh={refresh} />)}
-      </div>}
-  </section>;
+      {tab === "Top stories" ? <>
+        {preview.length ? <>
+          <div className="flight-cards">{preview.map(story =>
+            <SignalPreview key={story.id} story={story} market={links.get(story.id)?.[0]} now={now} />
+          )}</div>
+          <div className="story-meta"><span>Partial coverage · Reports scored by TypeSafe AI</span>
+            <a href="/app">All signals <ArrowUpRight size={16} aria-hidden="true" /></a></div>
+        </> : <div className="story-empty" role="status">
+          {loading ? "Matching reports to markets…" : <>
+            <p>{feed?.attentionAvailable ? "No current reports passed the signal checks." : "The latest news snapshot is unavailable."}</p>
+            <button type="button" className="flight-text" onClick={() => setTab("Compare venues")}>See market quotes <ArrowUpRight size={16} aria-hidden="true" /></button>
+          </>}
+        </div>}
+      </> : tab === "Polymarket" ? <>
+        <div className="story-current" aria-live="polite" aria-busy={loading}>
+          {current ? <MarketStory key={current.id} market={current} /> : <div className="story-empty">
+            {loading ? "Matching reports to markets…" : <>
+              <p>{!feed?.marketsAvailable ? "Polymarket quotes are unavailable right now." : !feed.attentionAvailable ? "News coverage is unavailable for this snapshot." : "No current headlines match the available markets."}</p>
+              <a className="flight-text" href="/app/markets?venue=polymarket">Explore markets <ArrowUpRight size={16} /></a>
+            </>}
+          </div>}
+        </div>
+        {current && <div className="story-meta">
+          <span>{index + 1} / {markets.length} · Partial coverage · Prices from Polymarket</span>
+          <a href="/app/markets?venue=polymarket">All Polymarket questions <ArrowUpRight size={15} aria-hidden="true" /></a>
+        </div>}
+      </> : tab === "Compare venues" ?
+        <MarketBoard snapshot={board} loading={loading} onRefresh={refresh} /> :
+        <div id="asset-attention" className="home-attention-panels">
+          {(["equity", "crypto"] as const).map(asset => <HomeAssetAttentionPanel key={asset} asset={asset} data={sources?.attention ?? null} now={now} loading={loading} onRefresh={refresh} />)}
+        </div>}
+    </section>
+  </>;
 }

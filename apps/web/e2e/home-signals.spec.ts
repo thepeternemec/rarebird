@@ -79,7 +79,7 @@ test("loading stays honest; expiry and focus do not fetch, and only explicit Ref
       window.dispatchEvent(new Event("focus"));
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    await page.getByRole("button", { name: "Pause animation" }).click();
+    await page.getByRole("link", { name: "How it works", exact: true }).first().click();
     expect(calls).toBe(1);
     await feed.getByRole("button", { name: "Refresh both market feeds" }).click();
     await expect(feed).toHaveAttribute("data-state", "ready");
@@ -113,20 +113,85 @@ for (const mode of ["http-error", "malformed", "empty"] as const) {
   });
 }
 
-test("the branded coin supports keyboard pause and reduced motion", async ({ page }) => {
+test("the signal illustration can pause and respects visibility and motion preferences", async ({ page, api }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
-  const coin = page.locator(".flight-coin");
-  const pause = page.getByRole("button", { name: "Pause animation" });
-  await expect(coin).toHaveCSS("animation-name", "rb-token-float");
-  await pause.focus();
-  await page.keyboard.press("Enter");
-  await expect(coin).toHaveCSS("animation-play-state", "paused");
-  await page.getByRole("button", { name: "Resume animation" }).click();
-  await expect(coin).toHaveCSS("animation-play-state", "running");
+  const hero = page.locator("[data-page-hero]");
+  await expect(hero.getByRole("link", { name: "Explore signals" })).toHaveAttribute("href", "/app");
+  await expect(hero).not.toContainText(/token drop|airdrop/i);
+  const layer = hero.locator("canvas.flight-flow");
+  const frame = () => layer.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL("image/webp", .2));
+  const pause = hero.getByRole("button", { name: "Pause signal animation" });
+  await expect(pause).toBeVisible();
+  const first = await frame();
+  await expect.poll(async () => await frame() !== first).toBe(true);
+  await pause.click();
+  const play = hero.getByRole("button", { name: "Play signal animation" });
+  await expect(play).toBeVisible();
+  const frozen = await frame();
+  await page.waitForTimeout(170);
+  expect(await frame() === frozen).toBe(true);
+  await play.press("Enter");
+  await expect.poll(async () => await frame() !== frozen).toBe(true);
+  await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+  await expect(layer).not.toBeInViewport();
+  await page.waitForTimeout(100);
+  const hidden = await frame();
+  await page.waitForTimeout(170);
+  expect(await frame() === hidden).toBe(true);
+  await layer.scrollIntoViewIfNeeded();
+  await expect.poll(async () => await frame() !== hidden).toBe(true);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(coin).toHaveCSS("animation-name", "none");
+  await expect(layer).toBeHidden();
   await expect(pause).toBeHidden();
+  await expect(hero.getByRole("img", { name: /Illustration/ })).toBeVisible();
+  expect(sortedReads(api.reads)).toEqual(homeReads);
+  expect(api.evaluations).toBe(0);
+  await expectNoHorizontalOverflow(page);
+});
+
+test("top stories keep attribution, deep links and sharing without calling a model", async ({ page, api }) => {
+  await page.goto("/");
+  const preview = page.locator(".flight-signal").first();
+  await expect(preview).toContainText("NVDA");
+  await expect(preview).not.toContainText("Early signal");
+  await expect(preview.getByRole("link", { name: /TEST ONLY publisher/ })).toHaveAttribute("href", "https://example.test/report");
+  await expect(preview.getByRole("link", { name: "View signal" })).toHaveAttribute("href", /\/app\/stocks\?beat=.+#asset-window/);
+  await preview.getByRole("button", { name: "Share NVDA signal" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  expect(sortedReads(api.reads)).toEqual(homeReads);
+  expect(api.evaluations).toBe(0);
+  expect(api.blockedWrites).toEqual([]);
+});
+
+test("the ticker uses real minute closes, links to the chart, and expires without a refetch", async ({ page, api }) => {
+  await page.clock.install({ time: new Date(AT) });
+  const snapshot = hyperliquidFixture();
+  const start = Date.parse(AT) - 60 * 60_000;
+  const perp = { ...snapshot.perps[0]!,
+    mark_history: [{ observed_at: new Date(start).toISOString(), mark_price: 45999, open_interest: 9950 }],
+    minute_closes: { start, closes: Array.from({ length: 61 }, (_, i) => 46000 + i) } };
+  let reads = 0;
+  await page.route("**/api/markets?include=hyperliquid", route => {
+    reads++;
+    return route.fulfill({ json: { markets: [], hyperliquid: { ...snapshot, perps: [perp] } } });
+  });
+  await page.goto("/");
+  const price = page.getByRole("navigation", { name: "Hyperliquid perpetual prices" }).getByRole("link");
+  await expect(price).toContainText("$46,060.00");
+  await expect(price).toContainText("+0.13%");
+  await expect(price).toHaveAttribute("href", "/app?perp=BTC#perps");
+  await expect(price.locator("polyline")).toHaveAttribute("points", /^0,32\.0 .*120,4\.0$/);
+  const chart = price.locator(".flight-chart");
+  await expect(chart).toHaveCSS("animation-name", "none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(chart).toHaveCSS("animation-name", "flight-draw");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.fastForward(12 * 60_000 + 5);
+  await expect(price).toHaveCount(0);
+  expect(reads).toBe(1);
+  expect(api.evaluations).toBe(0);
 });
 
 test("Polymarket pairs one report with a real outcome and preserves the exact contract without inference", async ({ page, api }) => {
@@ -135,7 +200,7 @@ test("Polymarket pairs one report with a real outcome and preserves the exact co
   const contract = { ...snapshot.markets[9]!, question, description: "TEST ONLY: use the closing price on Friday." };
   await page.route("**/api/markets?include=hyperliquid", route => route.fulfill({ json: { ...snapshot, markets: [contract] } }));
   await page.goto("/");
-  await page.getByRole("link", { name: "Explore the feed" }).click();
+  await page.getByRole("button", { name: "Polymarket", exact: true }).click();
   const story = page.locator(".story-card");
   await expect(story).toContainText(question);
   await expect(story).toContainText("Team A price");
@@ -148,7 +213,7 @@ test("Polymarket pairs one report with a real outcome and preserves the exact co
   await story.getByRole("button", { name: "Share Team A signal" }).click();
   await expect(page.getByRole("dialog")).toContainText(question);
   await page.keyboard.press("Escape");
-  await page.locator(".flight-alert").click();
+  await page.locator("summary").filter({ hasText: "token announcement" }).click();
   await expect(page.locator("#airdrop")).toBeInViewport();
   await expect(page.locator("#pricing")).toContainText("$3.99");
   await expect(page.locator("#airdrop")).toContainText("Christmas 2026");

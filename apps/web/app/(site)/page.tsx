@@ -1,26 +1,26 @@
-import { ArrowDown, ArrowUpRight, ChevronRight, Snowflake } from "lucide-react";
+import { Activity, ArrowDown, ArrowUpRight, ChartNoAxesCombined, Newspaper, ScanLine, TrendingUp } from "lucide-react";
 import { PublicPage, PageFAQ } from "@/components/site/public-page";
 import { APP_MONTHLY_PRICE } from "@/lib/pricing";
 import { pageMetadata } from "@/lib/seo";
-import { HeroDots } from "@/components/site/hero-dots";
+import TerrainMotion from "@/components/site/terrain-motion";
 import HomeSignals from "@/components/site/home-signals";
 import "./rarebird-home.css";
 
-const home = pageMetadata("/", "Rarebird | Polymarket News & Prediction Markets",
-  "Find the news behind Polymarket odds. Compare market prices, original sources and settlement rules, then check whether the evidence favors Yes or No with TypeSafe AI.");
+const home = pageMetadata("/", "Rarebird | News Signals for Prediction Markets",
+  "Find developing news and compare it with crypto prices and odds on Polymarket and Hyperliquid. Rarebird uses TypeSafe AI to check which stories matter.");
 
-const share = { url: "/brand/rarebird-polymarket.jpg", width: 1200, height: 630, alt: "Rarebird — The news behind Polymarket odds" };
+const share = { url: "/brand/rarebird-signals.jpg", width: 1200, height: 630, alt: "Rarebird — News signals for prediction markets" };
 export const metadata = { ...home,
   openGraph: { ...home.openGraph, images: [share] },
   twitter: { ...home.twitter, images: [share] },
 };
 
 const questions = [
-  { question: "Why is a story next to a market?", answer: "Rarebird matches reports to the assets in the question. A story about Bitcoin may explain why traders are paying attention, even if it says nothing about whether Bitcoin crossed a particular price. Open the market and choose “Check market fit” for a closer look." },
-  { question: "Does 60¢ mean Rarebird gives it a 60% chance?", answer: "No. That price comes from Polymarket. TypeSafe AI evaluates the evidence separately. A highly relevant story can still leave the outcome uncertain." },
-  { question: "Can I trade here?", answer: "Rarebird is a research tool. You can follow the contract link to Polymarket. Prices can change, and you can lose your stake." },
-  { question: "What does early access include?", answer: `The feed is free to explore without an account or wallet. AI briefs currently have a shared daily limit. Unlimited app usage starts in 2027 for ${APP_MONTHLY_PRICE} a month. Agent API pricing is separate.` },
-  { question: "How do I follow the Christmas airdrops?", answer: "Follow Rarebird on X or Telegram for the token announcement. There’s no claim form here and you don’t need to connect a wallet." },
+  { question: "What makes a signal early?", answer: "Rarebird looks for a recent, relevant report with price and odds samples on both sides of publication. If the measured moves are small, it flags the story for a closer look. Odds are sampled periodically, so a move between checks can be missed." },
+  { question: "Does 60¢ mean Rarebird gives it a 60% chance?", answer: "No. That price comes from the market. TypeSafe AI evaluates the evidence separately. A highly relevant story can still leave the outcome uncertain." },
+  { question: "Can I trade on Rarebird?", answer: "Rarebird helps you research a trade. Check the original source, the contract rules and the latest quote on the trading venue before making a decision." },
+  { question: "Can I use the feed in my own app?", answer: <>Yes. Read scored news and market data through the <a id="connect-agent" href="/docs/quickstart">Rarebird API or MCP</a>. Agent pricing is separate from the app subscription.</> },
+  { question: "Where can I follow the token announcement?", answer: <span id="airdrop">Follow Rarebird on <a href="https://x.com/rarebird___">X</a> or <a href="https://t.me/rarebirdnetwork">Telegram</a> for updates on the Christmas 2026 token drop and airdrops. There’s no claim form here.</span> },
 ];
 
 export default function Home() {
@@ -29,55 +29,55 @@ export default function Home() {
       <section className="flight-hero" aria-labelledby="home-title" data-page-hero>
         <div className="flight-width flight-stage">
           <div className="flight-intro">
-            <a className="flight-alert" href="#airdrop"><Snowflake size={15} aria-hidden="true" />Christmas token drop &amp; airdrops<ChevronRight size={14} aria-hidden="true" /></a>
-            <h1 id="home-title" tabIndex={-1}>The news behind<br /><span>Polymarket odds.</span></h1>
-            <p>Rarebird connects market questions to breaking news. See how the price moved and check whether the story counts for Yes or No.</p>
+            <div className="flight-kicker"><Activity size={19} aria-hidden="true" />Prediction market signals</div>
+            <h1 id="home-title" tabIndex={-1}>Catch the news<br />before <span>odds move.</span></h1>
+            <p>Rarebird checks breaking news against crypto prices and odds on Polymarket and Hyperliquid. Spot stories the market may have missed.</p>
             <div className="flight-actions">
-              <a className="flight-button" href="#openings">Explore the feed <ArrowDown size={18} aria-hidden="true" /></a>
-              <a className="flight-text" href="#prediction-engine">How it works <ChevronRight size={17} aria-hidden="true" /></a>
+              <a className="flight-button" href="/app">Explore signals <ArrowUpRight size={19} aria-hidden="true" /></a>
+              <a className="flight-text" href="#prediction-engine">How it works <ArrowDown size={17} aria-hidden="true" /></a>
             </div>
-            <a className="flight-plan-note" href="#pricing">Free today · Unlimited for {APP_MONTHLY_PRICE}/month in 2027</a>
           </div>
-          <HeroDots />
+          <div className="flight-landscape">
+            <div role="img" aria-label="Illustration of a news report arriving before a change in market odds">
+              <img src="/brand/signal-terrain.webp" srcSet="/brand/signal-terrain-small.webp 900w, /brand/signal-terrain.webp 1800w"
+                sizes="(max-width: 760px) min(119vw, 720px), min(62vw, 958px)" width="1800" height="1100" alt="" fetchPriority="high" />
+              <div className="flight-pin flight-news"><span><Newspaper size={16} />News detected</span></div>
+              <div className="flight-pin flight-odds"><span><TrendingUp size={17} />Odds move</span></div>
+            </div>
+            <TerrainMotion />
+          </div>
         </div>
       </section>
 
       <HomeSignals />
-      <noscript><p className="flight-width">Enable JavaScript for the feed or visit <a href="https://polymarket.com">Polymarket</a> directly.</p></noscript>
+      <noscript><p className="flight-width">Enable JavaScript to see the latest signals or visit <a href="https://polymarket.com">Polymarket</a> directly.</p></noscript>
 
       <section className="flight-width flight-method" id="prediction-engine" aria-labelledby="attention-process-title">
         <div id="how-attention-works" data-reveal>
-          <div className="flight-kicker">How it works</div>
-          <h2 id="attention-process-title">What counts<br />as <em>Yes?</em></h2>
-          <p>Say a market asks whether a token will start trading by Friday. An exchange announces a listing on Thursday. Trading starts on Monday.</p>
-          <p><strong>The announcement alone doesn’t settle the market.</strong> The rule requires trading to begin by Friday.</p>
-          <a className="flight-text" href="/app/markets?venue=polymarket">Explore Polymarket <ArrowUpRight size={18} aria-hidden="true" /></a>
+          <div className="flight-kicker"><ScanLine size={17} aria-hidden="true" />How it works</div>
+          <h2 id="attention-process-title">Has the market<br />priced it in?</h2>
+          <p>An exchange announces a token listing, but the odds of trading starting by Friday barely move. Check the announcement. Does it give a start date?</p>
+          <a className="flight-text" href="/app/markets?venue=polymarket">Explore Polymarket <ArrowUpRight size={17} aria-hidden="true" /></a>
         </div>
         <ol>
-          <li data-reveal><span>01</span><div><h3>Pick a question</h3><p>See the outcome price and how many percentage points it moved over the past day.</p></div></li>
-          <li data-reveal><span>02</span><div><h3>Check the story against the rules</h3><p>Read the original source. Choose “Check market fit” to ask Jev by TypeSafe AI whether the news supports either outcome or leaves the question open.</p></div></li>
-          <li data-reveal><span>03</span><div><h3>Follow what changes</h3><p>Save a signal in the app. When you return, compare its price with the one you saved, or share a timestamped card with your group.</p></div></li>
+          <li data-reveal><Newspaper aria-hidden="true" /><div><h3>Find the original report</h3><p>Jev by TypeSafe AI checks which asset a story covers, how relevant it is and whether it adds material information.</p></div></li>
+          <li data-reveal><ChartNoAxesCombined aria-hidden="true" /><div><h3>Check the reaction</h3><p>Where data is available, Rarebird compares one-minute crypto prices and sampled market odds around publication. Small moves on both sides can flag an early signal.</p></div></li>
+          <li data-reveal><ScanLine aria-hidden="true" /><div><h3>Read the contract</h3><p>Open a Polymarket question and select “Check market fit” to see whether the reporting supports Yes, No or neither under the settlement rules.</p></div></li>
         </ol>
       </section>
 
-      <div className="flight-width flight-updates">
-        <section id="pricing" aria-labelledby="plan-heading" data-reveal>
-          <div className="flight-kicker">Starting in 2027</div>
-          <h2 id="plan-heading">Unlimited access</h2>
-          <p className="flight-price"><strong>{APP_MONTHLY_PRICE}</strong> / month</p>
-          <p>Unlimited use of the Rarebird app, including AI briefs. Early access is free today with a shared daily limit on briefs.</p>
+      <section className="flight-width flight-plan" id="pricing" aria-labelledby="plan-heading" data-reveal>
+        <div>
+          <div className="flight-kicker">Pricing</div>
+          <h2 id="plan-heading">Free during early access.</h2>
+          <p>Explore the feed without an account or wallet. AI briefs currently have a shared daily limit.</p>
+        </div>
+        <div>
+          <h3>{APP_MONTHLY_PRICE}<small> / month</small></h3>
+          <p>Unlimited app usage starting in 2027.</p>
           <a href="/pricing" className="flight-text">See pricing <ArrowUpRight size={17} aria-hidden="true" /></a>
-        </section>
-        <section id="airdrop" aria-labelledby="drop-heading" data-reveal>
-          <div className="flight-kicker"><Snowflake size={16} aria-hidden="true" />Christmas 2026</div>
-          <h2 id="drop-heading">Rarebird token drop<br />&amp; airdrops</h2>
-          <p>Coming this Christmas. Follow our official channels for dates and eligibility details.</p>
-          <div className="flight-actions">
-            <a href="https://x.com/rarebird___" className="flight-text">Follow on X <ArrowUpRight size={17} aria-hidden="true" /></a>
-            <a href="https://t.me/rarebirdnetwork" className="flight-text">Telegram <ArrowUpRight size={17} aria-hidden="true" /></a>
-          </div>
-        </section>
-      </div>
+        </div>
+      </section>
       <section className="flight-width flight-faq" aria-labelledby="questions-title">
         <h2 id="questions-title" data-reveal>Common questions</h2>
         <PageFAQ items={questions} />

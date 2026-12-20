@@ -51,14 +51,14 @@ test("the landing and every public page family compose the same real page primit
   assert.match(read("components/site/ui-motion.tsx"), /\[pathname\]/);
 });
 
-test("the homepage leads with the Polymarket use case, transparent pricing and an announcement only", () => {
+test("the homepage explains early signals and keeps token announcements out of the hero", () => {
   const home = load(read("app/(site)/page.tsx"), {
     "@/lib/seo": seo,
     "@/lib/pricing": load(read("lib/pricing.ts")),
     "@/lib/navigation": load(read("lib/navigation.ts")),
     "@/components/site/public-page": ui,
     "@/components/site/brand-mark": load(read("components/site/brand-mark.tsx")),
-    "@/components/site/hero-dots": load(read("components/site/hero-dots.tsx")),
+    "@/components/site/terrain-motion": load(read("components/site/terrain-motion.tsx")),
     "@/components/site/home-signals": { default: () => h("section", { id: "openings" }) },
     "./rarebird-home.css": {},
   });
@@ -68,15 +68,17 @@ test("the homepage leads with the Polymarket use case, transparent pricing and a
   assert.equal(home.metadata.openGraph.images[0].url, home.metadata.twitter.images[0].url);
   assert.ok(existsSync(new URL("public" + home.metadata.openGraph.images[0].url, base)));
   const copy = markup.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-  assert.match(markup, /href="#openings"[^>]*>Explore the feed/);
+  assert.match(markup, /href="\/app"[^>]*>Explore signals/);
+  assert.match(markup, /href="#prediction-engine"[^>]*>How it works/);
   assert.match(markup, /href="\/app\/markets\?venue=polymarket"/);
-  assert.match(markup, /href="#airdrop"/);
+  const hero = markup.split("</section>")[0];
+  assert.doesNotMatch(hero, /airdrop|token drop|rarebird-prism|flight-coin/i);
+  assert.match(hero, /Polymarket and Hyperliquid/);
   assert.match(markup, /id="airdrop"/);
-  assert.match(markup, /aria-label="Pause animation" aria-pressed="false"/);
-  assert.match(copy, /The news behind Polymarket odds/);
+  assert.match(copy, /Catch the news before odds move/);
   assert.match(copy, /Check market fit/);
   assert.match(copy, /Christmas 2026/);
-  assert.match(copy, /Unlimited.*\$3\.99.*2027/);
+  assert.match(copy, /\$3\.99 \/ month Unlimited app usage starting in 2027/);
   assert.doesNotMatch(copy, /per opening|\$0\.25|one opening|claim now/i);
   assert.equal([...markup.matchAll(/<h1\b/g)].length, 1);
   assert.match(markup, /id="home-title" tabindex="-1"/);
