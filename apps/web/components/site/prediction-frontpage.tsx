@@ -61,7 +61,7 @@ type Filter = "top" | "moves" | "linked" | "developing" | "latest" | "social" | 
 const marketLabels = { crypto: "Crypto", stock: "Stocks", polymarket: "Polymarket", hyperliquid: "Hyperliquid" } as const;
 
 function socialSource(report?: OpeningEvidence) {
-  return report && /^(X @\w+|Reddit r\/\w+) · Unverified post$/.exec(report.source)?.[1];
+  return report && /^(X @\w+) · Unverified post$/.exec(report.source)?.[1];
 }
 
 function ReportByline({ report }: { report: OpeningEvidence }) {

@@ -15,7 +15,7 @@ export const JudgmentSchema = z.object({ identity: score, relevance: score, nove
   favorable: score, adverse: score, model: z.string(), request_hash: z.string(), scored_at: at, sequence: z.number().int().nonnegative() });
 export type Judgment = z.infer<typeof JudgmentSchema>;
 export const ReportSchema = z.object({ id: z.string(), title: z.string().max(500), url: z.string().url().max(1000), source: z.string().max(120),
-  social: z.enum(["x", "reddit"]).optional(),
+  social: z.literal("x").optional(),
   pairings: z.record(EarlyPairingSchema).optional(),
   price_watches: z.record(PriceWatchSchema).optional(),
   sample_watches: z.record(SampleWatchSchema).optional(),

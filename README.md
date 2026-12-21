@@ -12,7 +12,7 @@ Rarebird joins stock and crypto prices with source-linked reporting, then asks T
 - **12-hour working memory.** Current news and judgments replace the previous snapshot. Reads enforce the cutoff even when collection stops. Original observation times are preserved for last available prices.
 - **Score once, read many times.** Only new candidate jobs are evaluated. Exact headline copies and validated duplicate comparisons reduce repeated evidence. Public reads never collect or call a model.
 - **Evidence before price movement.** Novel, material reporting can enter News discoveries without a measured price move. A quiet or missing measurement is never presented as proof that news is unpriced.
-- **[Optional social leads](docs/AGENT_REACH.md).** Agent Reach samples public X and Reddit posts. Jev screens them within the existing budget. Accepted posts keep their original link and an unverified label.
+- **[Optional social leads](docs/AGENT_REACH.md).** Agent Reach samples public X posts. Jev screens them within the existing budget. Accepted posts keep their original link and an unverified label.
 - **One shared result.** Stock/crypto windows, MCP and REST consume the same saved Jev assessments, sources, coverage and expiry.
 
 ```mermaid

@@ -39,10 +39,8 @@ test("Market attention leads with TypeSafe findings and includes moves without n
   expect(api.blockedWrites).toEqual([]);
 });
 
-for (const [account, url] of [
-  ["X @test_only", "https://x.com/test_only/status/1234567890"],
-  ["Reddit r/Bitcoin", "https://www.reddit.com/r/Bitcoin/comments/abc123/"],
-] as const) test(`Social filters unverified ${account} leads locally and links the original post`, async ({ page, api }) => {
+test("Social filters unverified X leads locally and links the original post", async ({ page, api }) => {
+  const account = "X @test_only", url = "https://x.com/test_only/status/1234567890";
   const snapshot = attentionFixture("crypto");
   const asset = snapshot.ranking[0]!;
   const report = { ...asset.news[0]!, report_id: "social-lead", title: "Bitcoin ETF enters final review", url,

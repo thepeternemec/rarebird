@@ -65,7 +65,14 @@ function announcements(title: string, crypto: boolean) {
 
 export function makeReport(title: string, url: string, source: string, published: string | null, now: number, candidates?: string[]): Report | null {
   if (!published || !validTime(published, now) || Date.parse(published) <= now - RETENTION_MS || !title.trim() || title.length > 500 || !source || source.length > 120 || url.length > 1000) return null;
-  try { const u = new URL(url); if (!["http:", "https:"].includes(u.protocol) || u.username || u.password) return null; } catch { return null; }
+  // An aggregator can republish a social post under its own redirect URL.
+  // Match the source only so coverage about Reddit as a company stays eligible.
+  if (/^(?:www\.)?reddit(?:\.com)?(?:$|\s+[-·|:]|\s+r\/)/i.test(source.trim())) return null;
+  try {
+    const u = new URL(url);
+    if (!["http:", "https:"].includes(u.protocol) || u.username || u.password) return null;
+    if (/(?:^|\.)(?:reddit\.com|redd\.it)\.?$/i.test(u.hostname)) return null;
+  } catch { return null; }
   // NASDAQ:NVDA names the issuer, not the exchange operator. Keep the
   // publisher's exact title for deduplication, scoring and attribution.
   const names = title.replace(/\b(?:NASDAQ|NYSE)\s*:\s*/gi, " ")

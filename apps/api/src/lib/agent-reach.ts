@@ -13,7 +13,7 @@ const INBOX = "rarebird/v1/agent-reach.json";
 const MAX_BYTES = 24 * 1024;
 const HOUR = 3600_000;
 const Post = z.object({
-  platform: z.enum(["x", "reddit"]),
+  platform: z.literal("x"),
   url: z.string().max(180),
   title: z.string().trim().min(1).max(500),
   published_at: z.string().datetime(),
@@ -22,9 +22,9 @@ const Batch = z.object({
   version: z.literal(1),
   collected_at: z.string().datetime(),
   posts: z.array(Post).max(16),
-  incomplete: z.array(z.enum(["x", "reddit"])).max(2).optional(),
 }).strict();
-const Inbox = Batch.extend({ received_at: z.string().datetime() });
+const Receipt = z.object({ collected_at: z.string().datetime(), received_at: z.string().datetime() });
+const Inbox = Batch.extend({ received_at: Receipt.shape.received_at });
 
 export function agentReachEnabled(env: NodeJS.ProcessEnv = process.env) {
   const token = env.RAREBIRD_AGENT_REACH_TOKEN;
@@ -35,16 +35,11 @@ export function agentReachEnabled(env: NodeJS.ProcessEnv = process.env) {
 }
 
 function origin(post: z.infer<typeof Post>) {
-  if (post.platform === "x") {
-    const m = /^https:\/\/x\.com\/([a-z0-9_]{1,15})\/status\/([1-9]\d{16,19})$/.exec(post.url);
-    if (!m || !sources.x.includes(m[1]!)) return;
-    const at = Number(BigInt(m[2]!) >> 22n) + 1288834974657;
-    if (Math.abs(at - Date.parse(post.published_at)) > 1000) return;
-    return { key: "x:" + m[2], source: "X @" + m[1] + " · Unverified post", at };
-  }
-  const m = /^https:\/\/www\.reddit\.com\/r\/([a-z0-9_]{2,21})\/comments\/([a-z0-9]{3,15})\/$/.exec(post.url);
-  if (!m || !sources.reddit.includes(m[1]!)) return;
-  return { key: "reddit:" + m[2], source: "Reddit r/" + m[1] + " · Unverified post", at: Date.parse(post.published_at) };
+  const m = /^https:\/\/x\.com\/([a-z0-9_]{1,15})\/status\/([1-9]\d{16,19})$/.exec(post.url);
+  if (!m || !sources.x.includes(m[1]!)) return;
+  const at = Number(BigInt(m[2]!) >> 22n) + 1288834974657;
+  if (Math.abs(at - Date.parse(post.published_at)) > 1000) return;
+  return { key: "x:" + m[2], source: "X @" + m[1] + " · Unverified post", at };
 }
 
 // Never follow post links. Reject redirects, control characters, ticker spam,
@@ -92,7 +87,8 @@ export async function receiveAgentReach(request: Request, store: ObjectStore, no
   try {
     const old = await store.read(INBOX);
     if (old) {
-      const previous = Inbox.parse(JSON.parse(old.text));
+      // A previous collector version may have used a different post schema.
+      const previous = Receipt.parse(JSON.parse(old.text));
       if (Math.floor(Date.parse(previous.received_at) / REFRESH_MS) >= Math.floor(now / REFRESH_MS)
         || Date.parse(previous.collected_at) >= at) return reply(429, "interval_already_received");
     }
@@ -103,7 +99,7 @@ export async function receiveAgentReach(request: Request, store: ObjectStore, no
   }
 }
 
-export type SocialRead = { status: "current" | "partial" | "stale" | "missing" | "unavailable"; reports: Report[] };
+export type SocialRead = { status: "current" | "stale" | "missing" | "unavailable"; reports: Report[] };
 
 export async function readAgentReach(store: ObjectStore, now: number): Promise<SocialRead> {
   try {
@@ -129,7 +125,7 @@ export async function readAgentReach(store: ObjectStore, now: number): Promise<S
       report.social = post.platform;
       reports.push(report);
     }
-    return { status: batch.incomplete?.length ? "partial" : "current", reports };
+    return { status: "current", reports };
   } catch { return { status: "unavailable", reports: [] }; }
 }
 

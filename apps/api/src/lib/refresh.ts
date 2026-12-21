@@ -441,9 +441,9 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
       const kept = new Set(memory.reports.map(r => r.id));
       memory.comparisons = memory.comparisons.filter(p => kept.has(p.left) && kept.has(p.right));
       const { status, selected, accepted } = socialStats;
-      memory.coverage.notes.unshift(status === "current" || status === "partial"
-        ? `Agent Reach · ${status === "partial" ? "Partial social coverage. " : ""}${selected} social matches selected this run, ${accepted} passed TypeSafe AI. Posts are unverified.`
-        : `Agent Reach · Social inbox ${status}. No new social posts checked this run.`);
+      memory.coverage.notes.unshift(status === "current"
+        ? `Agent Reach · ${selected} X matches selected this run, ${accepted} passed TypeSafe AI. Posts are unverified.`
+        : `Agent Reach · X inbox ${status}. No new X posts checked this run.`);
     }
     // A report may have been scored seconds after publication. Recheck its
     // measurements on subsequent runs independently of the model ledger.

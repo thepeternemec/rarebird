@@ -3,7 +3,7 @@ import { EVENT_FLOW_VERSION, SEED_BEATS, evidenceIdentityAlternatives, type Asse
 import type { TypeSafeInput } from "./typesafe.js";
 
 export const EVENT_LIMITS = { jobs: 24, inputBytes: 128_000 } as const;
-export type Original = { social?: "x" | "reddit"; report_id: string; title: string; url: string; source: string; published_at: string | null; first_seen_at: string };
+export type Original = { social?: "x"; report_id: string; title: string; url: string; source: string; published_at: string | null; first_seen_at: string };
 export type EventJob = { job_id: string; kind: "mapping" | "pair"; left_report_id: string; right_report_id: string | null; beat_id: string | null };
 export const jobId = (kind: string, a: string, b: string) => createHash("sha256").update(JSON.stringify([EVENT_FLOW_VERSION, kind, a, b])).digest("hex");
 export function pairJob(a: string, b: string): EventJob {
