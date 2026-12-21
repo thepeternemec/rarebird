@@ -35,3 +35,9 @@ export default function AssetMark({ ticker, coinId }: { ticker: string; coinId?:
   const color = colors[(ticker.charCodeAt(0) + ticker.charCodeAt(ticker.length - 1)) % colors.length];
   return <i className="asset-mark" aria-hidden="true" style={{ backgroundColor: (!coinId && equityColors[ticker]) || color }}>{ticker.slice(0, 1)}</i>;
 }
+
+const coins: Record<string,string> = { BTC:"bitcoin",ETH:"ethereum",SOL:"solana",HYPE:"hyperliquid",USDT:"tether",USDC:"usd-coin",BNB:"binancecoin", XRP:"ripple" };
+
+export function SignalMark({ ticker, crypto }: { ticker: string; crypto: boolean }) {
+  return <AssetMark ticker={ticker} coinId={crypto ? coins[ticker] || "other" : undefined}/>;
+}

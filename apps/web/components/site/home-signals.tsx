@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, ChevronLeft, ChevronRight, RefreshCw, Newspaper, Landmark } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, RefreshCw, Newspaper } from "lucide-react";
 import { buildOpeningFeed, type OpeningCandidate } from "@/lib/prediction-openings";
 import { newsCoverage } from "@/lib/news-coverage";
 import { HomeAssetAttentionPanel } from "./home-asset-attention";
@@ -9,6 +9,7 @@ import { MarketBoard, venueSnapshot } from "./home-polymarket-feed";
 import { useOpeningSnapshot } from "./use-opening-snapshot";
 import { derivatives, isDeveloping, storyCue, storyIndex, storyPairing, storyPriceWatch } from "@/lib/signal-desk";
 import CryptoMark from "./crypto-mark";
+import { SignalMark } from "./asset-mark";
 import ShareDiscovery from "./share-discovery";
 
 const tabs = ["Top stories", "Polymarket", "Compare venues", "Stocks & crypto"] as const;
@@ -73,8 +74,11 @@ function SignalPreview({ story, market, now }: { story: OpeningCandidate; market
   const label = pairing ? "Early signal" : priceWatch ? "Price watch" : storyCue(story);
   return <article className="flight-signal">
     <div className="flight-signal-head">
-      {story.kind === "crypto" ? <CryptoMark ticker={story.subject} /> : <Landmark size={21} aria-hidden="true" />}
-      <strong>{story.subject}</strong>
+      <SignalMark ticker={story.subject} crypto={story.kind === "crypto"}/>
+      <div className="flight-identity">
+        <strong>{story.subject}</strong>
+        <span>{story.subjectName && story.subjectName !== story.subject ? story.subjectName : story.categoryLabel}</span>
+      </div>
       <span data-active={!!pairing || isDeveloping(story)}>{label}</span>
       <ShareDiscovery signal={story} compact />
     </div>
@@ -90,7 +94,10 @@ function SignalPreview({ story, market, now }: { story: OpeningCandidate; market
         {market.title} <ArrowUpRight size={14} aria-hidden="true" />
         <small>{market.marketCaption} · {market.marketValue}{market.observedAt && ` · ${utc(market.observedAt)}`}</small>
       </a> : null}
-    <a className="flight-text" href={story.href}>View signal <ArrowUpRight size={16} aria-hidden="true" /></a>
+    <div className="flight-signal-actions">
+      {report.scores && <span>Relevance <b>{Math.round(report.scores.relevance * 100)}/100</b></span>}
+      <a className="flight-text" href={story.href}>View signal <ArrowUpRight size={15} aria-hidden="true" /></a>
+    </div>
   </article>;
 }
 
@@ -179,7 +186,7 @@ export default function HomeSignals() {
           </button>)}
         </div>
         {(tab === "Top stories" || tab === "Polymarket") && <div className="flight-feed-tools">
-          <span role="status">{loading ? "Updating…" : tab === "Top stories" ? newsStatus : oddsStatus}</span>
+          <span role="status" data-current={!loading && (tab === "Top stories" ? news.current : !!current?.observedAt)}>{loading ? "Updating…" : tab === "Top stories" ? newsStatus : oddsStatus}</span>
           <button type="button" onClick={refresh} disabled={loading} aria-label="Refresh market feed"><RefreshCw size={15} /></button>
           {tab === "Polymarket" && markets.length > 1 && <>
             <button type="button" aria-label="Previous story" onClick={() => move(-1)}><ChevronLeft size={17} /></button>

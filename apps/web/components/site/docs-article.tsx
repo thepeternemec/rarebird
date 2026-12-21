@@ -1,3 +1,4 @@
+import { BookOpen } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import DocsSide from "./docs-side";
 import DocsContents from "./docs-contents";
@@ -9,20 +10,20 @@ type DocsArticleProps = Pick<ComponentProps<typeof PageHero>, "eyebrow" | "title
   className?: string;
 };
 
-/** The hero belongs to the page, not to the narrow documentation reading column. */
 export default function DocsArticle({ children, className = "", ...hero }: DocsArticleProps) {
   return <>
-    <PageHero {...hero} id="docs-title" />
+    <PageHero {...hero} id="docs-title" className="rb-site-width docs-cover"
+      eyebrow={<><BookOpen size={17} aria-hidden="true" />{hero.eyebrow}</>} />
     <div className={`rb-site-width docs-frame-width ${className}`}>
-      <InsetPanel className="docs-reading-frame" data-docs-reading-frame>
+      <div className="docs-reading-frame" id="docs-reader" data-docs-reading-frame>
         <DocsSide />
         <DocsContents />
-        <article className="docs-body" id="docs-content" tabIndex={-1} aria-labelledby="docs-title">
+        <article className="docs-body rb-inset-panel" id="docs-content" tabIndex={-1} aria-labelledby="docs-title">
           <DocsBreadcrumb />
           {children}
           <DocsPagination />
         </article>
-      </InsetPanel>
+      </div>
     </div>
   </>;
 }

@@ -1,6 +1,6 @@
 .rb-site-footer {
   color: var(--rb-ink);
-  background: var(--rb-canvas);
+  background: var(--rb-surface);
   border-top: 1px solid var(--rb-line);
   font: 450 14px/1.45 var(--font-sans), sans-serif;
   letter-spacing: -.012em;
@@ -18,7 +18,7 @@
   transition: color .14s, background-color .14s;
 }
 .rb-site-footer a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 4px; }
-.rb-site-footer a:hover { color: var(--desk-blue, var(--rb-ink)); }
+.rb-site-footer a:hover { color: var(--rb-brand); }
 .rb-site-footer svg { flex: none; }
 .rb-footer-home { min-height: 24px; }
 .rb-footer-home .brand-wordmark-img { height: 17px; }
@@ -53,7 +53,7 @@
   .rb-footer-brand p { margin-top: 2px; text-wrap: balance; }
   .rb-footer-links nav { border-top: 1px solid var(--rb-line); padding-top: 16px; }
   .rb-footer-links a { display: flex; width: 100%; font-size: 15px; color: var(--rb-secondary); }
-  .rb-footer-links a[aria-current] { color: var(--desk-blue, var(--rb-ink)); font-weight: 580; }
+  .rb-footer-links a[aria-current] { color: var(--rb-brand); font-weight: 580; }
   .rb-footer-links a:active { background: var(--rb-wash); border-radius: 6px; }
   .rb-footer-meta nav a { min-width: 44px; }
   .rb-workspace .rb-footer-meta { padding-bottom: 20px; }

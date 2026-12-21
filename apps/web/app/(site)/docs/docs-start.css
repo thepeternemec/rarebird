@@ -1,74 +1,84 @@
-/* Docs-only arrangements of shared terminals, tabs and recessed surfaces. */
-.docs-mcp-url { display: block; padding-bottom: 28px; color: var(--rb-ink); font: 400 15px/24px var(--font-mono); overflow-wrap: anywhere; user-select: all; }
-.docs-mcp-fields { display: grid; grid-template-columns: .9fr 1.3fr 1fr; gap: 20px; margin: 0; padding-block: 24px; border-top: 1px solid var(--rb-line); }
-.docs-mcp-fields > div { min-width: 0; }
-.docs-mcp-fields dt { margin-bottom: 8px; color: var(--rb-muted); font: 400 12px/18px var(--font-mono); text-transform: uppercase; }
-.docs-mcp-fields dd { margin: 0; color: var(--rb-ink); font-size: 14px; line-height: 22px; }
-.docs-mcp-connection .docs-mcp-caption { margin: 0; padding-top: 20px; border-top: 1px solid var(--rb-line); color: var(--rb-muted); font-size: 14px; line-height: 23px; }
+.docs-body .rb-terminal { border-radius: 16px; }
+.docs-body .rb-terminal-bar {
+  gap: 8px; min-height: 56px; padding: 7px 10px 7px 18px; background: var(--rb-canvas);
+  color: var(--rb-ink); font: 560 14px/1.4 var(--font-sans); letter-spacing: -.01em; text-transform: none;
+}
+.docs-body .rb-terminal-dots { display: none; }
+.docs-body .rb-terminal-body { padding: 20px; }
+.docs-body .rb-terminal-body:has(> pre) { background: #111a2b; }
+.docs-body .rb-terminal-body pre { color: #e0ecff; line-height: 1.65; }
+.docs-body .rb-terminal-body pre:focus-visible { outline: 2px solid #83abff; }
+.docs-body .copy-btn { background: var(--rb-surface); color: var(--rb-accent); }
+.docs-mcp-url { display: block; padding-bottom: 16px; color: var(--rb-accent); font: 500 15px/1.55 var(--font-mono); overflow-wrap: anywhere; user-select: all; }
+.docs-mcp-fields { display: grid; grid-template-columns: .9fr 1.3fr 1fr; gap: 16px; margin: 0; padding-block: 16px; border-top: 1px solid var(--rb-line); }
+.docs-mcp-fields dt { margin-bottom: 6px; color: var(--rb-muted); font: 500 13px/1.4 var(--font-sans); }
+.docs-mcp-fields dd { margin: 0; color: var(--rb-ink); font-size: 15px; line-height: 1.45; }
+.docs-mcp-connection .docs-mcp-caption { margin: 0; padding-top: 16px; border-top: 1px solid var(--rb-line); color: var(--rb-muted); font-size: 14px; line-height: 1.5; }
 
-.documentation-page .docs-client-setup { padding: 8px; }
-.docs-client-tabs { margin-bottom: 8px; }
-.docs-client-panel { min-width: 0; padding: 28px; border-radius: 12px; background: var(--rb-canvas); }
-.docs-client-panel > h3 { margin: 0 0 24px; color: var(--rb-ink); font-size: 24px; line-height: 29px; }
-.docs-client-panel .docs-setup-list { margin: 0 0 24px; padding-left: 24px; list-style: decimal; }
-.docs-client-panel .docs-setup-list > li { display: list-item; margin-top: 0; margin-bottom: 20px; padding-left: 6px; font-size: 16px; line-height: 27px; }
-.docs-client-panel .docs-code { margin-block: 24px; }
+.docs-body .rb-workflow-ribbon { gap: 16px; padding: 20px; background: var(--rb-canvas); border: 0; border-radius: 16px; }
+.docs-body .rb-workflow-ribbon > li { gap: 10px; }
+.docs-body .rb-workflow-ribbon > li::after, .docs-body .rb-workflow-node::before, .docs-body .rb-workflow-node::after { display: none; }
+.docs-body .rb-workflow-node {
+  width: 34px; height: 34px; border-radius: 50%; background: var(--rb-surface); color: var(--rb-accent); font: 600 13px/1 var(--font-sans);
+}
+.docs-body .rb-workflow-ribbon strong { font-weight: 600; letter-spacing: -.02em; }
+.docs-body .rb-workflow-ribbon p { margin-top: 4px; }
+
+.docs-body .docs-client-setup, .docs-body .docs-developer-start { padding: 8px; }
+.docs-body .rb-page-tabs { width: 100%; gap: 4px; margin-bottom: 8px; background: var(--rb-wash); border-radius: 14px; }
+.docs-body .rb-page-tabs > button { flex: 1 0 auto; padding: 8px 12px; border-radius: 10px; }
+.docs-body .rb-page-tabs > button[aria-selected="true"] { color: var(--rb-ink); background: var(--rb-surface); box-shadow: var(--rb-inset-shadow); }
+.docs-client-panel { min-width: 0; padding: 16px; }
+.docs-client-panel > h3 { margin: 0 0 16px; }
+.docs-client-panel .docs-setup-list { margin: 0; padding-left: 20px; list-style: decimal; }
+.docs-client-panel .docs-setup-list > li { margin: 0 0 14px; padding-left: 4px; }
+.docs-client-panel .docs-code { margin-block: 18px; }
 .docs-client-panel .rb-terminal-body pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-.docs-question-terminal .docs-test-question { margin: 0; color: var(--rb-ink); font-size: 24px; line-height: 32px; letter-spacing: -.015em; }
-.docs-instruction .rb-terminal-body > p { margin: 0; font-size: 15px; line-height: 25px; }
+.docs-question-terminal .docs-test-question { margin: 0; color: var(--rb-ink); font-size: 20px; line-height: 1.4; letter-spacing: -.02em; }
+.docs-instruction .rb-terminal-body > p { margin: 0; font-size: 15px; line-height: 1.6; }
+.docs-rest-base { display: grid; gap: 6px; padding: 12px 12px 20px; }
+.docs-rest-base > span { color: var(--rb-muted); font-size: 13px; }
+.docs-rest-base > code { color: var(--rb-ink); font: 450 14px/22px var(--font-mono); overflow-wrap: anywhere; }
+.docs-example-next { padding: 18px 12px 8px; }
+.docs-example-next > p { margin: 0 0 8px; font-size: 14px; line-height: 1.6; }
 
-/* Real disclosures retain native keyboard interaction and visible source copy. */
-.documentation-page .docs-disclosures { padding: 4px 24px; }
+.documentation-page .docs-disclosures { padding: 0 20px; border-radius: 16px; }
 .docs-disclosure { min-width: 0; border-bottom: 1px solid var(--rb-line); }
 .docs-disclosure:last-child { border-bottom: 0; }
-.docs-disclosure > summary { position: relative; display: flex; align-items: center; gap: 16px; min-height: 72px; padding: 22px 32px 22px 0; color: var(--rb-ink); font-size: 16px; line-height: 24px; list-style: none; cursor: pointer; transition: color .18s ease; }
+.docs-disclosure > summary {
+  display: flex; align-items: center; gap: 14px; min-height: 56px; padding-block: 16px; color: var(--rb-ink);
+  font-weight: 550; line-height: 1.45; list-style: none; cursor: pointer;
+}
 .docs-disclosure > summary:hover { color: var(--rb-brand); }
 .docs-disclosure > summary::-webkit-details-marker { display: none; }
-.docs-disclosure > summary::after { position: absolute; top: 50%; right: 0; color: var(--rb-muted); font: 400 22px/1 var(--font-mono); transform: translateY(-50%); content: "+"; transition: color .18s ease; }
+.docs-disclosure > summary::after { margin-left: auto; color: var(--rb-muted); font: 400 20px/1 var(--font-sans); content: "+"; }
 .docs-disclosure[open] > summary::after { content: "−"; }
-.docs-disclosure[open] > :not(summary) { animation: docs-panel-in .22s var(--rb-ease) both; }
-.docs-disclosure > :last-child:not(summary) { margin-bottom: 24px; }
-.docs-disclosure-count { flex: none; margin-left: auto; color: var(--rb-muted); font: 400 12px/18px var(--font-mono); }
-.docs-advanced-guides .docs-disclosure > div > h3:first-child { margin-top: 8px; }
-.docs-disclosure .docs-table-frame { margin-bottom: 24px; }
-
-/* Switching an example changes only displayed code; it never executes a request. */
-.documentation-page .docs-developer-start { padding: 8px; }
-.docs-rest-base { display: grid; gap: 10px; padding: 24px; }
-.docs-rest-base > span { color: var(--rb-muted); font: 400 12px/18px var(--font-mono); text-transform: uppercase; }
-.docs-rest-base > code { color: var(--rb-ink); font: 400 14px/22px var(--font-mono); overflow-wrap: anywhere; }
-.docs-example-tabs { margin-bottom: 8px; }
-.docs-developer-start > .rb-terminal { border-radius: 12px; }
-.docs-example-next { padding: 24px; }
-.docs-example-next > p { margin: 0 0 12px; color: var(--rb-secondary); font-size: 14px; line-height: 23px; }
+.docs-disclosure[open] > :last-child { margin-bottom: 18px; }
 
 @media (max-width: 700px) {
-  .docs-mcp-url { font-size: 14px; line-height: 23px; }
-  .docs-mcp-fields { gap: 20px 16px; }
-  .docs-client-panel { padding: 24px 20px; border-radius: 16px; }
-  .docs-client-panel .docs-setup-list > li { font-size: 15px; line-height: 25px; }
-  .docs-question-terminal .docs-test-question { font-size: 21px; line-height: 30px; }
-  .documentation-page .docs-disclosures { padding-inline: 20px; }
-  .docs-disclosure > summary { gap: 12px; padding-block: 20px; }
-  .docs-rest-base { padding: 20px 16px; }
-  .docs-developer-start > .rb-terminal { border-radius: 16px; }
-  .docs-example-next { padding: 24px 16px 16px; }
+  .docs-body .rb-terminal-body, .docs-body .rb-workflow-ribbon { padding: 16px; }
+  .docs-body .rb-terminal-bar { gap: 6px; padding: 8px 12px; }
+  .docs-body .copy-btn { padding: 9px 12px; font-size: 13px; }
+  .docs-mcp-url { font-size: 14px; }
+  .docs-mcp-fields { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .docs-mcp-fields > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+  .docs-mcp-fields dt { margin: 0; }
+  .docs-mcp-fields dd { font-size: 14px; }
+  .docs-client-panel { padding: 12px 6px; }
+  .docs-body .rb-page-tabs > button { font-size: 13px; padding-inline: 9px; }
+  .docs-body .docs-client-tabs { display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); }
+  .docs-body .docs-client-tabs > button { grid-column:span 2; padding-inline:0; }
+  .docs-body .docs-client-tabs > button:nth-last-child(-n+2) { grid-column:span 3; }
+  .documentation-page .docs-disclosures { padding-inline: 16px; }
 }
-@media (max-width: 600px) {
-  .docs-mcp-fields { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 440px) {
+  .docs-body .rb-terminal-action { margin-left: 0; }
+  .docs-body .rb-terminal-bar { flex-direction: column; align-items: flex-start; padding-block: 12px; }
 }
-
-/* Switching a tab or opening a disclosure fades in the new content instead of
-   snapping. Animations are cancelled for reduced-motion readers. */
 @keyframes docs-panel-in {
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: none; }
 }
-.docs-client-panel > * { animation: docs-panel-in .24s var(--rb-ease) both; }
-.docs-example-panel pre { animation: docs-panel-in .24s var(--rb-ease) both; }
-@media (prefers-reduced-motion: reduce) {
-  .docs-disclosure > summary { transition: none; }
-  .docs-disclosure[open] > :not(summary),
-  .docs-client-panel > *,
-  .docs-example-panel pre { animation: none; }
+.docs-disclosure[open] > :not(summary), .docs-client-panel > *, .docs-example-panel pre {
+  animation: docs-panel-in .2s ease both;
 }

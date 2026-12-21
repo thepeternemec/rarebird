@@ -26,15 +26,12 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-/**
- * Runs during parse, before React. Without it the page paints dark and then flips,
- * which is worse than not offering a choice.
- */
-const THEME_BOOTSTRAP = `(function(){try{var t=localStorage.getItem("rarebird-theme");document.documentElement.dataset.theme=t==="light"||(!t&&(location.pathname==="/app"||location.pathname.startsWith("/app/")))?"light":"dark"}catch(e){document.documentElement.dataset.theme="dark"}})();`;
+// Match Discover on the first paint and preserve a returning visitor's choice.
+const THEME_BOOTSTRAP = `try{if(localStorage.getItem("rarebird-theme")==="dark")document.documentElement.dataset.theme="dark"}catch{}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-theme="dark" suppressHydrationWarning>
+    <html lang="en" data-theme="light" suppressHydrationWarning>
       <head>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredDataJson(SITE_SCHEMA) }} />
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />

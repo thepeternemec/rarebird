@@ -12,16 +12,16 @@ const REQUEST = `curl -X POST "https://www.rarebird.network/api/v3/research" \\
 export default function TryRarebird() {
   return <DocsArticle
     className="docs-try-guide"
-    eyebrow="Your question · an evidence-led answer"
-    title="Understand the picture."
-    description="Ask your connected assistant what could matter, what the market confirms and what would change the view. Question research remains available through MCP and REST; the app focuses on saved market attention and evidence."
-    actions={<><PageButton href="/docs/quickstart">Connect your assistant</PageButton><PageButton href="/app/stocks#market-attention" variant="secondary">Explore market attention</PageButton></>}
+    eyebrow="Research guide"
+    title="Ask a market question"
+    description="Ask your assistant what changed for a stock or coin. Check the original reports and market activity behind its answer."
+    actions={<><PageButton href="/docs/quickstart">Agent setup</PageButton><PageButton href="#use-the-api" variant="secondary">REST API</PageButton></>}
   >
     <InsetPanel className="docs-research-workbench" id="explore-attention">
-      <h2>Explore evidence in the market workspace.</h2>
-      <p>Open attention findings alongside the selected asset’s reporting, market measurements and supporting evidence. The app does not include a question form.</p>
-      <PageButton href="/app/stocks#market-attention">Explore stock attention</PageButton>{" "}
-      <PageButton href="/app/crypto#market-attention" variant="secondary">Explore crypto attention</PageButton>
+      <h2>Explore the evidence</h2>
+      <p>Open the app to see each asset’s reporting and market moves. Use MCP or REST to ask a question.</p>
+      <PageButton href="/app/stocks#market-attention">Stocks</PageButton>{" "}
+      <PageButton href="/app/crypto#market-attention" variant="secondary">Crypto</PageButton>
     </InsetPanel>
 
     <DocsSection id="from-a-question-to-a-next-check" title="From a question to a next check">

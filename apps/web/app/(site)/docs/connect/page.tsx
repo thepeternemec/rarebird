@@ -16,14 +16,14 @@ curl --fail-with-body --get 'https://www.rarebird.network/api/v3/feed' \\
   --data-urlencode 'cursor=YOUR_SAVED_CURSOR'`;
 
 export default function DocsConnect() {
-  return <DocsArticle eyebrow="Developer reference" title="Five capabilities. One evidence layer."
-    description="Search for an asset, discover what needs attention, open its overview, follow the evidence or ask a question. MCP and REST use the same readers."
-    actions={<><PageButton href="#first-rest-requests">Make a request</PageButton><PageButton href="/docs/quickstart" variant="secondary">Connect your agent</PageButton></>}>
+  return <DocsArticle eyebrow="Developer reference" title="API & tool reference"
+    description="Use five read-only tools through MCP or REST to find assets, track signals, follow reports and ask questions."
+    actions={<><PageButton href="#first-rest-requests">REST examples</PageButton><PageButton href="/docs/quickstart" variant="secondary">Agent setup</PageButton></>}>
     <DocsSection id="connection" title="Connect once"><span id="mcp" />
       <p>Public MCP access needs no account or API key. A fresh connection advertises exactly five tools.</p>
       <DocsMcpConnection />
     </DocsSection>
-    <DocsSection id="choose-a-tool" title="Choose one of five capabilities">
+    <DocsSection id="choose-a-tool" title="Choose a tool">
       <CoreCapabilities />
       <p><code>asset</code> accepts a company name, ticker or exact <code>beat_id</code>. A shared symbol such as SUI returns candidates; choose the stock or crypto identity before continuing. Search returns catalog identities without fetching market data.</p>
       <p>For a user’s question, call <code>rarebird_research</code> with the actual question. Lead with its plain-language answer and uncertainty; show scores and supporting evidence when asked.</p>

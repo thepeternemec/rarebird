@@ -34,7 +34,7 @@ function draw(ctx: CanvasRenderingContext2D, image: HTMLImageElement, time: numb
   const x = 144 + progress * 714;
   // Smooth the moving light over the fine teeth without flattening the trail.
   const y = (height(x - 6) + 2 * height(x - 3) + 3 * height(x) + 2 * height(x + 3) + height(x + 6)) / 9;
-  const hue = 264 - 104 * Math.min(1, Math.max(0, (x - 288) / (675 - 288)));
+  const hue = 216 - 35 * Math.min(1, Math.max(0, (x - 288) / (675 - 288)));
   const color = (alpha: number) => `hsla(${hue}, 100%, 73%, ${alpha})`;
 
   // Light only the existing mesh. The trailing band reaches the foreground
@@ -81,7 +81,7 @@ function draw(ctx: CanvasRenderingContext2D, image: HTMLImageElement, time: numb
     const age = (x - pin) / 165;
     if (age < 0 || age > 1) continue;
     ctx.globalAlpha = (1 - age) ** 2;
-    ctx.strokeStyle = pin === 288 ? "#c4a4ff" : "#71ffde";
+    ctx.strokeStyle = pin === 288 ? "#badbff" : "#71ebff";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(pin, height(pin), 9 + 64 * age, 0, Math.PI * 2);
@@ -93,7 +93,7 @@ function draw(ctx: CanvasRenderingContext2D, image: HTMLImageElement, time: numb
     const age = (i * .618 + time / (2 + (i % 5) * .5)) % 1;
     const py = height(px) - age * (42 + i % 8 * 12);
     ctx.globalAlpha = Math.sin(age * Math.PI) * .8;
-    ctx.fillStyle = px < 360 ? "#cab1ff" : px < 540 ? "#8cc9ff" : "#72ffe4";
+    ctx.fillStyle = px < 360 ? "#badbff" : px < 540 ? "#8cc9ff" : "#72e9ff";
     ctx.fillRect(px + 10 * age, py, i % 3 + 1, i % 3 + 1);
   }
   ctx.globalAlpha = 1;
@@ -116,7 +116,7 @@ export default function TerrainMotion() {
     let previous = 0;
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
-      if (now - previous < 1000 / 30 - 1) return;
+      if (now - previous < 1000 / 24 - 1) return;
       if (previous) elapsed.current += Math.min(100, now - previous) / 1000;
       previous = now;
       draw(ctx, image, elapsed.current);
@@ -127,7 +127,7 @@ export default function TerrainMotion() {
       const available = !reduced.matches && image.naturalWidth > 0;
       setReady(available);
       if (!available || !visible || document.hidden) return;
-      const width = Math.min(1080, Math.round(canvas.clientWidth * window.devicePixelRatio));
+      const width = Math.min(900, Math.round(canvas.clientWidth * window.devicePixelRatio));
       if (width && canvas.width !== width) {
         canvas.width = width;
         canvas.height = Math.round(width * 550 / 900);

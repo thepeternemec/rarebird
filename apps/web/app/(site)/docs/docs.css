@@ -1,116 +1,152 @@
-/* Documentation composes the landing primitives. Only reading layout lives here. */
-.docs-frame-width { padding-bottom: 112px; }
-.documentation-page .docs-reading-frame {
-  display: grid;
-  grid-template-columns: 208px minmax(0, 1fr) 160px;
-  align-items: start;
-  gap: 8px;
-  padding: 8px;
+/* Reuse Discover’s cover. The artwork lives to the right of the reading area. */
+.documentation-page .docs-cover {
+  position: relative; isolation: isolate; overflow: hidden; padding: 32px clamp(28px, 3vw, 40px);
+  margin: 26px auto 20px; border-radius: 24px; color: white; background: #103688; text-align: left;
+  box-shadow: inset 0 1px 0 #ffffff25, 0 6px 20px -10px #0e358d33;
 }
-.documentation-page .docs-body {
-  grid-column: 2;
-  grid-row: 1;
-  min-width: 0;
-  padding: 32px;
-  border-radius: 12px;
-  background: var(--rb-canvas);
-  color: var(--rb-secondary);
-  font-size: 16px;
-  line-height: 1.75;
-  overflow-wrap: break-word;
+.docs-cover::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(90deg, transparent 30%, #06227245 53%, transparent 76%),
+    url("/brand/blue-current.webp") center right / 100% 100% no-repeat;
 }
-.documentation-page .docs-section {
-  width: 100%;
-  max-width: none;
-  margin: 0;
-  padding: 0;
+.docs-cover .rb-page-hero-copy { width: 100%; margin: 0; padding: 0; }
+.docs-cover .rb-page-eyebrow {
+  display: inline-flex; gap: 8px; margin: 0 0 16px; padding: 0; min-height: 0; border: 0;
+  background: none; color: white; font: 610 13px/1.35 var(--font-sans); letter-spacing: .01em; text-transform: none;
 }
-.docs-section + .docs-section { margin-top: 64px; padding-top: 64px; border-top: 1px solid var(--rb-line); }
-.docs-body > .rb-workflow-ribbon { margin-bottom: 64px; }
-.docs-body > .docs-callout { margin-bottom: 56px; }
-.docs-body :is(h2, h3, summary[id], details[id]), #docs-content, #try-question { scroll-margin-top: 120px; }
+.docs-cover .rb-page-eyebrow svg { color: #bcdcff; }
+.documentation-page .docs-cover h1 {
+  min-height: 0; margin: 0; max-width: 76%; color: white; line-height: 1.07; letter-spacing: -.05em; text-wrap: balance;
+}
+.docs-cover .rb-page-lede {
+  max-width: min(60%, 580px); margin: 14px 0 0 !important; color: #e8f0ff; font-size: 16px; line-height: 1.5;
+}
+.docs-cover .rb-page-actions { justify-content: flex-start; margin-top: 21px; gap: 10px; }
+.docs-cover .rb-page-button { background: white; color: #101e43; border-radius: 999px; }
+.docs-cover .rb-page-button:hover { background: #dfebff; color: #101e43; }
+.docs-cover .rb-page-button--secondary { background: #0c277052; border-color: #ffffff60; color: white; }
+.docs-cover .rb-page-button--secondary:hover { background: #ffffff30; color: white; }
+.docs-cover .rb-page-hero-note { justify-content: flex-start; margin: 14px 0 0; color: #e8f0ff; }
+.docs-access-note { display: inline-flex; align-items: center; gap: 7px; }
+.docs-cover .rb-page-button:focus-visible { outline-color: white; }
 
-/* Low-specificity prose keeps shared cards, workflows and terminals in charge. */
-.documentation-page :where(.docs-body p) { margin: 0 0 24px; color: inherit; font-size: 16px; line-height: 1.75; }
-.documentation-page :where(.docs-body h3) { margin: 32px 0 16px; color: var(--rb-ink); font-size: 24px; line-height: 1.25; font-weight: 500; letter-spacing: -.015em; }
-.documentation-page :where(.docs-body strong) { font-weight: 500; }
+/* The article and two rails share the app's maximum width. */
+.docs-frame-width { padding-bottom: 64px; }
+/* Account for the 104px global scroll padding so the reader clears the sticky header. */
+#docs-reader { scroll-margin-top: -14px; }
+@media (max-width: 850px) { #docs-reader { scroll-margin-top: -28px; } }
+.docs-reading-frame { display: grid; grid-template-columns: 230px minmax(0, 1fr) 205px; align-items: start; gap: 20px; }
+.documentation-page .docs-body {
+  grid-column: 2; grid-row: 1; min-width: 0; padding: 22px 32px 32px;
+  background: var(--rb-surface); border-radius: 20px;
+  color: var(--rb-secondary); font-size: 16px; line-height: 1.65; overflow-wrap: anywhere;
+}
+.documentation-page .docs-section { width: 100%; max-width: none; margin: 0; padding: 0; }
+.documentation-page .docs-section + .docs-section { margin-top: 40px; padding-top: 40px; border-top: 1px solid var(--rb-line); }
+.docs-section .rb-section-heading { margin-bottom: 22px; }
+.docs-section .rb-section-heading h2 { letter-spacing: -.045em; line-height: 1.1; }
+.docs-section .rb-section-heading .rb-page-eyebrow { margin-bottom: 12px; }
+.docs-body > :is(.rb-workflow-ribbon, .docs-callout) { margin-bottom: 36px; }
+.docs-reading-progress { position: fixed; z-index: 102; inset: 0 0 auto; height: 2px; background: var(--rb-accent); transform: scaleX(0); transform-origin: left; pointer-events: none; }
+
+.documentation-page :where(.docs-body p) { margin: 0 0 18px; color: inherit; }
+.documentation-page :where(.docs-body h3) { margin: 28px 0 14px; color: var(--rb-ink); font-size: 23px; line-height: 1.25; font-weight: 600; letter-spacing: -.025em; }
+.documentation-page :where(.docs-body strong) { font-weight: 600; color: var(--rb-ink); }
 .documentation-page :where(.docs-body ul) { list-style-type: disc; }
 .documentation-page :where(.docs-body ol:not(.rb-workflow-ribbon)) { list-style-type: decimal; }
-.documentation-page :where(.docs-body :is(ul, ol):not(.rb-workflow-ribbon)) { margin: 0 0 24px; padding-left: 24px; }
-.documentation-page :where(.docs-body :is(ul, ol):not(.rb-workflow-ribbon) > li) { display: list-item; min-width: 0; margin-top: 12px; padding-left: 4px; color: inherit; }
-.documentation-page :where(.docs-body li)::marker { color: var(--rb-muted); }
-.documentation-page :where(.docs-body a:not([class])) { color: var(--rb-brand); text-decoration: underline; text-underline-offset: 4px; }
-.documentation-page :where(.docs-body :is(p, li, td, dd) > code) { padding: 3px 6px; border-radius: 6px; background: var(--rb-brand-soft); color: var(--rb-brand); font: 400 .85em/1.6 var(--font-mono); overflow-wrap: anywhere; }
-.docs-section > :is(.rb-terminal, .docs-table-frame, .docs-disclosures, .docs-client-setup, .docs-developer-start) { margin-block: 24px; }
+.documentation-page :where(.docs-body :is(ul, ol):not(.rb-workflow-ribbon)) { margin: 0 0 18px; padding-left: 20px; }
+.documentation-page :where(.docs-body :is(ul, ol):not(.rb-workflow-ribbon) > li) { min-width: 0; margin-top: 10px; padding-left: 4px; }
+.documentation-page :where(.docs-body li)::marker { color: var(--rb-accent); }
+.documentation-page :where(.docs-body a:not([class])) { color: var(--rb-accent); text-decoration: underline; text-underline-offset: 3px; }
+.documentation-page :where(.docs-body :is(p, li, td, dd) > code) {
+  padding: 2px 5px; border-radius: 5px; background: var(--rb-brand-soft); color: var(--rb-accent);
+  font: 450 .86em/1.6 var(--font-mono); overflow-wrap: anywhere;
+}
+.docs-section > :is(.rb-terminal, .docs-table-frame, .docs-disclosures, .docs-client-setup, .docs-developer-start, .docs-callout) { margin-block: 20px; }
 .docs-section > :last-child { margin-bottom: 0; }
-.documentation-page .docs-small { color: var(--rb-muted); font-size: 14px; line-height: 23px; }
-.documentation-page .docs-inline-note { margin-top: 24px; }
-.docs-access-note { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; }
-.docs-access-note > svg { flex: none; }
-.docs-access-note > span { margin-inline: 2px; }
-.docs-question-card .copy-btn { margin-top: auto; }
-.docs-section > .rb-page-button--text { margin-top: 12px; }
-.documentation-page .docs-callout { padding: 28px; }
+.documentation-page .docs-small { color: var(--rb-muted); font-size: 14px; line-height: 1.55; }
+.documentation-page .docs-inline-note { margin-top: 18px; }
+.docs-section > .rb-page-button--text { margin-top: 6px; }
+.documentation-page .docs-callout { padding: 20px; background: var(--rb-brand-soft); }
 .docs-callout > strong { display: block; color: var(--rb-ink); font-size: 16px; line-height: 24px; }
-.documentation-page .docs-callout > p { margin: 12px 0 0; }
-.documentation-page .docs-callout > ul { margin-block: 0; }
-.documentation-page .docs-callout > strong + ul { margin-top: 16px; }
-.docs-callout > :last-child { margin-bottom: 0; }
+.documentation-page .docs-callout > :is(p, ul) { margin-block: 0; }
+.docs-callout > strong + ul { margin-top: 12px; }
 
-/* Reference tables are real, locally scrollable content in the shared recess. */
-.documentation-page .docs-table-frame { min-width: 0; padding: 8px; }
-.docs-table-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; border-radius: 12px; background: var(--rb-canvas); }
-.docs-table-scroll table { width: 100%; min-width: 560px; border-collapse: collapse; text-align: left; }
-.docs-table-scroll :is(th, td) { padding: 18px 16px; border-bottom: 1px solid var(--rb-line); vertical-align: top; }
-.docs-table-scroll th { color: var(--rb-muted); font: 400 12px/18px var(--font-mono); text-transform: uppercase; }
-.docs-table-scroll td { color: var(--rb-secondary); font-size: 14px; line-height: 23px; }
+.docs-body .rb-card-tray { gap: 12px; padding: 0; background: none; }
+.docs-body .rb-feature-card {
+  min-height: 0; padding: 20px; border-radius: 16px;
+}
+.docs-body .rb-feature-card-top { align-items: center; justify-content: flex-start; gap: 10px; margin-bottom: 18px; }
+.docs-body .rb-feature-card-top > svg { width: 36px; height: 36px; padding: 8px; background: var(--rb-brand-soft); color: var(--rb-accent); border: 0; border-radius: 50%; }
+.docs-body .rb-feature-card-top > span { font: 560 13px/1.35 var(--font-sans); color: var(--rb-accent); text-transform: none; }
+.docs-body .rb-feature-card h3 { font-size: 20px; line-height: 1.22; letter-spacing: -.03em; font-weight: 600; }
+.docs-body .rb-feature-card > p { margin: 9px 0 14px; line-height: 1.5; }
+.docs-body .rb-feature-card > p:last-child { margin-bottom: 0; }
+.docs-body .rb-feature-card-action { padding-top: 0; color: var(--rb-accent); }
+.docs-body .rb-feature-card:has(.rb-feature-card-action) { padding-bottom: 10px; }
+.docs-question-card .copy-btn { margin-top: auto; }
+
+/* Wide reference tables scroll locally, without pushing the whole document. */
+.documentation-page .docs-table-frame { min-width: 0; padding: 1px; border-radius: 16px; }
+.docs-table-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; border-radius: inherit; background: var(--rb-surface); }
+.docs-table-scroll table { width: 100%; min-width: 550px; border-collapse: collapse; text-align: left; }
+.docs-table-scroll table:has(th:nth-child(3)) { min-width: 640px; }
+.docs-table-scroll :is(th, td) { padding: 14px 16px; border-bottom: 1px solid var(--rb-line); vertical-align: top; }
+.docs-table-scroll th { color: var(--rb-secondary); font: 560 13px/18px var(--font-sans); background: var(--rb-canvas); }
+.docs-table-scroll td { color: var(--rb-secondary); font-size: 14px; line-height: 1.55; }
 .docs-table-scroll tbody tr:last-child td { border-bottom: 0; }
 .docs-table-scroll td code { font-size: 13px; }
+.docs-table-scroll td:first-child { color: var(--rb-ink); }
+.docs-body .rb-terminal-body pre { min-width: 0; max-width: 100%; }
+.docs-body .rb-terminal-action { min-width: 0; max-width: 100%; }
+.docs-body .copy-btn { flex: none; max-width: 100%; white-space: normal; min-height: 44px; padding: 10px 14px; border-radius: 24px; }
+.docs-body :is(a, button, summary, [tabindex]):focus-visible { outline: 2px solid var(--rb-focus); outline-offset: 2px; }
+.docs-body .rb-terminal-body pre:focus-visible { outline-offset: -2px; }
 
-/* Breadcrumbs and pagination are navigation, not another dashboard card type. */
-.docs-breadcrumb { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 40px; color: var(--rb-muted); font: 400 12px/18px var(--font-mono); text-transform: uppercase; }
+.docs-breadcrumb { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; color: var(--rb-muted); font: 475 13px/1.4 var(--font-sans); }
 .docs-breadcrumb > a { display: inline-flex; align-items: center; min-height: 44px; }
-.docs-breadcrumb > a:hover { color: var(--rb-ink); text-decoration: underline; text-underline-offset: 4px; }
-.docs-breadcrumb > svg { flex: none; }
+.docs-breadcrumb > a:hover { color: var(--rb-accent); text-decoration: underline; text-underline-offset: 4px; }
 .docs-breadcrumb [aria-current] { color: var(--rb-ink); }
-.docs-pagination { margin-top: 80px; padding-top: 40px; border-top: 1px solid var(--rb-line); }
-.docs-pagination .rb-feature-card { min-height: 260px; }
-.docs-pagination .rb-feature-card-top { margin-bottom: 32px; }
+.docs-pagination { margin-top: 44px; padding-top: 28px; border-top: 1px solid var(--rb-line); }
+.docs-pagination .rb-feature-card-top { margin-bottom: 8px; }
 .docs-pagination-direction { display: inline-flex; align-items: center; gap: 8px; }
-.docs-pagination-direction > svg { flex: none; }
-.docs-pagination-next { grid-column: 2; }
-
-/* Code remains selectable, and long lines never widen the document. */
-.docs-code .rb-terminal-body pre { min-width: 0; max-width: 100%; }
-.docs-code + p { margin-top: 24px; }
-.documentation-page .rb-terminal-action { min-width: 0; max-width: 100%; }
-.documentation-page .copy-btn { flex: none; max-width: 100%; white-space: normal; }
-.documentation-page :is(a, button, summary, [tabindex]):focus-visible { outline: 2px solid var(--rb-focus); outline-offset: 4px; }
-.docs-reading-progress { position: fixed; z-index: 90; inset: 0 0 auto; height: 2px; background: var(--rb-brand); transform: scaleX(0); transform-origin: left; pointer-events: none; }
+.docs-pagination .rb-feature-card:only-child { grid-column: 1 / -1; }
 
 @media (max-width: 1190px) and (min-width: 851px) {
-  .documentation-page .docs-reading-frame { grid-template-columns: 200px minmax(0, 1fr); }
+  .docs-reading-frame { grid-template-columns: 222px minmax(0, 1fr); gap: 14px 18px; }
   .documentation-page .docs-body { grid-column: 2; grid-row: 2; }
 }
 @media (max-width: 850px) {
-  .documentation-page .docs-reading-frame { grid-template-columns: minmax(0, 1fr); }
-  .documentation-page .docs-body { grid-column: 1; grid-row: 3; }
-  .docs-frame-width { padding-bottom: 80px; }
+  .docs-reading-frame { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .documentation-page .docs-body { grid-column: 1; grid-row: 3; margin-top: 14px; }
+  .docs-breadcrumb { display: none; }
+  .docs-cover .rb-page-lede { max-width: 78%; }
 }
-@media (max-width: 700px) {
-  .documentation-page .docs-reading-frame { border-radius: 12px; }
-  .documentation-page .docs-body { padding: 24px 20px; border-radius: 16px; font-size: 15px; line-height: 25px; }
-  .docs-breadcrumb { margin-bottom: 32px; }
-  .docs-section + .docs-section { margin-top: 48px; padding-top: 48px; }
-  .docs-body > .rb-workflow-ribbon { margin-bottom: 48px; }
-  .documentation-page :where(.docs-body p) { font-size: 15px; line-height: 25px; }
-  .documentation-page :where(.docs-body h3) { font-size: 22px; }
-  .documentation-page .docs-callout { padding: 24px 20px; }
-  .docs-table-scroll { border-radius: 16px; }
-  .docs-table-scroll :is(th, td) { padding: 16px; }
-  .docs-pagination { margin-top: 56px; padding-top: 32px; }
-  .docs-pagination .rb-feature-card { min-height: 240px; }
-  .docs-pagination-next { grid-column: auto; }
+@media (max-width: 760px) {
+  .documentation-page .docs-cover { margin-block: 14px; padding: 22px 20px; border-radius: 20px; }
+  .docs-cover::before { background: linear-gradient(120deg, transparent 12%, #09296ca6 63%, #09296c48), url("/brand/blue-current.webp") right center / 138% 100% no-repeat; }
+  .docs-cover .rb-page-eyebrow { margin-bottom: 14px; }
+  .documentation-page .docs-cover h1 { max-width: 100%; }
+  .docs-cover .rb-page-lede { margin-top: 12px !important; max-width: min(100%, 420px); font-size: 15px; }
+  .docs-cover .rb-page-actions { gap: 8px; margin-top: 18px; }
+  .docs-cover .rb-page-button { gap: 6px; padding-inline: 12px; letter-spacing: -.015em; }
+  .docs-cover .rb-page-hero-note { margin-top: 12px; }
+  .docs-frame-width { padding-bottom: 40px; }
+  .documentation-page .docs-body { padding: 22px 18px; border-radius: 16px; font-size: 15px; }
+  .documentation-page .docs-section + .docs-section { margin-top: 32px; padding-top: 32px; }
+  .docs-section .rb-section-heading { margin-bottom: 18px; }
+  .docs-body .rb-feature-card { padding: 16px; }
+  .docs-body .rb-feature-card-top { margin-bottom: 14px; }
+  .docs-body .rb-feature-card-action { min-height: 32px; }
+  .docs-body .rb-card-tray--2 { grid-template-columns: minmax(0,1fr); }
+  .docs-table-scroll :is(th, td) { padding: 12px 14px; }
+  .docs-pagination { margin-top: 32px; padding-top: 24px; }
+}
+@media (max-width: 370px) {
+  .documentation-page .docs-cover { padding: 20px 16px; }
+  .docs-cover .rb-page-button { padding-inline: 11px; }
+  .docs-cover .rb-page-button svg { display: none; }
+  .documentation-page .docs-body { padding: 20px 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .documentation-page *, .documentation-page *::before, .documentation-page *::after { animation: none !important; transition: none !important; }

@@ -1,14 +1,13 @@
-.rb-pricing-page { --plan-mint: #8ef0d9; --plan-violet: #cbbdff; }
-html[data-theme="light"] .rb-pricing-page { --plan-mint: #00684f; --plan-violet: #6034ad; }
+.rb-pricing-page { --plan-mint: var(--rb-positive); --plan-violet: var(--rb-brand); }
 .rb-pricing-page .rb-site-width { max-width: 1040px; }
-.rb-pricing-page .rb-page-hero { padding-block: calc(146px + env(safe-area-inset-top)) 42px; }
-.rb-pricing-page .rb-page-hero h1 { min-height: 0; font-size: clamp(38px, 5.2vw, 70px); line-height: 1.06; letter-spacing: -.055em; }
+.rb-pricing-page .rb-page-hero { padding-bottom: 42px; }
+.rb-pricing-page .rb-page-hero h1 { min-height: 0; line-height: 1.06; letter-spacing: -.055em; }
 .rb-pricing-page .rb-page-hero h1 span { color: var(--plan-violet); }
 .rb-pricing-page .rb-page-lede { line-height: 1.5; text-wrap: balance; }
 .rb-pricing-page .rb-page-section { padding-block: 0 clamp(56px, 7vw, 96px); }
 .rb-pricing-page .rb-price-faq { padding-top: 40px; }
 .rb-pricing-page .rb-section-heading { margin-bottom: 24px; }
-.rb-pricing-page .rb-section-heading h2 { font-size: clamp(30px, 4vw, 42px); letter-spacing: -.04em; }
+.rb-pricing-page .rb-section-heading h2 { letter-spacing: -.04em; }
 .rb-pricing-page .rb-section-heading p { margin-top: 16px; }
 .rb-price-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .rb-price-card { --plan-accent: var(--rb-muted); display: flex; flex-direction: column; min-width: 0; padding: clamp(20px, 3vw, 32px); border: 1px solid var(--rb-line); border-radius: 18px; background: var(--rb-surface); }
@@ -24,8 +23,7 @@ html[data-theme="light"] .rb-pricing-page { --plan-mint: #00684f; --plan-violet:
 .rb-app-plans .rb-price-unlimited { --plan-accent: var(--plan-violet); border-color: color-mix(in srgb, var(--plan-violet) 45%, var(--rb-line)); }
 .rb-app-plans .rb-price-amount strong { font-size: clamp(52px, 5.5vw, 68px); }
 .rb-app-plans .rb-price-note { margin-top: auto; }
-.rb-app-plans .rb-page-button { align-self: flex-start; margin-top: auto; background: var(--plan-mint); color: var(--rb-canvas); padding: 14px 20px; border-radius: 32px; }
-.rb-app-plans .rb-page-button:hover { background: var(--rb-ink); }
+.rb-app-plans .rb-page-button { align-self: flex-start; margin-top: auto; padding: 14px 20px; border-radius: 32px; }
 .rb-price-list { display: grid; gap: 12px; margin: 24px 0 32px; padding: 22px 0 0; border-top: 1px solid var(--rb-line); list-style: none; }
 .rb-price-list li { display: flex; align-items: flex-start; gap: 10px; color: var(--rb-secondary); font-size: 15px; line-height: 1.5; }
 .rb-price-list svg { flex: none; margin-top: 3px; color: var(--plan-accent); }

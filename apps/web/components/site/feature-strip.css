@@ -1,9 +1,9 @@
 /* Shared four-step feature strip (landing design, reused across site + app). */
-.rb-feature-strip { margin: 72px auto 0; padding-inline: var(--rb-gutter, 24px); max-width: 1180px; }
+.rb-feature-strip { width:var(--market-width); margin: 20px auto 56px; padding: 28px; border-radius: 20px; border:1px solid var(--rb-line); background:var(--rb-surface); }
 .rb-feature-strip-intro { margin: 0; color: var(--rb-muted); font-size: 14px; line-height: 20px; text-align: center; }
 .rb-feature-strip-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: 32px; max-width: 1090px; margin: 36px auto 0; padding: 0; list-style: none; }
 .rb-feature-strip-grid > li { display: flex; align-items: center; justify-content: center; gap: 13px; }
-.rb-feature-strip-grid svg { flex: none; }
+.rb-feature-strip-grid svg { flex: none; color:var(--rb-brand); }
 .rb-feature-strip-grid span { font-size: 17px; font-weight: 500; line-height: 22px; letter-spacing: -.015em; color: var(--rb-ink); }
 .rb-feature-strip-grid small { display: block; margin-top: 5px; color: var(--rb-muted); font-size: 13px; font-weight: 400; line-height: 18px; letter-spacing: 0; }
 @media (max-width: 900px) {

@@ -1,24 +1,13 @@
-/* Shared workspace chrome. Keep route content and toolbar on the same grid. */
+/* Discover and the public site share their palette and content width. */
 .rb-workspace {
-  --desk-bg:#090a0d; --desk-card:#15161b; --desk-line:#2b2d35;
-  --desk-text:#f9f9fc; --desk-muted:#a5a8b5; --desk-fill:#21232a;
-  --desk-blue:#83abff; --desk-up:#43dbab; --desk-down:#ff7f8e;
-  --desk-width:min(1280px,92vw); --market-width:var(--desk-width);
-  --rb-brand:var(--desk-blue); --rb-focus:var(--desk-blue);
-  --rb-canvas:var(--desk-bg); --rb-surface:var(--desk-card); --rb-line:var(--desk-line);
-  --rb-ink:var(--desk-text); --rb-muted:var(--desk-muted); --rb-wash:var(--desk-fill);
-  --rb-hover:color-mix(in srgb,var(--desk-card),var(--desk-text) 8%);
+  --desk-bg:var(--rb-canvas); --desk-card:var(--rb-surface); --desk-line:var(--rb-line);
+  --desk-text:var(--rb-ink); --desk-muted:var(--rb-muted); --desk-fill:var(--rb-wash);
+  --desk-blue:var(--rb-brand); --desk-up:#43dbab; --desk-down:#ff7f8e;
+  --desk-width:var(--market-width);
   font-family:var(--font-sans),sans-serif; font-variant-numeric:tabular-nums;
   background:var(--desk-bg); color:var(--desk-text);
 }
-[data-theme=light] .rb-workspace {
-  --desk-bg:#f7f8fb; --desk-card:white; --desk-line:#e4e6ec;
-  --desk-text:#101217; --desk-muted:#626978; --desk-fill:#f1f3f7;
-  --desk-up:#00835c; --desk-down:#ce3448; --desk-blue:#1857de;
-  --rb-canvas:var(--desk-bg); --rb-surface:var(--desk-card); --rb-line:var(--desk-line);
-  --rb-ink:var(--desk-text); --rb-muted:var(--desk-muted); --rb-wash:var(--desk-fill);
-  --rb-secondary:#424958; --rb-focus:var(--desk-blue); --rb-brand:var(--desk-blue);
-}
+[data-theme=light] .rb-workspace {--desk-up:#00835c; --desk-down:#ce3448}
 body .rb-workspace .rb-app, body .rb-workspace .rb-app.rb-app-terminal {
   width:var(--desk-width); margin:0 auto; padding:26px 0 56px;
 }

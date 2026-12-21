@@ -4,7 +4,8 @@ import { expectNoHorizontalOverflow, expectReadable, expectWithinViewportX } fro
 test("docs sidebar changes pages without reloading or returning to the hero", async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 0) <= 850, "The persistent left rail is a desktop interaction.");
   await page.goto("/docs/quickstart");
-  await page.getByRole("heading", { name: "Choose your assistant", exact: true }).scrollIntoViewIfNeeded();
+  // Start partway through the article, even when the compact setup is already in view.
+  await page.getByRole("heading", { name: "Choose your assistant", exact: true }).evaluate(el => el.scrollIntoView({ block: "start" }));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(400);
 
   const documentRequests: string[] = [];
@@ -12,18 +13,27 @@ test("docs sidebar changes pages without reloading or returning to the hero", as
     if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documentRequests.push(request.url());
   });
   const sidebar = page.getByRole("navigation", { name: "Documentation", exact: true });
+  const expectArticleStart = async () => {
+    // Landing at the first section stays correct even if the cover height changes.
+    await expect(page.locator("#docs-content h2").first()).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => page.evaluate(() => {
+      const header = document.querySelector(".rb-home-header")!.getBoundingClientRect();
+      const reader = document.querySelector("#docs-reader")!.getBoundingClientRect();
+      return Math.abs(reader.top - header.bottom);
+    })).toBeLessThan(30);
+  };
   for (const [label, path] of [["Get started", "/docs"], ["API & tool reference", "/docs/connect"]]) {
     await sidebar.getByRole("link", { name: label, exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect(page).toHaveURL(new RegExp(`${path}#docs-reader$`));
     await expect(sidebar.getByRole("link", { name: label, exact: true })).toHaveAttribute("aria-current", "page");
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(400);
+    await expectArticleStart();
     await expect(sidebar.getByRole("link", { name: label, exact: true })).toBeInViewport();
   }
   await expect(page.getByRole("navigation", { name: "On this page", exact: true })).toContainText("Make your first REST request");
   await page.goBack();
-  await expect(page).toHaveURL(/\/docs$/);
+  await expect(page).toHaveURL(/\/docs#docs-reader$/);
   await expect(sidebar.getByRole("link", { name: "Get started", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(400);
+  await expectArticleStart();
   expect(documentRequests, "Sidebar navigation and Back reuse the loaded document").toEqual([]);
 });
 
@@ -45,7 +55,7 @@ test("landing links to prediction markets and explains the limits of a score", a
 test("the chosen theme changes rendered surfaces and persists across reload and navigation", async ({ page }, testInfo) => {
   const initial = testInfo.project.use.colorScheme === "light" ? "light" : "dark";
   const next = initial === "light" ? "dark" : "light";
-  const expectedCanvas = { dark: "rgb(11, 12, 16)", light: "rgb(255, 255, 255)" };
+  const expectedCanvas = { dark: "rgb(9, 10, 13)", light: "rgb(247, 248, 251)" };
   const body = page.locator("body");
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-theme", initial);
@@ -77,12 +87,27 @@ test("the chosen theme changes rendered surfaces and persists across reload and 
   await expectNoHorizontalOverflow(page);
 });
 
-for (const navigationPath of ["/", "/app/stocks", "/app/crypto"]) {
+for (const navigationPath of ["/", "/docs", "/app/stocks", "/app/crypto"]) {
 test(`desktop navigation dropdown is keyboard reachable and Escape restores the trigger on ${navigationPath}`, async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 0) < 1000, "The desktop dropdown is replaced by a native modal on mobile.");
   await page.goto(navigationPath);
   const nav = page.getByRole("navigation", { name: "Main navigation", exact: true });
   await expect(nav.getByRole("button", { name: "Product", exact: true })).toHaveCount(0);
+  if (navigationPath.startsWith("/app/")) {
+    // The app keeps developer links in its menu so the search field stays accessible.
+    const trigger = nav.getByRole("button", { name: "Open navigation menu" });
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    const menu = page.getByRole("dialog", { name: "Navigation" });
+    await expect(menu.getByRole("link", { name: /^Connect your agent/ })).toHaveAttribute("href", "/docs/quickstart");
+    await expect(menu.getByRole("link", { name: /^Docs / })).toHaveAttribute("href", "/docs");
+    await expect(nav.getByRole("link", { name: "Open app" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    await expect(menu).toBeHidden();
+    await expectNoHorizontalOverflow(page);
+    return;
+  }
   const developers = nav.getByRole("button", { name: "Developers", exact: true });
   await developers.focus();
   await page.keyboard.press("Enter");
@@ -91,17 +116,25 @@ test(`desktop navigation dropdown is keyboard reachable and Escape restores the 
   const panel = page.locator(`[id='${panelId}']`);
   await expect(panel.getByRole("link", { name: /Connect your agent/ })).toHaveAttribute("href", "/docs/quickstart");
   await expect(panel.getByRole("link", { name: /Documentation/ })).toHaveAttribute("href", "/docs");
-  await expect(nav.locator(".rb-home-nav-links").getByRole("link", { name: /^(Prediction engine|How it works|Stocks|Crypto|Source code|Jev API|Service status)(?:\s|$)/, includeHidden: true })).toHaveCount(0);
+  await expect(nav.locator(".rb-home-nav-links > a").filter({hasText:/^(Prediction engine|How it works|Stocks|Crypto|Source code|Jev API|Service status)$/})).toHaveCount(0);
+  await expect(panel.getByRole("link", { name: /^(Prediction engine|How it works|Stocks|Crypto|Source code|Jev API|Service status)(?:\s|$)/, includeHidden: true })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Rarebird on GitHub", exact: true, includeHidden: true })).toHaveCount(0);
-  if (navigationPath === "/") await expect(nav.locator(".rb-home-nav-actions").getByRole("link", { name: "Open app", exact: true })).toHaveAttribute("href", "/app");
-  else await expect(nav.locator(".rb-home-nav-actions").getByRole("link", { name: "Open app", exact: true })).toHaveCount(0);
-  if (navigationPath !== "/") await expect(nav.locator(".rb-home-nav-actions").getByRole("link", { name: "Docs", exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Open app", exact: true })).toHaveAttribute("href", "/app");
+  await expect(nav.getByRole("link", { name: "Docs", exact: true })).toHaveAttribute("href", "/docs");
   await page.keyboard.press("Tab");
   expect(await panel.evaluate(element => element.contains(document.activeElement))).toBe(true);
   await page.keyboard.press("Escape");
   await expect(developers).toHaveAttribute("aria-expanded", "false");
   await expect(developers).toBeFocused();
   await expect(panel).toBeHidden();
+  const markets = nav.getByRole("button", { name: "Markets", exact: true });
+  await markets.click();
+  await expect(markets).toHaveAttribute("aria-expanded", "true");
+  for (const [label, path] of [["Crypto","/app/crypto"],["Stocks","/app/stocks"],["Prediction markets","/app/markets"]]) {
+    await expect(nav.getByRole("link", {name:new RegExp("^"+label)})).toHaveAttribute("href",path);
+  }
+  await markets.click();
+  await expect(markets).toHaveAttribute("aria-expanded", "false");
   await expectNoHorizontalOverflow(page);
 });
 
@@ -117,7 +150,7 @@ test(`mobile navigation is a real keyboard-trapped dialog with Escape, scroll lo
   await expect(page.locator("body")).toHaveCSS("overflow", "hidden");
   await expect(dialog.getByRole("button", { name: "Close navigation menu", exact: true })).toBeFocused();
   await expectWithinViewportX(dialog);
-  if (navigationPath === "/") {
+  if (!navigationPath.startsWith("/app/")) {
     await expect(dialog.getByRole("link", { name: /^Crypto / })).toHaveAttribute("href", "/app/crypto");
     await expect(dialog.getByRole("link", { name: /^Stocks / })).toHaveAttribute("href", "/app/stocks");
   } else {
@@ -125,7 +158,7 @@ test(`mobile navigation is a real keyboard-trapped dialog with Escape, scroll lo
   }
   await expect(dialog.getByRole("link", { name: /^Service status/ })).toHaveAttribute("href", "/status");
   await expect(dialog.getByRole("link", { name: /^Site map/ })).toHaveAttribute("href", "/sitemap");
-  if (navigationPath === "/") {
+  if (!navigationPath.startsWith("/app/")) {
     await expect(dialog.getByRole("link", { name: "Open app", exact: true })).toHaveAttribute("href", "/app");
     await expect(dialog.locator('a[href="/app"]')).toHaveCount(1);
   } else {

@@ -6,10 +6,10 @@ import { PageButton, TerminalPanel } from "@/components/site/public-page";
 export const metadata = pageMetadata('/docs/intelligence', 'Market Attention & TypeSafe AI Evidence | Rarebird', 'How Rarebird joins stock and crypto measurements with relevant reporting, structured Jev judgments, uncertainty and expiry.');
 const REQUEST = 'curl -s "https://www.rarebird.network/api/v3/asset?asset=b_bb964843350e"';
 export default function IntelligenceDocs() {
-  return <DocsArticle eyebrow="Rarebird / Intelligence" title={<>Understand<br />the finding.</>}
-    description="Measured activity and relevant reporting in one view. Inspect what changed, why it may matter and where the evidence is incomplete."
-    actions={<><PageButton href="/app">Explore the app</PageButton><PageButton href="/docs/quickstart" variant="secondary">Connect your agent</PageButton></>}>
-    <DocsSection id="agent-value" title="One saved view for people and agents">
+  return <DocsArticle eyebrow="Signal guide" title="How to read a signal"
+    description="See how Rarebird matches reporting with market activity, what the scores mean and where evidence is incomplete."
+    actions={<><PageButton href="/app">Open app</PageButton><PageButton href="/docs/quickstart" variant="secondary">Agent setup</PageButton></>}>
+    <DocsSection id="agent-value" title="What goes into a signal?">
       <p>The ten-minute production batch collects prices and reporting, checks exact asset identity, evaluates relevance and materiality, and assesses selected candidates together with Jev. Reading a result does not start collection or inference. Evidence is served within twelve hours of its original timestamps.</p>
       <p>Market attention and independent news discoveries share one frame for stocks and crypto. Material reporting can deserve investigation without a price move. An unusual measured move can remain unexplained when no useful reporting matches.</p>
     </DocsSection>

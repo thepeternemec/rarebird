@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Radio, Sparkles, Star, X } from "lucide-react";
 import { isDeveloping, storyPairing, storyPriceWatch } from "@/lib/signal-desk";
 import type { OpeningCandidate, OpeningEvidence } from "@/lib/prediction-openings";
-import AssetMark from "./asset-mark";
+import { SignalMark } from "./asset-mark";
 import ShareDiscovery from "./share-discovery";
 
 export function socialSource(report?: OpeningEvidence) {
@@ -25,8 +25,6 @@ function Byline({ row }: { row: OpeningCandidate }) {
   </div>;
 }
 
-const coins: Record<string,string> = { BTC:"bitcoin",ETH:"ethereum",SOL:"solana",HYPE:"hyperliquid",USDT:"tether",USDC:"usd-coin",BNB:"binancecoin", XRP:"ripple" };
-
 function Identity({ row, now, spotlight }: { row: OpeningCandidate; now: number; spotlight?: boolean }) {
   const venue = row.kind === "polymarket" || row.kind === "hyperliquid";
   const watch = storyPriceWatch(row, now);
@@ -36,7 +34,7 @@ function Identity({ row, now, spotlight }: { row: OpeningCandidate; now: number;
     : row.development?.phase === "moving" ? "Move observed" : "News discovery";
   return <div className="signal-identity">
     {venue ? <span className="signal-quote">{row.marketValue}</span> :
-      <AssetMark ticker={row.subject} coinId={row.kind === "crypto" ? coins[row.subject] || "other" : undefined}/>}
+      <SignalMark ticker={row.subject} crypto={row.kind === "crypto"}/>}
     <div><strong>{venue ? row.categoryLabel : row.subject}</strong>
       <span>{venue ? row.marketCaption : row.subjectName !== row.subject ? row.subjectName : row.categoryLabel}</span>
     </div>

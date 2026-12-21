@@ -34,11 +34,11 @@ export default function DocsSide() {
   }}>
     <button className="docs-nav-toggle" type="button" ref={trigger} aria-expanded={open} aria-controls={id} onClick={() => setOpen(value => !value)}>
       <BookOpen size={18} aria-hidden="true" />
-      <span><span>Documentation</span><strong>{current}</strong></span>
+      <span>Docs</span><strong>{current}</strong>
       <ChevronDown size={16} aria-hidden="true" />
     </button>
     <div className="docs-nav-panel" id={id} data-lenis-prevent>
-      <Link className="docs-nav-brand" href="/docs" scroll={false} aria-label="Rarebird documentation">
+      <Link className="docs-nav-brand" href="/docs#docs-reader" prefetch={false} aria-label="Rarebird documentation">
         <BookOpen size={20} aria-hidden="true" />
         <strong>Documentation</strong>
       </Link>
@@ -46,7 +46,7 @@ export default function DocsSide() {
         {GROUPS.map(group => <section key={group.title} aria-labelledby={`${id}-${group.title.replaceAll(" ", "-")}`}>
           <h2 id={`${id}-${group.title.replaceAll(" ", "-")}`}>{group.title}</h2>
           <ul>{group.links.map(({ href, label, icon: Icon }) => <li key={href}>
-            <Link className="docs-nav-link" href={href} scroll={false} aria-current={pathname === href ? "page" : undefined} onClick={() => setOpen(false)}>
+            <Link className="docs-nav-link" href={href.startsWith("/docs") ? `${href}#docs-reader` : href} prefetch={false} aria-current={pathname === href ? "page" : undefined} onClick={() => setOpen(false)}>
               <Icon size={16} strokeWidth={1.6} aria-hidden="true" />
               <span>{label}</span>
             </Link>
@@ -55,9 +55,9 @@ export default function DocsSide() {
       </nav>
       <div className="docs-nav-resources">
         <a href="https://github.com/thepeternemec/rarebird" target="_blank" rel="noopener noreferrer"><GitBranch size={15} aria-hidden="true" /> GitHub <ArrowUpRight size={12} aria-hidden="true" /></a>
-        <Link href="/status" scroll={false}><Activity size={15} aria-hidden="true" /> Status</Link>
+        <Link href="/status" prefetch={false}><Activity size={15} aria-hidden="true" /> Status</Link>
       </div>
-      <a className="docs-nav-contact" href="mailto:contact@rarebird.network"><Mail size={15} aria-hidden="true" /><span>Need a hand? <strong>Contact us</strong></span><ArrowUpRight size={12} aria-hidden="true" /></a>
+      <a className="docs-nav-contact" href="mailto:hello@rarebird.network"><Mail size={15} aria-hidden="true" /><span>Contact support</span><ArrowUpRight size={12} aria-hidden="true" /></a>
     </div>
     <noscript><style>{".docs-navigation .docs-nav-panel { display: block; } .docs-navigation .docs-nav-toggle { display: none; }"}</style></noscript>
   </aside>;

@@ -11,7 +11,7 @@ export const metadata = {
 };
 
 export default function DocsLayout({ children }: { children: ReactNode }) {
-  return <PublicPage active="/docs" skipTo="docs-content" className="documentation-page">
+  return <PublicPage strip={false} active="/docs" skipTo="docs-content" className="documentation-page">
     {children}
   </PublicPage>;
 }

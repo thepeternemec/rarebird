@@ -1,13 +1,8 @@
-/* The live form is the real shared research flow, inset into the reading surface. */
-.documentation-page .docs-research-workbench { padding: 8px; margin-bottom: 64px; }
-.docs-research-workbench > .research-question { margin: 0; padding: 28px; border: 0; border-radius: 12px; background: var(--rb-canvas); }
-.docs-long-workflow + p { margin-top: 24px; }
-@media (max-width: 700px) {
-  .documentation-page .docs-research-workbench { margin-bottom: 48px; }
-  .docs-research-workbench > .research-question { padding: 24px 16px; border-radius: 16px; }
-}
-@media (max-width: 600px) {
-  .docs-research-workbench .research-question-input { flex-direction: column; align-items: stretch; }
-  .docs-research-workbench .research-question textarea { width: 100%; min-height: 112px; }
-  .docs-research-workbench .research-question-input > button { align-self: flex-end; }
+.documentation-page .docs-research-workbench { padding: 22px; margin-bottom: 40px; background: var(--rb-canvas); }
+.docs-research-workbench h2 { margin: 0 0 12px; color: var(--rb-ink); font: 600 24px/1.2 var(--font-sans); letter-spacing: -.035em; }
+.docs-research-workbench .rb-page-button { margin-right: 4px; }
+.docs-long-workflow + p { margin-top: 20px; }
+@media (max-width: 540px) {
+  .documentation-page .docs-research-workbench { padding: 16px; margin-bottom: 32px; }
+  .docs-research-workbench .rb-page-button { padding-inline: 11px; }
 }

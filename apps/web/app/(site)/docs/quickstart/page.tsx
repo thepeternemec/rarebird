@@ -21,21 +21,16 @@ const HELP = [
 export default function DocsQuickstart() {
   return <DocsArticle
     eyebrow="Agent setup"
-    title="Connect your AI agent."
-    description="Add Rarebird as an MCP connection to use five tools for search, attention, asset overviews, evidence feeds and research. Follow these three steps."
-    actions={<><PageButton href="#add-rarebird">Start setup</PageButton><PageButton href="/docs/try" variant="secondary">Try a live question</PageButton></>}
-    note={<span className="docs-access-note"><Check size={15} aria-hidden="true" /> Free public access <span>·</span> No Rarebird account or API key</span>}
+    title="Connect your AI agent"
+    description="Add Rarebird to your assistant with one MCP connection. Then ask what’s developing in stocks and crypto."
+    actions={<><PageButton href="#add-rarebird">Start setup</PageButton><PageButton href="/docs/try" variant="secondary">Questions</PageButton></>}
+    note={<span className="docs-access-note"><Check size={15} aria-hidden="true" /> Free access without an API key</span>}
   >
     <WorkflowRibbon className="docs-setup-flow" label="Connect Rarebird in three steps" steps={[
       { title: "Copy the URL", detail: "Use the public MCP endpoint." },
       { title: "Choose your assistant", detail: "Follow your client’s setup." },
       { title: "Test a lookup", detail: "Check the sources and dates." },
     ]} />
-
-    <DocsSection id="five-capabilities" title="Five tools, matched to your task">
-      <CoreCapabilities />
-      <p>The asset overview combines price, useful news and attention. Feed follows later evidence through the same tool. Reconnect an existing client to refresh its tool list; older names remain callable for compatibility.</p>
-    </DocsSection>
 
     <DocsSection id="add-rarebird" eyebrow="Step 01" title="Copy the connection URL">
       <DocsMcpConnection />
@@ -61,6 +56,11 @@ export default function DocsQuickstart() {
       <p className="docs-small">A saved connector alone does not confirm a lookup worked. <a href="/connect">Check the Rarebird service</a> if your client cannot reach it; that check cannot verify your assistant’s settings.</p>
     </DocsSection>
 
+    <DocsSection id="five-capabilities" title="Five tools for market research">
+      <CoreCapabilities />
+      <p>The asset overview combines price, useful news and attention. Use the feed to follow new evidence. If you have an older connection, reconnect to refresh your tool list.</p>
+    </DocsSection>
+
     <DocsSection id="agent-instruction" title="Make Rarebird part of your research">
       <p>Try “What changed with NVIDIA?” or “What are the risks in Apple’s latest reporting?” For research questions, your assistant can choose the right Rarebird tool.</p>
       <InsetPanel className="docs-disclosures">
@@ -79,7 +79,7 @@ export default function DocsQuickstart() {
           <summary>{item.question}</summary><p>{item.answer}</p>
         </details>)}
       </InsetPanel>
-      <PageButton href="mailto:contact@rarebird.network" variant="text">Contact Rarebird</PageButton>
+      <PageButton href="mailto:hello@rarebird.network" variant="text">Contact Rarebird</PageButton>
     </DocsSection>
   </DocsArticle>;
 }

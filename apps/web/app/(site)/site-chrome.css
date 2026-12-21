@@ -1,28 +1,41 @@
-/* Shared enterprise-style navigation. No page-specific palette or overrides. */
+/* Shared header and responsive navigation. */
 .brand-lockup { display: inline-flex; align-items: center; gap: 8px; flex: none; }
 .brand-wordmark-img { display: block; width: auto; height: 17px; }
 html[data-theme="light"] .brand-wordmark-img { filter: invert(1); }
 .brand-mark { display: block; flex: none; object-fit: contain; border-radius: 20%; }
 .brand-wordmark { display: block; max-width: 100%; height: auto; }
 .brand-wordmark-light { display: block; font: 400 23px/1 var(--font-sans); letter-spacing: -.065em; white-space: nowrap; }
-.rb-home-header { position: fixed; z-index: 1000; isolation: isolate; inset: calc(12px + env(safe-area-inset-top)) 0 auto; padding-inline: clamp(16px, 3.34vw, 48px); pointer-events: none; }
-.rb-home-nav { position: relative; z-index: 1; pointer-events: auto; display: flex; align-items: center; gap: 12px; width: 100%; max-width: 1440px; min-height: 56px; margin-inline: auto; padding: 4px 6px 4px 24px; border: 1px solid var(--rb-line); border-radius: 10px; background: var(--rb-surface); color: var(--rb-ink); pointer-events: auto; }
-.rb-home-logo { display: inline-flex; align-items: center; flex: none; min-height: 44px; margin-right: auto; color: var(--rb-ink); }
-.rb-home-nav-links { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.rb-workspace { --flight-mint: #046854; --flight-violet: #6647bc; }
+[data-theme=dark] .rb-workspace { --flight-mint: #86f1d8; --flight-violet: #cabbff; }
+:root { --market-width: min(1280px, 92vw); }
+@media (max-width:760px) { .rb-workspace { --flight-mint: #046854; --flight-violet: #6647bc; }
+[data-theme=dark] .rb-workspace { --flight-mint: #86f1d8; --flight-violet: #cabbff; }
+:root { --market-width: calc(100vw - 32px); } }
+.rb-home-header {
+  position: sticky; z-index: 100; top: 0; isolation: isolate; padding-top: env(safe-area-inset-top);
+  background: var(--rb-surface); border-bottom: 1px solid var(--rb-line);
+}
+.rb-home-nav {
+  position: relative; display: flex; align-items: center; gap: 16px;
+  width: var(--market-width); min-height: 72px; margin-inline: auto; color: var(--rb-ink);
+}
+.rb-home-logo { display: inline-flex; align-items: center; flex: none; min-height: 44px; margin-right: clamp(5px, 2vw, 36px); color: var(--rb-ink); }
+.rb-home-logo .brand-wordmark-img { height: 16px; }
+.rb-home-nav-links { display: flex; align-items: center; gap: clamp(2px, .7vw, 12px); }
 .rb-home-nav-links > a, .rb-home-nav-group > button, .rb-home-nav-docs {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 12px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 8px;
   border: 0; border-radius: 8px; background: transparent; color: var(--rb-muted);
-  font: 500 14px/1.3 var(--font-sans); letter-spacing: 0; text-transform: none; white-space: nowrap;
+  font: 540 14px/1.3 var(--font-sans); letter-spacing: -.018em; text-transform: none; white-space: nowrap;
   transition: background .15s, color .15s;
 }
 .rb-home-nav-links > a:hover, .rb-home-nav-group > button:hover, .rb-home-nav-group > button[aria-expanded="true"], .rb-home-nav-docs:hover { background: var(--rb-hover); color: var(--rb-ink); }
-.rb-home-nav-links > a[aria-current="page"], .rb-home-nav-docs[aria-current="page"] { color: var(--rb-ink); background-image: linear-gradient(var(--rb-ink), var(--rb-ink)); background-repeat: no-repeat; background-position: 50% calc(100% - 7px); background-size: 22px 2px; }
+.rb-home-nav-links > a[aria-current="page"], .rb-home-nav-docs[aria-current="page"] { color: var(--rb-brand); font-weight: 640; }
 .rb-home-nav-group > button > svg { transition: transform .2s var(--rb-ease); }
 .rb-home-nav-group > button[aria-expanded="true"] > svg { transform: rotate(180deg); }
-.rb-home-nav-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; pointer-events: auto; }
+.rb-home-nav-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; pointer-events: auto; }
 .rb-home-nav a, .rb-home-nav button { position: relative; z-index: 2; cursor: pointer; }
-.rb-home-nav-actions > .theme-toggle { width: 40px; height: 40px; }
-.rb-home-nav-open { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 8px 14px; margin-left: 4px; border-radius: 8px; background: var(--rb-action); color: var(--rb-action-ink); font: 600 13px/1.25 var(--font-sans); letter-spacing: 0; text-transform: none; white-space: nowrap; transition: background .15s; }
+.rb-home-nav-actions > .theme-toggle { width: 44px; height: 44px; }
+.rb-home-nav-open { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 8px 17px; border-radius: 32px; background: #2057ea; color: white; font: 580 14px/1.25 var(--font-sans); letter-spacing: 0; text-transform: none; white-space: nowrap; transition: background .15s; }
 .rb-home-nav-open:hover { background: var(--rb-action-hover); color: var(--rb-action-ink); }
 .rb-home-nav-open svg { transition: transform .2s var(--rb-ease); }
 .rb-home-nav-open:hover svg { transform: translate(2px, -2px); }
@@ -30,7 +43,7 @@ html[data-theme="light"] .brand-wordmark-img { filter: invert(1); }
 .rb-home-skip:focus { transform: none; }
 
 /* The popup belongs to the whole header, not a small link-sized hover target. */
-.rb-home-nav-popover { position: absolute; inset: calc(100% + 10px) 0 auto; display: grid; grid-template-columns: minmax(220px, .7fr) minmax(0, 1.8fr); gap: 12px; padding: 12px; border: 1px solid var(--rb-line); border-radius: 12px; background: var(--rb-surface); box-shadow: var(--rb-shadow-overlay); animation: rb-nav-enter .18s var(--rb-ease); }
+.rb-home-nav-popover { position: absolute; inset: calc(100% - 3px) 0 auto; display: grid; grid-template-columns: minmax(220px, .7fr) minmax(0, 1.8fr); gap: 12px; padding: 12px; border: 1px solid var(--rb-line); border-radius: 12px; background: var(--rb-surface); box-shadow: var(--rb-shadow-overlay); animation: rb-nav-enter .18s var(--rb-ease); }
 .rb-home-nav-intro { display: flex; flex-direction: column; align-items: flex-start; padding: 24px; border-radius: 8px; background: var(--rb-wash); }
 .rb-home-nav-kicker { margin-bottom: 24px; color: var(--rb-muted); font: 400 12px/1.5 var(--font-mono); text-transform: uppercase; letter-spacing: .05em; }
 .rb-home-nav-intro strong { max-width: 18ch; color: var(--rb-ink); font-size: 27px; line-height: 1.15; font-weight: 500; letter-spacing: -.035em; }
@@ -45,57 +58,9 @@ html[data-theme="light"] .brand-wordmark-img { filter: invert(1); }
 .rb-home-nav-options small { display: block; color: var(--rb-muted); font-size: 13px; line-height: 1.6; }
 .rb-home-nav-options > a > svg { margin-top: 4px; color: var(--rb-muted); }
 @keyframes rb-nav-enter { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
-@media (min-width: 1600px) { .rb-home-nav { max-width: 1536px; } }
-@media (max-width: 1120px) {
-  .rb-home-nav { padding-left: 22px; gap: 8px; }
-  .rb-home-nav-links > a, .rb-home-nav-group > button { padding-inline: 10px; font-size: 12px; }
-  .rb-home-nav-docs { display: none; }
-}
-@media (max-width: 900px) {
-  .rb-home-header { padding-inline: 12px; }
-  .rb-home-nav { min-height: 52px; padding: 4px 6px 4px 16px; gap: 6px; }
-  .rb-home-nav-links, .rb-home-nav-docs { display: none; }
-  .rb-home-nav-actions { margin-left: auto; gap: 2px; }
-  .rb-home-nav-open { min-height: 34px; font-size: 12px; padding-inline: 12px; }
-  .rb-home-nav .nav-menu-toggle { display: inline-flex; }
-  .brand-wordmark-light { font-size: 22px; }
-  .brand-wordmark-img { height: 15px; }
-}
-@media (max-width: 390px) {
-  .rb-home-nav { padding-left: 16px; gap: 0; }
-  .rb-home-nav-actions { gap: 0; }
-  .rb-home-nav-open { margin-left: 0; padding-inline: 12px; }
-  .rb-home-nav-open svg { display: none; }
-  .rb-home-nav-actions > .theme-toggle { width: 36px; }
-}
-
-@media (max-width: 360px) {
-  .rb-home-logo .brand-lockup { gap: 8px; }
-  .rb-home-logo .brand-mark { width: 28px; height: 28px; }
-  .rb-home-logo .brand-wordmark-light { font-size: 20px; }
-}
-
-/* Common navigation and content rails across public pages and the trading desk. */
-:root { --market-width: min(calc(100% - clamp(32px, 6vw, 96px)), 1280px); }
-header.rb-home-header {
-  inset: 0 0 auto; padding: env(safe-area-inset-top) 0 0;
-  background: var(--rb-canvas); border-bottom: 1px solid var(--rb-line);
-}
-.flight .rb-home-header { position: relative; }
-.rb-home-header .rb-home-nav, .rb-home-header .rb-app-nav {
-  width: var(--market-width); margin-inline: auto; padding: 0;
-  background: transparent; border: 0; border-radius: 0; pointer-events: auto;
-}
-.rb-home-header .rb-home-nav { min-height: 62px; }
-.rb-home-header .rb-home-logo { margin-right: 12px; }
-.brand-lockup .brand-wordmark-img { height: 15px; }
-.rb-home-nav .rb-home-nav-open { border-radius: var(--rb-pill); }
-.rb-home-nav-links > a, .rb-home-nav-group > button, .rb-home-nav-docs {
-  font-size: 12px; font-weight: 650; letter-spacing: .045em; text-transform: uppercase; color: var(--rb-secondary);
-}
 .rb-quick-search {
   margin-left: auto; display: flex; align-items: center; gap: 8px; padding: 0 12px;
-  min-height: 38px; flex: 0 1 350px; min-width: 190px; border: 1px solid var(--rb-line-strong);
+  min-height: 40px; flex: 0 1 275px; min-width: 200px; border: 1px solid transparent; background: var(--rb-wash);
   border-radius: var(--rb-pill); color: var(--rb-muted);
 }
 .rb-quick-search:focus-within { border-color: var(--rb-brand); }
@@ -105,28 +70,29 @@ header.rb-home-header {
 .rb-quick-search input { min-width: 0; width: 100%; }
 .rb-quick-search select { cursor: pointer; font-size: 12px; color: var(--rb-secondary); }
 .rb-quick-search + .rb-home-nav-actions { margin-left: 0; }
-.rb-app-nav { display: flex; gap: 24px; align-items: center; }
-.rb-app-nav a {
-  display: inline-flex; align-items: center; min-height: 42px; white-space: nowrap;
-  font: 560 14px/1.3 var(--font-sans); color: var(--rb-muted); text-decoration: none;
+@media (max-width: 1299px) {
+  .rb-quick-search { display:none; }
+  .rb-quick-search + .rb-home-nav-actions { margin-left:auto; }
 }
-.rb-app-nav a:is(:hover,[aria-current]) { color: var(--rb-ink); }
-.rb-app-nav a[aria-current] { box-shadow: inset 0 -2px var(--rb-brand); }
-body .rb-app.rb-app-terminal {
-  width: var(--market-width); margin-inline: auto; padding: calc(128px + env(safe-area-inset-top)) 0 32px;
+@media (max-width: 1079px) {
+  .rb-home-nav-links { gap:0; }
+  .rb-home-nav-links > a, .rb-home-nav-group > button { padding-inline:7px; gap:4px; }
+  .rb-home-nav-links > a svg { display:none; }
+  .rb-home-nav { gap:6px; }
 }
-@media (max-width: 1100px) {
-  .rb-quick-search { display: none; }
-  .rb-quick-search + .rb-home-nav-actions { margin-left: auto; }
+@media (max-width: 900px) {
+  .rb-home-nav-links { display:none; }
+  .rb-home-nav { min-height:60px; }
+  .rb-home-logo { margin-right:0; }
+  .rb-home-logo .brand-wordmark-img { height:14px; }
+  [data-public] .nav-menu-toggle { margin-right:-9px; }
+  [data-public] .rb-home-nav-open { font-size:13px; padding:8px 13px; }
 }
-@media (max-width: 760px) {
-  .rb-home-header .rb-home-nav { min-height: 54px; }
-  .rb-home-header .rb-home-logo { margin-right: 0; }
-  .rb-app-nav { gap: clamp(10px, 4vw, 22px); }
-  .rb-app-nav a { font-size: clamp(11px, 3.45vw, 14px); }
-  .brand-lockup .brand-wordmark-img { height: 11px; }
-  body .rb-app.rb-app-terminal { padding-top: calc(112px + env(safe-area-inset-top)); }
+@media (max-width: 429px) {
+  [data-public] .rb-home-nav-actions > .theme-toggle { display:none; }
+  [data-public] .rb-home-nav-open { min-height:36px; }
 }
+@media (max-width: 355px) { [data-public] .rb-home-nav-open svg {display:none} }
 
 /* Only visible while the route or its first snapshot is pending. */
 .rb-loading-mark::before {
@@ -141,32 +107,7 @@ body .rb-app.rb-app-terminal {
 }
 .rb-loading-route { min-height: 60vh; display: grid; place-items: center; }
 
-/* The landing page and the three market views share the same header and accents. */
-:is(.flight, .rb-workspace) { --flight-mint: #046854; --flight-violet: #6647bc; }
-[data-theme="dark"] :is(.flight, .rb-workspace) { --flight-mint: #86f1d8; --flight-violet: #cabbff; }
-.flight .rb-home-nav-actions { margin-left: auto; }
-@media (min-width: 901px) {
-  .flight .rb-home-nav-docs { display: inline-flex; }
-  .flight .rb-home-header { display: grid; align-items: center; width: var(--market-width); margin: auto; }
-  .flight .rb-home-nav, .flight .rb-app-nav { grid-area: 1/1; width: 100%; min-height: 72px; }
-  .flight .rb-app-nav { justify-content: center; pointer-events: none; z-index: 2; }
-  .flight .rb-app-nav a { pointer-events: auto; font-size: 13px; color: var(--rb-secondary); }
-  .flight .rb-app-nav a:hover { color: var(--rb-ink); }
-  .flight .rb-home-nav-links { display: none; }
-}
-
 @keyframes flight-arrive {
   from { opacity: .25; transform: translateY(24px); }
   to { opacity: 1; transform: none; }
-}
-
-/* Short labels leave room for five distinct touch targets on the public pages. */
-.rb-app-nav .desk-phone-label { display: none; }
-@media (max-width: 680px) {
-  .rb-app-nav .desk-full-label { display: none; }
-  .rb-app-nav .desk-phone-label { display: inline; }
-  .rb-app-nav { justify-content: space-between; gap: 2px; }
-  .rb-app-nav a { min-height: 44px; min-width: 44px; justify-content: center; font-size: clamp(12px, 3.55vw, 14px); }
-  .rb-home-header .rb-home-nav-actions > .theme-toggle { width: 44px; height: 44px; }
-  .rb-home-header .rb-home-nav-actions .rb-home-nav-open, .rb-home-header .rb-home-logo { min-height: 44px; }
 }

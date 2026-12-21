@@ -6,10 +6,10 @@ export const metadata = pageMetadata('/docs/data', 'Financial News Coverage & Ev
 
 export default function DocsData() {
   return <DocsArticle
-    eyebrow="Coverage & freshness"
-    title="Understand the news."
-    description="A useful news answer should tell you what was reported, who reported it, and how recent the information is. Here is what Rarebird gives your agent."
-    actions={<><PageButton href="/docs/try">Try a live question</PageButton><PageButton href="/docs/quickstart" variant="secondary">Connect your agent</PageButton></>}
+    eyebrow="Data guide"
+    title="Coverage & freshness"
+    description="Check which assets Rarebird follows, where reports come from and when each source was last checked."
+    actions={<><PageButton href="/docs/try">Questions</PageButton><PageButton href="/docs/quickstart" variant="secondary">Agent setup</PageButton></>}
   >
     <DocsSection id="which-companies-can-i-ask-about" title="Which companies can I ask about?">
       <p>
@@ -21,7 +21,7 @@ export default function DocsData() {
         overlap, so your agent should confirm it found the right asset. If there is no match,
         it should say the company is not covered. General news search and broader coverage are in development.
       </p>
-      <p><a href="/docs/try">Search the live catalog for free</a> to see whether your asset is supported and what coverage is available.</p>
+      <p>Use <a href="/docs/connect#choose-a-tool">rarebird_search</a> to find the exact asset, then check its latest coverage with <code>rarebird_asset</code>.</p>
     </DocsSection>
 
     <DocsSection id="where-does-the-news-come-from" title="Where does the news come from?">

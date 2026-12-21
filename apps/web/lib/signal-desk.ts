@@ -53,7 +53,7 @@ export function storyPriceWatch(row: OpeningCandidate, now: number) {
     const range = rangeLabel(sample.range_percent);
     const source = { coingecko: "CoinGecko", alpaca_iex: "Alpaca IEX", alpaca_sip: "Alpaca SIP" }[sample.source];
     const interval = clock(points[0]!) + "–" + clock(points.at(-1)!) + " UTC";
-    return { label: "Sampled range", range, description: `${points.length} ${source} prices spanned ${range} around publication (${interval}). Moves between samples may be missed. Odds unverified.` };
+    return { label: "Sampled range", range, description: `${points.length} ${source} prices spanned ${range.toLowerCase()} around publication (${interval}). Moves between samples may be missed. Odds unverified.` };
   }
   if (row.kind !== "crypto") return;
   const watch = currentPriceWatch(row.development, row.evidence[0], now);
