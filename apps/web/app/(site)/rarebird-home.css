@@ -15,6 +15,7 @@
 .flight-main {background:var(--rb-surface)}
 .flight-hero {position:relative; isolation:isolate; text-align:center; color:white; background:#08278b; padding:clamp(38px,5vh,68px) 18px 0}
 .flight-sky {position:absolute; z-index:-1; inset:0 0 -305px; overflow:hidden; background:#08278b; pointer-events:none}
+.flight-sky-toggle {display:none}
 .flight-sky img {position:absolute; inset:0; width:100%; height:100%; max-width:none}
 .flight-sky::after {
   content:""; position:absolute; inset:0;
@@ -337,9 +338,52 @@
   .flight-button, .flight-text svg, .flight-stack a {transition:transform .35s cubic-bezier(.22,.7,.19,1),box-shadow .3s ease}
   .flight-button:hover {translate:0 -2px}
   .flight-text:hover svg {transform:translate(2px,-2px)}
-  .flight-sky img {animation:sky-lift 4.5s cubic-bezier(.23,.77,.23,1) both}
+  /* Two seamless copies per strip. Moving exactly one tile keeps the join invisible. */
+  .flight-wind {
+    position:absolute; inset:23% 0 0; overflow:hidden;
+    mask-image:radial-gradient(ellipse 47% 76% at 50% 4%, transparent 63%, black 97%);
+  }
+  .flight-cloud {
+    --crossing:114s; --phase:-32s;
+    position:absolute; left:0; top:0; width:max(200%,2784px); height:75%;
+    background:url("/brand/cumulus.webp") repeat-x 0 0 / 50% 100%;
+    opacity:.79; animation:cloud-drift var(--crossing) linear var(--phase) infinite paused;
+  }
+  .flight-cloud:first-child {mask-image:linear-gradient(black 70%,transparent)}
+  .flight-cloud + .flight-cloud {
+    --crossing:65s; --phase:-39s;
+    top:auto; bottom:0; width:max(200%,2980px); background-position:50% 0; opacity:.92;
+  }
+  .flight-sky[data-moving=true] .flight-cloud {animation-play-state:running}
+  @keyframes cloud-drift {from {transform:translate3d(-50%,0,0)} to {transform:translate3d(0,0,0)}}
+  .flight-sky-toggle {
+    position:absolute; bottom:12px; right:max(4%,(100% - 1280px)/2);
+    display:grid; place-items:center; width:44px; height:44px; background:none;
+    color:white; border:0; padding:0; cursor:pointer; border-radius:50%;
+  }
+  .flight-sky-toggle:disabled {visibility:hidden}
+  .flight-sky-toggle::before {
+    content:""; position:absolute; inset:6px; border-radius:inherit;
+    background:#072472aa; border:1px solid #ffffff70; transition:background .18s ease;
+  }
+  .flight-sky-toggle svg {position:relative}
+  .flight-sky-toggle:hover::before,.flight-sky-toggle:focus-visible::before {background:#082877b3}
+  .flight-hero .flight-sky-toggle:focus-visible {outline-color:white; outline-offset:-3px}
+  @media(max-width:800px) {
+    .flight-wind {top:24%; mask-image:radial-gradient(ellipse 57% 75% at 50% 3%, transparent 58%, black 93%)}
+    .flight-sky-toggle {bottom:-13px; right:8px}
+  }
+  @media(max-width:540px) {
+    .flight-wind {top:26%; mask-image:radial-gradient(ellipse 59% 75% at 50% 1%, transparent 66%, black 95%)}
+    .flight-cloud {width:2176px; --crossing:112s}
+    .flight-cloud:first-child {mask-image:linear-gradient(transparent 25%,black 47%,black 70%,transparent)}
+    .flight-cloud + .flight-cloud {width:2176px; --phase:-46s}
+  }
+  @media(max-width:370px) {
+    .flight-wind {mask-image:radial-gradient(ellipse 66% 80% at 50% 1%, transparent 70%, black 97%)}
+    .flight-sky-toggle {bottom:43px; right:3px}
+  }
   .flight-chart {animation:flight-draw .85s ease-out backwards}
   @keyframes flight-draw {from {clip-path:inset(-8% 100% -8% 0)} to {clip-path:inset(-8% -4%)}}
   @keyframes flight-arrive {from {opacity:0; translate:0 15px} to {opacity:1; translate:0 0}}
-  @keyframes sky-lift {from {transform:scale(1.055)} to {transform:scale(1)}}
 }

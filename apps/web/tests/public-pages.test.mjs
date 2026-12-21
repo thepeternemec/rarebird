@@ -60,6 +60,7 @@ test("the homepage explains early signals and keeps token announcements out of t
     "@/lib/navigation": load(read("lib/navigation.ts")),
     "@/components/site/public-page": ui,
     "@/components/site/brand-mark": load(read("components/site/brand-mark.tsx")),
+    "@/components/site/flight-sky": load(read("components/site/flight-sky.tsx")),
     "@/components/site/home-signals": { default: () => h("section", { id: "openings" }) },
     "./rarebird-home.css": {},
   });

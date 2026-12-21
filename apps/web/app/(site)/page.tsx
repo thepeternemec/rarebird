@@ -2,6 +2,7 @@ import { ArrowRight, ArrowUpRight, ChartNoAxesCombined, Newspaper, ScanLine, Spa
 import { PublicPage, PageFAQ } from "@/components/site/public-page";
 import { APP_MONTHLY_PRICE } from "@/lib/pricing";
 import { pageMetadata } from "@/lib/seo";
+import FlightSky from "@/components/site/flight-sky";
 import HomeSignals from "@/components/site/home-signals";
 import "./rarebird-home.css";
 
@@ -26,10 +27,7 @@ export default function Home() {
   return <div className="flight">
     <PublicPage active="/" strip={false} className="flight-main" skipTo="home-title">
       <section className="flight-hero" aria-labelledby="home-title" data-page-hero>
-        <div className="flight-sky" aria-hidden="true">
-          <img alt="" src="/brand/blue-sky.webp" fetchPriority="high" width="1717" height="916" />
-          <span /><span /><span />
-        </div>
+        <FlightSky />
         <div className="flight-intro">
           <a className="flight-powered" href="/docs/intelligence">
             <Sparkles size={16} aria-hidden="true" /> Powered by TypeSafe AI <ArrowUpRight size={14} aria-hidden="true" />

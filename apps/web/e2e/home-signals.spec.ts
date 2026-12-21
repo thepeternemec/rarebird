@@ -114,17 +114,43 @@ for (const mode of ["http-error", "malformed", "empty"] as const) {
   });
 }
 
-test("the landing animates once, respects reduced motion and adds no reads", async ({ page, api }) => {
+test("the clouds drift independently, pause offscreen, respect reduced motion and add no reads", async ({ page, api }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
   const hero = page.locator("[data-page-hero]");
   await expect(hero.getByRole("link", { name: "Explore signals" })).toHaveAttribute("href", "/app");
   await expect(hero).not.toContainText(/token drop|airdrop/i);
-  const sky = hero.locator(".flight-sky img");
-  await expect(sky).toHaveCSS("animation-name", "sky-lift");
-  await expect(sky).toHaveCSS("animation-iteration-count", "1");
+  const sky = hero.locator('.flight-sky img[src="/brand/blue-sky.webp"]');
   await expect.poll(() => sky.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(1000);
+  const clouds = hero.locator(".flight-sky .flight-cloud");
+  await expect(clouds).toHaveCount(2);
+  for (const cloud of await clouds.all()) {
+    await expect(cloud).toHaveCSS("animation-name", "cloud-drift");
+    await expect(cloud).toHaveCSS("animation-iteration-count", "infinite");
+  }
+  const durations = await clouds.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).animationDuration));
+  expect(new Set(durations).size).toBe(2);
+  const expectState = (state: "running" | "paused") => expect.poll(() =>
+    clouds.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).animationPlayState))
+  ).toEqual([state, state]);
+  const positions = () => clouds.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().x));
+  await expectState("running");
+  const start = await positions();
+  await expect.poll(async () => (await positions()).filter((x, i) => Math.abs(x - start[i]!) > 1)).toHaveLength(2);
+  await expectNoHorizontalOverflow(page);
+
+  await hero.getByRole("button", { name: "Pause cloud motion" }).click();
+  await expectState("paused");
+  await hero.getByRole("button", { name: "Play cloud motion" }).click();
+  await expectState("running");
+  await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+  await expectState("paused");
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await expectState("running");
+
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(hero.getByRole("button", { name: /cloud motion/ })).toBeHidden();
+  for (const cloud of await clouds.all()) await expect(cloud).toHaveCSS("animation-name", "none");
   await expect(sky).toHaveCSS("animation-name", "none");
   await expect(sky).toBeVisible();
   expect(sortedReads(api.reads)).toEqual(homeReads);
