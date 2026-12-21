@@ -1,6 +1,6 @@
-# Social leads with Agent Reach
+# X leads with Agent Reach
 
-Rarebird can screen public X posts for stock and crypto developments alongside publisher reporting. The feature starts off. It needs an operator-run collector outside Vercel. The app, MCP and REST only read the saved results.
+Rarebird can screen public X posts for stock and crypto developments alongside publisher reporting. The optional collector runs outside Vercel and is disabled by default. The app, MCP and REST only read the saved results.
 
 ## What appears in Market attention
 
@@ -21,17 +21,20 @@ node scripts/agent-reach.mjs --x
 
 The [shared source list](../apps/api/src/lib/agent-reach-sources.json) allows one bounded X search of selected regulator, issuer and protocol accounts. [X search](https://github.com/Panniantong/Agent-Reach/blob/v1.6.2/agent_reach/channels/twitter.py) is experimental. These ranked samples can miss new posts. No engagement counts go into the signal.
 
+If X rate-limits the search, pause the collector timer and wait for access to recover. A failed search sends nothing to Rarebird. Check the source status separately from the number of accepted signals.
+
 ## Enable production
 
 - Deploy matching collector and app code. Use a new random `RAREBIRD_AGENT_REACH_TOKEN` of at least 32 characters, for example 32 random bytes encoded as hex. Store it privately in the collector's environment and Vercel Production. Keep all other Vercel credentials off the collector. No browser cookies or TypeSafe key are needed for upload.
 - Set `RAREBIRD_AGENT_REACH_ENABLED=true` in Vercel Production only. The existing private Blob store, pipeline, low-usage mode and TypeSafe scoring must be enabled. Preview, disabled scoring, missing secrets and non-low-usage mode close the inlet. Redeploy after setting environment variables.
-- Run the following once on the collector. It sends a single HTTPS POST to `https://www.rarebird.network/api/internal/agent-reach`. It never triggers a refresh.
+- If the Vercel firewall requires a collector header, use the authorized operator wrapper to add it privately. The standalone command below supplies only the bearer token. Firewall access and application authentication are separate checks.
+- For a deployment configured for bearer authentication alone, run the following once on the collector. It sends a single HTTPS POST to `https://www.rarebird.network/api/internal/agent-reach`. It never triggers a refresh.
 
 ```sh
 node scripts/agent-reach.mjs --x --send
 ```
 
-- Check the next scheduled refresh log for `agent_reach`. It shows inbox status, candidate posts, selected asset matches and accepted matches. A healthy batch may contain zero matches. Verify the source and publication time on any surfaced card. The inbox accepts at most one upload per UTC ten-minute interval. Allow the next interval after a 429.
+- Check the next scheduled refresh log for `agent_reach`. It shows inbox status, candidate posts, selected asset matches and accepted matches. A healthy batch may contain zero matches. Verify the source and publication time on any surfaced card. The inbox accepts at most one upload per UTC ten-minute interval. If the inbox returns HTTP 429, wait until the next interval before another upload.
 - For ongoing sampling, use one timer on the collector host, for example at minutes 7, 17, 27, 37, 47 and 57 UTC, with the working directory set to this checkout and secrets injected privately. Do not run overlapping jobs. If the X search fails, the collector exits without uploading. Investigate login, setup and rate-limit failures before resuming.
 - To stop, disable the operator timer and set `RAREBIRD_AGENT_REACH_ENABLED=false` in Production, then redeploy. Remove or rotate the dedicated secret. Existing accepted posts age out through the normal 12-hour window.
 
