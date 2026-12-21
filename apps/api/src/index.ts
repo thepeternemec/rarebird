@@ -11,6 +11,7 @@ import { createDiscoveryShare } from "./lib/discovery-shares.js";
 import { snapshotStatus } from "./lib/status.js";
 export type { SnapshotStatus } from "./lib/status.js";
 export { readSharedDiscovery } from "./lib/discovery-shares.js";
+export { receiveAgentReach } from "./lib/agent-reach.js";
 export { runRefresh } from "./lib/refresh.js";
 export { storageFailure } from "./lib/blob-memory.js";
 export { startDemoRun, demoRunStatus } from "./lib/demo-run.js";

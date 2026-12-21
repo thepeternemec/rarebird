@@ -3,6 +3,7 @@ import { SEED_BEATS, type AttentionCandidate, type AttentionMarketObservation, t
 import { collectPolymarketPairs, PolymarketPairsSchema, POLYMARKET_PAIR_BYTES } from "./polymarket-pairs.js";
 import { newsWindow, type NewsWindow } from "./news-window.js";
 import { screenReports, headlineKey } from "./news-screen.js";
+import { acceptsSocial, agentReachEnabled, distinctSocial, readAgentReach } from "./agent-reach.js";
 import { MemoryRepository } from "./blob-memory.js";
 import { iso, pruneMemory, REFRESH_MS, MAX_SNAPSHOT_BYTES, useful, type Memory, type Quote, type Report } from "./memory.js";
 import { collectProviders, type Collection } from "./providers.js";
@@ -17,7 +18,7 @@ import { collectHyperliquid, HYPERLIQUID_MAX_BYTES, type HyperliquidMemory } fro
 const assets = new Map(SEED_BEATS.map(b => [b.beat_id, b]));
 const titleKey = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").trim();
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
-export type BatchConfig = { scoring: boolean; questionCap: number; callCap: number; lowUsage?: boolean; hyperliquid?: boolean; minuteCandles?: boolean; polymarket?: boolean };
+export type BatchConfig = { scoring: boolean; questionCap: number; callCap: number; lowUsage?: boolean; agentReach?: boolean; hyperliquid?: boolean; minuteCandles?: boolean; polymarket?: boolean };
 export type Evaluate = (input: TypeSafeTypedInput, ledger: TypeSafeUsageLedger) => Promise<TypeSafeTypedResult>;
 
 function benchmarks(memory: Memory) {
@@ -188,6 +189,8 @@ function screenMoves(memory: Memory, reaction: NewsWindow, now: number) {
   if (moved) memory.coverage.notes.push(`Skipped ${moved} ${moved === 1 ? "match" : "matches"} after a price swing of at least 0.5% or an odds swing of at least 2 percentage points.`);
 }
 
+const socialKey = (report: Report, beatId: string) => jobId("social-headline", headlineKey(report), beatId);
+
 function mappingQueue(memory: Memory, attempted: Set<string>, now: number, reaction?: NewsWindow): EventJob[] {
   const lowUsage = !!reaction;
   const ranked = [...pendingMappings(memory).values()].map(({ report, id }) => {
@@ -206,23 +209,26 @@ function mappingQueue(memory: Memory, attempted: Set<string>, now: number, react
   // then fill unused low-usage slots before considering older reports.
   const limit = lowUsage ? 4 : 12;
   const selected: EventJob[] = [];
+  let socialSlots = 2;
   const used = { equity: 0, crypto: 0 };
   for (const fresh of [true, false]) {
     const turns = new Map<string, number>();
     const round = ranked.flatMap(({ id, report, priority }) => {
       if (!priority || (priority > 1) !== fresh) return [];
       const job_id = jobId("mapping", report.id, id);
-      if (attempted.has(job_id)) return [];
+      if (attempted.has(job_id) || (report.social && attempted.has(socialKey(report, id)))) return [];
       const turn = turns.get(id) ?? 0;
       turns.set(id, turn + 1);
       const kind = assets.get(id)?.asset === "crypto" ? "crypto" as const : "equity" as const;
       const job: EventJob = { job_id, kind: "mapping", left_report_id: report.id, right_report_id: null, beat_id: id };
-      return [{ turn, kind, job }];
+      return [{ turn, kind, job, social: !!report.social }];
     }).sort((a, b) => a.turn - b.turn);
     for (const borrow of lowUsage ? [false, true] : [false]) {
       for (const row of round) {
         if (selected.length >= 2 * limit) return selected;
         if (borrow ? selected.includes(row.job) : used[row.kind] >= limit) continue;
+        if (row.social && !socialSlots) continue;
+        if (row.social) socialSlots--;
         selected.push(row.job);
         used[row.kind]++;
       }
@@ -296,7 +302,7 @@ function developingAssessments(candidates: AttentionCandidate[], memory: Memory,
     .sort((a, b) => b.priority - a.priority).slice(0, 3));
 }
 
-const original = (r: Report) => ({ report_id: r.id, title: r.title, url: r.url, source: r.source, published_at: r.published_at, first_seen_at: r.first_seen_at });
+const original = (r: Report) => ({ ...(r.social && { social: r.social }), report_id: r.id, title: r.title, url: r.url, source: r.source, published_at: r.published_at, first_seen_at: r.first_seen_at });
 export async function refreshMemory(repo: MemoryRepository, config: BatchConfig, dependencies: {
   collectPolymarket?: typeof collectPolymarketPairs;
   collect?: typeof collectProviders; evaluate?: Evaluate; collectHyperliquid?: (previous: HyperliquidMemory | undefined, now: number) => Promise<HyperliquidMemory>;
@@ -304,7 +310,11 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
   const lease = await repo.acquire(); if (!lease) return { status: "skipped", reason: "Already attempted this interval or another batch owns the lease." };
   await repo.repairPublicPointer();
   const start = repo.clock(), previous = await repo.workingRead();
-  const collection = await (dependencies.collect ?? collectProviders)(previous, start);
+  const [collection, social] = await Promise.all([
+    (dependencies.collect ?? collectProviders)(previous, start),
+    config.agentReach && config.scoring && config.lowUsage ? readAgentReach(repo.store, start) : undefined,
+  ]);
+  const socialStats = social && { status: social.status, candidates: social.reports.length, selected: 0, accepted: 0 };
   const attempted = new Set((await repo.control()).value.attempts.flatMap(a => a.jobs));
   const memory = mergeCollection(previous, collection, repo.clock(), attempted, config.lowUsage);
   let hyperliquidResult: { status: string; [key: string]: unknown } = { status: "disabled" };
@@ -342,7 +352,7 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
   } else delete memory.polymarket;
   const evaluate = dependencies.evaluate ?? ((input, ledger) => evaluateTypeSafeTyped(input, fetch, { scope: "events", ledger }));
   let questions = 0, calls = 0;
-  const judge = async (input: TypeSafeTypedInput, keys: string[]) => {
+  const judge = async (input: TypeSafeTypedInput, keys: string[], keepTrace = true) => {
     const count = Object.keys(input.questions).length;
     if (questions + count > 240 || calls >= (config.lowUsage ? 2 : 3) || repo.clock() - start > 140_000) throw new Error("batch_budget_exhausted");
     const ledger: TypeSafeUsageLedger = {
@@ -351,7 +361,7 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
     };
     questions += count; calls++;
     const output = await evaluate(input, ledger);
-    memory.traces = [...memory.traces, { input, output, at: iso(repo.clock()) }].slice(-8);
+    if (keepTrace) memory.traces = [...memory.traces, { input, output, at: iso(repo.clock()) }].slice(-8);
     return output;
   };
   let failed = false;
@@ -359,6 +369,12 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
     // One small mapping/comparison request leaves the second request for combined attention.
     const checkTime = repo.clock();
     const reaction = config.lowUsage ? newsWindow(memory, checkTime, { batchStart: start, onCoverage: note => memory.coverage.notes.push(note) }) : undefined;
+    // Only the scheduled worker sees the inbox. Unjudged posts never occupy
+    // a published report slot, even if the scorer times out or has no budget.
+    if (social?.reports.length) {
+      const leads = distinctSocial(social.reports, [...previous.reports, ...collection.reports]);
+      memory.reports.push(...screenReports(leads, [], attempted, checkTime, true).reports);
+    }
     if (reaction) screenMoves(memory, reaction, checkTime);
     const mappings = mappingQueue(memory, attempted, checkTime, reaction);
     if (reaction && mappings.length) {
@@ -386,12 +402,24 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
           return { beat_id: j.beat_id, reports: distinctReports(memory, related).slice(-4).reverse().map(original) };
         });
         Object.assign(input.state, { recent_coverage });
-        const output = await judge(input, batch.map(j => j.job_id));
+        // A mixed request contains untrusted posts. Keep their judgments and
+        // hashes if accepted, never the raw batch in public TypeSafe traces.
+        const keys = batch.flatMap(j => {
+          const report = memory.reports.find(r => r.id === j.left_report_id)!;
+          if (!report.social || j.kind !== "mapping") return [j.job_id];
+          if (socialStats) socialStats.selected++;
+          return [j.job_id, socialKey(report, j.beat_id!)];
+        });
+        const output = await judge(input, keys, keys.length === batch.length);
         batch.forEach((job, i) => {
           const value = (n: number) => { const a = output.answers[`q${i}_${n}`]; if (!a || a.type !== "noul") throw new Error("invalid_judgment"); return a.noul; };
           if (job.kind === "mapping") {
             const report = memory.reports.find(r => r.id === job.left_report_id)!;
-            report.scores[job.beat_id!] = { identity: value(1), relevance: value(2), novelty: value(3), materiality: value(4), favorable: value(5), adverse: value(6), model: output.model, request_hash: output.request_hash, scored_at: iso(repo.clock()), sequence: ++memory.sequence };
+            const score = { identity: value(1), relevance: value(2), novelty: value(3), materiality: value(4), favorable: value(5), adverse: value(6), model: output.model, request_hash: output.request_hash, scored_at: iso(repo.clock()), sequence: memory.sequence + 1 };
+            if (report.social && !acceptsSocial(score)) return;
+            if (report.social && socialStats) socialStats.accepted++;
+            report.scores[job.beat_id!] = score;
+            memory.sequence++;
           } else {
             const members = [job.left_report_id, job.right_report_id!].map(id => memory.reports.find(r => r.id === id)!).sort((a, b) => Date.parse(a.published_at) - Date.parse(b.published_at) || a.id.localeCompare(b.id));
             memory.comparisons.push({ left: members[0]!.id, right: members[1]!.id, same_event: value(1), duplicate: value(2), model: output.model, request_hash: output.request_hash, scored_at: iso(repo.clock()) });
@@ -399,6 +427,23 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
         });
         memory.comparisons = memory.comparisons.slice(-160);
       } catch { failed = true; memory.coverage.notes.push("Some mappings or comparisons were not completed; reserved or ambiguous requests are not retried automatically."); }
+    }
+    if (socialStats) {
+      memory.reports = memory.reports.flatMap(report => {
+        if (!report.social) return [report];
+        const candidates = report.candidates.filter(id => report.scores[id] && acceptsSocial(report.scores[id]!));
+        return candidates.length ? [{ ...report, candidates }] : [];
+      }).sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
+      if (memory.reports.length > 500) {
+        memory.coverage.reports_truncated = true;
+        memory.reports.length = 500;
+      }
+      const kept = new Set(memory.reports.map(r => r.id));
+      memory.comparisons = memory.comparisons.filter(p => kept.has(p.left) && kept.has(p.right));
+      const { status, selected, accepted } = socialStats;
+      memory.coverage.notes.unshift(status === "current" || status === "partial"
+        ? `Agent Reach · ${status === "partial" ? "Partial social coverage. " : ""}${selected} social matches selected this run, ${accepted} passed TypeSafe AI. Posts are unverified.`
+        : `Agent Reach · Social inbox ${status}. No new social posts checked this run.`);
     }
     // A report may have been scored seconds after publication. Recheck its
     // measurements on subsequent runs independently of the model ledger.
@@ -447,14 +492,14 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
   const published = await lease.publish(memory);
   return { status: "published", generated_at: published.generated_at, reports: published.reports.length, quotes: Object.keys(published.quotes).length,
     assessments: published.assessments.filter(a => Date.parse(a.expires_at) > repo.clock()).length, model_calls: calls, questions,
-    scoring: published.coverage.scoring, news_sources: collection.news_sources, news_collection: collection.stats ?? null, hyperliquid: hyperliquidResult };
+    agent_reach: socialStats, scoring: published.coverage.scoring, news_sources: collection.news_sources, news_collection: collection.stats ?? null, hyperliquid: hyperliquidResult };
 }
 
 export async function runRefresh(options: { polymarketPairs?: boolean; minuteCandles?: boolean } = {}) {
   // Deployment never starts collection by accident. Preview environments cannot spend production model/provider budgets.
   if (process.env.RAREBIRD_PIPELINE_ENABLED !== "true" || process.env.VERCEL_ENV !== "production") return { status: "disabled" };
   const integer = (name: string, fallback: number, max: number) => { const value = Number(process.env[name] ?? fallback); if (!Number.isSafeInteger(value) || value < 1 || value > max) throw new Error("invalid_pipeline_budget"); return value; };
-  return refreshMemory(new MemoryRepository(), { lowUsage: process.env.RAREBIRD_LOW_USAGE === "true",
+  return refreshMemory(new MemoryRepository(), { agentReach: agentReachEnabled(), lowUsage: process.env.RAREBIRD_LOW_USAGE === "true",
     scoring: process.env.RAREBIRD_SCORING_ENABLED === "true" && !!process.env.TYPESAFE_API_KEY,
     questionCap: integer("RAREBIRD_DAILY_QUESTION_CAP", 30000, 50000), callCap: integer("RAREBIRD_DAILY_MODEL_CALL_CAP", 480, 480),
     polymarket: options.polymarketPairs === true && process.env.RAREBIRD_POLYMARKET_PAIRS !== "false",

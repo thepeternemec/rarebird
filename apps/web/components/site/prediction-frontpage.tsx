@@ -19,7 +19,7 @@ import ReportContext from "./report-context";
 import { derivatives, isDeveloping, marketAttention, storyIndex, storyPairing, storyPriceWatch } from "@/lib/signal-desk";
 import { developmentScope } from "@rarebird/contracts/attention-assessment";
 import type { OpenedPrediction } from "@rarebird/api";
-import { buildOpeningFeed, searchOpeningCandidates, type OpeningCandidate, type OpeningFeed } from "@/lib/prediction-openings";
+import { buildOpeningFeed, searchOpeningCandidates, type OpeningCandidate, type OpeningEvidence, type OpeningFeed } from "@/lib/prediction-openings";
 import { useOpeningSnapshot } from "./use-opening-snapshot";
 import ShareDiscovery from "./share-discovery";
 import CryptoMark from "./crypto-mark";
@@ -57,8 +57,21 @@ function storedWatches(): WatchedOpening[] {
   } catch { return []; }
 }
 
-type Filter = "top" | "moves" | "linked" | "developing" | "latest" | "watching" | OpeningCandidate["kind"];
+type Filter = "top" | "moves" | "linked" | "developing" | "latest" | "social" | "watching" | OpeningCandidate["kind"];
 const marketLabels = { crypto: "Crypto", stock: "Stocks", polymarket: "Polymarket", hyperliquid: "Hyperliquid" } as const;
+
+function socialSource(report?: OpeningEvidence) {
+  return report && /^(X @\w+|Reddit r\/\w+) · Unverified post$/.exec(report.source)?.[1];
+}
+
+function ReportByline({ report }: { report: OpeningEvidence }) {
+  const account = socialSource(report);
+  return <div className="of-report">
+    {account && <span className="attention-unverified">Unverified post</span>}
+    <a href={report.url} target="_blank" rel="noopener noreferrer">{account ? "Check original · " + account : report.source} ↗</a>
+    <time dateTime={report.published_at}>{time(report.published_at)}</time>
+  </div>;
+}
 
 function FindingLabel({ row, now }: { row: OpeningCandidate; now: number }) {
   const phase = storyPairing(row, now) ? "Early signal" : storyPriceWatch(row, now) ? "Price watch"
@@ -207,6 +220,7 @@ export default function PredictionFrontpage() {
   const { ranked, developing: developments, measured, news } = marketAttention(allCandidates, stories);
   const latest = [...news]
     .sort((a, b) => Date.parse(b.evidence[0]!.published_at) - Date.parse(a.evidence[0]!.published_at));
+  const social = latest.filter(row => socialSource(row.evidence[0]));
   const latestPublication = latest[0]?.evidence[0]?.published_at;
   const saved = new Set(watchlist.map(w => w.id));
   const watching = allCandidates.filter(c => saved.has(c.id));
@@ -216,6 +230,7 @@ export default function PredictionFrontpage() {
     { key: "developing", label: `Developing · ${developments.length}`, rows: developments },
     { key: "moves", label: "Market moves", rows: measured },
     { key: "latest", label: "Latest reports", rows: latest },
+    { key: "social", label: `Social · ${social.length}`, rows: social },
     { key: "linked", label: "With markets", rows: news.filter(c=>links.has(c.id)) },
     ...Object.entries(marketLabels).map(([key, label]) => ({ key: key as OpeningCandidate["kind"], label,
       rows: allCandidates.filter(c => c.kind === key) })),
@@ -537,8 +552,7 @@ export default function PredictionFrontpage() {
               <div className="of-phase"><strong>New since last visit</strong></div>}
             <h3><a href={candidate.href}>{candidate.title}</a></h3>
             {candidate.evidence[0] && (candidate.kind === "stock" || candidate.kind === "crypto") ?
-              <div className="of-report"><a href={candidate.evidence[0].url} target="_blank" rel="noopener noreferrer">{candidate.evidence[0].source} ↗</a>
-                <time dateTime={candidate.evidence[0].published_at}>{time(candidate.evidence[0].published_at)}</time></div>
+              <ReportByline report={candidate.evidence[0]} />
               : <div className="of-report">{candidate.assessment?.url && <a href={candidate.assessment.url} target="_blank" rel="noopener noreferrer">{candidate.assessment.source} ↗</a>}<time dateTime={candidate.observedAt ?? undefined}>Observed {time(candidate.observedAt)}</time>
                 {candidate.change && candidate.kind !== "stock" && candidate.kind !== "crypto" &&
                   <strong data-direction={candidate.changeDirection}>{candidate.change}{candidate.kind === "polymarket" ? " · 24h" : " · book change"}</strong>}

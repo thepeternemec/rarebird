@@ -39,6 +39,42 @@ test("Market attention leads with TypeSafe findings and includes moves without n
   expect(api.blockedWrites).toEqual([]);
 });
 
+for (const [account, url] of [
+  ["X @test_only", "https://x.com/test_only/status/1234567890"],
+  ["Reddit r/Bitcoin", "https://www.reddit.com/r/Bitcoin/comments/abc123/"],
+] as const) test(`Social filters unverified ${account} leads locally and links the original post`, async ({ page, api }) => {
+  const snapshot = attentionFixture("crypto");
+  const asset = snapshot.ranking[0]!;
+  const report = { ...asset.news[0]!, report_id: "social-lead", title: "Bitcoin ETF enters final review", url,
+    source: `${account} · Unverified post`, model: "TEST_ONLY", request_hash: "test", scored_at: AT, product: .8, recency_weight: 1, contribution: .8 };
+  snapshot.ranking = attentionFixture("equity").ranking;
+  snapshot.news_discoveries = [{ beat_id: asset.beat_id, ticker: asset.ticker, label: asset.label, asset: "crypto", report,
+    known_at: AT, expires_at: asset.expires_at, priority: 64, score_kind: "heuristic_evidence_priority_not_probability" }];
+  snapshot.coverage.notes = ["Agent Reach · 1 social post checked."];
+  let reads = 0;
+  await page.route("**/api/{v2,public/snapshots}/attention?**", route => {
+    reads++;
+    return route.fulfill({ json: snapshot });
+  });
+  await page.route("**/api/markets?include=hyperliquid", route => route.fulfill({ status: 503, json: {} }));
+  await page.goto("/app");
+  const front = page.getByRole("region", { name: "Market attention", exact: true });
+  const cards = front.locator(".of-card");
+  await expect(cards).toHaveCount(2);
+  await front.getByRole("button", { name: "Social · 1" }).click();
+  await expect(cards).toHaveCount(1);
+  const byline = cards.locator(".of-report");
+  await expect(byline.getByText("Unverified post", { exact: true })).toBeVisible();
+  await expect(byline.getByRole("link", { name: "Check original · " + account })).toHaveAttribute("href", url);
+  await expect(byline.locator("time")).toHaveText("14:58 UTC");
+  await page.getByRole("button", { name: "News coverage details" }).click();
+  await expect(page.locator("#news-health")).toContainText("Agent Reach · 1 social post checked.");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(reads).toBe(1);
+  expect(api.evaluations).toBe(0);
+  expect(api.blockedWrites).toEqual([]);
+});
+
 test("one explicit read per current opening, even across a pending close and reopen", async ({ page }) => {
   const requests: unknown[] = [];
   let release!: () => void;

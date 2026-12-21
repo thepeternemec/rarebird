@@ -99,3 +99,8 @@
   .attention-scores span, .attention-feature .attention-scores span { font-size:11px; }
   .rd-stories .of-card-foot :is(a,button) { font-size:12px; }
 }
+
+.attention-unverified {
+  padding:2px 6px; border-radius:5px; background:color-mix(in srgb,#ffa52f 15%,transparent);
+  color:var(--desk-text); font:550 12px/1.4 var(--font-sans); white-space:nowrap;
+}

@@ -82,7 +82,7 @@ export function makeReport(title: string, url: string, source: string, published
 // Bare crypto symbols are candidates only in crypto feeds and crypto-specific searches.
 // XRP and BNB already match catalog labels. Let the longest name win there
 // (e.g. BNB Attestation Service). Cashtags and trading pairs use matchAssets.
-function cryptoMentions(title: string): string[] {
+export function cryptoMentions(title: string): string[] {
   if (title.length > 500) return [];
   const candidates = announcements(title, true);
   // An alias can nominate an asset for Jev, never supply identity by itself.
