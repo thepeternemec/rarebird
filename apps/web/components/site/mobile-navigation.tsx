@@ -25,8 +25,9 @@ export default function MobileNavigation({ links, active, variant = "site", show
   useEffect(() => {
     const panel = dialog.current;
     if (!open || !panel) return;
-    const desktop = window.matchMedia(insideApp ? "(min-width: 1051px)" : "(min-width: 901px)");
-    if (!workspace && desktop.matches) { setOpen(false); return; }
+    const desktop = window.matchMedia("(min-width: 901px)");
+    const hideOnDesktop = !workspace && !insideApp;
+    if (hideOnDesktop && desktop.matches) { setOpen(false); return; }
     const previousOverflow = document.body.style.overflow;
     panel.showModal();
     document.body.style.overflow = "hidden";
@@ -52,7 +53,7 @@ export default function MobileNavigation({ links, active, variant = "site", show
         first.focus();
       }
     };
-    const onResize = () => { if (!workspace && desktop.matches) setOpen(false); };
+    const onResize = () => { if (hideOnDesktop && desktop.matches) setOpen(false); };
     panel.addEventListener("keydown", onKeyDown);
     desktop.addEventListener("change", onResize);
     return () => {
@@ -60,7 +61,7 @@ export default function MobileNavigation({ links, active, variant = "site", show
       desktop.removeEventListener("change", onResize);
       document.body.style.overflow = previousOverflow;
       panel.close();
-      if (workspace || !desktop.matches) trigger.current?.focus({ preventScroll: true });
+      if (!hideOnDesktop || !desktop.matches) trigger.current?.focus({ preventScroll: true });
     };
   }, [open, workspace, insideApp]);
 

@@ -31,8 +31,9 @@ test("predictions show story-first candidates, open the clicked report, and chec
   await page.goto("/app/markets");
   const navigation = page.getByRole("navigation", { name: "Rarebird workspace" });
   const tabs = ["Discover", "Crypto", "Stocks", "Prediction markets"];
-  if (page.viewportSize()!.width > 680) tabs.push("Compare venues");
-  await expect(navigation.getByRole("link")).toHaveText(tabs);
+  const links = navigation.getByRole("link");
+  await expect(links).toHaveCount(tabs.length);
+  for (const [index, label] of tabs.entries()) await expect(links.nth(index)).toHaveAccessibleName(label);
   await expect(navigation.getByRole("link", { name: "Discover" })).toHaveAttribute("href", "/app");
   await expect(page.getByRole("link", { name: "Open app", exact: true })).toHaveCount(0);
   const attention = page.getByRole("region", { name: "Market attention", exact: true });
@@ -62,6 +63,52 @@ test("predictions show story-first candidates, open the clicked report, and chec
   await page.setViewportSize({ width: 390, height: 844 });
   await attention.scrollIntoViewIfNeeded();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("browse questions with news and step through the same snapshot", async ({ page }) => {
+  let reads = 0, paid = 0;
+  const second = { ...markets[0]!, id: "another", slug: "another", question: "Will the Fed change rates in December?" };
+  await page.route(/\/api\/markets(?:\?.*)?$/, route => {
+    reads++;
+    return route.fulfill({ json: { markets: [...markets, second] } });
+  });
+  await page.route("**/api/public/snapshots/attention?*", route => {
+    reads++;
+    return route.fulfill({ json: savedFeed() });
+  });
+  await page.route("**/api/markets/judge", route => { paid++; return route.abort(); });
+  await page.goto("/app/markets?venue=polymarket");
+
+  const news = page.getByRole("button", { name: "Only markets with news" });
+  await expect(news).toContainText("1 with news");
+  if (await news.getAttribute("aria-pressed") === "true") await news.click();
+  await news.click();
+  await expect(news).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".prediction-market-choice")).toHaveCount(1);
+  await expect(page.locator("#market-research h1")).toHaveText(question);
+  await news.click();
+
+  await page.getByRole("button", { name: "Next market" }).click();
+  await expect(page.locator("#market-research h1")).toHaveText(second.question);
+  await expect(page).toHaveURL(/contract=polymarket%3Aanother/);
+  await page.getByRole("button", { name: "Previous market" }).click();
+  await expect(page.locator("#market-research h1")).toHaveText(question);
+  if (page.viewportSize()!.width <= 760) {
+    const trigger = page.getByRole("button", { name: "Choose market" });
+    await trigger.click();
+    const sheet = page.getByRole("dialog", { name: "Choose a prediction market" });
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "Close market list" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await sheet.getByRole("button", { name: /Fed change rates/ }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.locator("#market-research h1")).toHaveText(second.question);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(reads).toBe(2);
+  expect(paid).toBe(0);
 });
 
 test("prediction stories slide left with pause, keyboard and reduced-motion safeguards", async ({ page }) => {

@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { NAVIGATION_LINKS, WORKSPACE_LINKS, MARKETS_HREF } from "@/lib/navigation";
 import Link from "next/link";
-import { Star, Flame, ChartNoAxesCombined, Coins, Columns2, Landmark, Search, ArrowRight, BookOpen, CircleHelp, Code2, MapIcon, Layers3, Terminal } from "lucide-react";
+import { Star, Compass, ChartNoAxesCombined, Bitcoin, Landmark, Search, ArrowRight, BookOpen, CircleHelp, Code2, MapIcon, Layers3, Terminal } from "lucide-react";
 import { BrandLockup } from "./brand-mark";
 import { PixelArrowUpRight, PixelChevronDown } from "./interface-icons";
 import MobileNavigation from "./mobile-navigation";
@@ -78,7 +78,7 @@ export default function HomeNavigation({ active, contentId = "home-title", insid
     };
   }, [expanded]);
 
-  return <header className="rb-home-header">
+  return <header className="rb-home-header" data-discover={active === "/app" || undefined}>
     <a className="rb-home-skip" href={`#${contentId}`}>Skip to content</a>
     <nav ref={nav} className="rb-home-nav" aria-label="Main navigation" onBlur={event => {
       if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setExpanded(null);
@@ -123,17 +123,15 @@ export default function HomeNavigation({ active, contentId = "home-title", insid
           : <a className="desk-watch-link" href="/app#watching" aria-label="Watchlist"><Star size={16} aria-hidden="true" /><span>Watchlist</span></a>)}
         {!insideApp && <a className="rb-home-nav-open" href="/app">Open app <PixelArrowUpRight size={14} /></a>}
       </div>
-      <MobileNavigation links={home ? [...WORKSPACE_LINKS, ...MOBILE_LINKS] : MOBILE_LINKS} variant="landing" insideApp={insideApp} active={active} showAppLink={!insideApp} />
+      <MobileNavigation links={home ? [...WORKSPACE_LINKS, ...MOBILE_LINKS] : insideApp ? [{ href: "/app#signals", label: "Compare venues", description: "Review both prediction feeds side by side" }, ...MOBILE_LINKS] : MOBILE_LINKS} variant="landing" insideApp={insideApp} active={active} showAppLink={!insideApp} />
     </nav>
     {insideApp ? <nav className="rb-app-nav" aria-label="Rarebird workspace">
-      <Link href="/app" prefetch={false} aria-current={active === "/app" ? "page" : undefined}><Flame size={17} />Discover</Link>
-      <Link href="/app/crypto" prefetch={false} aria-current={active === "/app/crypto" ? "page" : undefined}><Coins size={17} />Crypto</Link>
+      <Link href="/app" prefetch={false} aria-current={active === "/app" ? "page" : undefined}><Compass size={18} />Discover</Link>
+      <Link href="/app/crypto" prefetch={false} aria-current={active === "/app/crypto" ? "page" : undefined}><Bitcoin size={18} />Crypto</Link>
       <Link href="/app/stocks" prefetch={false} aria-current={active === "/app/stocks" ? "page" : undefined}><Landmark size={17} />Stocks</Link>
       <Link href={MARKETS_HREF} prefetch={false} aria-current={active === MARKETS_HREF ? "page" : undefined} aria-label="Prediction markets">
         <ChartNoAxesCombined size={17} /><span className="desk-full-label">Prediction markets</span><span className="desk-phone-label">Markets</span>
       </Link>
-      <a href="/app#signals"><Columns2 size={16} />Compare venues</a>
-      {active === "/app" && <div id="desk-freshness" />}
     </nav> : home ? null : <nav className="rb-app-nav" aria-label="Rarebird workspace">
       <Link href="/" prefetch={false} aria-current={active === "/" ? "page" : undefined} aria-label="Overview">
         <span className="desk-full-label">Overview</span><span className="desk-phone-label">Home</span>

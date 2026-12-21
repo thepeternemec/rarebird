@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
-  ArrowUpRight, Check, ChevronDown, Clock3, ExternalLink, RefreshCw, Search, ShieldCheck, Sparkles, Star, X,
+  Activity, ArrowUpRight, Bitcoin, ChartNoAxesCombined, Flame, Landmark, LayoutGrid, List, Newspaper, Check, ChevronDown, Clock3, ExternalLink, RefreshCw, Search, ShieldCheck, Sparkles, Star, X,
 } from "lucide-react";
 import { POLYMARKET_SNAPSHOT_MS } from "@/lib/home-polymarket";
 import { createPortal } from "react-dom";
@@ -19,10 +19,9 @@ import ReportContext from "./report-context";
 import { derivatives, isDeveloping, marketAttention, storyIndex, storyPairing, storyPriceWatch } from "@/lib/signal-desk";
 import { developmentScope } from "@rarebird/contracts/attention-assessment";
 import type { OpenedPrediction } from "@rarebird/api";
-import { buildOpeningFeed, searchOpeningCandidates, type OpeningCandidate, type OpeningEvidence, type OpeningFeed } from "@/lib/prediction-openings";
+import { buildOpeningFeed, searchOpeningCandidates, type OpeningCandidate, type OpeningFeed } from "@/lib/prediction-openings";
 import { useOpeningSnapshot } from "./use-opening-snapshot";
-import ShareDiscovery from "./share-discovery";
-import CryptoMark from "./crypto-mark";
+import { SignalCard, SignalSheet, socialSource, type Slide } from "./signal-card";
 import { MarketBoard, venueSnapshot } from "./home-polymarket-feed";
 import "./prediction-frontpage.css";
 import "./desk-signals.css";
@@ -33,8 +32,8 @@ const time = (value: string | null | undefined) => !value || !Number.isFinite(Da
   : new Date(value).toISOString().slice(11, 16) + " UTC";
 const errorText = (code: string | undefined) => code === "opening_daily_cap_reached" ? "Today's opening allowance is full. The feed stays free and resets at 00:00 UTC."
   : code === "opening_not_found" ? "That opening moved with a newer snapshot. Refresh the feed and choose again."
-    : code === "opening_disabled" || code === "typesafe_not_configured" || code === "opening_gateway_not_configured" ? "The opening engine is not enabled for this deployment yet. The evidence feed remains available."
-      : code === "opening_gateway_credit_required" ? "The GPT-6.3 Astra step needs Vercel AI Gateway credit on this deployment. The feed and Jev evidence remain available; add credit and try again."
+    : code === "opening_disabled" || code === "typesafe_not_configured" || code === "opening_gateway_not_configured" ? "AI briefs are unavailable right now. The evidence feed remains available."
+      : code === "opening_gateway_credit_required" ? "The writing model is unavailable. You can still read the source and TypeSafe AI scores in the feed."
       : code === "opening_model_busy" ? "Astra is at capacity. The request may count toward today’s limit."
         : "The opening engine could not complete this read. You can still browse the feed.";
 const stanceLabel: Record<"constructive" | "cautious" | "watch" | "unclear", string> = {
@@ -60,26 +59,8 @@ function storedWatches(): WatchedOpening[] {
 type Filter = "top" | "moves" | "linked" | "developing" | "latest" | "social" | "watching" | OpeningCandidate["kind"];
 const marketLabels = { crypto: "Crypto", stock: "Stocks", polymarket: "Polymarket", hyperliquid: "Hyperliquid" } as const;
 
-function socialSource(report?: OpeningEvidence) {
-  return report && /^(X @\w+) · Unverified post$/.exec(report.source)?.[1];
-}
-
-function ReportByline({ report }: { report: OpeningEvidence }) {
-  const account = socialSource(report);
-  return <div className="of-report">
-    {account && <span className="attention-unverified">Unverified post</span>}
-    <a href={report.url} target="_blank" rel="noopener noreferrer">{account ? "Check original · " + account : report.source} ↗</a>
-    <time dateTime={report.published_at}>{time(report.published_at)}</time>
-  </div>;
-}
-
-function FindingLabel({ row, now }: { row: OpeningCandidate; now: number }) {
-  const phase = storyPairing(row, now) ? "Early signal" : storyPriceWatch(row, now) ? "Price watch"
-    : isDeveloping(row) ? row.development?.phase === "follow_up" ? "Follow-up" : "Developing"
-    : row.change != null ? row.evidence.length ? "News + move" : "Market move"
-    : row.development?.phase === "moving" ? "Move observed" : "News discovery";
-  return <small className="attention-kind" data-active={isDeveloping(row) || undefined}>{phase}</small>;
-}
+const filterIcons = { developing: Flame, moves: Activity, latest: Newspaper, linked: ChartNoAxesCombined,
+  crypto: Bitcoin, stock: Landmark, watching: Star };
 
 // A pair or price watch can expire before its story. Classify each deduplicated
 // development once, using the same clock and evidence as the card.
@@ -99,21 +80,6 @@ function DevelopmentSummary({ rows, now }: { rows: OpeningCandidate[]; now: numb
     {!!stocks.length && <p>Developing stocks · {stocks.join(", ")} · Price reaction unconfirmed.</p>}
     {!!coins.length && <p>Developing crypto · {coins.join(", ")} · Price reaction unconfirmed.</p>}
   </>;
-}
-
-function SignalMark({ candidate }: { candidate: OpeningCandidate }) {
-  // A quoted contract is measured in cents. No evidence score is displayed as odds.
-  if (candidate.kind === "polymarket" || candidate.kind === "hyperliquid") {
-    const cents = Number(candidate.marketValue.replace("¢", ""));
-    if (Number.isFinite(cents) && cents >= 0 && cents <= 100) return <svg className="of-quote-ring" viewBox="0 0 42 42" aria-hidden="true">
-      <circle cx="21" cy="21" r="17" pathLength="100" />
-      <circle cx="21" cy="21" r="17" pathLength="100" transform="rotate(-90 21 21)" strokeDasharray={`${cents} 100`} />
-      <text x="21" y="24.5" textAnchor="middle">{cents < 1 ? "<1" : cents > 99 && cents < 100 ? ">99" : Math.round(cents)}¢</text>
-    </svg>;
-  }
-  return candidate.kind === "crypto" && ["BTC", "ETH", "SOL", "HYPE", "USDT"].includes(candidate.subject)
-    ? <CryptoMark ticker={candidate.subject} />
-    : <span className="of-initial" style={{ backgroundColor: `hsl(${(candidate.subject.charCodeAt(0) * 67) % 360} 49% 38%)` }} aria-hidden="true">{candidate.subject.slice(0, 2)}</span>;
 }
 
 type CachedRead = { until: number; promise: Promise<OpenedPrediction> };
@@ -140,10 +106,13 @@ export default function PredictionFrontpage() {
   const [question, setQuestion] = useState("");
   const [asked, setAsked] = useState(false);
   const [searchHost, setSearchHost] = useState<HTMLElement | null>(null);
-  const [freshnessHost, setFreshnessHost] = useState<HTMLElement | null>(null);
+  const [layout, setLayout] = useState<"grid" | "list">("grid");
+  const [spotlightId, setSpotlightId] = useState<string | null>(null);
+  const [inspectId, setInspectId] = useState<string | null>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     setSearchHost(document.getElementById("desk-search"));
-    setFreshnessHost(document.getElementById("desk-freshness"));
+    try { if (localStorage.getItem("rarebird-layout") === "list") setLayout("list"); } catch { /* use grid */ }
     const onHash = () => {
       if (window.location.hash === "#watching") {
         setFilter("watching");
@@ -245,8 +214,20 @@ export default function PredictionFrontpage() {
     if (!short.length && !hourly.length) return [];
     return (short.length ? short : hourly).sort(byMagnitude).slice(0,5);
   },[sources,now]);
-  const featured = !shared && active.key === "top" && !!ranked.length && movers.length > 0;
-  const visible = candidates.slice(0, (featured ? 4 : 6) + extraCount);
+  const featured = !shared && active.key === "top" && ranked.length > 0;
+  const visible = candidates.slice(0, (featured ? 7 : 6) + extraCount);
+  const spotlight = featured ? visible.slice(0, 5) : [];
+  const index = Math.max(0, spotlight.findIndex(c => c.id === spotlightId));
+  const lead = spotlight[index];
+  const tiles = visible.filter(c => c !== lead);
+  const inspected = allCandidates.find(c => c.id === inspectId);
+  useEffect(() => {
+    if (!loading && inspectId && !inspected) setInspectId(null);
+  }, [inspectId, inspected, loading]);
+  const slide: Slide = { index, count: spotlight.length, change: n => {
+    const next = spotlight[(n + spotlight.length) % spotlight.length];
+    if (next) setSpotlightId(next.id);
+  }};
   // The reactions desk should add market context, never repeat a visible news card.
   const pulse = pulseEntries(reactions, stories.filter(row => !visible.includes(row)), now);
   const venueView = active.key === "hyperliquid" || active.key === "polymarket";
@@ -264,6 +245,7 @@ export default function PredictionFrontpage() {
       window.history.replaceState(window.history.state, "", url);
       setShared(null);
     }
+    setSpotlightId(null);
     setExtraCount(0);
     setFilter(key);
   }
@@ -283,6 +265,8 @@ export default function PredictionFrontpage() {
     requestRef.current += 1;
     reads.current.clear();
     setOpening(null);
+    setInspectId(null);
+    setSpotlightId(null);
     setRevision(value => value + 1);
   };
 
@@ -345,13 +329,17 @@ export default function PredictionFrontpage() {
     }
   }
   function close() { requestRef.current += 1; setOpening(null); }
+  function previewSearch(row: OpeningCandidate) {
+    setAsked(false);
+    searchInput.current?.blur();
+    setInspectId(row.id);
+  }
   function ask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = question.trim().slice(0, 240);
     if (!text) return;
     if (matches.length === 1 && !developmentScope(text)) {
-      setAsked(false);
-      void open(matches[0]!, text);
+      previewSearch(matches[0]!);
     } else setAsked(true);
   }
   const watched = !!opening && watchlist.some(row => row.id === opening.id);
@@ -371,56 +359,78 @@ export default function PredictionFrontpage() {
     : feed && feed.attentionAvailable && !feed.hyperliquidAvailable ? "Hyperliquid is unavailable in this snapshot."
     : feed && !feed.attentionAvailable && allCandidates.length ? "Stock and crypto reporting is unavailable in this snapshot." : null;
 
+  function actions(row: OpeningCandidate) {
+    return {
+      row, now, saved: saved.has(row.id), busy: loading || (opening?.id === row.id && opening.status === "loading"),
+      onSave: () => toggleWatch(row),
+      onBrief: () => {
+        setInspectId(null);
+        void open(row);
+      },
+    };
+  }
+  function card(row: OpeningCandidate, carousel?: Slide) {
+    const fresh = !!lastVisit && !!row.development && isDeveloping(row) && Date.parse(row.development.published_at) > lastVisit;
+    return <SignalCard {...actions(row)} slide={carousel} fresh={fresh} onInspect={() => setInspectId(row.id)}/>;
+  }
+  const quickPicks = [...new Set(ranked.map(row=>row.subject))].slice(0,4);
   const search = <form className="desk-ask" role="search" onSubmit={ask}
-      onKeyDown={event=>{ if(event.key==="Escape") setAsked(false); }}
+      onKeyDown={event=>{ if(event.key==="Escape") { setAsked(false); searchInput.current?.blur(); } }}
       onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node | null)) setAsked(false);}}>
     <label htmlFor="of-question" className="desk-hidden">Ask your own question</label>
     <div className="desk-search-field">
       <Search size={19} aria-hidden="true" />
-      <input id="of-question" type="text" value={question} maxLength={240} autoComplete="off"
-        placeholder="Search signals or ask Rarebird" aria-describedby="of-ask-hint"
-        onFocus={()=>setAsked(!!question.trim())}
-        onChange={event => { setQuestion(event.target.value); setAsked(!!event.target.value.trim()); }} />
-      {question.trim() ? <button type="submit" disabled={loading}>Find &amp; open</button> : <kbd>/</kbd>}
+      <input id="of-question" ref={searchInput} type="text" value={question} maxLength={240} autoComplete="off"
+        placeholder="Search signals" aria-describedby="of-ask-hint"
+        onFocus={()=>setAsked(true)}
+        onChange={event => { setQuestion(event.target.value); setAsked(true); }} />
+      {question.trim() ? <button type="submit" disabled={loading} aria-label="Find & open">Find</button> : <kbd>/</kbd>}
+      <button type="button" className="search-close" aria-label="Close search" onClick={event=>{setAsked(false);setQuestion("");event.currentTarget.blur();}}><X size={16}/></button>
     </div>
-    <p id="of-ask-hint" className="desk-hidden">Search a ticker or paste a market link. A single match opens an AI brief.</p>
+    <p id="of-ask-hint" className="desk-hidden">Search a ticker or paste a market link to preview signals.</p>
+    {asked && !question.trim() && !!quickPicks.length && <div className="desk-suggestions search-tickers">
+      <small>In the feed</small>
+      {quickPicks.map(symbol=><button type="button" key={symbol} onClick={()=>{searchInput.current?.focus();setQuestion(symbol);}}>{symbol}</button>)}
+    </div>}
     {asked && question.trim() && <div className="desk-suggestions" aria-live="polite">
+      {!matches.length && !loading && <small>No signals match this search.</small>}
       <div className="of-ask-matches">
-        {matches.map(match=><a key={match.id} href={match.href}>
+        {matches.map(match=><button type="button" className="signal-result" key={match.id} onClick={()=>previewSearch(match)}>
           <div><small>{match.categoryLabel} · {match.subject}</small><strong>{match.title}</strong></div>
           <span>{match.marketValue}</span>
-        </a>)}
+        </button>)}
       </div>
       <a href={"/app/markets?q="+encodeURIComponent(question.trim().slice(0,80))}>Search all prediction markets <ArrowUpRight size={14}/></a>
-      <small>Find &amp; open requests an AI brief for a single match.</small>
+      <small>Preview any signal for free. AI briefs use the daily allowance.</small>
     </div>}
   </form>;
   const refreshControl = <button className="desk-refresh" type="button" aria-label="Refresh prediction feed" disabled={loading} onClick={refresh}><RefreshCw size={16}/></button>;
   const tools=board && <SignalRadar onChart={ticker => setChartTarget({ticker})} body={sources?.markets} desk={desk} now={now}/>;
   return <>
     {searchHost ? createPortal(search,searchHost) : <div className="desk-hidden">{search}</div>}
-    {freshnessHost && createPortal(<>
-      <i aria-hidden="true" data-stale={!allCandidates.length || undefined}/>
-      <span>{loading ? "Updating…" : allCandidates.length ? "Updated "+time(feed?.generatedAt) : "Awaiting data"}</span>
-      {refreshControl}
-    </>, freshnessHost)}
     <section className="of-front of-front-app" id="openings" aria-labelledby="openings-title" data-state={feedState} aria-busy={loading}>
     <div className="of-shell">
+    {!shared && active.key === "top" && (lead || movers.length > 0) && <div className="signal-spotlights">
+      {lead && card(lead,slide)}
+      {!!movers.length && <MovementPreview rows={movers}/>}
+    </div>}
+    {loading && !feed && <div className="signal-placeholder" aria-hidden="true"/>}
     <div id="watching" className="desk-signals-head">
       <h1 id="openings-title">Market attention</h1>
       <div className="desk-feed-status" role="status">
-        <span>{feedLabel}</span>
         {health && <button className="desk-health-toggle" type="button" aria-expanded={showCoverage} aria-controls="news-health"
           aria-label="News coverage details" onClick={()=>setShowCoverage(v=>!v)}>
-          {counts && newsLabel.endsWith(" news checks") ? <span>{counts.passed}/{counts.total}<span className="attention-checks"> news checks</span></span> : <span>{newsLabel}</span>}<ChevronDown size={14} aria-hidden="true"/>
+          <i data-stale={!feed?.attentionAvailable || undefined}/>
+          {!loading && feed?.attentionAvailable && <span className="desk-updated">Updated</span>}
+          <span>{loading ? "Updating" : feed?.attentionAvailable ? time(health.worker_last_success_at ?? sources?.attention?.generated_at) : "Coverage"}</span><ChevronDown size={14} aria-hidden="true"/>
         </button>}
-        <div className="desk-mobile-refresh">{refreshControl}</div>
+        {refreshControl}
       </div>
     </div>
-
     <p className="attention-description">News discoveries and market moves, together. <span>Selected with <strong>TypeSafe AI</strong>.</span></p>
     {health && <div id="news-health" hidden={!showCoverage}>
       <strong>Last news check · {time(health.worker_last_success_at)}</strong>
+      <p>{feedLabel} · {newsLabel}</p>
       <p>{counts ? `${counts.passed} of ${counts.total} news requests succeeded.` : "Request counts unavailable."}
         {" "}Rarebird checks feeds every 10 minutes. A successful check can return no new articles.</p>
       {matching==="ready" && health.pending_mappings===0 && <p>TypeSafe AI checked all selected headline matches in this view.</p>}
@@ -437,16 +447,30 @@ export default function PredictionFrontpage() {
       {health.notes?.filter(note => !note.startsWith("Early signals ·") &&
         !(health.eligible_discoveries != null && note.includes("assets with qualifying reports"))).map((note,i)=><p key={i}>{note}</p>)}
     </div>}
-    {!!allCandidates.length && <div className="of-filters" role="group" aria-label="Filter signals">
-      {filters.filter(f => f.key === "top" || f.rows.length || f.key === "watching" && filter === "watching").map(f => <button key={f.key} type="button" aria-pressed={active.key === f.key}
-        onClick={() => choose(f.key)}>{f.label}</button>)}
+    {!!allCandidates.length && <div className="signal-tools">
+      <div className="of-filters" role="group" aria-label="Filter signals">
+        {filters.filter(f => f.key === "top" || f.rows.length || f.key === "watching" && filter === "watching").map(f => {
+          const Icon = filterIcons[f.key as keyof typeof filterIcons];
+          return <button key={f.key} data-filter={f.key} type="button" aria-pressed={active.key === f.key}
+            onClick={event => {
+              choose(f.key);
+              event.currentTarget.scrollIntoView({block:"nearest", inline:"nearest"});
+            }}>{Icon && <Icon size={16} aria-hidden="true"/>}{f.label}</button>;
+        })}
+      </div>
+      <div role="group" aria-label="Feed layout" className="signal-layout">
+        {(["grid","list"] as const).map(mode=><button type="button" key={mode} aria-pressed={mode===layout} aria-label={mode === "grid" ? "Grid view" : "List view"}
+          onClick={()=>{setLayout(mode);try {localStorage.setItem("rarebird-layout",mode);} catch { /* session only */ }}}>
+          {mode === "grid" ? <LayoutGrid size={17}/> : <List size={18}/>}
+        </button>)}
+      </div>
     </div>}
     {shared && !loading && !failed && <div className="of-shared" role="status">
       <span>{sharedCard ? "Shared signal · showing the latest snapshot" : "That signal is no longer in this snapshot. Check the current feed below."}</span>
       <button type="button" onClick={() => choose("top")}>View top signals</button>
     </div>}
 
-    {watchlist.length > 0 && <div className="of-watching" aria-label="Watched openings">
+    {filter === "watching" && watchlist.length > 0 && <div className="of-watching" aria-label="Watched openings">
       <span className="of-watching-label"><Star size={12} aria-hidden="true" /> Watching · {watchlist.length} saved</span>
       <div className="of-watching-list">{watchlist.map(item => {
         const current = allCandidates.find(candidate => candidate.id === item.id);
@@ -454,7 +478,7 @@ export default function PredictionFrontpage() {
         const revised = item.title !== current.title;
         const changed = revised || current.guidance.verdict !== item.verdict || current.marketValue !== item.marketValue;
         return <button type="button" key={item.id} data-changed={changed || undefined} aria-label={`Open watched prediction ${item.subject}: ${current.title}`}
-          onClick={() => void open(current, `Watching: ${item.title}`)}>
+          onClick={() => {setExtraCount(12);setInspectId(current.id);}}>
           <strong>{item.subject}</strong><span>{revised ? "Updated report" : item.verdict !== current.guidance.verdict ? `${item.verdict} → ${current.guidance.verdict}` : current.guidance.verdict}</span>
           <small>{item.marketValue !== current.marketValue ? `${item.marketValue} → ${current.marketValue}` : current.marketValue}</small>
         </button>;
@@ -462,21 +486,10 @@ export default function PredictionFrontpage() {
       <button className="of-watching-clear" type="button" onClick={() => setWatchlist([])}>Clear</button>
     </div>}
 
-    {!featured && !loading && !shared && active.key === "top" && movers.length > 0 && <MovementPreview rows={movers}/>}
-    {sourceNote && !loading && <p className="of-source-note">{sourceNote}</p>}
-    {loading && !feed ? <LoadingSketch /> : failed ? <div className="of-empty" role="status">
-      <strong>The opening feed is temporarily unavailable.</strong>
-      <p>We could not read the live sources. No substitute prices or findings are shown. Refresh to try again.</p>
-      <button type="button" className="of-empty-action" onClick={refresh}>Refresh the feed</button>
-    </div> : filter === "watching" && !watching.length ? <div className="of-empty" role="status">
-      <strong>{watchlist.length ? "Your saved signals have expired." : "Your watchlist is empty."}</strong>
-      <p>Star a signal to follow its price and reporting in this browser.</p>
-      <button className="of-empty-action" type="button" onClick={()=>choose("top")}>Explore signals</button>
-    </div> : !candidates.length ? <div className="of-empty" role="status">
-      <strong>No current attention findings</strong>
-      <p>{feed?.attentionAvailable ? "No stock or crypto signal passed the current evidence checks." : "Waiting for a fresh news and price assessment."} {board && "You can still explore venue data below."}</p>
-      <button type="button" className="of-empty-action" onClick={refresh}>Refresh the feed</button>
-    </div> : <>
+      {inspected && <SignalSheet {...actions(inspected)} dismiss={()=>setInspectId(null)}>
+        <ReportContext pulse={reactions.find(r=>r.asset?.id===inspected.id && r.news?.item.report_id===inspected.evidence[0]?.report_id)}
+          positions={desk.positions} row={inspected} now={now} feed={sources?.attention} related={links.get(inspected.id)}/>
+      </SignalSheet>}
       {opening && <div className="of-opening-layer" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}>
       <section ref={resultRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="opening-title" className="of-opening" aria-live="polite">
         <header className="of-opening-head">
@@ -493,8 +506,8 @@ export default function PredictionFrontpage() {
             <button type="button" className="of-icon-button" aria-label="Close opened prediction" onClick={close}><X size={18} aria-hidden="true" /></button>
           </div>
         </header>
-        {opening.status === "loading" && <div className="of-opening-wait" role="status"><span className="of-thinking-dot" /><div><strong>The engine is opening this.</strong><p>Jev is checking the evidence. Astra can write a brief when the evidence is strong enough.</p></div></div>}
-        {opening.status === "error" && <div className="of-opening-error" role="alert"><strong>No opening returned.</strong><p>{opening.error}</p><button type="button" className="of-empty-action" onClick={() => selected && open(selected, opening.question ?? null)}>Try this opening again</button></div>}
+        {opening.status === "loading" && <div className="of-opening-wait" role="status"><span className="of-thinking-dot" /><div><strong>Preparing your AI brief…</strong><p>Jev is checking the evidence. Astra can write a brief when the evidence is strong enough.</p></div></div>}
+        {opening.status === "error" && <div className="of-opening-error" role="alert"><strong>Brief unavailable.</strong><p>{opening.error}</p><button type="button" className="of-empty-action" onClick={() => selected && open(selected, opening.question ?? null)}>Try this opening again</button></div>}
         {result && reading && <>
           <div className="of-opening-lead" data-stance={reading.stance}>
             <p className="of-stance">{stanceLabel[reading.stance]} <span>· {result.synthesis === "astra" ? `${result.models.jev} → ${result.models.astra}` : `${result.models.jev} · Jev-only opening`}</span></p>
@@ -507,15 +520,15 @@ export default function PredictionFrontpage() {
           </div>}
           <div className="of-opening-grid">
             <article><h5><span>Market</span><small>{result.candidate.marketCaption}</small></h5><strong className="of-opening-value">{result.candidate.marketValue}</strong>{result.candidate.change && <span className="of-opening-change">{result.candidate.change} recently</span>}<p>{reading.market_read}</p></article>
-            <article><h5><span>Jev&rsquo;s typed read</span><small>{result.models.jev} · TypeSafe AI</small></h5><div className={`of-jev-verdict ${directionTone(insufficient ? "unclear" : result.jev.direction.value)}`}><span>{insufficient ? "Direction withheld" : result.jev.direction.label}</span><strong>{insufficient ? "Insufficient evidence" : result.jev.strength.label}</strong></div><p>{reading.jev_read}</p><small className="of-jev-note">Semantic evidence judgment — not event odds.</small></article>
-            <article><h5><span>What would change it</span><small>falsification</small></h5><p>{reading.wrong_if}</p></article>
+            <article><h5><span>TypeSafe AI assessment</span><small>{result.models.jev} · TypeSafe AI</small></h5><div className={`of-jev-verdict ${directionTone(insufficient ? "unclear" : result.jev.direction.value)}`}><span>{insufficient ? "Direction withheld" : result.jev.direction.label}</span><strong>{insufficient ? "Insufficient evidence" : result.jev.strength.label}</strong></div><p>{reading.jev_read}</p><small className="of-jev-note">This assessment describes the evidence.</small></article>
+            <article><h5><span>What would change it</span></h5><p>{reading.wrong_if}</p></article>
             <article className="of-watch"><h5><span>Watch next</span><small>{result.synthesis === "astra" ? `${reading.confidence} writer confidence · not calibrated` : "deterministic Jev-only read"}</small></h5><ol>{reading.watch.map(item => <li key={item}><Check size={13} aria-hidden="true" />{item}</li>)}</ol></article>
           </div>
           <footer className="of-opening-foot">
             <div className="of-model-pills"><span><i className="of-model-dot" /> Jev · {result.models.jev}</span>{result.synthesis === "astra"
               ? <span><i className="of-model-dot" /> GPT-6.3 Astra · via Vercel AI Gateway</span>
               : <span className="of-model-unavailable">GPT-6.3 Astra · no brief generated</span>}<span><Clock3 size={12} aria-hidden="true" /> {time(result.generated_at)}</span><span><ShieldCheck size={12} aria-hidden="true" /> Opening {result.quota.used} / {result.quota.limit} today</span></div>
-            <details className="of-receipts"><summary>Receipts, typed probabilities &amp; source line</summary>
+            <details className="of-receipts"><summary>Sources and model details</summary>
               <div className="of-receipt-grid">
                 <div><small>Jev evidence direction</small><strong>{result.jev.direction.label} · {pct(result.jev.direction.probabilities[result.jev.direction.value])}</strong><span>Supports {pct(result.jev.direction.probabilities.supports)} · Opposes {pct(result.jev.direction.probabilities.opposes)} · Unclear {pct(result.jev.direction.probabilities.unclear)}</span></div>
                 <div><small>Jev strength &amp; fit</small><strong>{result.jev.strength.label} · fit {pct(result.jev.candidateFit)}</strong><span>Possible surprise in the snapshot {pct(result.jev.possibleSurprise)}. These are evidence judgments, not event probabilities.</span></div>
@@ -529,53 +542,31 @@ export default function PredictionFrontpage() {
         </>}
       </section>
       </div>}
+    {sourceNote && !loading && <p className="of-source-note">{sourceNote}</p>}
+    {loading && !feed ? <LoadingSketch /> : failed ? <div className="of-empty" role="status">
+      <strong>The signal feed is temporarily unavailable.</strong>
+      <p>We could not read the live sources. No substitute prices or findings are shown. Refresh to try again.</p>
+      <button type="button" className="of-empty-action" onClick={refresh}>Refresh the feed</button>
+    </div> : filter === "watching" && !watching.length ? <div className="of-empty" role="status">
+      <strong>{watchlist.length ? "Your saved signals have expired." : "Your watchlist is empty."}</strong>
+      <p>Star a signal to follow its price and reporting in this browser.</p>
+      <button className="of-empty-action" type="button" onClick={()=>choose("top")}>Explore signals</button>
+    </div> : !candidates.length ? <div className="of-empty" role="status">
+      <strong>No current attention findings</strong>
+      <p>{feed?.attentionAvailable ? "No stock or crypto signal passed the current evidence checks." : "Waiting for a fresh news and price assessment."} {board && "You can still explore venue data below."}</p>
+      <button type="button" className="of-empty-action" onClick={refresh}>Refresh the feed</button>
+    </div> : <>
       {venueView && <p className="attention-venue-note">These are venue quotes. TypeSafe AI scores the supporting reports where available.</p>}
-      <ol className="of-grid rd-stories" aria-label={venueView ? "Venue quotes" : "Current attention findings"}>
-        {visible.map((candidate, index) => <li key={candidate.id} className={featured && !index ? "attention-feature" : candidate.id === opening?.id ? "is-selected" : undefined}>
-          <article className={`of-card ${index === 0 ? "of-card-lead" : ""}`} data-tone={candidate.guidance.tone} data-kind={candidate.kind} data-phase={candidate.development?.phase}>
-            <header className="of-card-top">
-              <SignalMark candidate={candidate} />
-              <div className="of-identity">
-                <strong>{candidate.kind === "polymarket" ? candidate.categoryLabel : candidate.subject}
-                  {(candidate.kind === "stock" || candidate.kind === "crypto") && <FindingLabel row={candidate} now={now}/>}
-                </strong>
-                <span>{candidate.kind === "polymarket" ? candidate.subject : candidate.categoryLabel}
-                  {["stock", "crypto"].includes(candidate.kind) && candidate.subjectName !== candidate.subject && ` · ${candidate.subjectName}`}</span>
-              </div>
-              <ShareDiscovery signal={candidate} compact />
-              <button type="button" className="of-save" aria-label={`Watch ${candidate.subject} signal`}
-                aria-pressed={saved.has(candidate.id)} onClick={() => toggleWatch(candidate)}>
-                <Star size={17} fill={saved.has(candidate.id) ? "currentColor" : "none"} aria-hidden="true" />
-              </button>
-            </header>
-            {lastVisit && candidate.development && isDeveloping(candidate) && Date.parse(candidate.development.published_at) > lastVisit &&
-              <div className="of-phase"><strong>New since last visit</strong></div>}
-            <h3><a href={candidate.href}>{candidate.title}</a></h3>
-            {candidate.evidence[0] && (candidate.kind === "stock" || candidate.kind === "crypto") ?
-              <ReportByline report={candidate.evidence[0]} />
-              : <div className="of-report">{candidate.assessment?.url && <a href={candidate.assessment.url} target="_blank" rel="noopener noreferrer">{candidate.assessment.source} ↗</a>}<time dateTime={candidate.observedAt ?? undefined}>Observed {time(candidate.observedAt)}</time>
-                {candidate.change && candidate.kind !== "stock" && candidate.kind !== "crypto" &&
-                  <strong data-direction={candidate.changeDirection}>{candidate.change}{candidate.kind === "polymarket" ? " · 24h" : " · book change"}</strong>}
-              </div>}
-            <ReportContext pulse={reactions.find(r=>r.asset?.id===candidate.id && r.news?.item.report_id===candidate.evidence[0]?.report_id)} positions={desk.positions} row={candidate} now={now} feed={sources?.attention}
-              related={links.get(candidate.id)}/>
-            <footer className="of-card-foot">
-              <a className="rd-view" href={candidate.href}>{candidate.kind === "stock" || candidate.kind === "crypto" ? `View ${candidate.subject}` : "View market"}<ArrowUpRight size={15}/></a>
-              <button type="button" className="of-open-button" aria-expanded={opening?.id === candidate.id} aria-label={`Open prediction for ${candidate.subject}: ${candidate.title}`} onClick={() => void open(candidate)} disabled={opening?.id === candidate.id && opening.status === "loading"}>
-                {opening?.id === candidate.id && opening.status === "loading" ? "Opening…" : opening?.id === candidate.id && opening.result ? "Show opening" : "Open AI brief"}<ArrowUpRight size={15} aria-hidden="true" />
-              </button>
-            </footer>
-          </article>
-          {featured && !index && <MovementPreview rows={movers}/>}
-        </li>)}
-      </ol>
+      {!!tiles.length && <ol className="signal-deck" data-layout={layout} aria-label={venueView ? "Venue quotes" : "Current attention findings"}>
+        {tiles.map(candidate => <li key={candidate.id}>{card(candidate)}</li>)}
+      </ol>}
       {candidates.length > visible.length && <button className="rd-more" type="button" onClick={()=>setExtraCount(n=>n+6)}>Show more · {candidates.length-visible.length} remaining</button>}
       <p className="of-footnote">Market prices may already reflect the news. AI briefs use a shared daily allowance.</p>
     </>}
     </div>
   </section>
   {!shared && filter !== "watching" && (pulse.length ? <div className="attention-markets">
-    <h2>Market reactions</h2>
+    <div className="reaction-header"><h2>Market reactions</h2><a href="#signals">Compare venues <ArrowUpRight size={16}/></a></div>
     <MarketPulse rows={pulse} saved={saved} watch={toggleWatch} coverage={newsLabel}/>
     {board && <details className="mp-tools">
       <summary>Market tools <span>Strikes, ranges &amp; positioning</span><ChevronDown size={16}/></summary>

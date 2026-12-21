@@ -122,30 +122,39 @@ export default function MarketTerminal({ selection, hyperliquid, snapshotTime }:
   const router = useRouter(), searchId = useId();
   const [pending, transition] = useTransition(), [revision, setRevision] = useState(0);
   const [listMode, setListMode] = useState<"all" | "saved">("all"), [limit, setLimit] = useState(50);
-  // On a phone the asset list is a pop-up beside the search field, not a block of the page.
+  // The desktop list becomes a sheet on phones.
   const [assetsOpen, setAssetsOpen] = useState(false);
   const [coverageOpen, setCoverageOpen] = useState(false);
   const [sort, setSort] = useState<"default" | "up" | "down">("default");
   const [portal, setPortal] = useState<HTMLElement | null>(null);
   const [watchHost, setWatchHost] = useState<HTMLElement | null>(null);
   const savedTab = useRef<HTMLButtonElement>(null);
+  const allTab = useRef<HTMLButtonElement>(null);
+  const sheetTrigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     setPortal(document.getElementById("desk-search"));
     setWatchHost(document.getElementById("desk-asset-watchlist"));
   }, []);
-  function openWatchlist() {
-    setListMode("saved");
-    setAssetsOpen(window.matchMedia("(max-width: 760px)").matches);
+  function openList(mode: "saved" | "all", trigger: HTMLButtonElement) {
+    const phone = window.matchMedia("(max-width: 760px)").matches;
+    sheetTrigger.current = trigger;
+    setListMode(mode);
+    setAssetsOpen(phone);
     requestAnimationFrame(() => {
-      savedTab.current?.focus({ preventScroll: true });
-      savedTab.current?.scrollIntoView({ block: "nearest" });
+      const tab = mode === "saved" ? savedTab.current : allTab.current;
+      tab?.focus({ preventScroll: true });
+      if (!phone) tab?.scrollIntoView({ block: "nearest" });
     });
+  }
+  function closeList() {
+    setAssetsOpen(false);
+    sheetTrigger.current?.focus({ preventScroll: true });
   }
   const isStock = selection.market === "equity";
   const currentVenue = useSavedContracts(hyperliquid, snapshotTime);
   useEffect(() => {
     if (!assetsOpen) return;
-    const close = (event: KeyboardEvent) => { if (event.key === "Escape") setAssetsOpen(false); };
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") closeList(); };
     document.addEventListener("keydown", close);
     return () => document.removeEventListener("keydown", close);
   }, [assetsOpen]);
@@ -181,7 +190,13 @@ export default function MarketTerminal({ selection, hyperliquid, snapshotTime }:
   const assessment = freshFeed ? screen.data?.ranking.find(row => row.beat_id === asset?.beat_id && Date.parse(row.expires_at) > screen.now) : undefined;
   const measurement = assessment?.market;
   const guidance = asset ? assetGuidance(freshFeed ? assessment ?? null : null, screen.now) : null;
-  const topEntry = freshFeed ? homeAttentionEntries(screen.data, isStock ? "equity" : "crypto", screen.now)[0] : undefined;
+  const entries = useMemo(() => homeAttentionEntries(screen.data, selection.market, screen.now, 100),
+    [screen.data, selection.market, screen.now]);
+  const topEntry = entries[0];
+  const lead = entries.find(entry => entry.report && entry.assessment?.finding !== "conflicting_evidence");
+  const selectedEntry = entries.find(entry => entry.beat_id === asset?.beat_id && entry.ticker === asset?.ticker);
+  const matching = freshFeed && screen.data?.status !== "unavailable"
+    ? screen.data?.coverage.matching_status ?? screen.data?.status : "unavailable";
   const topSignalGuidance = topEntry?.assessment ? assetGuidance(topEntry.assessment, screen.now) : null;
   const focusedName = asset?.label ?? coin?.name ?? selection.coinId ?? "Choose an asset";
   const symbol = asset?.ticker ?? coin?.symbol.toUpperCase() ?? "—";
@@ -232,19 +247,21 @@ export default function MarketTerminal({ selection, hyperliquid, snapshotTime }:
     <PerformanceChart name={focusedName} stock={isStock} rows={rows} focus={focus} />;
   const controls = <>
     <button className="tw-assets-trigger" type="button" aria-expanded={assetsOpen} aria-controls="tw-asset-sheet"
-      onClick={() => setAssetsOpen(value => !value)}><ListFilter size={17} aria-hidden="true" /><span>Assets</span></button>
+      onClick={event => openList("all", event.currentTarget)}><ListFilter size={17} aria-hidden="true" /><span>Assets</span></button>
     <button className="tw-refresh" type="button" aria-label="Refresh" title="Refresh" onClick={refresh}><RefreshCw size={17} aria-hidden="true" /></button>
   </>;
   return <div className="tw-terminal asset-desk" aria-busy={pending}>
     {portal ? createPortal(<>{search}<kbd className="asset-keyhint" aria-hidden="true">/</kbd></>, portal) : search}
     {watchHost && createPortal(
-      <button type="button" className="desk-watch-link" aria-label="Watchlist" aria-controls="tw-asset-sheet" onClick={openWatchlist}>
+      <button type="button" className="desk-watch-link" aria-label="Watchlist" aria-controls="tw-asset-sheet" onClick={event => openList("saved", event.currentTarget)}>
         <Star size={16} aria-hidden="true" /><span>Watchlist</span>
       </button>, watchHost)}
     {selection.unavailable && <p className="tw-selection-notice" role="status">That asset is unavailable. Search by its exact name or ticker.</p>}
     <div className="tw-layout">
-      {assetsOpen && <button className="tw-sheet-backdrop" type="button" tabIndex={-1} aria-label="Close asset list" onClick={() => setAssetsOpen(false)} />}
-      {browsing ? <MovementBoard stock={isStock} groups={groups} lead={topEntry}
+      {assetsOpen && <button className="tw-sheet-backdrop" type="button" tabIndex={-1} aria-label="Close asset list" onClick={closeList} />}
+      {browsing ? <MovementBoard stock={isStock} groups={groups} lead={lead}
+        newsStatus={screen.loading ? "loading" : matching === "partial" ? "partial" :
+          matching === "ready" || matching === "empty" ? "ready" : "unavailable"}
         loading={screen.loading || (isStock ? !prices.stocks : crypto.loading)}
         tools={<div className="asset-tools">{controls}</div>}/> :
       <article ref={assetWindow} id="asset-window" tabIndex={-1} className="tw-asset-window" aria-label={`${focusedName} trader window`}>
@@ -265,7 +282,7 @@ export default function MarketTerminal({ selection, hyperliquid, snapshotTime }:
               </button>}
             </div>
           </div>
-          <AssetMovement id={asset?.beat_id} groups={groups}/>
+          <AssetMovement id={asset?.beat_id} groups={groups} entry={selectedEntry}/>
           <details className="mv-quote" key={selectedKey}>
             <summary>{chart ? "Price, chart & market data" : "Price & market data"} <ChevronDown size={16}/></summary>
             <div className="asset-summary">
@@ -322,8 +339,8 @@ export default function MarketTerminal({ selection, hyperliquid, snapshotTime }:
       <aside id="tw-asset-sheet" className="tw-watchlist" data-open={assetsOpen || undefined}
         aria-label={isStock ? "Stock watchlist" : "Crypto watchlist"}>
         <div className="tw-watchlist-tabs">
-          <button type="button" className="tw-sheet-close" aria-label="Close asset list" onClick={() => setAssetsOpen(false)}><X size={14} aria-hidden="true" /></button>
-          <button type="button" aria-pressed={listMode === "all"} onClick={() => setListMode("all")}>All assets</button>
+          <button type="button" className="tw-sheet-close" aria-label="Close asset list" onClick={closeList}><X size={14} aria-hidden="true" /></button>
+          <button type="button" ref={allTab} aria-pressed={listMode === "all"} onClick={() => setListMode("all")}>All assets</button>
           <button type="button" ref={savedTab} aria-pressed={listMode === "saved"} onClick={() => setListMode("saved")}><Star size={14} />Saved</button>
         </div>
         <div className="tw-list-label"><span>{isStock ? "Stock" : "Coin"}</span>
@@ -346,7 +363,8 @@ export default function MarketTerminal({ selection, hyperliquid, snapshotTime }:
           {!rows.length && <p className="tw-empty">{listMode === "saved" ? "Save assets with the star." : crypto.loading ? "Loading prices…" : "No prices available."}</p>}
           {total > limit && listMode === "all" && <button className="tw-more-assets" type="button" onClick={() => setLimit(value => value + 50)}>More assets <ChevronDown size={14} /></button>}
         </div>
-        <div className="tw-watchlist-foot" role="status">{watch.notice ?? `${ordered.length} of ${total} assets · Saved in this browser`}</div>
+        <div className="tw-watchlist-foot" role="status">{watch.notice ?? (listMode === "saved"
+          ? `${watch.saved.length} saved in this browser` : `${ordered.length} of ${total} assets`)}</div>
       </aside>
     </div>
     {!browsing && !!currentVenue?.perps.length && <CryptoPerps snapshot={currentVenue} />}

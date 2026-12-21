@@ -290,6 +290,10 @@ export function searchOpeningCandidates(candidates: OpeningCandidate[], query: s
     try { const url = new URL(raw); return decodeURIComponent(url.pathname).replace(/[-_/]+/g, " "); } catch { return ""; }
   });
   const entire = normalizeSearch(withoutUrls);
+  // A one-letter ticker is a valid shortcut, but never a substring search.
+  if (/^[a-z]$/.test(entire)) return candidates.filter(candidate =>
+    (candidate.kind === "stock" || candidate.kind === "crypto") && normalizeSearch(candidate.subject) === entire
+  ).slice(0, limit);
   const tokens = [...new Set(entire.split(" ").filter(token => token.length > 1 && !SEARCH_STOP.has(token)))];
   if (!tokens.length) return [];
   const scored: { candidate: OpeningCandidate; score: number }[] = [];

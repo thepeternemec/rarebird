@@ -136,6 +136,8 @@ test("accepted headline-only discoveries keep an asset class visible when no com
 test("the live candidate index answers user questions by ticker, market title and link, not only by the six displayed cards", () => {
   const built = openings.buildOpeningFeed(feed(), marketBody(), NOW);
   assert.equal(built.allCandidates.length, 4);
+  const single = { ...built.allCandidates[0], kind: "stock", subject: "M" };
+  assert.deepEqual(openings.searchOpeningCandidates([...built.allCandidates, single], "$M"), [single]);
   assert.equal(openings.searchOpeningCandidates(built.allCandidates, "NVDA")[0].kind, "stock");
   assert.equal(openings.searchOpeningCandidates(built.allCandidates, "Will Bitcoin trade above $100,000")[0].kind, "polymarket");
   assert.ok(openings.searchOpeningCandidates(built.allCandidates, "https://polymarket.com/event/test/bitcoin-100k").some(row => row.kind === "polymarket"));

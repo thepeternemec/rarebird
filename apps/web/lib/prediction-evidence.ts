@@ -155,7 +155,10 @@ const phrase = (text: string, term: string) => term.length > 0 && (` ${text} `).
  * relevance, resolution rules and direction still require a separate judgment.
  * Attention only orders candidate stories; it is never a prediction score. */
 export function predictionCandidates(market: PredictionMarket, evidence: PredictionEvidence[]): PredictionEvidence[] {
-  const originalText = `${market.question} ${market.description ?? ""}`.replace(/https?:\/\/\S+/gi, " ");
+  // Later rule paragraphs often list other companies in a market series.
+  // Use only the question and its opening resolution clause for retrieval.
+  const clause = market.description?.split(/\n\s*\n|\b(?:note|clarification):/i, 1)[0] ?? "";
+  const originalText = `${market.question} ${clause}`.replace(/https?:\/\/\S+/gi, " ");
   // Preserve case before normalizing prose. "keys" in the rules is not KEYS.
   const symbols = new Set((originalText.match(/\$?[a-zA-Z0-9]+/g) ?? [])
     .filter(word => word.startsWith("$") || word === word.toUpperCase())

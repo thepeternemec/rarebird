@@ -129,3 +129,11 @@ test("bounded retrieval prioritizes source attention, not title word counts or a
   const discovery = evidence({ report_id: "r_discovery", attention: null, priority: 99 });
   assert.equal(predictionCandidates(market(), [...rows, discovery])[0], discovery);
 });
+
+test("incidental companies in settlement footnotes do not create news matches", () => {
+  const nvda = evidence({ticker:"NVDA",label:"Nvidia",asset:"equity"});
+  const question = "Will Runway default before 2028?";
+  const description = "Resolves Yes if Runway has a credit event.\n\nNote: The markets for Microsoft, Meta and NVIDIA have separate rules.";
+  assert.deepEqual(predictionCandidates(market({ question, description }), [nvda]), []);
+  assert.deepEqual(predictionCandidates(market({ question:"Will NVIDIA default?", description }), [nvda]), [nvda]);
+});

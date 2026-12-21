@@ -30,7 +30,7 @@ export const viewport: Viewport = {
  * Runs during parse, before React. Without it the page paints dark and then flips,
  * which is worse than not offering a choice.
  */
-const THEME_BOOTSTRAP = `(function(){try{var t=localStorage.getItem("rarebird-theme");document.documentElement.dataset.theme=t==="light"?"light":"dark"}catch(e){document.documentElement.dataset.theme="dark"}})();`;
+const THEME_BOOTSTRAP = `(function(){try{var t=localStorage.getItem("rarebird-theme");document.documentElement.dataset.theme=t==="light"||(!t&&(location.pathname==="/app"||location.pathname.startsWith("/app/")))?"light":"dark"}catch(e){document.documentElement.dataset.theme="dark"}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
