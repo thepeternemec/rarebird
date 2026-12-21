@@ -1,8 +1,7 @@
-import { ArrowDown, ArrowUpRight, ChartNoAxesCombined, Newspaper, Radio, ScanLine, TrendingUp } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChartNoAxesCombined, Newspaper, ScanLine, Sparkles } from "lucide-react";
 import { PublicPage, PageFAQ } from "@/components/site/public-page";
 import { APP_MONTHLY_PRICE } from "@/lib/pricing";
 import { pageMetadata } from "@/lib/seo";
-import TerrainMotion from "@/components/site/terrain-motion";
 import HomeSignals from "@/components/site/home-signals";
 import "./rarebird-home.css";
 
@@ -27,25 +26,18 @@ export default function Home() {
   return <div className="flight">
     <PublicPage active="/" strip={false} className="flight-main" skipTo="home-title">
       <section className="flight-hero" aria-labelledby="home-title" data-page-hero>
-        <div className="flight-width flight-stage">
-          <div className="flight-intro">
-            <div className="flight-kicker"><Radio size={19} aria-hidden="true" />Prediction market signals</div>
-            <h1 id="home-title" tabIndex={-1}>Catch the news<br /> before <span>odds move.</span></h1>
-            <p>See which stock and crypto stories are developing. Compare price moves with the odds on Polymarket and Hyperliquid.</p>
-            <div className="flight-actions">
-              <a className="flight-button" href="/app">Explore signals <ArrowUpRight size={19} aria-hidden="true" /></a>
-              <a className="flight-text" href="#prediction-engine">How it works <ArrowDown size={17} aria-hidden="true" /></a>
-            </div>
-          </div>
-          <div className="flight-landscape">
-            <div role="img" aria-label="Illustration of a news report arriving before a change in market odds">
-              <img src="/brand/signal-terrain.webp" srcSet="/brand/signal-terrain-small.webp 900w, /brand/signal-terrain.webp 1800w"
-                sizes="(max-width: 760px) min(103vw, 560px), min(56vw, 760px)" width="1800" height="1100" alt="" fetchPriority="high" />
-              <div className="flight-pin flight-news"><span><Newspaper size={16} />News breaks</span></div>
-              <div className="flight-pin flight-odds"><span><TrendingUp size={17} />Odds move</span></div>
-            </div>
-            <TerrainMotion />
-          </div>
+        <div className="flight-sky" aria-hidden="true">
+          <img alt="" src="/brand/blue-sky.webp" fetchPriority="high" width="1717" height="916" />
+          <span /><span /><span />
+        </div>
+        <div className="flight-intro">
+          <a className="flight-powered" href="/docs/intelligence">
+            <Sparkles size={16} aria-hidden="true" /> Powered by TypeSafe AI <ArrowUpRight size={14} aria-hidden="true" />
+          </a>
+          <h1 id="home-title" tabIndex={-1}>Find your <em>edge</em> in<br /> prediction markets.</h1>
+          <p>Spot breaking news and see how prices and odds are reacting on Polymarket and Hyperliquid.</p>
+          <a className="flight-button" href="/app">Explore signals <ArrowRight size={21} strokeWidth={2.25} aria-hidden="true" /></a>
+          <span className="flight-free">Free early access <i /> No wallet needed</span>
         </div>
       </section>
 
@@ -54,21 +46,20 @@ export default function Home() {
 
       <section className="flight-width flight-method" id="prediction-engine" aria-labelledby="attention-process-title">
         <div id="how-attention-works" data-reveal>
-          <div className="flight-kicker"><ScanLine size={17} aria-hidden="true" />How it works</div>
-          <h2 id="attention-process-title">Has the market priced it in?</h2>
-          <p>A crypto exchange announces a new listing. The market asks whether trading will start by Friday. The crucial detail is the start date.</p>
-          <a className="flight-text" href="/app/markets?venue=polymarket">Explore Polymarket <ArrowUpRight size={17} aria-hidden="true" /></a>
+          <span className="flight-kicker">How it works</span>
+          <h2 id="attention-process-title">Has the market <em>priced it in?</em></h2>
+          <p>Say an exchange announces a new listing. A Polymarket contract asks whether trading will start by Friday. Here’s what to check.</p>
         </div>
         <ol>
-          <li data-reveal><Newspaper aria-hidden="true" /><div><h3>Find the original report</h3><p>Jev by TypeSafe AI checks which asset the story covers, what’s new and how much it matters.</p></div></li>
-          <li data-reveal><ChartNoAxesCombined aria-hidden="true" /><div><h3>Check the reaction</h3><p>When data is available, Rarebird compares one-minute crypto prices and sampled odds around publication. If both stay quiet, the story may qualify as an early signal.</p></div></li>
-          <li data-reveal><ScanLine aria-hidden="true" /><div><h3>Read the contract</h3><p>Open a Polymarket question and select “Check market fit” to see whether the reporting supports Yes, No or neither under the settlement rules.</p></div></li>
+          <li data-reveal><Newspaper aria-hidden="true" /><h3>Find the source</h3><p>Open the original announcement. Jev by TypeSafe AI checks which asset the story covers, what’s new and how much it matters.</p></li>
+          <li data-reveal><ChartNoAxesCombined aria-hidden="true" /><h3>Check the reaction</h3><p>Compare one-minute crypto prices and sampled odds around publication. When both stay quiet, Rarebird can flag an early signal.</p></li>
+          <li data-reveal><ScanLine aria-hidden="true" /><h3>Read the contract</h3><p>Does trading actually start by Friday? Choose “Check market fit” to see whether the reporting supports Yes, No or neither.</p></li>
         </ol>
+        <a className="flight-text" href="/app/markets?venue=polymarket">Explore Polymarket <ArrowUpRight size={17} aria-hidden="true" /></a>
       </section>
-
       <section className="flight-width flight-plan" id="pricing" aria-labelledby="plan-heading" data-reveal>
         <div>
-          <div className="flight-kicker">App pricing</div>
+          <div className="flight-kicker">Pricing</div>
           <h2 id="plan-heading">Free during early access.</h2>
           <p>Explore the feed without an account or wallet. AI briefs currently have a shared daily limit.</p>
         </div>
@@ -78,7 +69,7 @@ export default function Home() {
           <a href="/pricing" className="flight-text">See pricing <ArrowUpRight size={17} aria-hidden="true" /></a>
         </div>
       </section>
-      <section className="flight-width flight-faq" aria-labelledby="questions-title">
+      <section className="flight-width flight-faq" id="faq" aria-labelledby="questions-title">
         <div data-reveal>
           <h2 id="questions-title">Common questions</h2>
           <a className="flight-text" href="/docs">Read the docs <ArrowUpRight size={16} aria-hidden="true" /></a>

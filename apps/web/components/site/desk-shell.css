@@ -2,12 +2,12 @@
 .rb-workspace {
   --desk-bg:var(--rb-canvas); --desk-card:var(--rb-surface); --desk-line:var(--rb-line);
   --desk-text:var(--rb-ink); --desk-muted:var(--rb-muted); --desk-fill:var(--rb-wash);
-  --desk-blue:var(--rb-brand); --desk-up:#43dbab; --desk-down:#ff7f8e;
+  --desk-blue:#8bb4ff; --desk-up:#43dbab; --desk-down:#ff7f8e;
   --desk-width:var(--market-width);
   font-family:var(--font-sans),sans-serif; font-variant-numeric:tabular-nums;
   background:var(--desk-bg); color:var(--desk-text);
 }
-[data-theme=light] .rb-workspace {--desk-up:#00835c; --desk-down:#ce3448}
+[data-theme=light] .rb-workspace {--desk-blue:#154ccc; --desk-up:#00835c; --desk-down:#ce3448}
 body .rb-workspace .rb-app, body .rb-workspace .rb-app.rb-app-terminal {
   width:var(--desk-width); margin:0 auto; padding:26px 0 56px;
 }
@@ -47,7 +47,7 @@ body .rb-workspace header.rb-home-header {
 .rb-workspace header.rb-home-header :is(.theme-toggle,.nav-menu-toggle) svg {width:20px; height:20px}
 .rb-workspace .rb-home-header .desk-watch-link {
   display:flex; align-items:center; justify-content:center; gap:7px; cursor:pointer;
-  height:39px; border:0; border-radius:50px; padding:0 17px; background:#2057ea;
+  height:40px; border:0; border-radius:13px; padding:0 17px; background:#2057ea;
   color:#fff; font:580 14px/1 var(--font-sans); letter-spacing:-.015em;
 }
 .rb-workspace .rb-home-header .desk-watch-link:hover {background:#1644c7}

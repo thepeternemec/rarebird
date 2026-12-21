@@ -108,32 +108,41 @@ test(`desktop navigation dropdown is keyboard reachable and Escape restores the 
     await expectNoHorizontalOverflow(page);
     return;
   }
-  const developers = nav.getByRole("button", { name: "Developers", exact: true });
-  await developers.focus();
-  await page.keyboard.press("Enter");
-  await expect(developers).toHaveAttribute("aria-expanded", "true");
-  const panelId = await developers.getAttribute("aria-controls");
-  const panel = page.locator(`[id='${panelId}']`);
-  await expect(panel.getByRole("link", { name: /Connect your agent/ })).toHaveAttribute("href", "/docs/quickstart");
-  await expect(panel.getByRole("link", { name: /Documentation/ })).toHaveAttribute("href", "/docs");
-  await expect(nav.locator(".rb-home-nav-links > a").filter({hasText:/^(Prediction engine|How it works|Stocks|Crypto|Source code|Jev API|Service status)$/})).toHaveCount(0);
-  await expect(panel.getByRole("link", { name: /^(Prediction engine|How it works|Stocks|Crypto|Source code|Jev API|Service status)(?:\s|$)/, includeHidden: true })).toHaveCount(0);
-  await expect(nav.getByRole("link", { name: "Rarebird on GitHub", exact: true, includeHidden: true })).toHaveCount(0);
-  await expect(nav.getByRole("link", { name: "Open app", exact: true })).toHaveAttribute("href", "/app");
-  await expect(nav.getByRole("link", { name: "Docs", exact: true })).toHaveAttribute("href", "/docs");
-  await page.keyboard.press("Tab");
-  expect(await panel.evaluate(element => element.contains(document.activeElement))).toBe(true);
-  await page.keyboard.press("Escape");
-  await expect(developers).toHaveAttribute("aria-expanded", "false");
-  await expect(developers).toBeFocused();
-  await expect(panel).toBeHidden();
+  if (navigationPath === "/") {
+    await expect(nav.getByRole("link", { name: "Signal feed" })).toHaveAttribute("href", "#openings");
+    await expect(nav.getByRole("link", { name: "How it works" })).toHaveAttribute("href", "#prediction-engine");
+    await expect(nav.getByRole("link", { name: "Pricing" })).toHaveAttribute("href", "#pricing");
+    await expect(nav.getByRole("link", { name: "Docs" })).toHaveAttribute("href", "/docs");
+    await expect(nav.getByRole("link", { name: "Open app" })).toHaveAttribute("href", "/app");
+  } else {
+    const developers = nav.getByRole("button", { name: "Developers", exact: true });
+    await developers.focus();
+    await page.keyboard.press("Enter");
+    await expect(developers).toHaveAttribute("aria-expanded", "true");
+    const panelId = await developers.getAttribute("aria-controls");
+    const panel = page.locator(`[id='${panelId}']`);
+    await expect(panel.getByRole("link", { name: /Connect your agent/ })).toHaveAttribute("href", "/docs/quickstart");
+    await expect(panel.getByRole("link", { name: /Documentation/ })).toHaveAttribute("href", "/docs");
+    await expect(nav.locator(".rb-home-nav-links > a").filter({hasText:/^(Prediction engine|How it works|Stocks|Crypto|Source code|Jev API|Service status)$/})).toHaveCount(0);
+    await expect(panel.getByRole("link", { name: /^(Prediction engine|How it works|Stocks|Crypto|Source code|Jev API|Service status)(?:\s|$)/, includeHidden: true })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: "Rarebird on GitHub", exact: true, includeHidden: true })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: "Open app", exact: true })).toHaveAttribute("href", "/app");
+    await expect(nav.getByRole("link", { name: "Docs", exact: true })).toHaveAttribute("href", "/docs");
+    await page.keyboard.press("Tab");
+    expect(await panel.evaluate(element => element.contains(document.activeElement))).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(developers).toHaveAttribute("aria-expanded", "false");
+    await expect(developers).toBeFocused();
+    await expect(panel).toBeHidden();
+  }
   const markets = nav.getByRole("button", { name: "Markets", exact: true });
   await markets.click();
   await expect(markets).toHaveAttribute("aria-expanded", "true");
   for (const [label, path] of [["Crypto","/app/crypto"],["Stocks","/app/stocks"],["Prediction markets","/app/markets"]]) {
     await expect(nav.getByRole("link", {name:new RegExp("^"+label)})).toHaveAttribute("href",path);
   }
-  await markets.click();
+  await page.keyboard.press("Escape");
+  await expect(markets).toBeFocused();
   await expect(markets).toHaveAttribute("aria-expanded", "false");
   await expectNoHorizontalOverflow(page);
 });

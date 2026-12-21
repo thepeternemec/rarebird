@@ -34,9 +34,19 @@ const MOBILE_LINKS = NAVIGATION_LINKS.filter(link =>
 /** `insideApp` hides the redundant "Open app" entry: the visitor is already there. */
 export default function HomeNavigation({ active, contentId = "home-title", insideApp = false }: { active?: string; contentId?: string; insideApp?: boolean }) {
   const home = active === "/" && !insideApp;
+  const skyHeader = home || active === "/docs";
   const [expanded, setExpanded] = useState<string | null>(null);
   const nav = useRef<HTMLElement>(null);
   const id = useId();
+
+  useEffect(() => {
+    if (!skyHeader) return;
+    const header = nav.current?.closest("header");
+    const onScroll = () => header?.toggleAttribute("data-scrolled", window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [skyHeader]);
 
   useEffect(() => {
     if (!insideApp) return;
@@ -71,7 +81,7 @@ export default function HomeNavigation({ active, contentId = "home-title", insid
     };
   }, [expanded]);
 
-  return <header className="rb-home-header" data-public={!insideApp || undefined} data-discover={active === "/app" || undefined}>
+  return <header className="rb-home-header" data-sky={skyHeader || undefined} data-public={!insideApp || undefined} data-discover={active === "/app" || undefined}>
     <a className="rb-home-skip" href={`#${contentId}`}>Skip to content</a>
     <nav ref={nav} className="rb-home-nav" aria-label="Main navigation" onBlur={event => {
       if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setExpanded(null);
@@ -83,8 +93,8 @@ export default function HomeNavigation({ active, contentId = "home-title", insid
         </form>}
       </div>}
       {!insideApp && <div className="rb-home-nav-links">
-        <a href={home ? "#openings" : "/#openings"}><Compass size={17} aria-hidden="true" />Signal feed</a>
-        {GROUPS.map(group => <div className="rb-home-nav-group" key={group.label}>
+        <a href={home ? "#openings" : "/#openings"}>{!home && <Compass size={17} aria-hidden="true" />}Signal feed</a>
+        {GROUPS.filter(group => !home || group.label === "Markets").map(group => <div className="rb-home-nav-group" key={group.label}>
           <button type="button" aria-expanded={expanded === group.label} aria-controls={`${id}-${group.label}`} onClick={() => setExpanded(expanded === group.label ? null : group.label)}>{group.label}<PixelChevronDown /></button>
           <div className="rb-home-nav-popover" id={`${id}-${group.label}`} hidden={expanded !== group.label}>
             <div className="rb-home-nav-intro"><span className="rb-home-nav-kicker">{group.label}</span><strong>{group.eyebrow}</strong><p>{group.description}</p>{group.label === "Markets"
@@ -93,8 +103,9 @@ export default function HomeNavigation({ active, contentId = "home-title", insid
             <div className="rb-home-nav-options">{group.links.map(link => <a key={link.href} href={link.href} aria-current={active === link.href ? "page" : undefined} onClick={() => setExpanded(null)}><span className="rb-home-nav-link-icon"><link.icon size={20} strokeWidth={1.5} aria-hidden="true" /></span><span><strong>{link.label}</strong><small>{link.description}</small></span><PixelArrowUpRight size={14} /></a>)}</div>
           </div>
         </div>)}
+        {home && <a href="#prediction-engine">How it works</a>}
         <a href={home ? "#pricing" : "/pricing"} aria-current={active === "/pricing" ? "page" : undefined}>Pricing</a>
-        <a href="/docs" aria-current={active?.startsWith("/docs") ? "page" : undefined}><BookOpen size={16} aria-hidden="true" />Docs</a>
+        <a href="/docs" aria-current={active?.startsWith("/docs") ? "page" : undefined}>{!home && <BookOpen size={16} aria-hidden="true" />}Docs</a>
       </div>}
       {!insideApp && !home && <form className="rb-quick-search" role="search" action={MARKETS_HREF}>
         <Search size={16} aria-hidden="true" />

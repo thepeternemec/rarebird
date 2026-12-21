@@ -1,4 +1,4 @@
-import { test, expect, AT, polymarketSnapshot, hyperliquidFixture } from "./fixtures";
+import { test, expect, AT, ETH, polymarketSnapshot, hyperliquidFixture } from "./fixtures";
 import { attentionFixture } from "./attention-fixtures";
 import { expectNoHorizontalOverflow, expectWithinViewportX } from "./assertions";
 
@@ -114,41 +114,53 @@ for (const mode of ["http-error", "malformed", "empty"] as const) {
   });
 }
 
-test("the signal illustration can pause and respects visibility and motion preferences", async ({ page, api }) => {
+test("the landing animates once, respects reduced motion and adds no reads", async ({ page, api }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
   const hero = page.locator("[data-page-hero]");
   await expect(hero.getByRole("link", { name: "Explore signals" })).toHaveAttribute("href", "/app");
   await expect(hero).not.toContainText(/token drop|airdrop/i);
-  const layer = hero.locator("canvas.flight-flow");
-  const frame = () => layer.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL("image/webp", .2));
-  const pause = hero.getByRole("button", { name: "Pause signal animation" });
-  await expect(pause).toBeVisible();
-  const first = await frame();
-  await expect.poll(async () => await frame() !== first).toBe(true);
-  await pause.click();
-  const play = hero.getByRole("button", { name: "Play signal animation" });
-  await expect(play).toBeVisible();
-  const frozen = await frame();
-  await page.waitForTimeout(170);
-  expect(await frame() === frozen).toBe(true);
-  await play.press("Enter");
-  await expect.poll(async () => await frame() !== frozen).toBe(true);
-  await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
-  await expect(layer).not.toBeInViewport();
-  await page.waitForTimeout(100);
-  const hidden = await frame();
-  await page.waitForTimeout(170);
-  expect(await frame() === hidden).toBe(true);
-  await layer.scrollIntoViewIfNeeded();
-  await expect.poll(async () => await frame() !== hidden).toBe(true);
+  const sky = hero.locator(".flight-sky img");
+  await expect(sky).toHaveCSS("animation-name", "sky-lift");
+  await expect(sky).toHaveCSS("animation-iteration-count", "1");
+  await expect.poll(() => sky.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(1000);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(layer).toBeHidden();
-  await expect(pause).toBeHidden();
-  await expect(hero.getByRole("img", { name: /Illustration/ })).toBeVisible();
+  await expect(sky).toHaveCSS("animation-name", "none");
+  await expect(sky).toBeVisible();
   expect(sortedReads(api.reads)).toEqual(homeReads);
   expect(api.evaluations).toBe(0);
   await expectNoHorizontalOverflow(page);
+});
+
+test("perp deck switches charts locally and links the selected asset", async ({ page, api }) => {
+  const snapshot = hyperliquidFixture();
+  const prior = { observed_at: "2026-11-30T14:50:00.000Z", open_interest: 9960, mark_price: 45999 };
+  const perps = [{ ...snapshot.perps[0]!, mark_history: [prior] },
+    { ...snapshot.perps[0]!, beat_id: ETH.beat_id, ticker: "ETH", label: "Ethereum", mark_price: 1530,
+      mark_history: [{ ...prior, mark_price: 1529 }] }];
+  let reads = 0;
+  await page.route("**/api/markets?include=hyperliquid", route => {
+    reads++;
+    return route.fulfill({ json: { markets: [], hyperliquid: { ...snapshot, perps } } });
+  });
+  await page.goto("/");
+  const deck = page.getByRole("navigation", { name: "Hyperliquid perpetual prices" });
+  const primary = deck.locator("a[data-slot=center]");
+  await expect(primary).toHaveAttribute("href", "/app?perp=BTC#perps");
+  await expect(primary.locator("polyline")).toHaveCount(0);
+  await deck.getByRole("button", { name: "Next asset" }).click();
+  await expect(primary).toHaveAttribute("href", "/app?perp=ETH#perps");
+  await expect(primary).toContainText("$1,530.00");
+  if (page.viewportSize()!.width < 800) {
+    await deck.getByRole("button", { name: "Show BTC chart" }).click();
+  } else {
+    await deck.getByRole("button", { name: "Previous asset" }).press("Enter");
+  }
+  await expect(primary).toHaveAttribute("href", "/app?perp=BTC#perps");
+  await expectWithinViewportX(primary);
+  await expectNoHorizontalOverflow(page);
+  expect(reads).toBe(1);
+  expect(api.evaluations).toBe(0);
 });
 
 test("top stories keep attribution, deep links and sharing without calling a model", async ({ page, api }) => {

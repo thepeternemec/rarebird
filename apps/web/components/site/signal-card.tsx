@@ -28,7 +28,8 @@ function Byline({ row }: { row: OpeningCandidate }) {
 function Identity({ row, now, spotlight }: { row: OpeningCandidate; now: number; spotlight?: boolean }) {
   const venue = row.kind === "polymarket" || row.kind === "hyperliquid";
   const watch = storyPriceWatch(row, now);
-  const label = venue ? row.subject : storyPairing(row, now) ? "Early signal" : watch ? "Price watch"
+  const paired = storyPairing(row, now);
+  const label = venue ? row.subject : paired ? "Early signal" : watch ? "Price watch"
     : isDeveloping(row) ? row.development?.phase === "follow_up" ? "Follow-up" : "Developing"
     : row.change != null ? row.evidence.length ? "News + move" : "Market move"
     : row.development?.phase === "moving" ? "Move observed" : "News discovery";
@@ -39,7 +40,7 @@ function Identity({ row, now, spotlight }: { row: OpeningCandidate; now: number;
       <span>{venue ? row.marketCaption : row.subjectName !== row.subject ? row.subjectName : row.categoryLabel}</span>
     </div>
     <small data-early={isDeveloping(row) || undefined}>{label}</small>
-    {spotlight && watch && <small>{watch.range} range</small>}
+    {spotlight && (paired ? <small>Price &amp; odds quiet</small> : watch ? <small>{watch.range} range · Odds unverified</small> : null)}
     {spotlight && row.change && !watch && !row.development?.pairing && <small>{row.change} in {row.marketCaption.split(" · ")[0]}</small>}
   </div>;
 }

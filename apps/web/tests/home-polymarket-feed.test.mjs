@@ -88,17 +88,16 @@ test("unmount aborts in-flight reads and local expiry only changes the status", 
   finish({ ok: true, json: async () => ({ markets: [market()] }) }); await new Promise(resolve => setImmediate(resolve)); assert.equal(state.states[0], null);
   const fresh = harness(loaded([market()])); fresh.render(); const clear = fresh.effects[1](); assert.equal(fresh.timers[0].delay, 300000); fresh.timers[0].fn(); assert.equal(fresh.states[3], 1); clear();
 });
-test("the signal illustration is separate from quotes, with limited motion only by preference", () => {
+test("the sky has no fabricated chart, and motion and prices use the existing snapshot", () => {
   const page = read("../app/(site)/page.tsx");
-  assert.match(page, /role="img" aria-label="Illustration/);
-  assert.match(page, /signal-terrain-small\.webp 900w/);
-  assert.doesNotMatch(page, /HeroDots|rarebird-prism/);
-  assert.match(page, /<TerrainMotion \/>/);
-  const motion = read("../components/site/terrain-motion.tsx");
-  assert.match(motion, /<canvas[^>]+aria-hidden="true"/);
-  assert.doesNotMatch(motion, /fetch\(|setInterval|\/api\//);
+  assert.match(page, /alt="" src="\/brand\/blue-sky\.webp" fetchPriority="high"/);
+  assert.doesNotMatch(page, /HeroDots|rarebird-prism|signal-terrain|TerrainMotion|<canvas/);
+  const component = read("../components/site/home-signals.tsx");
+  assert.equal(component.match(/useOpeningSnapshot\(/g)?.length, 1);
+  assert.doesNotMatch(component, /fetch\(|setInterval|\/api\//);
   const css = read("../app/(site)/rarebird-home.css");
-  assert.match(css, /prefers-reduced-motion: no-preference[\s\S]*\.flight-flow \{ display: block; \}/);
-  assert.match(css, /prefers-reduced-motion: no-preference[\s\S]*animation: flight-draw/);
+  assert.match(css, /prefers-reduced-motion: no-preference[\s\S]*animation:\s*sky-lift/);
+  assert.match(css, /prefers-reduced-motion: no-preference[\s\S]*animation:\s*flight-draw/);
+  assert.doesNotMatch(css, /animation:[^;{}]*infinite/);
   assert.doesNotMatch(read("../components/site/home-polymarket-feed.tsx"), /setInterval|\/api\/markets\/judge|\/api\/markets\/news/);
 });

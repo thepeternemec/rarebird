@@ -1,44 +1,47 @@
-/* Reuse Discover’s cover. The artwork lives to the right of the reading area. */
+/* Keep the sky continuous with the site header and center the guide above the reader. */
+.documentation-page { background: var(--rb-surface); }
 .documentation-page .docs-cover {
-  position: relative; isolation: isolate; overflow: hidden; padding: 32px clamp(28px, 3vw, 40px);
-  margin: 26px auto 20px; border-radius: 24px; color: white; background: #103688; text-align: left;
-  box-shadow: inset 0 1px 0 #ffffff25, 0 6px 20px -10px #0e358d33;
+  isolation: isolate; padding: clamp(32px, 3.2vw, 52px) 0 clamp(40px, 3.7vw, 60px);
+  background: #08278b; color: white; text-align: center;
 }
 .docs-cover::before {
   content: ""; position: absolute; inset: 0; z-index: -1;
-  background: linear-gradient(90deg, transparent 30%, #06227245 53%, transparent 76%),
-    url("/brand/blue-current.webp") center right / 100% 100% no-repeat;
+  background:
+    linear-gradient(#08278b, transparent 35%),
+    radial-gradient(ellipse 50% 90% at 50% 90%, #0628988a, transparent),
+    url("/brand/blue-sky.webp") center 48% / cover no-repeat;
 }
-.docs-cover .rb-page-hero-copy { width: 100%; margin: 0; padding: 0; }
 .docs-cover .rb-page-eyebrow {
-  display: inline-flex; gap: 8px; margin: 0 0 16px; padding: 0; min-height: 0; border: 0;
-  background: none; color: white; font: 610 13px/1.35 var(--font-sans); letter-spacing: .01em; text-transform: none;
+  gap: 8px; margin: 0 0 16px; padding: 0; min-height: 0;
+  background: none; color: #e8f1ff; font: 550 14px/1.35 var(--font-sans); letter-spacing: -.01em;
 }
-.docs-cover .rb-page-eyebrow svg { color: #bcdcff; }
 .documentation-page .docs-cover h1 {
-  min-height: 0; margin: 0; max-width: 76%; color: white; line-height: 1.07; letter-spacing: -.05em; text-wrap: balance;
+  margin: 0 auto; color: white; line-height: 1.06; letter-spacing: -.055em; text-wrap: balance;
 }
 .docs-cover .rb-page-lede {
-  max-width: min(60%, 580px); margin: 14px 0 0 !important; color: #e8f0ff; font-size: 16px; line-height: 1.5;
+  max-width: 580px; margin: 14px auto 0 !important;
+  color: #f0f5ff; font-size: 17px; line-height: 1.5; text-wrap: balance;
 }
-.docs-cover .rb-page-actions { justify-content: flex-start; margin-top: 21px; gap: 10px; }
-.docs-cover .rb-page-button { background: white; color: #101e43; border-radius: 999px; }
-.docs-cover .rb-page-button:hover { background: #dfebff; color: #101e43; }
-.docs-cover .rb-page-button--secondary { background: #0c277052; border-color: #ffffff60; color: white; }
-.docs-cover .rb-page-button--secondary:hover { background: #ffffff30; color: white; }
-.docs-cover .rb-page-hero-note { justify-content: flex-start; margin: 14px 0 0; color: #e8f0ff; }
-.docs-access-note { display: inline-flex; align-items: center; gap: 7px; }
+.docs-cover .rb-page-actions { margin-top: 24px; gap: 10px; }
+.docs-cover .rb-page-button {
+  background: white; color: #123eca; border-radius: 14px; letter-spacing: -.012em;
+  box-shadow: 0 3px 8px #001c7826;
+}
+.docs-cover .rb-page-button:hover { background: #e8f1ff; color: #08278b; }
+.docs-cover .rb-page-button--secondary { background: #0a33984d; border-color: #ffffff75; color: white; box-shadow: none; }
+.docs-cover .rb-page-button--secondary:hover { background: #08278b99; color: white; }
 .docs-cover .rb-page-button:focus-visible { outline-color: white; }
+.docs-cover .rb-page-hero-note { margin: 14px auto 0; color: white; }
+.docs-access-note { display: inline-flex; align-items: center; gap: 7px; }
 
 /* The article and two rails share the app's maximum width. */
-.docs-frame-width { padding-bottom: 64px; }
+.docs-frame-width { margin-top: 32px; padding-bottom: 64px; }
 /* Account for the 104px global scroll padding so the reader clears the sticky header. */
 #docs-reader { scroll-margin-top: -14px; }
 @media (max-width: 850px) { #docs-reader { scroll-margin-top: -28px; } }
 .docs-reading-frame { display: grid; grid-template-columns: 230px minmax(0, 1fr) 205px; align-items: start; gap: 20px; }
 .documentation-page .docs-body {
-  grid-column: 2; grid-row: 1; min-width: 0; padding: 22px 32px 32px;
-  background: var(--rb-surface); border-radius: 20px;
+  grid-column: 2; grid-row: 1; min-width: 0; padding: 0 36px 32px; border-inline: 1px solid var(--rb-line);
   color: var(--rb-secondary); font-size: 16px; line-height: 1.65; overflow-wrap: anywhere;
 }
 .documentation-page .docs-section { width: 100%; max-width: none; margin: 0; padding: 0; }
@@ -114,25 +117,31 @@
 
 @media (max-width: 1190px) and (min-width: 851px) {
   .docs-reading-frame { grid-template-columns: 222px minmax(0, 1fr); gap: 14px 18px; }
-  .documentation-page .docs-body { grid-column: 2; grid-row: 2; }
+  .documentation-page .docs-body { grid-column: 2; grid-row: 2; padding-inline: 0; border: 0; }
 }
 @media (max-width: 850px) {
   .docs-reading-frame { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .documentation-page .docs-body { grid-column: 1; grid-row: 3; margin-top: 14px; }
+  .documentation-page .docs-body { grid-column: 1; grid-row: 3; margin-top: 28px; padding: 0; border: 0; }
   .docs-breadcrumb { display: none; }
-  .docs-cover .rb-page-lede { max-width: 78%; }
+  .docs-frame-width { margin-top: 20px; }
+}
+@media (max-width: 999px) {
+  /* The photo crops to its bright horizon on phones. Keep the note clear of the clouds. */
+  .docs-cover::before {
+    background:
+      linear-gradient(#08278b, transparent 30%, #06258c55 62%, #06258cb8 83%, #06258c66),
+      url("/brand/blue-sky.webp") center 48% / cover no-repeat;
+  }
 }
 @media (max-width: 760px) {
-  .documentation-page .docs-cover { margin-block: 14px; padding: 22px 20px; border-radius: 20px; }
-  .docs-cover::before { background: linear-gradient(120deg, transparent 12%, #09296ca6 63%, #09296c48), url("/brand/blue-current.webp") right center / 138% 100% no-repeat; }
-  .docs-cover .rb-page-eyebrow { margin-bottom: 14px; }
-  .documentation-page .docs-cover h1 { max-width: 100%; }
-  .docs-cover .rb-page-lede { margin-top: 12px !important; max-width: min(100%, 420px); font-size: 15px; }
-  .docs-cover .rb-page-actions { gap: 8px; margin-top: 18px; }
-  .docs-cover .rb-page-button { gap: 6px; padding-inline: 12px; letter-spacing: -.015em; }
+  .documentation-page .docs-cover { padding: 28px 0 38px; }
+  .docs-cover .rb-page-eyebrow { margin-bottom: 13px; font-size: 13px; }
+  .docs-cover .rb-page-lede { max-width: 440px; margin-top: 12px !important; font-size: 15px; }
+  .docs-cover .rb-page-actions { gap: 8px; margin-top: 20px; }
+  .docs-cover .rb-page-button { gap: 6px; padding-inline: 12px; }
   .docs-cover .rb-page-hero-note { margin-top: 12px; }
   .docs-frame-width { padding-bottom: 40px; }
-  .documentation-page .docs-body { padding: 22px 18px; border-radius: 16px; font-size: 15px; }
+  .documentation-page .docs-body { font-size: 15px; }
   .documentation-page .docs-section + .docs-section { margin-top: 32px; padding-top: 32px; }
   .docs-section .rb-section-heading { margin-bottom: 18px; }
   .docs-body .rb-feature-card { padding: 16px; }
@@ -143,10 +152,8 @@
   .docs-pagination { margin-top: 32px; padding-top: 24px; }
 }
 @media (max-width: 370px) {
-  .documentation-page .docs-cover { padding: 20px 16px; }
   .docs-cover .rb-page-button { padding-inline: 11px; }
   .docs-cover .rb-page-button svg { display: none; }
-  .documentation-page .docs-body { padding: 20px 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .documentation-page *, .documentation-page *::before, .documentation-page *::after { animation: none !important; transition: none !important; }

@@ -111,3 +111,31 @@ html[data-theme="light"] .brand-wordmark-img { filter: invert(1); }
   from { opacity: .25; transform: translateY(24px); }
   to { opacity: 1; transform: none; }
 }
+
+/* White navigation over the sky. Revert to the reading theme below the masthead. */
+.rb-home-header[data-sky] {transition:background-color .2s, border-color .2s}
+.rb-home-header[data-sky]:not([data-scrolled]) {background:#08278b; border-color:transparent}
+[data-sky]:not([data-scrolled]) .rb-home-logo img {filter:none}
+[data-sky]:not([data-scrolled]) :is(.rb-home-nav-links > a,.rb-home-nav-group > button,.rb-home-nav-actions > .theme-toggle,.nav-menu-toggle) {color:white}
+[data-sky]:not([data-scrolled]) :is(.rb-home-nav-links > a,.rb-home-nav-group > button,.rb-home-nav-actions > .theme-toggle,.nav-menu-toggle):hover,
+[data-sky]:not([data-scrolled]) .rb-home-nav-group > button[aria-expanded=true] {background:#ffffff1a}
+[data-sky]:not([data-scrolled]) .rb-home-nav-open {
+  color:white; background:linear-gradient(#fff3,#ffffff0d); border:1px solid #ffffff70; box-shadow:inset 0 1px 1px #fff3;
+}
+[data-sky]:not([data-scrolled]) .rb-home-nav-open:hover {background:#ffffff30}
+[data-sky]:not([data-scrolled]) .rb-quick-search {background:#ffffff17; border-color:#ffffff30; color:white}
+[data-sky]:not([data-scrolled]) .rb-quick-search :is(input,select) {color:white}
+[data-sky]:not([data-scrolled]) .rb-quick-search option {color:var(--rb-ink); background:var(--rb-surface)}
+[data-sky]:not([data-scrolled]) .rb-quick-search input::placeholder {color:#dae6ff}
+[data-sky] .rb-home-nav-open {border-radius:13px; min-height:42px}
+[data-sky] .rb-home-nav-links > a, [data-sky] .rb-home-nav-group > button {font-weight:500; font-size:15px}
+@media(min-width:901px){
+  .flight .rb-home-nav {display:grid; grid-template-columns:1fr auto 1fr; min-height:80px}
+  .flight .rb-home-logo {justify-self:start; margin:0}
+  .flight .rb-home-logo .brand-wordmark-img {height:17px}
+  .flight .rb-home-nav-links {gap:clamp(2px,1.3vw,24px)}
+}
+@media(max-width:1080px) {
+  [data-sky] .rb-home-nav-links > a,[data-sky] .rb-home-nav-group > button {font-size:14px}
+}
+@media(max-width:900px){ [data-sky] .rb-home-nav-open {min-height:38px; border-radius:12px} }

@@ -60,7 +60,6 @@ test("the homepage explains early signals and keeps token announcements out of t
     "@/lib/navigation": load(read("lib/navigation.ts")),
     "@/components/site/public-page": ui,
     "@/components/site/brand-mark": load(read("components/site/brand-mark.tsx")),
-    "@/components/site/terrain-motion": load(read("components/site/terrain-motion.tsx")),
     "@/components/site/home-signals": { default: () => h("section", { id: "openings" }) },
     "./rarebird-home.css": {},
   });
@@ -71,13 +70,13 @@ test("the homepage explains early signals and keeps token announcements out of t
   assert.ok(existsSync(new URL("public" + home.metadata.openGraph.images[0].url, base)));
   const copy = markup.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
   assert.match(markup, /href="\/app"[^>]*>Explore signals/);
-  assert.match(markup, /href="#prediction-engine"[^>]*>How it works/);
+  assert.match(markup, /<section[^>]*id="prediction-engine"[^>]*>.*?How it works/s);
   assert.match(markup, /href="\/app\/markets\?venue=polymarket"/);
   const hero = markup.split("</section>")[0];
   assert.doesNotMatch(hero, /airdrop|token drop|rarebird-prism|flight-coin/i);
   assert.match(hero, /Polymarket and Hyperliquid/);
   assert.match(markup, /id="airdrop"/);
-  assert.match(copy, /Catch the news before odds move/);
+  assert.match(copy, /Find your edge in prediction markets/);
   assert.match(copy, /Check market fit/);
   assert.match(copy, /Christmas 2026/);
   assert.match(copy, /\$3\.99 \/ month Unlimited app usage starting in 2027/);
