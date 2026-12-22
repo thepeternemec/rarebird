@@ -2,5 +2,6 @@
   "landingOnly": false,
   "polymarketPairs": true,
   "minuteCandles": true,
+  "kalshi": true,
   "launchMessage": "Live early access \u00b7 People + agents"
 }

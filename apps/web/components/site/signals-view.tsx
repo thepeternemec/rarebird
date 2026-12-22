@@ -4,12 +4,14 @@ import { createPortal } from "react-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftRight, ArrowRight, ArrowUpRight, BarChart3, Check, ChevronDown, ChevronLeft, ChevronRight, Link2, ListFilter, Newspaper, RefreshCw, Search, Sparkles, X } from "lucide-react";
 import { AttentionAssessmentFeedResponseSchema, type AttentionAssessmentFeedResponse } from "@rarebird/contracts/attention-assessment";
+import KalshiBoard from "./kalshi-board";
+import { pairedOdds } from "@/lib/paired-odds";
 import { MarketBoard, venueSnapshot, type VenueSnapshot } from "./home-polymarket-feed";
 import CompareOdds from "./compare-odds";
 import { comparableMarket } from "@/lib/compare-odds";
 import { publicSnapshotUrl } from "@/lib/public-snapshot-url";
 import { workspaceAssetHref } from "@/lib/workspace-links";
-import { collectedPredictionEvidence, predictionAttentionStories, predictionCandidates, predictionMarketHref, type PredictionEvidence, type PredictionMarket } from "@/lib/prediction-evidence";
+import { collectedPredictionEvidence, predictionAttentionStories, predictionCandidates, predictionMarketHref, type KalshiFeed, type PredictionEvidence, type PredictionMarket } from "@/lib/prediction-evidence";
 import { asPolymarketMarket, dedupeEvidence, filterVenueRows, hyperliquidAt, marketSelectionKey, marketUrlSearch, matchesMarketQuery, parseMarketUrl, polymarketSelectionKey, polymarketSide, venueEvidence, type MarketVenueFilter, type PolymarketVenueMarket, type VenueMarket } from "@/lib/market-workspace";
 import { PredictionAttentionFeed } from "./prediction-attention-feed";
 import HyperliquidMarketResearch from "./hyperliquid-market-research";
@@ -70,7 +72,7 @@ function MarketLink({ market, side }: { market: PolymarketVenueMarket; side: num
 }
 
 export default function SignalsView({ hyperliquidEnabled = false }: { hyperliquidEnabled?: boolean }) {
-  const [snapshot, setSnapshot] = useState<(VenueSnapshot<PredictionMarket> & { observedAt: string | null }) | null>(null);
+  const [snapshot, setSnapshot] = useState<(VenueSnapshot<PredictionMarket> & { kalshi?: KalshiFeed; observedAt: string | null }) | null>(null);
   const [showBoard, setShowBoard] = useState(false);
   const hyperliquid = hyperliquidEnabled ? snapshot?.hyperliquid ?? null : null;
   const [feed, setFeed] = useState<AttentionAssessmentFeedResponse | null>(null);
@@ -122,11 +124,14 @@ export default function SignalsView({ hyperliquidEnabled = false }: { hyperliqui
     fetch(hyperliquidEnabled ? "/api/markets?include=hyperliquid" : "/api/markets", { signal: controller.signal }).then(async response => {
       if (!response.ok) throw new Error();
       const body = await response.json();
-      const next = venueSnapshot<PredictionMarket>(body);
+      const kalshi: KalshiFeed | undefined = Array.isArray(body?.kalshi?.markets) ? body.kalshi : undefined;
+      const next = venueSnapshot<PredictionMarket>(body) ?? (kalshi ? {
+        markets: [], hyperliquid: null, polyFailed: true, loadedAt: Date.now(),
+      } : null);
       if (!next || controller.signal.aborted) throw new Error();
       // The board can fall back to load time. Comparing prices requires a source timestamp.
       const observedAt = body?.polymarket?.generated_at ?? body?.generated_at;
-      setSnapshot({ ...next, observedAt: typeof observedAt === "string" && Date.parse(observedAt) === next.loadedAt ? observedAt : null });
+      setSnapshot({ ...next, kalshi, observedAt: typeof observedAt === "string" && Date.parse(observedAt) === next.loadedAt ? observedAt : null });
       setMarketState(next.polyFailed ? "error" : "ready");
       if (hyperliquidEnabled) setHyperState(next.hyperliquid && next.hyperliquid.status !== "unavailable" ? "ready" : "error");
       setNow(Date.now());
@@ -145,6 +150,11 @@ export default function SignalsView({ hyperliquidEnabled = false }: { hyperliqui
     if (!feed && !snapshot) return;
     const deadlines = [
       ...(snapshot && !snapshot.polyFailed ? [new Date(snapshot.loadedAt + POLYMARKET_SNAPSHOT_MS).toISOString()] : []),
+      ...(snapshot?.kalshi?.markets.map(m => m.valid_until) ?? []),
+      ...(snapshot?.markets.flatMap(m => {
+        const pair = m.kalshi_match && snapshot.observedAt && pairedOdds(m, snapshot.observedAt, now);
+        return pair ? [new Date(pair.deadline).toISOString()] : [];
+      }) ?? []),
       ...(snapshot?.markets.flatMap(row => row?.end_date ? [row.end_date] : []) ?? []),
       ...(feed ? [feed.valid_until, ...feed.ranking.flatMap(row => [row.expires_at, ...row.news.map(n => new Date(Date.parse(n.published_at) + 43_200_000).toISOString())]), ...(feed.news_discoveries ?? []).flatMap(row => [row.expires_at, new Date(Date.parse(row.report.published_at) + 43_200_000).toISOString()])] : []),
       ...(hyperliquid ? [hyperliquid.valid_until, ...hyperliquid.contracts.flatMap(row => [row.expiry, row.valid_until])] : []),
@@ -359,6 +369,8 @@ export default function SignalsView({ hyperliquidEnabled = false }: { hyperliqui
         <span className="pd-compare-story">Compare <ArrowRight size={16} aria-hidden="true" /></span>
       </span>
     </button>}
+    {snapshot?.kalshi && (!hyperliquidEnabled || showBoard) && venueFilter === "all" && !query.trim() && mode !== "news" &&
+      <KalshiBoard data={snapshot.kalshi} markets={markets} observedAt={snapshot.observedAt} now={currentTime} />}
     {showBoard && <div className="desk-compare" onClick={openBoardLink}>
       <MarketBoard workspace terminal snapshot={comparison} loading={!rowsReady} onRefresh={() => setRevision(r => r + 1)}
         perpLinks={perps => <PerpStrip rows={perps} selected={query} />} />
@@ -405,6 +417,7 @@ function MarketResearch({ market: m, stories, loadedAt, observedAt, stale, feedS
   const selectedSide = polymarketSide(m.outcomes, sideIndex), outcome = m.outcomes[selectedSide];
   const [judge, setJudge] = useState<Judge | null>(() => analyses.get(key) ?? null);
   const [selectedStory, setSelectedStory] = useState<string | null>(null);
+  const pair = observedAt && !stale ? pairedOdds(m, observedAt, Date.now()) : null;
   const [comparing, setComparing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -480,7 +493,7 @@ function MarketResearch({ market: m, stories, loadedAt, observedAt, stale, feedS
       {observedAt && comparableMarket(m) && <>
         {!stale && <button className="odds-compare-trigger" type="button" aria-label="Compare with Kalshi" aria-describedby="odds-side" aria-haspopup="dialog" onClick={() => setComparing(true)}>
           <ArrowLeftRight size={17} aria-hidden="true" /> Compare with Kalshi
-          <small id="odds-side">Yes prices</small>
+          <small id="odds-side">{pair ? "Yes ask " + pair.kalshiAsk + "¢ · " + (pair.gap > 0 ? "+" : "") + pair.gap + " pp" + (pair.ruleNote ? " · Rules differ" : "") : "Yes prices"}</small>
         </button>}
         {comparing && <CompareOdds inResearch market={m} observedAt={observedAt} report={relatedStory} onClose={() => setComparing(false)} />}
       </>}

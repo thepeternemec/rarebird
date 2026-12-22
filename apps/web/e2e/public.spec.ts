@@ -54,7 +54,7 @@ test("landing links to prediction markets and explains the limits of a score", a
   await page.goto("/");
   const hero = page.locator("[data-page-hero]");
   await expect(hero.getByRole("link", { name: "Explore signals", exact: true })).toHaveAttribute("href", "/app");
-  await expect(hero).toContainText("Polymarket odds and compare your Kalshi quote");
+  await expect(hero).toContainText("compare Polymarket and Kalshi odds side by side");
   await page.getByRole("button", { name: "Compare venues" }).click();
   await expect(page.getByRole("region", { name: "Questions worth watching.", exact: true })).toBeVisible();
   const question = page.locator("summary").filter({ hasText: "60¢" });
@@ -62,6 +62,7 @@ test("landing links to prediction markets and explains the limits of a score", a
   await question.press("Enter");
   await expect(page.getByText(/TypeSafe AI evaluates/)).toBeVisible();
   await page.locator("#faq summary").filter({ hasText: "Kalshi" }).click();
+  await expect(page.locator("#faq").getByText(/pairs supported outcomes automatically/)).toBeVisible();
   await expect(page.locator("#faq").getByText(/enter the Kalshi Yes price in cents/)).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });

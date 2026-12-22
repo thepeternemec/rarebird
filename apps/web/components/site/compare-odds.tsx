@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowLeftRight, ArrowRight, ArrowUpRight, ChevronDown, Clock3, X } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, ArrowUpRight, ChevronDown, Clock3, TriangleAlert, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { comparisonQuote, yesGap } from "@/lib/compare-odds";
 import { marketUrlSearch, polymarketSelectionKey } from "@/lib/market-workspace";
+import { pairedOdds } from "@/lib/paired-odds";
 import { predictionMarketHref, type PredictionMarket } from "@/lib/prediction-evidence";
 import "./compare-odds.css";
 
@@ -21,6 +22,40 @@ const closeDate = new Intl.DateTimeFormat("en-US", {
   month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC",
 });
 
+function VenueBook({ name, href, ask, bid, observedAt }: {
+  name: string; href: string; ask: number; bid: number; observedAt: string;
+}) {
+  const date = new Date(observedAt);
+  return <div>
+    <a href={href} target="_blank" rel="noopener noreferrer">{name} <ArrowUpRight size={14} aria-hidden="true" /></a>
+    <span>Yes ask</span>
+    <strong>{ask}¢</strong>
+    <span>Yes bid · {bid}¢</span>
+    <small><time dateTime={observedAt} title={closeDate.format(date) + " UTC"}>{date.toISOString().slice(11, 19)} UTC</time></small>
+  </div>;
+}
+
+function MatchedBooks({ pair, href, observedAt }: {
+  pair: NonNullable<ReturnType<typeof pairedOdds>>; href: string; observedAt: string;
+}) {
+  const { kalshi, polyAsk, polyBid, kalshiAsk, kalshiBid, gap } = pair;
+  return <>
+    {pair.ruleNote && <div className="odds-warning">
+      <strong><TriangleAlert size={16} aria-hidden="true" />Rules differ</strong>
+      <p>{pair.ruleNote}</p>
+    </div>}
+    <div className="odds-pair odds-books">
+      <VenueBook name="Polymarket" href={href} ask={polyAsk} bid={polyBid} observedAt={observedAt} />
+      <VenueBook name="Kalshi" href={kalshi.href} ask={kalshiAsk} bid={kalshiBid} observedAt={kalshi.observed_at} />
+    </div>
+    <div className="odds-result" role="status">
+      <b>{signed(gap)}</b>
+      <span>{gap === 0 ? "Both Yes asks match." : "Polymarket’s Yes ask is " + (gap > 0 ? "higher" : "lower") + " than Kalshi’s."}</span>
+    </div>
+    <p className="odds-note">The gap compares the best Yes asks in percentage points before fees. Available size can vary. Check both settlement rules.</p>
+  </>;
+}
+
 function PricePair({ quote, href, observedAt }: {
   quote: NonNullable<ReturnType<typeof comparisonQuote>>; href: string; observedAt: string;
 }) {
@@ -30,7 +65,7 @@ function PricePair({ quote, href, observedAt }: {
   const invalid = !!entry.trim() && gap === null;
 
   return <>
-    <p className="odds-hint">Check that both contracts use the same outcome, deadline and settlement rules.</p>
+    <p className="odds-hint">No automatic Kalshi match. To compare manually, check that the outcome, deadline and settlement rules agree.</p>
     <div className="odds-pair">
       <div>
         <a href={href} target="_blank" rel="noopener noreferrer">Polymarket <ArrowUpRight size={14} aria-hidden="true" /></a>
@@ -63,8 +98,9 @@ export default function CompareOdds({ market, observedAt, report, inResearch, on
   const dialog = useRef<HTMLDialogElement>(null);
   const [now, setNow] = useState(Date.now);
   const quote = comparisonQuote(market, observedAt, now);
+  const pair = pairedOdds(market, observedAt, now);
   const reportExpiry = report?.expires_at ? Date.parse(report.expires_at) : Infinity;
-  const deadline = Math.min(quote?.deadline ?? Infinity, reportExpiry > now ? reportExpiry : Infinity);
+  const deadline = Math.min(pair?.deadline ?? Infinity, quote?.deadline ?? Infinity, reportExpiry > now ? reportExpiry : Infinity);
   const closeAt = Date.parse(market.end_date ?? "");
   const research = "/app/markets?" + marketUrlSearch({
     venue: "polymarket", contract: polymarketSelectionKey(market.id), side: 0, q: "",
@@ -101,15 +137,29 @@ export default function CompareOdds({ market, observedAt, report, inResearch, on
         <button type="button" aria-label="Close comparison" onClick={onClose}><X size={18} /></button>
       </header>
       <h2 id={id + "-question"}>{market.question}</h2>
+      {pair && <MatchedBooks pair={pair} href={predictionMarketHref(market)!} observedAt={observedAt} />}
       <p className="odds-close"><Clock3 size={14} aria-hidden="true" />
-        {Number.isFinite(closeAt) ? <time dateTime={market.end_date!}>{now < closeAt ? "Closes" : "Closed"} {closeDate.format(closeAt)} UTC</time> : "Close time unavailable"}
+        {Number.isFinite(closeAt) ? <time dateTime={market.end_date!}>{pair ? "Polymarket · " : ""}{now < closeAt ? "Closes" : "Closed"} {closeDate.format(closeAt)} UTC</time> : "Close time unavailable"}
       </p>
+      {pair && <p className="odds-close"><Clock3 size={14} aria-hidden="true" />
+        <time dateTime={pair.kalshi.close_time}>Kalshi · Closes {closeDate.format(Date.parse(pair.kalshi.close_time))} UTC</time>
+      </p>}
+      {pair && <p className="odds-outcome">Kalshi · <strong>{pair.kalshi.title}</strong>
+        {pair.kalshi.yes_sub_title && " · " + pair.kalshi.yes_sub_title}
+      </p>}
       <details>
         <summary>Polymarket rules <ChevronDown size={16} aria-hidden="true" /></summary>
         <p>{market.description || "Check the settlement rules on Polymarket before comparing prices."}</p>
         {market.resolution_source && <p>Resolution source · {market.resolution_source}</p>}
       </details>
-      {quote ? <PricePair key={market.id + observedAt} quote={quote} href={predictionMarketHref(market)!} observedAt={observedAt} />
+      {pair ? <details>
+        <summary>Kalshi rules <ChevronDown size={16} aria-hidden="true" /></summary>
+        <p><small>{pair.kalshi.ticker}</small></p>
+        <p>{pair.kalshi.rules_primary || "Check the settlement rules on Kalshi before comparing prices."}</p>
+        {pair.kalshi.rules_secondary && <p>{pair.kalshi.rules_secondary}</p>}
+      </details>
+        : market.kalshi_match ? <p className="odds-result" role="status">No current pair of quotes. Refresh the market feed to check again.</p>
+        : quote ? <PricePair key={market.id + observedAt} quote={quote} href={predictionMarketHref(market)!} observedAt={observedAt} />
         : <p className="odds-result" role="status">No current Yes price. Refresh the market feed to check again.</p>}
       {report && reportExpiry > now && /^https?:\/\//i.test(report.url) && <a className="odds-report" href={report.url} target="_blank" rel="noopener noreferrer">
         <small>Related reporting · {report.source} <ArrowUpRight size={14} aria-hidden="true" /></small>

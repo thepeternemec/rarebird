@@ -153,15 +153,35 @@ belongs in either value. Rebuild with the flag disabled to hide checkout.
 
 ## Comparing odds
 
-The landing page and Discover reuse the existing Polymarket snapshot.
-Cards show one binary question per event, prioritizing those with reporting.
-Quotes expire after five minutes or at market close, whichever comes first.
-The timestamp marks the feed snapshot. The upstream price may be cached.
+Markets shows a Kalshi order book preview alongside Polymarket. Discover and the
+homepage prioritize matches by absolute Yes ask gap, one question per event.
+The signed gap is the Polymarket best Yes ask minus the Kalshi best Yes ask,
+in percentage points before fees. It does not account for size or guarantee
+that both quotes can be filled. Both sides must have an open, two-sided book.
 
-Kalshi prices are entered by the reader and stay in the open dialog.
-The gap is the Polymarket Yes price minus the entered Yes price in cents,
-displayed in percentage points. Matching contracts, fees and available
-liquidity still need to be checked on the venues.
+The scheduled worker requests one page each of KXFEDDECISION and KXBTCD,
+up to 100 open markets per page. It keeps at most 16 per series and 48 KB
+in the existing snapshot. No extra job, model request, WebSocket, or browser
+polling is needed. The full markets read reuses the saved book and the
+existing cached Gamma response. The lightweight home projection omits Kalshi.
+
+Kalshi quotes expire after 12 minutes and Polymarket quotes after 5 minutes,
+or sooner at contract close. The observation times must be within 5 minutes.
+Matches require a unique Yes outcome on each venue. Strict matches check
+question, settlement text, strike label, source and deadline. BTC contracts
+with different benchmarks or averaging windows remain separate.
+
+Reviewed Fed templates also compare the same meeting's hold and exact 25 bp
+move in each direction. These carry a visible rules warning about close time,
+rounding and cancellation. Unreviewed template changes disable that mapping.
+A >25 bp bucket is never treated as 50+ bp. A manual comparison remains
+optional for unpaired questions and stays in the dialog.
+
+The operator must authorize public data usage before setting `kalshi` in
+`deployment-mode.json`. Collection also requires the production pipeline,
+low usage mode and the existing authenticated refresh lease. Set
+`RAREBIRD_KALSHI_ENABLED=false` to stop collection and serving without
+affecting the other venues. The authorization is specific to Rarebird.
 
 ## Verification
 

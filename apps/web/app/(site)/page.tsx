@@ -19,7 +19,7 @@ const questions = [
   { question: "What makes a signal early?", answer: "Rarebird looks for a recent, relevant report with price and odds samples on both sides of publication. If the measured moves are small, it flags the story for a closer look. Odds are sampled periodically, so a move between checks can be missed." },
   { question: "Does 60¢ mean Rarebird gives it a 60% chance?", answer: "No. That price comes from the market. TypeSafe AI evaluates the evidence separately. A highly relevant story can still leave the outcome uncertain." },
   { question: "Can I trade on Rarebird?", answer: "Rarebird helps you research a trade. Check the original source, the contract rules and the latest quote on the trading venue before making a decision." },
-  { question: "How do I compare prices with Kalshi?", answer: "Choose a Polymarket question and select Compare with Kalshi. Check that the outcome, deadline and settlement rules match, then enter the Kalshi Yes price in cents. Rarebird shows the difference in percentage points before fees." },
+  { question: "How do I compare prices with Kalshi?", answer: "Rarebird pairs supported outcomes automatically and compares the best Yes asks before fees. Open a comparison to see quote times and how each market settles. If there’s no match, you can still enter the Kalshi Yes price in cents." },
   { question: "Where can I follow the token announcement?", answer: <span id="airdrop">Follow Rarebird on <a href="https://x.com/rarebird___">X</a> or <a href="https://t.me/rarebirdnetwork">Telegram</a> for updates on the Christmas 2026 token drop and airdrops. There’s no claim form here.</span> },
 ];
 
@@ -33,7 +33,7 @@ export default function Home() {
             <Sparkles size={16} aria-hidden="true" /> Powered by TypeSafe AI <ArrowUpRight size={14} aria-hidden="true" />
           </a>
           <h1 id="home-title" tabIndex={-1}>Find your <em>edge</em> in<br /> prediction markets.</h1>
-          <p>Follow developing news, check Polymarket odds and compare your Kalshi quote.</p>
+          <p>Follow developing news and compare Polymarket and Kalshi odds side by side.</p>
           <a className="flight-button" href="/app">Explore signals <ArrowRight size={21} strokeWidth={2.25} aria-hidden="true" /></a>
           <span className="flight-free">Free early access <i /> No wallet needed</span>
         </div>

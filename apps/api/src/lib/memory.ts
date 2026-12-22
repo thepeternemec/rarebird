@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { AttentionAssessmentSchema, EarlyPairingSchema, PriceWatchSchema, SampleWatchSchema } from "@rarebird/contracts";
 import type { TypeSafeTypedInput, TypeSafeTypedResult } from "./typesafe.js";
 import { HyperliquidMemorySchema, pruneHyperliquid } from "./hyperliquid.js";
+import { KalshiSnapshotSchema, pruneKalshi } from "./kalshi.js";
 
 export const RETENTION_MS = 12 * 3600_000;
 export const REFRESH_MS = 10 * 60_000;
@@ -40,6 +41,7 @@ export const MemorySchema = z.object({ version: z.literal(1), epoch: z.string(),
   traces: z.array(z.object({ input: z.custom<TypeSafeTypedInput>(v => !!v && typeof v === "object"), output: z.custom<TypeSafeTypedResult>(v => !!v && typeof v === "object"), at })).max(8),
   hyperliquid: HyperliquidMemorySchema.optional(),
   polymarket: PolymarketPairsSchema.optional(),
+  kalshi: KalshiSnapshotSchema.optional(),
   coverage: z.object({ stock_quotes: z.number().int(), crypto_quotes: z.number().int(), news_sources: z.number().int().nonnegative(),
     news_requests: z.number().int().nonnegative().optional(), reports_truncated: z.boolean().optional(),
     evaluation_failed: z.boolean().optional(),
@@ -76,8 +78,9 @@ export function pruneMemory(input: Memory, now: number): Memory {
   const quotes = Object.fromEntries(Object.entries(input.quotes).filter(([, q]) => current(q.collected_at, now)));
   const hyperliquid = pruneHyperliquid(input.hyperliquid, now);
   const polymarket = prunePolymarketPairs(input.polymarket, now);
-  const base = { ...input }; delete base.hyperliquid; delete base.polymarket;
-  return { ...base, reports, quotes, ...(hyperliquid ? { hyperliquid } : {}), ...(polymarket ? { polymarket } : {}),
+  const kalshi = pruneKalshi(input.kalshi, now);
+  const base = { ...input }; delete base.hyperliquid; delete base.polymarket; delete base.kalshi;
+  return { ...base, reports, quotes, ...(hyperliquid ? { hyperliquid } : {}), ...(polymarket ? { polymarket } : {}), ...(kalshi ? { kalshi } : {}),
     samples: Object.fromEntries(Object.entries(input.samples).filter(([id]) => id in quotes).map(([id, rows]) => [id, rows.filter(([at]) => at <= now && at > now - 70 * 60_000).slice(-8)])),
     // Keep an expired assessment as context only; public attention filters its expiry separately.
     assessments: input.assessments.filter(a => current(a.evaluated_at, now) && a.news.every(n => ids.has(n.report_id))),
@@ -96,7 +99,8 @@ export const useful = (j: Judgment | undefined): j is Judgment => !!j && j.ident
 export function fitMemory(input: Memory, now: number): Memory {
   let memory = pruneMemory(structuredClone(input), now), dropped = 0;
   while (Buffer.byteLength(JSON.stringify(memory)) > MAX_SNAPSHOT_BYTES) {
-    if (memory.traces.length) memory.traces.shift();
+    if (memory.kalshi) delete memory.kalshi;
+    else if (memory.traces.length) memory.traces.shift();
     else if (memory.hyperliquid?.minute_closes) delete memory.hyperliquid.minute_closes;
     else if (memory.polymarket) {
       delete memory.polymarket;

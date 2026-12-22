@@ -1,3 +1,5 @@
+import deploymentMode from "../../../../../deployment-mode.json";
+import type { KalshiFeed, PredictionMarket } from "@/lib/prediction-evidence";
 import { homePolymarketMarkets } from "@/lib/home-polymarket";
 import { NextResponse } from "next/server";
 
@@ -32,6 +34,8 @@ async function polymarketMarkets(home: boolean) {
     const url = `${GAMMA}?limit=200&closed=false&order=volume24hr&ascending=false`;
     const response = await fetch(url, { next: { revalidate: 300 }, signal: AbortSignal.timeout(15000), headers: { accept: "application/json" } });
     if (!response.ok) return null;
+    // Next can replay a cached response. Keep its original observation time.
+    const dated = Date.parse(response.headers?.get("date") ?? "");
     const raw = (await response.json()) as Record<string, unknown>[];
     const markets = raw.slice(0, 200).map(market => ({
       id: String(market.id ?? market.conditionId ?? ""),
@@ -78,7 +82,8 @@ async function polymarketMarkets(home: boolean) {
       id, question, slug, event_slug, end_date, volume_24h, price_change_1d, outcomes, active, closed, archived, accepting_orders,
     }) => ({ id, question, slug, event_slug, end_date, volume_24h, price_change_1d, outcomes, active, closed, archived, accepting_orders })) : markets;
     return {
-      generated_at: new Date().toISOString(),
+      generated_at: new Date(Number.isFinite(dated) ? dated : Date.now()).toISOString(),
+      source_dated: Number.isFinite(dated) && dated <= Date.now(),
       source: "Polymarket gamma public feed",
       source_url: url,
       count: rows.length,
@@ -93,14 +98,21 @@ export async function GET(request: Request) {
   const home = params.get("view") === "home";
   const combined = requested === "hyperliquid" && process.env.RAREBIRD_HYPERLIQUID_UI === "true";
   const gamma = polymarketMarkets(home);
-  if (!combined) {
+  const kalshiOn = !home && deploymentMode.kalshi && process.env.VERCEL_ENV === "production"
+    && (await import("@rarebird/api")).kalshiEnabled();
+  if (!combined && !kalshiOn) {
     const body = await gamma;
-    return body ? NextResponse.json(body, home ? { headers: { "Cache-Control": "public, max-age=0, s-maxage=60, must-revalidate" } } : undefined) : NextResponse.json({ error: "polymarket_unavailable" }, { status: 502 });
+    if (!body) return NextResponse.json({ error: "polymarket_unavailable" }, { status: 502 });
+    const { source_dated, ...baseline } = body;
+    return NextResponse.json(baseline, home ? { headers: { "Cache-Control": "public, max-age=0, s-maxage=60, must-revalidate" } } : undefined);
   }
   let hyperliquid: unknown = null;
+  let kalshi: KalshiFeed = { status: "unavailable", markets: [], generated_at: null, valid_until: null };
   try {
     const api = await import("@rarebird/api");
-    hyperliquid = api.hyperliquidWorkspaceSnapshot((await api.readMemory()).hyperliquid, Date.now());
+    const memory = await api.readMemory();
+    if (kalshiOn) kalshi = api.pruneKalshi(memory.kalshi, Date.now()) ?? kalshi;
+    if (combined) hyperliquid = api.hyperliquidWorkspaceSnapshot(memory.hyperliquid, Date.now());
   } catch { hyperliquid = null; }
   const now = new Date().toISOString();
   if (!hyperliquid) hyperliquid = { version: 1, venue: "hyperliquid", status: "unavailable", generated_at: now, valid_until: now,
@@ -111,15 +123,25 @@ export async function GET(request: Request) {
   const sources = {
     polymarket: { status: polymarket ? "ready" : "unavailable", source: "Polymarket gamma public feed",
       generated_at: polymarket?.generated_at ?? null, notes: polymarket ? [] : ["Gamma was unavailable; no Polymarket rows are fabricated."] },
-    hyperliquid: { status: venue.status, source: "Hyperliquid public info API",
-      generated_at: (hyperliquid as { generated_at?: string }).generated_at ?? null, notes: venue.notes ?? [] },
+    ...(kalshiOn ? { kalshi: { status: kalshi.status, source: "Kalshi", generated_at: kalshi.generated_at } } : {}),
+    ...(combined ? { hyperliquid: { status: venue.status, source: "Hyperliquid public info API",
+      generated_at: (hyperliquid as { generated_at?: string }).generated_at ?? null, notes: venue.notes ?? [] } } : {}),
   };
-  if (!polymarket && venue.status === "unavailable") return NextResponse.json({ error: "markets_unavailable", sources }, { status: 502 });
-  const ttl = venue.status === "unavailable" ? (home ? 30 : 0) : Math.max(0, Math.min(home ? 60 : 30, Math.floor((Date.parse(venue.valid_until) - Date.now()) / 1000)));
+  if (!polymarket && venue.status === "unavailable" && !kalshi.markets.length) return NextResponse.json({ error: "markets_unavailable", sources }, { status: 502 });
+  const clock = Date.now();
+  const hasKalshi = kalshiOn && kalshi.status === "partial" && kalshi.markets.length > 0;
+  // Only the full view carries the descriptions and books used for matching.
+  const markets = hasKalshi && polymarket?.source_dated
+    ? (await import("@/lib/kalshi-match")).matchKalshi(polymarket.markets as PredictionMarket[], kalshi.markets, polymarket.generated_at, clock)
+    : polymarket?.markets ?? [];
+  const ttl = Math.max(0, Math.min(home ? 60 : 30,
+    venue.status !== "unavailable" ? Math.floor((Date.parse(venue.valid_until) - clock) / 1000) : home || hasKalshi ? 30 : 0,
+    ...(hasKalshi ? kalshi.markets.map(row => Math.floor((Date.parse(row.valid_until) - clock) / 1000)) : []),
+    hasKalshi && polymarket ? Math.floor((Date.parse(polymarket.generated_at) + 300_000 - clock) / 1000) : 60));
   const headers = { "Cache-Control": ttl ? `public, max-age=0, s-maxage=${ttl}, must-revalidate` : "no-store" };
   return NextResponse.json({
     generated_at: polymarket?.generated_at ?? now, source: polymarket?.source ?? "Polymarket gamma public feed",
-    source_url: polymarket?.source_url ?? GAMMA, count: polymarket?.markets.length ?? 0, markets: polymarket?.markets ?? [],
-    polymarket: sources.polymarket, hyperliquid, sources,
+    source_url: polymarket?.source_url ?? GAMMA, count: markets.length, markets,
+    polymarket: sources.polymarket, ...(combined ? { hyperliquid } : {}), ...(kalshiOn ? { kalshi } : {}), sources,
   }, { headers });
 }

@@ -147,6 +147,7 @@ test("one existing Gamma read maps hourly moves, including zero, without substit
     })) };
   };
   new Function("exports", "require", "fetch", outputText)(result, name => {
+    if (name.endsWith("/deployment-mode.json")) return { default: { kalshi: true } };
     if (name === "next/server") return { NextResponse: { json: body => body } };
     if (name === "@/lib/home-polymarket") return load("home-polymarket");
     assert.fail("Unexpected dependency " + name);

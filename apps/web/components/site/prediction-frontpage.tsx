@@ -229,7 +229,7 @@ export default function PredictionFrontpage() {
   const lead = spotlight[index];
   // Prefer a question with the exact same report as the spotlight, when available.
   const paired = lead?.evidence[0]?.report_id;
-  const linkedPick = paired ? picks.find(pick => pick.report?.report_id === paired) : undefined;
+  const linkedPick = paired ? picks.find(pick => (!picks[0]?.pair || pick.pair) && pick.report?.report_id === paired) : undefined;
   const orderedPicks = linkedPick ? [linkedPick, ...picks.filter(pick => pick !== linkedPick)] : picks;
   const tiles = visible.filter(c => c !== lead);
   const inspected = allCandidates.find(c => c.id === inspectId);
@@ -284,6 +284,7 @@ export default function PredictionFrontpage() {
 
   // One wake-up at the next expiry. No feed requests or model retries on a timer.
   const deskDeadlines = [
+    ...picks.map(pick => pick.pair?.deadline ?? Infinity),
     Date.parse(sources?.attention?.valid_until ?? ""),
     ...(sources?.attention?.movements ?? []).map(m => Date.parse(m.expires_at)),
     Date.parse(board?.hyperliquid?.valid_until ?? ""),

@@ -17,7 +17,13 @@ let apiStub = null;
 const component = { exports: {} };
 new Function("module", "exports", "require", compiled)(component, component.exports, name => {
   if (name === "@/lib/home-polymarket") return home;
+  if (name.endsWith("/deployment-mode.json")) return { default: { kalshi: true } };
   if (name === "next/server") return { NextResponse: { json: (body, init) => init?.headers ? { body, status: init?.status ?? 200, headers: init.headers } : { body, status: init?.status ?? 200 } } };
+  if (name === "@/lib/kalshi-match") return loadLib("kalshi-match", {
+    "node:crypto": {}, "./paired-odds": loadLib("paired-odds", {
+      "./home-polymarket": home, "./compare-odds": loadLib("compare-odds", { "./home-polymarket": home }),
+    }),
+  });
   if (name === "@rarebird/api" && apiStub) return apiStub;
   assert.fail(`Unexpected runtime import: ${name}`);
 });
@@ -131,4 +137,54 @@ test("home projection keeps one cached Gamma read, caps the cards and expires wi
     assert.ok(Number(result.headers["Cache-Control"].match(/s-maxage=(\d+)/)[1]) <= 18);
     assert.equal(reads, 1); assert.equal(calls, 1);
   } finally { global.fetch = original.fetch; if (original.ui === undefined) delete process.env.RAREBIRD_HYPERLIQUID_UI; else process.env.RAREBIRD_HYPERLIQUID_UI = original.ui; apiStub = null; }
+});
+
+test("Kalshi uses one shared snapshot, the original Gamma timestamp and no extra provider calls", async () => {
+  const prior = { fetch: global.fetch, env: process.env.VERCEL_ENV, ui: process.env.RAREBIRD_HYPERLIQUID_UI };
+  const time = Date.now(), at = offset => new Date(time + offset).toISOString();
+  const question = "Will the test index exceed $80?", rules = "The test index must exceed $80 at 14:00 UTC.";
+  const row = { ticker: "KXINDEX-26-T80", event_ticker: "KXINDEX-26", title: question, yes_sub_title: "Yes",
+    yes_bid: 49, yes_ask: 52, observed_at: at(-61000), valid_until: at(15000), close_time: at(3600000),
+    rules_primary: rules, rules_secondary: "", href: "https://kalshi.com/markets/kxindex/index/kxindex-26" };
+  const kalshi = { status: "partial", markets: [row], generated_at: at(-60000), valid_until: at(15000) };
+  let reads = 0, calls = 0;
+  let date = new Date(time - 50000).toUTCString();
+  try {
+    process.env.VERCEL_ENV = "production";
+    process.env.RAREBIRD_HYPERLIQUID_UI = "true";
+    apiStub = { kalshiEnabled: () => true, pruneKalshi: s => s, readMemory: async () => { reads++; return { kalshi }; },
+      hyperliquidWorkspaceSnapshot: () => saved() };
+    global.fetch = async url => {
+      calls++;
+      assert.match(url, /^https:\/\/gamma-api\.polymarket\.com\//);
+      return Response.json([{ id: "p", slug: "index", active: true, closed: false, acceptingOrders: true, archived: false,
+        outcomes: ["Yes", "No"], outcomePrices: [.5, .5], question, description: rules, updatedAt: at(-51000), bestAsk: .51, bestBid: .49, endDate: row.close_time,
+      }], { headers: { date } });
+    };
+    const response = await component.exports.GET(request("?include=hyperliquid"));
+    assert.equal(reads, 1);
+    assert.equal(calls, 1);
+    assert.equal(response.body.generated_at, new Date(date).toISOString());
+    assert.equal(response.body.markets[0].kalshi_match.ticker, row.ticker);
+    assert.equal(response.body.sources.kalshi.status, "partial");
+    assert.equal(response.body.hyperliquid.status, "ready");
+    assert.ok(Number(response.headers["Cache-Control"].match(/s-maxage=(\d+)/)?.[1]) <= 15);
+    date = new Date(time - 310000).toUTCString();
+    const stale = await component.exports.GET(request(""));
+    assert.ok(!stale.body.markets[0].kalshi_match);
+    const home = await component.exports.GET(request("?view=home"));
+    assert.ok(!home.body.kalshi);
+    assert.equal(reads, 2);
+    global.fetch = async () => { throw new Error("offline"); };
+    const result = await component.exports.GET(request(""));
+    assert.equal(result.status, 200);
+    assert.equal(result.body.kalshi.markets.length, 1);
+    assert.equal(result.body.polymarket.status, "unavailable");
+    assert.deepEqual(result.body.markets, []);
+  } finally {
+    global.fetch = prior.fetch;
+    apiStub = null;
+    for (const [key, value] of [["VERCEL_ENV", prior.env], ["RAREBIRD_HYPERLIQUID_UI", prior.ui]])
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+  }
 });

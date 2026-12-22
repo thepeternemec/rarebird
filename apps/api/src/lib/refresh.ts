@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { SEED_BEATS, type AttentionCandidate, type AttentionMarketObservation, type Beat } from "@rarebird/contracts";
 import { collectPolymarketPairs, PolymarketPairsSchema, POLYMARKET_PAIR_BYTES } from "./polymarket-pairs.js";
+import { collectKalshi, KALSHI_MAX_BYTES, kalshiEnabled, KalshiSnapshotSchema, pruneKalshi } from "./kalshi.js";
 import { newsWindow, type NewsWindow } from "./news-window.js";
 import { screenReports, headlineKey } from "./news-screen.js";
 import { acceptsSocial, agentReachEnabled, distinctSocial, readAgentReach } from "./agent-reach.js";
@@ -18,7 +19,7 @@ import { collectHyperliquid, HYPERLIQUID_MAX_BYTES, type HyperliquidMemory } fro
 const assets = new Map(SEED_BEATS.map(b => [b.beat_id, b]));
 const titleKey = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").trim();
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
-export type BatchConfig = { scoring: boolean; questionCap: number; callCap: number; lowUsage?: boolean; agentReach?: boolean; hyperliquid?: boolean; minuteCandles?: boolean; polymarket?: boolean };
+export type BatchConfig = { scoring: boolean; questionCap: number; callCap: number; lowUsage?: boolean; agentReach?: boolean; hyperliquid?: boolean; minuteCandles?: boolean; polymarket?: boolean; kalshi?: boolean };
 export type Evaluate = (input: TypeSafeTypedInput, ledger: TypeSafeUsageLedger) => Promise<TypeSafeTypedResult>;
 
 function benchmarks(memory: Memory) {
@@ -304,6 +305,7 @@ function developingAssessments(candidates: AttentionCandidate[], memory: Memory,
 
 const original = (r: Report) => ({ ...(r.social && { social: r.social }), report_id: r.id, title: r.title, url: r.url, source: r.source, published_at: r.published_at, first_seen_at: r.first_seen_at });
 export async function refreshMemory(repo: MemoryRepository, config: BatchConfig, dependencies: {
+  collectKalshi?: typeof collectKalshi;
   collectPolymarket?: typeof collectPolymarketPairs;
   collect?: typeof collectProviders; evaluate?: Evaluate; collectHyperliquid?: (previous: HyperliquidMemory | undefined, now: number) => Promise<HyperliquidMemory>;
 } = {}) {
@@ -317,6 +319,8 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
   const socialStats = social && { status: social.status, candidates: social.reports.length, selected: 0, accepted: 0 };
   const attempted = new Set((await repo.control()).value.attempts.flatMap(a => a.jobs));
   const memory = mergeCollection(previous, collection, repo.clock(), attempted, config.lowUsage);
+  // Only a new book can be paired. Never carry old quotes into a failed or disabled run.
+  delete memory.kalshi;
   let hyperliquidResult: { status: string; [key: string]: unknown } = { status: "disabled" };
   if (config.hyperliquid) {
     if (repo.clock() - start > 100_000) hyperliquidResult = { status: "skipped", reason: "time_budget" };
@@ -487,15 +491,34 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
     const reserved = report.candidates.filter(id => !report.scores[id] && attempted.has(jobId("mapping", report.id, id)));
     if (reserved.length) report.reserved_assets = reserved;
   }
-  memory.generated_at = iso(repo.clock());
   memory.coverage.notes = memory.coverage.notes.slice(0, 20);
+  // acquire() already committed the interval, even if a request times out. Use that
+  // reservation for one capped, free batch after the existing scoring work finishes.
+  let kalshiResult: { status: string; markets?: number; reason?: string } = { status: "disabled" };
+  if (config.kalshi && config.lowUsage && (dependencies.collectKalshi || kalshiEnabled())) {
+    if (repo.clock() - start > 140_000) kalshiResult = { status: "skipped", reason: "time_budget" };
+    else if (Buffer.byteLength(JSON.stringify({ ...memory, generated_at: iso(repo.clock()), kalshi: null })) + KALSHI_MAX_BYTES > MAX_SNAPSHOT_BYTES) kalshiResult = { status: "skipped", reason: "snapshot_space" };
+    else {
+      try {
+        const block = await (dependencies.collectKalshi ?? collectKalshi)(repo.clock);
+        if (Buffer.byteLength(JSON.stringify(block)) > KALSHI_MAX_BYTES) throw new Error("kalshi_size_limit");
+        const fresh = pruneKalshi(KalshiSnapshotSchema.parse(block), repo.clock());
+        if (fresh) memory.kalshi = fresh;
+        kalshiResult = fresh ? { status: fresh.status, markets: fresh.markets.length } : { status: "unavailable" };
+      } catch {
+        kalshiResult = { status: "failed" };
+      }
+    }
+  }
+  memory.generated_at = iso(repo.clock());
   const published = await lease.publish(memory);
+  if (memory.kalshi && !published.kalshi) kalshiResult = { status: "skipped", reason: "not_retained" };
   return { status: "published", generated_at: published.generated_at, reports: published.reports.length, quotes: Object.keys(published.quotes).length,
     assessments: published.assessments.filter(a => Date.parse(a.expires_at) > repo.clock()).length, model_calls: calls, questions,
-    agent_reach: socialStats, scoring: published.coverage.scoring, news_sources: collection.news_sources, news_collection: collection.stats ?? null, hyperliquid: hyperliquidResult };
+    agent_reach: socialStats, scoring: published.coverage.scoring, news_sources: collection.news_sources, news_collection: collection.stats ?? null, hyperliquid: hyperliquidResult, kalshi: kalshiResult };
 }
 
-export async function runRefresh(options: { polymarketPairs?: boolean; minuteCandles?: boolean } = {}) {
+export async function runRefresh(options: { polymarketPairs?: boolean; minuteCandles?: boolean; kalshi?: boolean } = {}) {
   // Deployment never starts collection by accident. Preview environments cannot spend production model/provider budgets.
   if (process.env.RAREBIRD_PIPELINE_ENABLED !== "true" || process.env.VERCEL_ENV !== "production") return { status: "disabled" };
   const integer = (name: string, fallback: number, max: number) => { const value = Number(process.env[name] ?? fallback); if (!Number.isSafeInteger(value) || value < 1 || value > max) throw new Error("invalid_pipeline_budget"); return value; };
@@ -503,6 +526,7 @@ export async function runRefresh(options: { polymarketPairs?: boolean; minuteCan
     scoring: process.env.RAREBIRD_SCORING_ENABLED === "true" && !!process.env.TYPESAFE_API_KEY,
     questionCap: integer("RAREBIRD_DAILY_QUESTION_CAP", 30000, 50000), callCap: integer("RAREBIRD_DAILY_MODEL_CALL_CAP", 480, 480),
     polymarket: options.polymarketPairs === true && process.env.RAREBIRD_POLYMARKET_PAIRS !== "false",
+    kalshi: options.kalshi === true && kalshiEnabled(),
     minuteCandles: options.minuteCandles === true && process.env.RAREBIRD_MINUTE_CANDLES !== "false" && process.env.RAREBIRD_HYPERLIQUID_UI === "true",
     hyperliquid: process.env.RAREBIRD_HYPERLIQUID_ENABLED === "true" });
 }

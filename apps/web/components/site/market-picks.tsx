@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ArrowLeftRight, ArrowUpRight, Bitcoin, ChevronLeft, ChevronRight, Cpu, Globe2, Landmark, Trophy } from "lucide-react";
+import { ArrowLeftRight, ArrowUpRight, Bitcoin, ChevronLeft, ChevronRight, Cpu, Globe2, Landmark, TriangleAlert, Trophy } from "lucide-react";
 import { marketChange, marketVolume } from "@/lib/home-polymarket";
 import type { marketPicks } from "@/lib/market-picks";
 import CompareOdds from "./compare-odds";
@@ -19,21 +19,36 @@ function topic(question: string) {
 }
 
 function Question({ pick, onOpen }: { pick: MarketPick; onOpen: () => void }) {
-  const { market, yes, move, observedAt, report } = pick;
+  const { market, yes, move, observedAt, report, pair } = pick;
   const Icon = topic(market.question);
   return <button type="button" className="pick-card" aria-haspopup="dialog" onClick={onOpen}>
     <span className="pick-venue">
       <span className="pick-icon"><Icon size={22} strokeWidth={1.85} aria-hidden="true" /></span>
-      <span>Polymarket<small>Snapshot · {new Date(observedAt).toISOString().slice(11,16)} UTC</small></span>
-      {move != null && <span className="pick-delta" data-dir={Math.sign(move)}>{marketChange(move)}<small>Yes · 24h</small></span>}
+      {pair ? <>
+        <span>Yes ask gap<small>Before fees</small></span>
+        <span className="pick-delta pick-gap">{pair.gap > 0 ? "+" : ""}{pair.gap} pp
+          <small>{pair.gap === 0 ? "Same ask" : pair.gap > 0 ? "Kalshi lower" : "Polymarket lower"}</small>
+        </span>
+      </> : <>
+        <span>Polymarket<small>Snapshot · {new Date(observedAt).toISOString().slice(11,16)} UTC</small></span>
+        {move != null && <span className="pick-delta" data-dir={Math.sign(move)}>{marketChange(move)}<small>Yes · 24h</small></span>}
+      </>}
     </span>
     <strong className="pick-question">{market.question}</strong>
-    <span className="pick-quotes">
+    {pair ? <span className="pick-quotes pick-asks">
+      <span>Polymarket <b>{pair.polyAsk}¢</b>
+        <time dateTime={observedAt}>{new Date(observedAt).toISOString().slice(11,16)} UTC</time>
+      </span>
+      <span>Kalshi <b>{pair.kalshiAsk}¢</b>
+        <time dateTime={pair.kalshi.observed_at}>{new Date(pair.kalshi.observed_at).toISOString().slice(11,16)} UTC</time>
+      </span>
+    </span> : <span className="pick-quotes">
       <span>Yes <b>{cents(yes)}</b></span>
       <span>No <b>{cents(market.outcomes[1]!.price)}</b></span>
-    </span>
+    </span>}
     <span className="pick-foot">
-      <span>{report ? "Related news" : market.volume_24h != null ? marketVolume(market.volume_24h) + " vol · 24h" : "Yes / No"}</span>
+      {pair?.ruleNote ? <span className="pick-warning"><TriangleAlert size={14} aria-hidden="true"/>Rules differ</span>
+        : <span>{report ? "Related news" : pair ? "Same outcome" : market.volume_24h != null ? marketVolume(market.volume_24h) + " vol · 24h" : "Yes / No"}</span>}
       <b><ArrowLeftRight size={14} aria-hidden="true"/>Compare with Kalshi</b>
     </span>
   </button>;

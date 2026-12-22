@@ -14,7 +14,7 @@
   color:#112454; font:560 14px/1.26 var(--font-sans); text-align:left; letter-spacing:-.02em;
   background:radial-gradient(ellipse at 92% -12%,var(--pick-halo),transparent 72%),linear-gradient(150deg,#fafcff,#eef2ff);
   box-shadow:0 0 0 5px #ffffff38,0 16px 36px -17px #19239070,inset 0 1px 5px #fff9;
-  cursor:pointer;
+  cursor:pointer; container-type:inline-size;
 }
 .pick-card:nth-child(2) {--pick-hue:#037d8d;--pick-halo:#9cefe3;--pick-note:#046571}
 .pick-card:nth-child(3) {--pick-hue:#9250ed;--pick-halo:#e8c9ff;--pick-note:#682ba5}
@@ -28,6 +28,8 @@
 .pick-delta {margin-left:auto;text-align:right;font-size:15px;white-space:nowrap}
 .pick-delta[data-dir="1"] {color:#00634a}
 .pick-delta[data-dir="-1"] {color:#b4194e}
+.pick-gap {font-size:19px; line-height:1.12; color:var(--pick-note); letter-spacing:-.03em}
+.pick-gap small {letter-spacing:-.01em}
 .pick-question {
   display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden;
   margin:16px 0; min-height:2.4em; font-weight:630; font-size:clamp(18px,1.52vw,22px); line-height:1.2;
@@ -37,8 +39,20 @@
 .pick-quotes > span {flex:1; min-height:46px; gap:4px; justify-content:space-between; padding:0 12px; background:#ccf2e7; color:#00634e; border-radius:13px}
 .pick-quotes > span + span {background:#ffe0eb; color:#a51a49}
 .pick-quotes b {font-weight:650;font-size:19px;letter-spacing:-.035em}
-.pick-foot {justify-content:space-between;gap:6px; margin-top:16px; font-size:12px; color:#4c5d7d}
+.pick-quotes.pick-asks > span {
+  flex-direction:column; justify-content:center; gap:1px; min-width:0; padding:8px 4px;
+  font-size:13px; font-weight:580; background:#dce7ff; color:#203eaa;
+}
+.pick-quotes.pick-asks > span + span {background:#d0f4ed; color:#006356}
+.pick-quotes.pick-asks b {font-size:22px}
+.pick-asks time {font-size:11px; font-weight:500; letter-spacing:0}
+.pick-foot {flex-wrap:wrap;justify-content:space-between;gap:6px; margin-top:16px; font-size:12px; color:#4c5d7d}
 .pick-foot b {gap:5px;color:var(--pick-note);font-size:13px;font-weight:625}
+.pick-warning {
+  display:flex; align-items:center; gap:4px; font-weight:640; padding:4px 7px;
+  background:#fff1d2; color:#733806; border-radius:8px;
+}
+[data-theme=dark] .pick-warning {background:#4a3442;color:#ffe2aa}
 .pick-controls {justify-content:center;gap:10px;margin-top:12px; color:var(--rb-brand)}
 .pick-controls button {
   display:grid;place-items:center; width:44px;height:44px; padding:0; cursor:pointer;
@@ -67,6 +81,12 @@
 [data-theme=dark] .pick-card .pick-delta[data-dir="-1"] {color:#ffb6c8}
 [data-theme=dark] .pick-quotes > span {color:#78ffce; background:#0c4d50}
 [data-theme=dark] .pick-quotes > span + span {color:#ffb7ce; background:#602b53}
+[data-theme=dark] .pick-quotes.pick-asks > span {color:#d7e5ff; background:#253f8d}
+[data-theme=dark] .pick-quotes.pick-asks > span + span {color:#93ffe3; background:#0c4d50}
+@container (max-width:245px) {
+  .pick-venue .pick-icon {display:none}
+  .pick-foot b {margin-left:auto}
+}
 @media(min-width:941px) and (prefers-reduced-motion:no-preference) {
   .pick-card {transition:transform .28s cubic-bezier(.22,.7,.19,1)}
   .pick-deck:not([data-compact]) .pick-card:first-child:not(:only-child) {transform:translateY(8px) rotate(-2.5deg)}

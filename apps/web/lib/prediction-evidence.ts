@@ -1,6 +1,18 @@
 import type { AttentionAssessmentFeedResponse } from "@rarebird/contracts";
+import type { KalshiSnapshot } from "@rarebird/api";
+
+export type KalshiMarket = KalshiSnapshot["markets"][number];
+export type KalshiFeed = {
+  status: KalshiSnapshot["status"] | "stale";
+  generated_at: string | null;
+  valid_until: string | null;
+  markets: KalshiMarket[];
+};
 
 export type PredictionMarket = {
+  updated_at?: string | null;
+  kalshi_match?: KalshiMarket;
+  kalshi_rule_note?: string;
   id: string; question: string; slug: string; category: string | null; end_date: string | null; resolution_source: string | null;
   event_slug?: string | null;
   volume_24h: number | null; liquidity: number | null; best_bid: number | null; best_ask: number | null;

@@ -1,0 +1,93 @@
+.kalshi-board {
+  container-type: inline-size;
+  background: var(--desk-card);
+  color: var(--desk-text);
+  border: 1px solid var(--desk-line);
+  border-radius: 20px;
+  box-shadow: var(--pd-elevation);
+  overflow: hidden;
+  margin-bottom: var(--pd-gap);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.kalshi-board .kb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px var(--pd-pad);
+}
+.kalshi-board h2 { font-size: 19px; line-height: 1.25; letter-spacing: -.03em; font-weight: 650; margin: 0; }
+.kalshi-board p, .kalshi-board small { font-size: 13px; font-weight: 470; line-height: 1.45; color: var(--desk-muted); margin: 3px 0 0; }
+.kalshi-board .kb-note { padding: 0 var(--pd-pad) 14px; margin: 0; }
+.kalshi-board [role="tablist"] {
+  display: flex;
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--pd-wash);
+}
+.kalshi-board button { cursor: pointer; }
+.kalshi-board [role="tab"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: var(--desk-muted);
+  font-size: 14px;
+  font-weight: 590;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 11px;
+}
+.kalshi-board [role="tab"] span { font-size: 12px; }
+.kalshi-board [aria-selected="true"] { color: var(--pd-link); background: var(--desk-card); box-shadow: var(--pd-elevation); }
+.kalshi-board .kb-more, .kalshi-board .kb-row {
+  border-top: 1px solid var(--desk-line);
+  width: 100%;
+  padding: 13px var(--pd-pad);
+  text-decoration: none;
+  background: transparent;
+}
+.kalshi-board .kb-more { font-size: 14px; font-weight: 600; color: var(--pd-link); }
+.kalshi-board .kb-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 17px;
+  align-items: center;
+  gap: 18px;
+  text-align: left;
+  color: var(--desk-text);
+}
+.kalshi-board .kb-row svg { color: var(--desk-muted); }
+.kalshi-board .kb-question { font-size: 15px; line-height: 1.36; letter-spacing: -.012em; font-weight: 580; overflow-wrap: anywhere; }
+.kalshi-board small { display: block; }
+.kalshi-board .kb-rules {
+  width: fit-content;
+  margin-top: 6px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: color-mix(in srgb, #f8ad24 18%, transparent);
+  color: var(--desk-text);
+  font-size: 12px;
+}
+.kalshi-board .kb-rules strong { font-weight: 720; }
+.kalshi-board .kb-prices { display: flex; gap: 12px; text-align: right; white-space: nowrap; font-size: 17px; font-weight: 630; }
+.kalshi-board .kb-prices > span { min-width: 100px; }
+.kalshi-board .kb-prices small { margin: 0 0 2px; font-size: 12px; }
+.kalshi-board .kb-gap { color: var(--pd-link); }
+.kalshi-board :is(.kb-row, .kb-more):hover { background: var(--pd-hover); }
+.kalshi-board :is(a, button):focus-visible { outline: 2px solid var(--pd-link); outline-offset: -3px; }
+@container (max-width: 695px) {
+  .kalshi-board .kb-row { grid-template-columns: minmax(0,1fr) 17px; gap: 10px; }
+  .kalshi-board .kb-row svg { grid-area: 1 / 2; }
+  .kalshi-board .kb-prices { grid-column: 1 / -1; text-align: left; justify-content: space-between; gap: 4px; font-size: 16px; }
+  .kalshi-board .kb-prices > span { min-width: 0; }
+  .kalshi-board .kb-prices > span:last-child { text-align: right; }
+}
+@container (max-width: 570px) {
+  .kalshi-board [role="tablist"] { width: 100%; }
+  .kalshi-board [role="tab"] { flex: 1; padding-inline: 5px; min-height: 42px; }
+}
+@container (max-width: 340px) {
+  .kalshi-board .kb-prices { font-size: 14px; }
+}

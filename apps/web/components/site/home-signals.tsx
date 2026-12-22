@@ -113,13 +113,14 @@ export default function HomeSignals() {
     const venueExpiry = Date.parse(board?.hyperliquid?.valid_until ?? "");
     const deadline = Math.min(...[Date.parse(feed?.validUntil ?? ""), attentionExpiry, venueExpiry,
       board ? board.loadedAt + POLYMARKET_SNAPSHOT_MS : NaN,
+      ...picks.map(pick => pick.pair?.deadline ?? Infinity),
       ...(board?.markets ?? []).map(m => Date.parse(m.end_date ?? ""))].filter(at => at > now));
     if (!Number.isFinite(deadline)) return;
     const expire = () => { if (Date.now() >= deadline) setNow(Date.now()); };
     const timer = window.setTimeout(expire, Math.max(0, Math.min(2_147_483_647, deadline - Date.now())));
     document.addEventListener("visibilitychange", expire);
     return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", expire); };
-  }, [feed, sources, board, now, setNow]);
+  }, [feed, sources, board, picks, now, setNow]);
 
   useEffect(() => {
     function restore() {
