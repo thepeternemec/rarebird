@@ -1,5 +1,6 @@
 import { BookOpen } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
+import FlightSky from "@/components/site/flight-sky";
 import DocsSide from "./docs-side";
 import DocsContents from "./docs-contents";
 import { DocsBreadcrumb, DocsPagination } from "./docs-page-controls";
@@ -7,21 +8,25 @@ import { InsetPanel, PageHero, PageSection, SectionHeading } from "./public-page
 
 type DocsArticleProps = Pick<ComponentProps<typeof PageHero>, "eyebrow" | "title" | "description" | "actions" | "note"> & {
   children: ReactNode;
+  overview?: boolean;
   className?: string;
 };
 
-export default function DocsArticle({ children, className = "", ...hero }: DocsArticleProps) {
+export default function DocsArticle({ children, overview = false, className = "", ...hero }: DocsArticleProps) {
   return <>
-    <PageHero {...hero} id="docs-title" className="docs-cover"
-      eyebrow={<><BookOpen size={17} aria-hidden="true" />{hero.eyebrow}</>} />
+    <div className="guide-sky">
+      <FlightSky variant="cover" />
+      <PageHero {...hero} id="docs-title" className="docs-cover"
+        eyebrow={<><BookOpen size={17} aria-hidden="true" />{hero.eyebrow}</>} />
+    </div>
     <div className={`rb-site-width docs-frame-width ${className}`}>
-      <div className="docs-reading-frame" id="docs-reader" data-docs-reading-frame>
+      <div className="docs-reading-frame" id="docs-reader" data-docs-reading-frame data-overview={overview || undefined}>
         <DocsSide />
-        <DocsContents />
+        {!overview && <DocsContents />}
         <article className="docs-body" id="docs-content" tabIndex={-1} aria-labelledby="docs-title">
-          <DocsBreadcrumb />
+          {!overview && <DocsBreadcrumb />}
           {children}
-          <DocsPagination />
+          {!overview && <DocsPagination />}
         </article>
       </div>
     </div>

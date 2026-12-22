@@ -2,9 +2,11 @@
 
 import { createPortal } from "react-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, ArrowUpRight, BarChart3, Check, ChevronDown, ChevronLeft, ChevronRight, Link2, ListFilter, Newspaper, RefreshCw, Search, Sparkles, X } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, ArrowUpRight, BarChart3, Check, ChevronDown, ChevronLeft, ChevronRight, Link2, ListFilter, Newspaper, RefreshCw, Search, Sparkles, X } from "lucide-react";
 import { AttentionAssessmentFeedResponseSchema, type AttentionAssessmentFeedResponse } from "@rarebird/contracts/attention-assessment";
 import { MarketBoard, venueSnapshot, type VenueSnapshot } from "./home-polymarket-feed";
+import CompareOdds from "./compare-odds";
+import { comparableMarket } from "@/lib/compare-odds";
 import { publicSnapshotUrl } from "@/lib/public-snapshot-url";
 import { workspaceAssetHref } from "@/lib/workspace-links";
 import { collectedPredictionEvidence, predictionAttentionStories, predictionCandidates, predictionMarketHref, type PredictionEvidence, type PredictionMarket } from "@/lib/prediction-evidence";
@@ -68,7 +70,7 @@ function MarketLink({ market, side }: { market: PolymarketVenueMarket; side: num
 }
 
 export default function SignalsView({ hyperliquidEnabled = false }: { hyperliquidEnabled?: boolean }) {
-  const [snapshot, setSnapshot] = useState<VenueSnapshot<PredictionMarket> | null>(null);
+  const [snapshot, setSnapshot] = useState<(VenueSnapshot<PredictionMarket> & { observedAt: string | null }) | null>(null);
   const [showBoard, setShowBoard] = useState(false);
   const hyperliquid = hyperliquidEnabled ? snapshot?.hyperliquid ?? null : null;
   const [feed, setFeed] = useState<AttentionAssessmentFeedResponse | null>(null);
@@ -122,7 +124,9 @@ export default function SignalsView({ hyperliquidEnabled = false }: { hyperliqui
       const body = await response.json();
       const next = venueSnapshot<PredictionMarket>(body);
       if (!next || controller.signal.aborted) throw new Error();
-      setSnapshot(next);
+      // The board can fall back to load time. Comparing prices requires a source timestamp.
+      const observedAt = body?.polymarket?.generated_at ?? body?.generated_at;
+      setSnapshot({ ...next, observedAt: typeof observedAt === "string" && Date.parse(observedAt) === next.loadedAt ? observedAt : null });
       setMarketState(next.polyFailed ? "error" : "ready");
       if (hyperliquidEnabled) setHyperState(next.hyperliquid && next.hyperliquid.status !== "unavailable" ? "ready" : "error");
       setNow(Date.now());
@@ -320,7 +324,7 @@ export default function SignalsView({ hyperliquidEnabled = false }: { hyperliqui
     {searchSlot && createPortal(search, searchSlot)}
     <div className="pd-toolbar">
       <div className="pd-title">
-        <div className="tw-workspace-label">Prediction markets</div>
+        <div className="tw-workspace-label">Browse contracts</div>
         <p>Compare the news with the odds.</p>
       </div>
       <div className="tw-command">
@@ -384,7 +388,7 @@ export default function SignalsView({ hyperliquidEnabled = false }: { hyperliqui
       </dialog> : picker}
       {selected ? selected.market.venue === "hyperliquid"
         ? <HyperliquidMarketResearch key={marketSelectionKey(selected.market)} contract={selected.market} evidence={selected.stories} feedState={feedState} />
-        : <MarketResearch key={analysisKey(selected.market, selected.stories)} loadedAt={snapshot!.loadedAt} stale={polyStale} market={selected.market} stories={selected.stories} feedState={feedState} requestedReport={requestedReport} sideIndex={effectiveSide} onSideChange={index => { setMode(activeMode); setSideIndex(index); setRequestedReport(null); }} />
+        : <MarketResearch key={analysisKey(selected.market, selected.stories)} loadedAt={snapshot!.loadedAt} observedAt={snapshot!.observedAt} stale={polyStale} market={selected.market} stories={selected.stories} feedState={feedState} requestedReport={requestedReport} sideIndex={effectiveSide} onSideChange={index => { setMode(activeMode); setSideIndex(index); setRequestedReport(null); }} />
         : <div className="tw-asset-window"><div className="tw-empty">{!rowsReady ? <span className="rb-loading-mark">Loading markets…</span>
           : <><strong>{query ? "No contracts match this search." : "No available contracts in this view."}</strong>
           <p>{hyperExpired ? "The last book has expired. Refresh for a newer snapshot." : "Try another asset, venue or filter."}</p>
@@ -396,11 +400,12 @@ export default function SignalsView({ hyperliquidEnabled = false }: { hyperliqui
   </>;
 }
 
-function MarketResearch({ market: m, stories, loadedAt, stale, feedState, requestedReport, sideIndex, onSideChange }: { loadedAt: number; stale: boolean; market: PolymarketVenueMarket; stories: PredictionEvidence[]; feedState: string; requestedReport: { id: string; request: number } | null; sideIndex: number; onSideChange: (index: number) => void }) {
+function MarketResearch({ market: m, stories, loadedAt, observedAt, stale, feedState, requestedReport, sideIndex, onSideChange }: { loadedAt: number; observedAt: string | null; stale: boolean; market: PolymarketVenueMarket; stories: PredictionEvidence[]; feedState: string; requestedReport: { id: string; request: number } | null; sideIndex: number; onSideChange: (index: number) => void }) {
   const key = analysisKey(m, stories);
   const selectedSide = polymarketSide(m.outcomes, sideIndex), outcome = m.outcomes[selectedSide];
   const [judge, setJudge] = useState<Judge | null>(() => analyses.get(key) ?? null);
   const [selectedStory, setSelectedStory] = useState<string | null>(null);
+  const [comparing, setComparing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const research = useRef<HTMLElement>(null);
@@ -414,6 +419,8 @@ function MarketResearch({ market: m, stories, loadedAt, stale, feedState, reques
   }, [requestedReport, stories]);
   const story = stories.find(row => storyKey(row) === selectedStory) ?? stories[0];
   const fit = (row: PredictionEvidence) => judge?.results.headlines.find(h => h.report_id === row.report_id);
+  const storyFit = story && fit(story);
+  const relatedStory = !judge || (storyFit && storyFit.relevance >= .65 && storyFit.exact_market_match >= .65) ? story : undefined;
   async function analyze() {
     if (!stories.length || busy || judge) return;
     if (stories.some(row => Date.parse(row.expires_at) <= Date.now() || Date.parse(row.published_at) + 43_200_000 <= Date.now())) { setError("This evidence expired. Refresh the saved feed before checking market fit."); return; }
@@ -470,6 +477,13 @@ function MarketResearch({ market: m, stories, loadedAt, stale, feedState, reques
           {option.name}<strong>{pct(option.price)}</strong>
         </button>)}
       </div>
+      {observedAt && comparableMarket(m) && <>
+        {!stale && <button className="odds-compare-trigger" type="button" aria-label="Compare with Kalshi" aria-describedby="odds-side" aria-haspopup="dialog" onClick={() => setComparing(true)}>
+          <ArrowLeftRight size={17} aria-hidden="true" /> Compare with Kalshi
+          <small id="odds-side">Yes prices</small>
+        </button>}
+        {comparing && <CompareOdds inResearch market={m} observedAt={observedAt} report={relatedStory} onClose={() => setComparing(false)} />}
+      </>}
     </header>
     <dl className="pd-stats" aria-label="Market snapshot">
       <Stat label="24h volume" value={money(m.volume_24h)} />

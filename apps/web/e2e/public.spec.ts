@@ -1,6 +1,18 @@
 import { test, expect } from "./fixtures";
 import { expectNoHorizontalOverflow, expectReadable, expectWithinViewportX } from "./assertions";
 
+test("the guide explains a signal before offering developer links", async ({ page, api }) => {
+  await page.goto("/docs");
+  const article = page.locator("#docs-content");
+  await expect(page.getByRole("heading", { name: "How Rarebird works" })).toBeVisible();
+  await expect(article.locator("ol > li h3")).toHaveText(["Open the story", "Compare the timing", "Read the market rules"]);
+  await expect(article.getByRole("link", { name: "Connect an agent" })).toHaveAttribute("href", "/docs/quickstart");
+  await expect(article.getByRole("link", { name: "API reference" })).toHaveAttribute("href", "/docs/connect#first-rest-requests");
+  await expect(article.locator("pre, code")).toHaveCount(0);
+  expect(api.reads).toEqual([]);
+  await expectNoHorizontalOverflow(page);
+});
+
 test("docs sidebar changes pages without reloading or returning to the hero", async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 0) <= 850, "The persistent left rail is a desktop interaction.");
   await page.goto("/docs/quickstart");
@@ -42,13 +54,15 @@ test("landing links to prediction markets and explains the limits of a score", a
   await page.goto("/");
   const hero = page.locator("[data-page-hero]");
   await expect(hero.getByRole("link", { name: "Explore signals", exact: true })).toHaveAttribute("href", "/app");
-  await expect(hero).toContainText("Polymarket and Hyperliquid");
+  await expect(hero).toContainText("Polymarket odds and compare your Kalshi quote");
   await page.getByRole("button", { name: "Compare venues" }).click();
   await expect(page.getByRole("region", { name: "Questions worth watching.", exact: true })).toBeVisible();
   const question = page.locator("summary").filter({ hasText: "60¢" });
   await question.focus();
   await question.press("Enter");
   await expect(page.getByText(/TypeSafe AI evaluates/)).toBeVisible();
+  await page.locator("#faq summary").filter({ hasText: "Kalshi" }).click();
+  await expect(page.locator("#faq").getByText(/enter the Kalshi Yes price in cents/)).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
 
@@ -198,7 +212,13 @@ test("planned per-request pricing is readable and cannot start checkout", async 
   await expect(page.locator(".rb-app-plans")).toContainText("Unlimited app usage");
   await expect(page.locator(".rb-app-plans")).toContainText("$3.99");
   await expect(page.locator(".rb-app-plans button")).toHaveCount(0);
+  await expect(page.locator('a[href^="https://buy.stripe.com/"]')).toHaveCount(0);
   const agents = page.locator("#agents");
+  const summary = agents.locator("summary");
+  await expect(summary).toHaveText("Developer pricing");
+  await expect(agents.locator(".rb-price-grid")).toBeHidden();
+  await summary.press("Enter");
+  await expect(agents.locator(".rb-price-grid")).toBeVisible();
   for (const [price, example] of [["$0.0005", "$0.50 per 1,000 requests"], ["$0.004", "$4.00 per 1,000 requests"]]) {
     const card = agents.locator(".rb-price-card").filter({ hasText: price });
     await expect(card).toContainText(example);
@@ -206,7 +226,9 @@ test("planned per-request pricing is readable and cannot start checkout", async 
     await expectWithinViewportX(card);
   }
   await expect(agents).toContainText("planned rates, not active charges");
-  await expect(agents.getByRole("button")).toHaveCount(0);
+  await expect(agents.locator("button")).toHaveCount(0);
+  await summary.click();
+  await expect(agents.locator(".rb-price-grid")).toBeHidden();
   const question = page.getByText("Can I subscribe now?", { exact: true });
   await question.focus(); await page.keyboard.press("Enter");
   await expect(page.locator("details[open]")).toContainText("does not start a subscription");

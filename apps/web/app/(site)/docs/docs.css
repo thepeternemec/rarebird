@@ -1,37 +1,5 @@
-/* Keep the sky continuous with the site header and center the guide above the reader. */
-.documentation-page { background: var(--rb-surface); }
-.documentation-page .docs-cover {
-  isolation: isolate; padding: clamp(32px, 3.2vw, 52px) 0 clamp(40px, 3.7vw, 60px);
-  background: #08278b; color: white; text-align: center;
-}
-.docs-cover::before {
-  content: ""; position: absolute; inset: 0; z-index: -1;
-  background:
-    linear-gradient(#08278b, transparent 35%),
-    radial-gradient(ellipse 50% 90% at 50% 90%, #0628988a, transparent),
-    url("/brand/blue-sky.webp") center 48% / cover no-repeat;
-}
-.docs-cover .rb-page-eyebrow {
-  gap: 8px; margin: 0 0 16px; padding: 0; min-height: 0;
-  background: none; color: #e8f1ff; font: 550 14px/1.35 var(--font-sans); letter-spacing: -.01em;
-}
-.documentation-page .docs-cover h1 {
-  margin: 0 auto; color: white; line-height: 1.06; letter-spacing: -.055em; text-wrap: balance;
-}
-.docs-cover .rb-page-lede {
-  max-width: 580px; margin: 14px auto 0 !important;
-  color: #f0f5ff; font-size: 17px; line-height: 1.5; text-wrap: balance;
-}
-.docs-cover .rb-page-actions { margin-top: 24px; gap: 10px; }
-.docs-cover .rb-page-button {
-  background: white; color: #123eca; border-radius: 14px; letter-spacing: -.012em;
-  box-shadow: 0 3px 8px #001c7826;
-}
-.docs-cover .rb-page-button:hover { background: #e8f1ff; color: #08278b; }
-.docs-cover .rb-page-button--secondary { background: #0a33984d; border-color: #ffffff75; color: white; box-shadow: none; }
-.docs-cover .rb-page-button--secondary:hover { background: #08278b99; color: white; }
-.docs-cover .rb-page-button:focus-visible { outline-color: white; }
-.docs-cover .rb-page-hero-note { margin: 14px auto 0; color: white; }
+@import "./guide-cover.css";
+
 .docs-access-note { display: inline-flex; align-items: center; gap: 7px; }
 
 /* The article and two rails share the app's maximum width. */
@@ -87,7 +55,54 @@
 .docs-body .rb-feature-card > p:last-child { margin-bottom: 0; }
 .docs-body .rb-feature-card-action { padding-top: 0; color: var(--rb-accent); }
 .docs-body .rb-feature-card:has(.rb-feature-card-action) { padding-bottom: 10px; }
-.docs-question-card .copy-btn { margin-top: auto; }
+.docs-body :is(.rb-feature-card, .rb-inset-panel, .rb-terminal) { background-color: var(--guide-panel); }
+
+/* The customer guide pairs one short article with a single menu. */
+.docs-reading-frame[data-overview] {
+  grid-template-columns: 220px minmax(0, 690px); max-width: 960px; margin-inline: auto; gap: clamp(24px, 4vw, 50px);
+}
+.documentation-page .docs-reading-frame[data-overview] .docs-body {
+  padding: clamp(20px, 3vw, 36px); grid-column: 2; grid-row: 1;
+  background: var(--guide-panel); border: 1px solid var(--guide-line); border-radius: 26px;
+  box-shadow: 0 15px 48px -36px #1834a645;
+}
+.docs-body ol.docs-steps {
+  display: grid; list-style: none; margin: 0; padding: 0; gap: 22px;
+}
+.docs-body ol.docs-steps > li, .docs-watch-tip {
+  margin: 0; padding: 0; display: flex; gap: 14px; align-items: flex-start;
+}
+.docs-steps li > svg, .docs-watch-tip > svg {
+  flex: none; width: 40px; height: 40px; padding: 10px; stroke-width: 1.8;
+  color: var(--rb-accent); background: var(--rb-brand-soft); border-radius: 13px;
+}
+.docs-steps li:nth-child(2) svg { color: var(--rb-positive); background: var(--guide-mint); }
+.docs-steps li:nth-child(3) svg { background: color-mix(in srgb, var(--guide-panel) 80%, #a693ed); }
+.docs-steps h3, .docs-builder-links h3 { margin: 0; font-size: 18px; letter-spacing: -.025em; }
+.docs-steps p, .docs-watch-tip p { margin: 4px 0 0; font-size: 15px; line-height: 1.5; text-wrap: pretty; }
+.docs-next, .docs-builder-links a {
+  display: inline-flex; gap: 6px; align-items: center; min-height: 44px;
+  color: var(--rb-accent); font: 550 14px/1.35 var(--font-sans); letter-spacing: -.01em;
+}
+.docs-next { margin: 8px 0 0 54px; }
+.docs-next svg { flex: none; }
+.docs-next:hover { text-decoration: underline; text-underline-offset: 3px; }
+.docs-watch-tip { margin-top: 20px; padding: 18px; background: var(--rb-brand-soft); border-radius: 18px; }
+.docs-watch-tip p { margin: 0; }
+.docs-watch-tip > svg { width: 20px; height: 20px; margin-top: 1px; padding: 0; }
+.docs-builder-links { margin: 24px 0 -8px; padding-top: 22px; border-top: 1px solid var(--guide-line); }
+.docs-builder-links a { margin-right: 20px; }
+@media (max-width: 850px) {
+  .docs-reading-frame[data-overview] { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  .documentation-page .docs-reading-frame[data-overview] .docs-body {
+    grid-column: 1; grid-row: 2; margin-top: 0; padding: 20px 16px; border-radius: 20px;
+  }
+  .docs-body ol.docs-steps > li { gap: 10px; }
+  .docs-steps li > svg { width: 32px; height: 32px; padding: 7px; border-radius: 10px; }
+  .docs-next { margin-left: 42px; }
+  .docs-watch-tip { gap: 10px; padding: 14px; }
+  .docs-builder-links a { margin-right: 14px; }
+}
 
 /* Wide reference tables scroll locally, without pushing the whole document. */
 .documentation-page .docs-table-frame { min-width: 0; padding: 1px; border-radius: 16px; }
@@ -125,21 +140,7 @@
   .docs-breadcrumb { display: none; }
   .docs-frame-width { margin-top: 20px; }
 }
-@media (max-width: 999px) {
-  /* The photo crops to its bright horizon on phones. Keep the note clear of the clouds. */
-  .docs-cover::before {
-    background:
-      linear-gradient(#08278b, transparent 30%, #06258c55 62%, #06258cb8 83%, #06258c66),
-      url("/brand/blue-sky.webp") center 48% / cover no-repeat;
-  }
-}
 @media (max-width: 760px) {
-  .documentation-page .docs-cover { padding: 28px 0 38px; }
-  .docs-cover .rb-page-eyebrow { margin-bottom: 13px; font-size: 13px; }
-  .docs-cover .rb-page-lede { max-width: 440px; margin-top: 12px !important; font-size: 15px; }
-  .docs-cover .rb-page-actions { gap: 8px; margin-top: 20px; }
-  .docs-cover .rb-page-button { gap: 6px; padding-inline: 12px; }
-  .docs-cover .rb-page-hero-note { margin-top: 12px; }
   .docs-frame-width { padding-bottom: 40px; }
   .documentation-page .docs-body { font-size: 15px; }
   .documentation-page .docs-section + .docs-section { margin-top: 32px; padding-top: 32px; }
@@ -150,10 +151,6 @@
   .docs-body .rb-card-tray--2 { grid-template-columns: minmax(0,1fr); }
   .docs-table-scroll :is(th, td) { padding: 12px 14px; }
   .docs-pagination { margin-top: 32px; padding-top: 24px; }
-}
-@media (max-width: 370px) {
-  .docs-cover .rb-page-button { padding-inline: 11px; }
-  .docs-cover .rb-page-button svg { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .documentation-page *, .documentation-page *::before, .documentation-page *::after { animation: none !important; transition: none !important; }

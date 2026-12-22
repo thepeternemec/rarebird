@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { AttentionAssessmentFeedResponseSchema, type AttentionAssessmentFeedResponse } from "@rarebird/contracts/attention-assessment";
 import { publicSnapshotUrl } from "@/lib/public-snapshot-url";
 import type { venueSnapshot } from "./home-polymarket-feed";
+import type { PredictionMarket } from "@/lib/prediction-evidence";
 
 /** A single pair of anonymous snapshot reads per page, also shared by the landing tabs. */
 export function useOpeningSnapshot(revision: number) {
-  const [sources, setSources] = useState<{ attention: AttentionAssessmentFeedResponse | null; markets: Parameters<typeof venueSnapshot>[0] } | null>(null);
+  const [sources, setSources] = useState<{ attention: AttentionAssessmentFeedResponse | null; markets: Parameters<typeof venueSnapshot<PredictionMarket>>[0] } | null>(null);
   const [loading, setLoading] = useState(true), [failed, setFailed] = useState(false), [now, setNow] = useState(0);
   useInitialFeedAnchor(revision === 0 && loading);
   useEffect(() => {

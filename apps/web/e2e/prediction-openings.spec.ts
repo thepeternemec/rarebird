@@ -256,6 +256,8 @@ test("the market overview switches saved observations, assets and contract links
     return route.fulfill({ json: { ...market, generated_at: AT, hyperliquid: { ...h, perps } } });
   });
   await page.goto("/app");
+  await expect(page.getByRole("region", { name: "Crypto market overview" })).toHaveCount(0);
+  await page.locator("#perps summary").first().click();
   const overview = page.getByRole("region", { name: "Crypto market overview" });
   await expect(overview.getByRole("img", { name: /BTC mark price from .*45,000.*46,020/ })).toBeVisible();
   await expect(overview.getByRole("link", { name: /Polymarket.*Bitcoin/ })).toHaveAttribute("href", /contract=polymarket%3Atest-prediction-1&side=0/);
@@ -382,7 +384,7 @@ test("inspect the strike and trace open interest with the initial snapshot and n
   await pulse.getByText("Show the math").click();
   await expect(pulse.locator(".mp-proof")).toContainText("Hyperliquid perp");
   await pulse.getByText("Show the math").click();
-  await page.locator(".mp-tools > summary").click();
+  await page.locator(".mp-tools > summary").filter({hasText:"Market tools"}).click();
   const radar = page.getByRole("region", {name:"Market insights"});
   await expect(radar).toContainText("2 side changes in 20 min");
   const plot = radar.getByRole("slider", {name:"BTC observed marks"});

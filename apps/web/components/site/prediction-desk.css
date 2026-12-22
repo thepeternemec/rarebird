@@ -272,7 +272,13 @@
 .prediction-terminal .pe-card :is(.pe-kicker,.pe-subject,.pe-verdict,.pe-quality,.pe-quality strong,.pe-disclaimer,.pe-evidence-line,.pe-evidence-line summary) {
   font: 12px/1.45 var(--font-sans); text-transform: none; letter-spacing: 0;
 }
-.prediction-terminal .prediction-attention .tw-ribbon { display: none; }
+.prediction-terminal .prediction-attention .tw-ribbon { max-height: 100px; }
+@media (min-width: 901px) {
+  .prediction-terminal .prediction-attention .tw-ribbon { min-width: 88px; margin-inline: 0; }
+}
+@media (max-width: 900px) {
+  .prediction-terminal .prediction-attention .tw-ribbon { inset: -2px 0 auto auto; width: min(27%, 140px); height: 49px; }
+}
 .prediction-terminal .prediction-attention .tw-focus { min-height: 0; }
 .prediction-terminal .prediction-attention .tw-focus > .tw-ribbon + div { max-width: 62ch; }
 .prediction-terminal .prediction-attention .tw-focus h2 span { color: inherit; font-weight: inherit; }

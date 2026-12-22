@@ -1,14 +1,19 @@
 /* Discover uses the same saved finding for its cover, grid and reader. */
 .rb-workspace:has(.of-front-app) {overflow-x:clip}
 .signal-spotlights {
-  position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,2fr) minmax(340px,1fr);
+  position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1.8fr) minmax(340px,1fr);
   gap:clamp(34px,6vw,90px); padding:14px 0 42px; margin-bottom:36px;
 }
-.signal-spotlights > :only-child {grid-column:1/-1}
+.signal-spotlights > .signal-cover:last-child, .signal-spotlights:not(:has(.signal-cover)) > :is(.pick-deck,.mv-preview) {grid-column:1/-1}
 .signal-placeholder {position:relative; min-height:386px; margin-bottom:36px; isolation:isolate}
-.signal-placeholder::before,.signal-spotlights:has(.signal-cover)::before {
+.signal-placeholder::before {
   content:""; position:absolute; z-index:-1; inset:-27px auto 0 50%; width:100vw; transform:translateX(-50%);
-  background:linear-gradient(90deg,#061c7bdd 0%,#0629ad7d 51%,transparent 93%),url("/brand/blue-sky.webp") center 48% / cover no-repeat #08278b;
+  background:linear-gradient(165deg,#172e98,#6398ff 55%,var(--desk-bg));
+}
+.of-shell > .mv-preview {margin-bottom:28px; border-radius:20px; background:var(--desk-card)}
+@media(min-width:761px) {
+  .of-shell > .mv-preview .mv-strip {flex-direction:row; overflow-x:auto; gap:20px; padding:0 0 14px}
+  .of-shell > .mv-preview .mv-strip > a {flex:1 0 172px; border:0; padding:4px 0}
 }
 .of-front-app .of-skeleton {background:var(--desk-card)}
 .of-front-app .of-skeleton span {background:var(--desk-fill)}
@@ -108,9 +113,12 @@
 .signal-deck li {min-width:0}
 .of-front-app .of-shell .signal-tile {
   position:relative; min-width:0; padding:18px 20px 14px; border-radius:20px; border:1px solid var(--desk-line);
-  background:var(--desk-card); box-shadow:0 2px 6px #10193404;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--desk-card) 87%,var(--tile-tint,#98afff)),var(--desk-card) 80%);
+  box-shadow:0 8px 18px -14px #2b439c50;
   transition:box-shadow .2s,border-color .2s,transform .2s;
 }
+.signal-deck .signal-tile:nth-child(3n+2) {--tile-tint:#69e3cb}
+.signal-deck .signal-tile:nth-child(3n+3) {--tile-tint:#c797ff}
 .signal-tile .signal-top,.signal-cover .signal-top {position:relative; z-index:1}
 .of-shell .signal-tile .signal-copy h3 {font:600 19px/1.28 var(--font-sans); margin:0; letter-spacing:-.028em; color:var(--desk-text)}
 .signal-tile .signal-copy { padding:18px 0 }
@@ -210,10 +218,7 @@
 @media(max-width:760px) {
   .signal-spotlights {grid-template-columns:minmax(0,1fr); gap:18px; margin-bottom:24px; padding:0}
   .signal-placeholder {min-height:290px; margin-bottom:16px}
-  .signal-placeholder::before,.signal-spotlights:has(.signal-cover)::before {
-    top:-16px; background:linear-gradient(#082789bd,#072cafaa 65%,#09269755),url("/brand/blue-sky.webp") center/100% 100% #08278b;
-  }
-  .signal-spotlights:has(.mv-preview)::before {bottom:45px}
+  .signal-placeholder::before {top:-16px}
   .of-front-app .of-shell .signal-cover {padding:0 2px 6px; min-height:260px}
   .signal-cover .signal-top {margin-right:-4px; gap:5px}
   .signal-kicker {font-size:12px; gap:6px}

@@ -3,7 +3,7 @@
 import { NewsDiscoveryBlock } from "./news-discoveries";
 import ShareDiscovery from "./share-discovery";
 import { useState } from "react";
-import { Wave } from "./hero-dots";
+import { CloudLayers } from "./cloud-layers";
 import { ArrowUpRight, Clock3, Pause, Play } from "lucide-react";
 import type { AttentionAssessment, AttentionAssessmentFeedResponse, AttentionNewsDiscovery } from "@rarebird/contracts";
 import { useAttentionFeed } from "./use-attention-feed";
@@ -85,7 +85,7 @@ export function HomeAttentionPreviewPanel({ data, now, loading = false, failed =
     : <AttentionBlock row={entry.row} now={now} duplicate={duplicate} onInspect={inspect} />;
   return <Container className={`ha-preview ${workspaceAsset ? "ha-workspace" : "rb-home-width"}`} aria-labelledby={workspaceAsset ? undefined : "home-attention-title"} aria-busy={loading}>
     <header className={workspaceAsset ? "ha-header tw-focus" : "ha-header"}>
-      {workspaceAsset && <div className="tw-ribbon" aria-hidden="true"><Wave compact paused={paused} /></div>}
+      {workspaceAsset && <div className="tw-ribbon" aria-hidden="true"><CloudLayers variant="ribbon" paused={paused} /></div>}
       <div><span className="ha-eyebrow rb-home-label rb-home-capsule">{workspaceAsset ? workspaceAsset === "crypto" ? "Crypto attention" : "Stock attention" : "Live market attention"}</span><h2 id={workspaceAsset ? "workspace-attention-title" : "home-attention-title"}>{workspaceAsset ? <>Market <span>attention</span></> : "Market attention. In motion."}</h2><p>{workspaceAsset ? "News discoveries and market moves, together. Selected with TypeSafe AI." : "Findings assessed with TypeSafe AI. New and materially changed evidence leads; ongoing watches remain available."}</p></div>
       <div className="ha-controls"><span className="ha-status" role="status">{loading ? "Reading the feed…" : failed || !current ? "Preview unavailable" : current.status === "partial" ? "Partial coverage" : current.status === "empty" || !rows.length ? "No current findings" : "Current findings"}</span>
         {(workspaceAsset || rows.length > 0) && <button type="button" className="ha-motion-toggle" aria-label={rows.length > 0 ? (paused ? "Resume attention feed" : "Pause attention feed") : (paused ? "Resume animation" : "Pause animation")} aria-pressed={paused} onClick={() => setPaused(value => !value)}>{paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}<span>{paused ? "Resume" : "Pause"}</span></button>}

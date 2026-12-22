@@ -158,13 +158,13 @@
 .tw-ribbon {
   pointer-events: none; position: absolute; z-index: -1;
   overflow: hidden;
-  background: url("/brand/odds-wave.webp") right center / 140% 100% no-repeat;
-  mask-image: linear-gradient(90deg, transparent, #0003 23%, black 47%, black 89%, transparent),
-    linear-gradient(transparent, black 18%, black 82%, transparent);
-  mask-composite: intersect;
+  mask-image: radial-gradient(ellipse 52% 54% at 50% 50%, black 38%, transparent 98%);
 }
-.tw-ribbon canvas { position: absolute; inset: 0; display: block; width: 140%; height: 100%; margin-left: -40%; opacity: 0; }
-[data-theme="light"] .tw-ribbon { filter: invert(1) hue-rotate(180deg); opacity: .8; }
+.tw-ribbon .flight-sky[data-scene=ribbon] { background: linear-gradient(90deg, #6ea2ff, #948eff); opacity: .8 }
+.tw-ribbon .flight-sky::after { display:none }
+.tw-ribbon .flight-wind { inset:0; mask-image:none }
+.tw-ribbon .flight-sky .flight-cloud { width:max(200%,780px); --crossing:48s; height:98% }
+.tw-ribbon .flight-sky .flight-cloud + .flight-cloud { width:max(200%,970px); --crossing:32s; height:70% }
 @media (min-width: 901px) {
   .tw-focus > .tw-ribbon + div { order: -1; max-width: 40%; }
   .tw-focus .tw-ribbon {
@@ -255,7 +255,6 @@
 /* Motion stays in the heading, navigation and explicit interactions.
    Never transform the price window, chart or scrolling card targets. */
 @media (prefers-reduced-motion: no-preference) {
-  .tw-ribbon canvas[data-active] { opacity: 1; transition: opacity .45s ease; }
   .tw-terminal .tw-focus :is(h2, p), .tw-terminal .tw-workspace-label {
     animation: flight-arrive .6s var(--rb-ease) backwards;
   }

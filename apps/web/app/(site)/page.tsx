@@ -19,7 +19,7 @@ const questions = [
   { question: "What makes a signal early?", answer: "Rarebird looks for a recent, relevant report with price and odds samples on both sides of publication. If the measured moves are small, it flags the story for a closer look. Odds are sampled periodically, so a move between checks can be missed." },
   { question: "Does 60¢ mean Rarebird gives it a 60% chance?", answer: "No. That price comes from the market. TypeSafe AI evaluates the evidence separately. A highly relevant story can still leave the outcome uncertain." },
   { question: "Can I trade on Rarebird?", answer: "Rarebird helps you research a trade. Check the original source, the contract rules and the latest quote on the trading venue before making a decision." },
-  { question: "Can I use the feed in my own app?", answer: <>Yes. Read scored news and market data through the <a href="/docs/quickstart">Rarebird API or MCP</a>. Agent pricing is separate from the app subscription.</> },
+  { question: "How do I compare prices with Kalshi?", answer: "Choose a Polymarket question and select Compare with Kalshi. Check that the outcome, deadline and settlement rules match, then enter the Kalshi Yes price in cents. Rarebird shows the difference in percentage points before fees." },
   { question: "Where can I follow the token announcement?", answer: <span id="airdrop">Follow Rarebird on <a href="https://x.com/rarebird___">X</a> or <a href="https://t.me/rarebirdnetwork">Telegram</a> for updates on the Christmas 2026 token drop and airdrops. There’s no claim form here.</span> },
 ];
 
@@ -33,7 +33,7 @@ export default function Home() {
             <Sparkles size={16} aria-hidden="true" /> Powered by TypeSafe AI <ArrowUpRight size={14} aria-hidden="true" />
           </a>
           <h1 id="home-title" tabIndex={-1}>Find your <em>edge</em> in<br /> prediction markets.</h1>
-          <p>Spot breaking news and see how prices and odds are reacting on Polymarket and Hyperliquid.</p>
+          <p>Follow developing news, check Polymarket odds and compare your Kalshi quote.</p>
           <a className="flight-button" href="/app">Explore signals <ArrowRight size={21} strokeWidth={2.25} aria-hidden="true" /></a>
           <span className="flight-free">Free early access <i /> No wallet needed</span>
         </div>
@@ -70,7 +70,7 @@ export default function Home() {
       <section className="flight-width flight-faq" id="faq" aria-labelledby="questions-title">
         <div data-reveal>
           <h2 id="questions-title">Common questions</h2>
-          <a className="flight-text" href="/docs">Read the docs <ArrowUpRight size={16} aria-hidden="true" /></a>
+          <a className="flight-text" href="/docs">Read the guide <ArrowUpRight size={16} aria-hidden="true" /></a>
         </div>
         <PageFAQ items={questions} />
       </section>

@@ -1,6 +1,6 @@
 import { test, expect, NVDA, AAPL, BTC, ETH } from './fixtures';
 import { attentionFixture, emergingAttentionFixture } from './attention-fixtures';
-import { expectNoHorizontalOverflow, ribbonFrames } from './assertions';
+import { expectNoHorizontalOverflow } from './assertions';
 
 test('workspace uses compact homepage scrolling blocks and inspects stored evidence on demand without chat', async ({ page, api }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -219,28 +219,31 @@ for (const response of ['unknown', 'reaction_underway'] as const) {
 }
 
 for (const market of ["stocks", "crypto", "markets"]) {
-  test(`the ${market} workspace shares a bounded ribbon with the feed motion control`, async ({ page, api }) => {
+  test(`the ${market} workspace shares cloud movement with the feed motion control`, async ({ page, api }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/app/" + market);
     const header = page.locator(".tw-focus");
     await header.scrollIntoViewIfNeeded();
-    const canvas = header.locator("canvas");
-    const { pixels, settled } = ribbonFrames(page, canvas);
-    await expect(canvas).toHaveCSS("opacity", "1");
-    await expect(canvas).toHaveAttribute("aria-hidden", "true");
-    expect(await canvas.evaluate((el: HTMLCanvasElement) => el.width * el.height)).toBeLessThan(182000);
-    const first = await pixels();
-    await expect.poll(pixels).not.toBe(first);
+    const clouds = header.locator(".flight-cloud");
+    await expect(header.locator("canvas")).toHaveCount(0);
+    await expect(clouds).toHaveCount(2);
+    const position = () => clouds.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).transform));
+    await expect(clouds.first()).toHaveCSS("animation-play-state", "running");
+    const first = await position();
+    await expect.poll(position).not.toEqual(first);
     const toggle = header.getByRole("button", { name: /^Pause / });
     await toggle.click();
     await expect(header.getByRole("button", { name: /^Resume / })).toHaveAttribute("aria-pressed", "true");
-    const frozen = await settled();
+    await expect(clouds.first()).toHaveCSS("animation-play-state", "paused");
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+    const frozen = await position();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+    expect(await position()).toEqual(frozen);
     await page.keyboard.press("Enter");
-    await expect.poll(pixels).not.toBe(frozen);
+    await expect.poll(position).not.toEqual(frozen);
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await expect(canvas).toHaveCSS("opacity", "0");
+    await expect(clouds.first()).toHaveCSS("animation-name", "none");
     await expect(toggle).toBeHidden();
-    await settled();
     await expectNoHorizontalOverflow(page);
     expect(api.blockedWrites).toEqual([]);
     expect(api.evaluations).toBe(0);

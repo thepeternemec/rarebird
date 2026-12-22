@@ -14,17 +14,6 @@
 .flight-kicker,.story-label {color:var(--rb-brand); font:560 14px/1.35 var(--font-sans); letter-spacing:-.015em}
 .flight-main {background:var(--rb-surface)}
 .flight-hero {position:relative; isolation:isolate; text-align:center; color:white; background:#08278b; padding:clamp(38px,5vh,68px) 18px 0}
-.flight-sky {position:absolute; z-index:-1; inset:0 0 -305px; overflow:hidden; background:#08278b; pointer-events:none}
-.flight-sky-toggle {display:none}
-.flight-sky img {position:absolute; inset:0; width:100%; height:100%; max-width:none}
-.flight-sky::after {
-  content:""; position:absolute; inset:0;
-  background:linear-gradient(#08278b,transparent 19%),linear-gradient(transparent 62%,var(--rb-surface) 99%),
-    radial-gradient(ellipse 42% 52% at 50% 46%,#032eba66,transparent);
-}
-.flight-sky span {position:absolute; top:12%; left:23%; height:3px; width:3px; background:#fff; border-radius:50%; box-shadow:0 0 7px 2px #fff9}
-.flight-sky span:nth-of-type(2) {top:34%; left:81%; width:2px; height:2px}
-.flight-sky span:nth-of-type(3) {top:47%; left:31%; width:2px; height:2px}
 .flight-intro {max-width:1120px; margin:auto}
 .flight-powered,.flight-button,.flight-free {display:flex; width:fit-content; align-items:center; justify-content:center; margin-inline:auto}
 .flight-powered {
@@ -56,53 +45,11 @@
 .flight-venues {position:relative; min-height:185px; display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:18px; color:white}
 .flight-venues a {display:flex; align-items:center; gap:7px; padding:12px 14px; border-radius:14px; background:#153baec9; font-size:15px; font-weight:550}
 .flight-venues a:hover {background:#082c91}
-.flight-hero:has(+ .flight-venues) .flight-sky {bottom:-202px}
 
-/* Overlapping cards are direct links. Only minute closes produce a line. */
-.flight-tape {position:relative; padding:clamp(42px,5.5vh,62px) 0 0; max-width:1120px; margin:auto}
-.flight-stack {
-  --w:clamp(267px,23.2vw,356px); --step:101%; position:relative; margin:auto;
-  width:var(--w); height:calc(var(--w)*.622); min-height:175px; touch-action:pan-y pinch-zoom;
-}
-.flight-side {display:none}
-.flight-stack a {
-  --offset:0%; --angle:0deg; --rise:0px;
-  position:absolute; inset:0; display:flex; flex-direction:column; padding:6.25%; color:var(--rb-ink);
-  border-radius:clamp(20px,1.8vw,28px); background:var(--rb-surface); border:1px solid color-mix(in srgb,var(--rb-line) 62%,transparent);
-  box-shadow:0 14px 40px -17px #062e8357,0 3px 10px -5px #0626741c,0 0 0 6px #ffffff35;
-  transform:translate(var(--offset),var(--rise)) rotate(var(--angle)); transform-origin:50% 60%;
-  font-variant-numeric:tabular-nums; isolation:isolate;
-}
-.flight-stack a[data-slot=left] {--offset:calc(-1 * var(--step)); --angle:-7deg; --rise:14%}
-.flight-stack a[data-slot=right] {--offset:var(--step); --angle:7deg; --rise:14%}
-.flight-stack a[data-slot=center] {z-index:2; box-shadow:0 22px 60px -22px #002c9659,0 4px 14px -5px #0e317923,0 0 0 6px #ffffff61}
-.flight-stack[data-count="2"] {transform:translateX(42%)}
-.flight-stack a:focus-visible {z-index:3; --rise:-6%; --angle:0deg}
-@media(hover:hover) and (pointer:fine) {
-  .flight-stack a:hover {z-index:3; --rise:-5%; --angle:0deg}
-}
-.flight-stack a[data-move=up] {--move:var(--rb-positive); --trace:#0eaf7a}
-.flight-stack a[data-move=down] {--move:var(--rb-negative); --trace:#ff5266}
-.flight-quote,.flight-amount,.flight-stepper {display:flex; gap:9px; align-items:center}
-.flight-quote .crypto-mark {width:clamp(32px,2.7vw,41px); height:auto}
-.flight-quote strong {font:620 clamp(18px,1.48vw,23px)/1.1 var(--font-sans); letter-spacing:-.04em}
-.flight-quote small,.flight-amount small {font-size:13px; font-weight:500; color:var(--rb-muted)}
-.flight-quote .lucide {margin-left:auto; color:var(--rb-muted)}
-.flight-amount {margin:5% 0 4%; line-height:1.12; gap:7px; white-space:nowrap}
-.flight-amount b {margin-right:auto; font-size:clamp(21px,1.85vw,29px); font-weight:560; letter-spacing:-.046em}
-.flight-amount span {color:var(--move,var(--rb-secondary)); font-size:14px; font-weight:600}
-.flight-chart {display:block; color:var(--trace,var(--rb-muted)); width:100%; flex:1; min-height:0; overflow:visible}
-.flight-stack a:not(:has(.flight-chart)) {justify-content:center}
-.flight-stepper {justify-content:center; margin-top:46px; gap:14px; color:var(--rb-muted); font:480 13px/1.45 var(--font-sans)}
-.flight-stepper b {font-weight:620; color:var(--rb-ink)}
-.flight-stepper button {display:grid; place-items:center; width:44px; height:44px; background:transparent; color:var(--rb-ink); border-radius:50%; border:none}
-.flight-stepper button:hover {background:var(--rb-wash)}
-.flight-stepper button:active {background:var(--rb-line)}
 @media(max-width:850px) {
   .flight-hero {padding-top:38px}
   .flight-hero h1 {font-size:clamp(46px,8.35vw,62px)}
   .flight-intro p {font-size:17px; max-width:460px}
-  .flight-stack {--w:253px; --step:100%}
 }
 @media(max-height:820px) and (min-width:851px) {
   .flight-hero {padding-top:24px}
@@ -110,33 +57,11 @@
   .flight-intro p {margin-bottom:20px; font-size:18px}
   .flight-free {margin-top:14px}
   .flight-button {min-height:56px}
-  .flight-tape {padding-top:38px}
-  .flight-stack {--w:clamp(267px,21vw,302px)}
 }
-@media(min-width:801px) and (max-width:851px) {
-  .flight-stack {--w:242px}
-}
+
 @media(max-width:800px) {
   .flight-hero {padding:40px 12px 0}
-  .flight-sky {bottom:-250px}
-  .flight-sky img {height:100%; width:100%; object-fit:fill; mask-image:linear-gradient(transparent 0%,black 26%)}
-  .flight-sky::after {background:linear-gradient(transparent 62%,var(--rb-surface) 96%),radial-gradient(ellipse 58% 54% at 50% 48%,#002796a8,transparent)}
-  .flight-sky span {display:none}
-  .flight-tape {padding-top:55px}
-  .flight-stack {--w:min(72vw,296px); --step:90%; height:175px}
-  .flight-stack a {padding:17px}
-  .flight-stack[data-count="2"] {transform:none}
-  .flight-stack a:not([data-slot=center]) {display:none}
-  .flight-side {
-    position:absolute; top:10%; bottom:0; width:clamp(44px,12.7vw,76px); display:flex; flex-direction:column;
-    justify-content:space-evenly; align-items:center; background:var(--rb-surface); border:0; border-radius:20px;
-    color:var(--rb-muted); box-shadow:0 6px 25px -10px #09277c50,0 0 0 4px #ffffff38;
-  }
-  .flight-side[data-side=left] {right:98%; transform:rotate(-5deg)}
-  .flight-side[data-side=right] {left:98%; transform:rotate(5deg)}
-  .flight-side:active {background:var(--rb-wash)}
-  .flight-side .crypto-mark {width:clamp(24px,7vw,32px); height:auto}
-  .flight-stepper {margin-top:32px; gap:5px}
+
   .flight-button {min-height:56px; padding-inline:26px; font-size:17px; gap:15px; border-radius:16px}
   .flight-free {font-size:13px}
 }
@@ -144,22 +69,11 @@
   .flight-hero h1 {font-size:clamp(36px,10.7vw,56px); margin:23px auto 18px; line-height:1.09}
   .flight-intro p {font-size:16px; max-width:350px; line-height:1.46; margin-bottom:27px}
   .flight-powered {font-size:13px; gap:6px; padding:7px 11px}
-  .flight-stepper {font-size:12px}
-  .flight-sky img {height:84%; top:auto; width:110%; left:-2%}
-  .flight-sky::after {background:linear-gradient(transparent 61%,var(--rb-surface) 93%),radial-gradient(ellipse 68% 28% at 50% 46%,#002796c4,transparent)}
-  .flight-stack {--w:min(70vw,296px)}
 }
 @media(max-width:360px) {
   .flight-hero h1 {letter-spacing:-.061em}
   .flight-intro p {font-size:15px}
-  .flight-stack a {padding:14px}
-  .flight-amount {gap:4px}
-  .flight-amount b {font-size:19px}
-  .flight-amount span {font-size:12px}
-  .flight-quote {gap:6px}
-  .flight-quote strong {font-size:17px}
 }
-
 
 .flight-feed-head,.flight-feed-tools,.story-meta,.story-meta a,.flight-switch {display:flex; align-items:center}
 .flight-feed-head {flex-wrap:wrap; margin-bottom:20px; gap:18px 28px}
@@ -270,7 +184,7 @@
 .flight-method li p {font-size:16px; text-wrap:pretty; margin:0}
 .flight-plan {
   display:flex; align-items:center; justify-content:space-between; gap:30px; padding:clamp(30px,5vw,72px); border-radius:32px;
-  color:white; background:linear-gradient(180deg,#06185f44 0%,#082aa495 100%),url("/brand/blue-sky.webp") center 48% / cover;
+  color:white; background:radial-gradient(ellipse at 75% 140%,#9583ef,transparent 65%),linear-gradient(130deg,#283bb3,#1666eb);
 }
 .flight-plan :is(.flight-kicker,h2,h3,p) {color:white}
 .flight-plan p {max-width:40ch}
@@ -331,59 +245,12 @@
   .flight-signal-head > span[data-active] {font-size:11px; padding-inline:5px}
 }
 @media (prefers-reduced-motion: no-preference) {
-  .flight-intro > *, .story-card, .flight-stack, .flight-cards {animation:flight-arrive .6s cubic-bezier(.15,.7,.25,1) both}
+  .flight-intro > *, .story-card, .flight-cards {animation:flight-arrive .6s cubic-bezier(.15,.7,.25,1) both}
   .flight-intro h1 {animation-delay:.06s}
   .flight-intro p {animation-delay:.12s}
   .flight-intro .flight-button,.flight-free {animation-delay:.18s}
-  .flight-button, .flight-text svg, .flight-stack a {transition:transform .35s cubic-bezier(.22,.7,.19,1),box-shadow .3s ease}
+  .flight-button, .flight-text svg {transition:transform .35s cubic-bezier(.22,.7,.19,1),box-shadow .3s ease}
   .flight-button:hover {translate:0 -2px}
   .flight-text:hover svg {transform:translate(2px,-2px)}
-  /* Two seamless copies per strip. Moving exactly one tile keeps the join invisible. */
-  .flight-wind {
-    position:absolute; inset:23% 0 0; overflow:hidden;
-    mask-image:radial-gradient(ellipse 47% 76% at 50% 4%, transparent 63%, black 97%);
-  }
-  .flight-cloud {
-    --crossing:114s; --phase:-32s;
-    position:absolute; left:0; top:0; width:max(200%,2784px); height:75%;
-    background:url("/brand/cumulus.webp") repeat-x 0 0 / 50% 100%;
-    opacity:.79; animation:cloud-drift var(--crossing) linear var(--phase) infinite paused;
-  }
-  .flight-cloud:first-child {mask-image:linear-gradient(black 70%,transparent)}
-  .flight-cloud + .flight-cloud {
-    --crossing:65s; --phase:-39s;
-    top:auto; bottom:0; width:max(200%,2980px); background-position:50% 0; opacity:.92;
-  }
-  .flight-sky[data-moving=true] .flight-cloud {animation-play-state:running}
-  @keyframes cloud-drift {from {transform:translate3d(-50%,0,0)} to {transform:translate3d(0,0,0)}}
-  .flight-sky-toggle {
-    position:absolute; bottom:12px; right:max(4%,(100% - 1280px)/2);
-    display:grid; place-items:center; width:44px; height:44px; background:none;
-    color:white; border:0; padding:0; cursor:pointer; border-radius:50%;
-  }
-  .flight-sky-toggle:disabled {visibility:hidden}
-  .flight-sky-toggle::before {
-    content:""; position:absolute; inset:6px; border-radius:inherit;
-    background:#072472aa; border:1px solid #ffffff70; transition:background .18s ease;
-  }
-  .flight-sky-toggle svg {position:relative}
-  .flight-sky-toggle:hover::before,.flight-sky-toggle:focus-visible::before {background:#082877b3}
-  .flight-hero .flight-sky-toggle:focus-visible {outline-color:white; outline-offset:-3px}
-  @media(max-width:800px) {
-    .flight-wind {top:24%; mask-image:radial-gradient(ellipse 57% 75% at 50% 3%, transparent 58%, black 93%)}
-    .flight-sky-toggle {bottom:-13px; right:8px}
-  }
-  @media(max-width:540px) {
-    .flight-wind {top:26%; mask-image:radial-gradient(ellipse 59% 75% at 50% 1%, transparent 66%, black 95%)}
-    .flight-cloud {width:2176px; --crossing:112s}
-    .flight-cloud:first-child {mask-image:linear-gradient(transparent 25%,black 47%,black 70%,transparent)}
-    .flight-cloud + .flight-cloud {width:2176px; --phase:-46s}
-  }
-  @media(max-width:370px) {
-    .flight-wind {mask-image:radial-gradient(ellipse 66% 80% at 50% 1%, transparent 70%, black 97%)}
-    .flight-sky-toggle {bottom:43px; right:3px}
-  }
-  .flight-chart {animation:flight-draw .85s ease-out backwards}
-  @keyframes flight-draw {from {clip-path:inset(-8% 100% -8% 0)} to {clip-path:inset(-8% -4%)}}
   @keyframes flight-arrive {from {opacity:0; translate:0 15px} to {opacity:1; translate:0 0}}
 }

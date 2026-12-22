@@ -7,7 +7,12 @@
   font-family:var(--font-sans),sans-serif; font-variant-numeric:tabular-nums;
   background:var(--desk-bg); color:var(--desk-text);
 }
-[data-theme=light] .rb-workspace {--desk-blue:#154ccc; --desk-up:#00835c; --desk-down:#ce3448}
+[data-theme=light] .rb-workspace {--desk-blue:#154ccc; --desk-up:#006b50; --desk-down:#bb2446}
+.workspace-band {
+  position:relative; isolation:isolate; min-height:64px; display:flex; align-items:center;
+  color:#fff; font:590 25px/1.1 var(--font-sans); letter-spacing:-.04em;
+}
+.workspace-band > span {width:var(--desk-width); margin:auto}
 body .rb-workspace .rb-app, body .rb-workspace .rb-app.rb-app-terminal {
   width:var(--desk-width); margin:0 auto; padding:26px 0 56px;
 }
@@ -16,7 +21,8 @@ body .rb-workspace .rb-app, body .rb-workspace .rb-app.rb-app-terminal {
 body .rb-workspace header.rb-home-header {
   position:sticky; top:0; z-index:90; display:grid; grid-template-columns:1fr var(--desk-width) 1fr;
   align-items:center; width:100%; margin:0; padding:env(safe-area-inset-top) 0 0;
-  color:var(--desk-text); background:var(--desk-card); border:0; border-bottom:1px solid var(--desk-line);
+  color:var(--desk-text); background:color-mix(in srgb,var(--desk-card) 97%,transparent); border:0; border-bottom:1px solid var(--desk-line);
+  /* Filtering the header would anchor the fixed mobile dock to the header. */
   backdrop-filter:none; pointer-events:auto;
 }
 .rb-workspace header.rb-home-header :is(nav.rb-home-nav,nav.rb-app-nav) {

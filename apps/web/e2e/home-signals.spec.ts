@@ -1,4 +1,4 @@
-import { test, expect, AT, ETH, polymarketSnapshot, hyperliquidFixture } from "./fixtures";
+import { test, expect, AT, polymarketSnapshot, hyperliquidFixture } from "./fixtures";
 import { attentionFixture } from "./attention-fixtures";
 import { expectNoHorizontalOverflow, expectWithinViewportX } from "./assertions";
 
@@ -120,8 +120,8 @@ test("the clouds drift independently, pause offscreen, respect reduced motion an
   const hero = page.locator("[data-page-hero]");
   await expect(hero.getByRole("link", { name: "Explore signals" })).toHaveAttribute("href", "/app");
   await expect(hero).not.toContainText(/token drop|airdrop/i);
-  const sky = hero.locator('.flight-sky img[src="/brand/blue-sky.webp"]');
-  await expect.poll(() => sky.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(1000);
+  const sky = hero.locator(".flight-sky");
+  await expect(sky.locator(".flight-cloud").first()).toHaveCSS("background-image", /cumulus\.webp/);
   const clouds = hero.locator(".flight-sky .flight-cloud");
   await expect(clouds).toHaveCount(2);
   for (const cloud of await clouds.all()) {
@@ -158,35 +158,32 @@ test("the clouds drift independently, pause offscreen, respect reduced motion an
   await expectNoHorizontalOverflow(page);
 });
 
-test("perp deck switches charts locally and links the selected asset", async ({ page, api }) => {
-  const snapshot = hyperliquidFixture();
-  const prior = { observed_at: "2026-11-30T14:50:00.000Z", open_interest: 9960, mark_price: 45999 };
-  const perps = [{ ...snapshot.perps[0]!, mark_history: [prior] },
-    { ...snapshot.perps[0]!, beat_id: ETH.beat_id, ticker: "ETH", label: "Ethereum", mark_price: 1530,
-      mark_history: [{ ...prior, mark_price: 1529 }] }];
+test("browse distinct market questions and compare a manual quote locally", async ({ page, api }) => {
+  const snapshot = polymarketSnapshot();
+  snapshot.markets[1]!.event_slug = "another-event";
   let reads = 0;
   await page.route("**/api/markets?include=hyperliquid", route => {
     reads++;
-    return route.fulfill({ json: { markets: [], hyperliquid: { ...snapshot, perps } } });
+    return route.fulfill({ json: snapshot });
   });
   await page.goto("/");
-  const deck = page.getByRole("navigation", { name: "Hyperliquid perpetual prices" });
-  const primary = deck.locator("a[data-slot=center]");
-  await expect(primary).toHaveAttribute("href", "/app?perp=BTC#perps");
-  await expect(primary.locator("polyline")).toHaveCount(0);
-  await deck.getByRole("button", { name: "Next asset" }).click();
-  await expect(primary).toHaveAttribute("href", "/app?perp=ETH#perps");
-  await expect(primary).toContainText("$1,530.00");
-  if (page.viewportSize()!.width < 800) {
-    await deck.getByRole("button", { name: "Show BTC chart" }).click();
-  } else {
-    await deck.getByRole("button", { name: "Previous asset" }).press("Enter");
-  }
-  await expect(primary).toHaveAttribute("href", "/app?perp=BTC#perps");
-  await expectWithinViewportX(primary);
+  const deck = page.getByRole("region", { name: "Prediction market comparisons" });
+  await expect(deck.locator(".pick-card")).toHaveCount(2);
+  const primary = deck.locator(".pick-card").first();
+  await expect(primary).toContainText("prediction market 1?");
+  await deck.getByRole("button", { name: "Next question" }).click();
+  await expect(primary).toContainText("prediction market 2?");
+  await primary.click();
+  const dialog = page.getByRole("dialog", { name: "Compare odds" });
+  await dialog.getByLabel("Kalshi Yes price in cents").fill("45");
+  await expect(dialog.getByRole("status")).toContainText("+5 pp");
+  await expect(dialog).toContainText("excludes fees and spreads");
   await expectNoHorizontalOverflow(page);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
   expect(reads).toBe(1);
   expect(api.evaluations).toBe(0);
+  expect(api.blockedWrites).toEqual([]);
 });
 
 test("top stories keep attribution, deep links and sharing without calling a model", async ({ page, api }) => {
@@ -204,32 +201,15 @@ test("top stories keep attribution, deep links and sharing without calling a mod
   expect(api.blockedWrites).toEqual([]);
 });
 
-test("the ticker uses real minute closes, links to the chart, and expires without a refetch", async ({ page, api }) => {
+test("expired market quotes retire locally even while comparing", async ({ page, api }) => {
   await page.clock.install({ time: new Date(AT) });
-  const snapshot = hyperliquidFixture();
-  const start = Date.parse(AT) - 60 * 60_000;
-  const perp = { ...snapshot.perps[0]!,
-    mark_history: [{ observed_at: new Date(start).toISOString(), mark_price: 45999, open_interest: 9950 }],
-    minute_closes: { start, closes: Array.from({ length: 61 }, (_, i) => 46000 + i) } };
-  let reads = 0;
-  await page.route("**/api/markets?include=hyperliquid", route => {
-    reads++;
-    return route.fulfill({ json: { markets: [], hyperliquid: { ...snapshot, perps: [perp] } } });
-  });
   await page.goto("/");
-  const price = page.getByRole("navigation", { name: "Hyperliquid perpetual prices" }).getByRole("link");
-  await expect(price).toContainText("$46,060.00");
-  await expect(price).toContainText("+0.13%");
-  await expect(price).toHaveAttribute("href", "/app?perp=BTC#perps");
-  await expect(price.locator("polyline")).toHaveAttribute("points", /^0,32\.0 .*120,4\.0$/);
-  const chart = price.locator(".flight-chart");
-  await expect(chart).toHaveCSS("animation-name", "none");
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await expect(chart).toHaveCSS("animation-name", "flight-draw");
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.clock.fastForward(12 * 60_000 + 5);
-  await expect(price).toHaveCount(0);
-  expect(reads).toBe(1);
+  await page.locator(".pick-card").first().click();
+  await page.clock.fastForward(5 * 60_000 + 50);
+  await expect(page.locator(".pick-card")).toHaveCount(0);
+  await expect(page.getByLabel("Kalshi Yes price in cents")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toContainText(/expired|refresh/i);
+  expect(sortedReads(api.reads)).toEqual(homeReads);
   expect(api.evaluations).toBe(0);
 });
 
@@ -318,4 +298,37 @@ test("Hyperliquid stays usable through Polymarket failure then expires without p
   await expect(page.locator(".hip-contract, .perp-strip")).toHaveCount(0);
   await expect(page.locator("#hyperliquid")).toContainText("Snapshot unavailable");
   expect(calls).toBe(1);
+});
+
+test("app research keeps the contract and quote when closing the Kalshi comparison", async ({page, api}) => {
+  await page.goto("/app/markets?venue=polymarket&contract=polymarket%3Atest-prediction-1&side=0");
+  const trigger = page.getByRole("button", { name: "Compare with Kalshi" });
+  await expect(trigger).toBeVisible();
+  const reads = api.reads.length;
+  const url = page.url();
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Compare odds" });
+  await dialog.getByLabel("Kalshi Yes price in cents").fill("55");
+  await expect(dialog.getByRole("status")).toContainText("-5 pp");
+  await dialog.getByRole("button", { name: "Back to market research" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(url);
+  await expect(trigger).toBeFocused();
+  expect(api.reads.length).toBe(reads);
+  expect(api.evaluations).toBe(0);
+  expect(api.blockedWrites).toEqual([]);
+});
+
+test("app and guide share the moving sky and an accessible pause control", async ({page, api}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  for (const path of ["/app", "/app/markets", "/app/crypto", "/app/stocks", "/docs", "/pricing"]) {
+    await page.goto(path);
+    const cloud = page.locator(".flight-cloud").first();
+    await expect(cloud).toHaveCSS("animation-play-state", "running");
+    await page.getByRole("button", {name:"Pause cloud motion"}).click();
+    await expect(cloud).toHaveCSS("animation-play-state", "paused");
+    await expectNoHorizontalOverflow(page);
+  }
+  expect(api.evaluations).toBe(0);
+  expect(api.blockedWrites).toEqual([]);
 });

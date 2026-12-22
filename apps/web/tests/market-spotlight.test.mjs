@@ -12,7 +12,7 @@ const { attentionFixture, emergingAttentionFixture } = load('../e2e/attention-fi
 const news = load('../components/site/news-discoveries.tsx', { './share-discovery': { default: () => null }, '@/lib/discovery-sharing': {
   assetSharePath: n => `/app/${n.asset === 'crypto' ? 'crypto' : 'stocks'}?beat=${n.beat_id}#asset-window`, safeEvidenceUrl: s => s.startsWith('https://') ? s : undefined,
 } });
-const shared = load('../components/site/home-attention-preview.tsx', { './hero-dots': load('../components/site/hero-dots.tsx'), './news-discoveries': news, './share-discovery': { default: () => null }, '@rarebird/contracts': attentionContract, './use-attention-feed': {} });
+const shared = load('../components/site/home-attention-preview.tsx', { './cloud-layers': load('../components/site/cloud-layers.tsx'), './news-discoveries': news, './share-discovery': { default: () => null }, '@rarebird/contracts': attentionContract, './use-attention-feed': {} });
 const { MarketSpotlightPanel, AttentionAssessmentDetail } = load('../components/site/market-spotlight.tsx', { './share-discovery': { default: () => null }, '@rarebird/contracts': attentionContract, './news-discoveries': news, './home-attention-preview': shared, './use-attention-feed': {} });
 const now = Date.parse('2026-11-30T15:00:00Z');
 const render = (data, props = {}) => renderToStaticMarkup(createElement(MarketSpotlightPanel, { data, now, ...props }));

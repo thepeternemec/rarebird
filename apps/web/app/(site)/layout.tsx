@@ -4,6 +4,7 @@ import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import "./design-system.css";
 import "./site-chrome.css";
+import "@/components/site/flight-sky.css";
 import "@/components/site/public-page.css";
 import UIMotion from "@/components/site/ui-motion";
 
@@ -48,4 +49,3 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     </html>
   );
 }
-

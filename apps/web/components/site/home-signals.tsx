@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, ChevronLeft, ChevronRight, RefreshCw, Newspaper } from "lucide-react";
 import { buildOpeningFeed, type OpeningCandidate } from "@/lib/prediction-openings";
 import { newsCoverage } from "@/lib/news-coverage";
 import { HomeAssetAttentionPanel } from "./home-asset-attention";
 import { MarketBoard, venueSnapshot } from "./home-polymarket-feed";
 import { useOpeningSnapshot } from "./use-opening-snapshot";
-import { derivatives, isDeveloping, storyCue, storyIndex, storyPairing, storyPriceWatch } from "@/lib/signal-desk";
-import CryptoMark from "./crypto-mark";
+import { isDeveloping, storyCue, storyIndex, storyPairing, storyPriceWatch } from "@/lib/signal-desk";
+import MarketPicks from "./market-picks";
+import { marketPicks } from "@/lib/market-picks";
+import { POLYMARKET_SNAPSHOT_MS } from "@/lib/home-polymarket";
 import { SignalMark } from "./asset-mark";
 import ShareDiscovery from "./share-discovery";
 
@@ -25,90 +27,6 @@ export function distinctMarkets(rows: OpeningCandidate[]) {
     seen.add(report.report_id);
     return true;
   }).slice(0, 12);
-}
-
-type Position = ReturnType<typeof derivatives>["positions"][number];
-
-const coinNames: Record<string, string> = { BTC: "Bitcoin", ETH: "Ethereum", SOL: "Solana", HYPE: "Hyperliquid" };
-
-function PriceStrip({ positions, loading }: { positions: Position[]; loading: boolean }) {
-  const [picked, setPicked] = useState("BTC");
-  const touch = useRef<{ x: number; y: number } | null>(null);
-  const count = positions.length;
-  if (!count) return <div className="flight-venues">
-    {loading ? <span role="status">Reading markets…</span> : <>
-      <a href="/app/markets?venue=polymarket">Polymarket <ArrowUpRight size={16} /></a>
-      <a href="/app/markets?venue=hyperliquid">Hyperliquid <ArrowUpRight size={16} /></a>
-    </>}
-  </div>;
-  const active = Math.max(0, positions.findIndex(p => p.ticker === picked));
-  const select = (offset: number) => setPicked(positions[(active + count + offset) % count]!.ticker);
-  const current = positions[active]!;
-  // Put the focused card in the middle. Navigation only reorders the current snapshot.
-  const cards = count === 1 ? [0] : count === 2 ? [-1, 0] : [-1, 0, 1];
-  return <nav className="flight-tape" aria-label="Hyperliquid perpetual prices">
-    <div className="flight-stack" data-count={cards.length}
-      onTouchStart={event => {
-        const point = event.touches[0];
-        touch.current = event.touches.length === 1 && point ? { x: point.clientX, y: point.clientY } : null;
-      }}
-      onTouchEnd={event => {
-        const start = touch.current, end = event.changedTouches[0];
-        touch.current = null;
-        if (!start || !end || count < 2) return;
-        const dx = end.clientX - start.x;
-        if (Math.abs(dx) > Math.max(42, Math.abs(end.clientY - start.y) * 1.6)) select(dx < 0 ? 1 : -1);
-      }}>
-      {cards.filter(Boolean).map(offset => {
-        const side = positions[(active + count + offset) % count]!;
-        const Arrow = offset < 0 ? ChevronLeft : ChevronRight;
-        return <button key={side.id} className="flight-side" type="button" data-side={offset < 0 ? "left" : "right"}
-          aria-label={`Show ${side.ticker} chart`} onClick={() => select(offset)}>
-          <CryptoMark ticker={side.ticker} /><Arrow size={19} aria-hidden="true" />
-        </button>;
-      })}
-      {cards.map(offset => {
-        const row = positions[(active + count + offset) % count]!;
-        const history = row.minuteCloses;
-        const closes = history?.closes;
-        const values = closes ?? row.values.map(v => v.price);
-        const price = values.at(-1)!;
-        const change = (price / values[0]! - 1) * 100;
-        const minutes = closes ? 60 : row.minutes;
-        const from = Math.min(...values), span = Math.max(...values) - from;
-        const points = closes?.map((price, i) => `${i * 2},${span ? (32 - (price - from) / span * 28).toFixed(1) : 18}`).join(" ");
-        const at = history ? history.start + 60 * 60_000 : row.observed;
-        const observed = new Date(at).toISOString();
-        return <a key={row.id} data-slot={offset === 0 ? "center" : offset === -1 ? "left" : "right"} href={`/app?perp=${row.ticker}#perps`} data-move={change < 0 ? "down" : change > 0 ? "up" : "flat"}
-          title={`Hyperliquid · ${closes ? "1-minute closes" : "Mark price"} · ${utc(observed)}`}>
-          <div className="flight-quote">
-            <CryptoMark ticker={row.ticker} />
-            <strong>{coinNames[row.ticker] ?? row.ticker}</strong>
-            <small>{row.ticker}</small>
-            <ArrowUpRight size={18} aria-hidden="true" />
-          </div>
-          <div className="flight-amount">
-            <b>{price.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: price < 100 ? 3 : 2 })}</b>
-            <span>{change > 0 ? "+" : ""}{change.toFixed(Math.abs(change) < .01 && change ? 3 : 2)}%</span>
-            <small>{minutes === 60 ? "1h" : `${minutes}m`}</small>
-          </div>
-          {points && <svg viewBox="-2 0 124 39" preserveAspectRatio="none" className="flight-chart" aria-hidden="true">
-            <defs><linearGradient id={`fill-${row.ticker}`} x1="0" x2="0" y1="0" y2="1">
-              <stop stopColor="currentColor" stopOpacity=".17" /><stop offset="1" stopColor="currentColor" stopOpacity="0" />
-            </linearGradient></defs>
-            <polygon points={`0,36 ${points} 120,36`} fill={`url(#fill-${row.ticker})`}/>
-            <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-          </svg>}
-          <time className="sr-only" dateTime={observed}>{utc(observed)}</time>
-        </a>;
-      })}
-    </div>
-    <div className="flight-stepper">
-      {count > 1 && <button aria-label="Previous asset" type="button" onClick={() => select(-1)}><ChevronLeft size={17} /></button>}
-      <span aria-live="polite"><b>{current.ticker}</b> · Hyperliquid perp · {utc(new Date(current.minuteCloses ? current.minuteCloses.start + 3_600_000 : current.observed).toISOString())}</span>
-      {count > 1 && <button aria-label="Next asset" type="button" onClick={() => select(1)}><ChevronRight size={17} /></button>}
-    </div>
-  </nav>;
 }
 
 function SignalPreview({ story, market, now }: { story: OpeningCandidate; market?: OpeningCandidate; now: number }) {
@@ -179,11 +97,7 @@ export default function HomeSignals() {
   const feed = useMemo(() => sources && buildOpeningFeed(sources.attention, sources.markets, now), [sources, now]);
   const board = useMemo(() => sources && venueSnapshot(sources.markets), [sources]);
   const markets = useMemo(() => distinctMarkets(feed?.allCandidates ?? []), [feed]);
-  const positions = useMemo(() => {
-    const { positions } = derivatives(board?.hyperliquid, now);
-    const order = ["BTC", "SOL", "HYPE", "ETH"];
-    return positions.sort((a, b) => order.indexOf(a.ticker) - order.indexOf(b.ticker));
-  }, [board, now]);
+  const picks = useMemo(() => marketPicks(sources?.markets, feed?.allCandidates ?? [], now), [sources, feed, now]);
   const { stories, links } = useMemo(() => storyIndex(feed?.allCandidates ?? [], now), [feed, now]);
   const preview = stories.filter(row => row.kind === "crypto" || row.kind === "stock").slice(0, 3);
   const index = Math.max(0, markets.findIndex(m => m.id === selected));
@@ -198,13 +112,14 @@ export default function HomeSignals() {
     const attentionExpiry = Date.parse(sources?.attention?.valid_until ?? "");
     const venueExpiry = Date.parse(board?.hyperliquid?.valid_until ?? "");
     const deadline = Math.min(...[Date.parse(feed?.validUntil ?? ""), attentionExpiry, venueExpiry,
-      ...positions.map(position => position.observed + 12 * 60_000)].filter(at => at > now));
+      board ? board.loadedAt + POLYMARKET_SNAPSHOT_MS : NaN,
+      ...(board?.markets ?? []).map(m => Date.parse(m.end_date ?? ""))].filter(at => at > now));
     if (!Number.isFinite(deadline)) return;
     const expire = () => { if (Date.now() >= deadline) setNow(Date.now()); };
     const timer = window.setTimeout(expire, Math.max(0, Math.min(2_147_483_647, deadline - Date.now())));
     document.addEventListener("visibilitychange", expire);
     return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", expire); };
-  }, [feed, sources, board, positions, now, setNow]);
+  }, [feed, sources, board, now, setNow]);
 
   useEffect(() => {
     function restore() {
@@ -220,7 +135,7 @@ export default function HomeSignals() {
   }, []);
 
   return <>
-    <PriceStrip positions={positions} loading={loading} />
+    <MarketPicks picks={picks} loading={loading} />
     <section className="flight-width flight-feed" id="openings" aria-labelledby="feed-title">
       <div className="flight-feed-head">
         <h2 id="feed-title">Market feed</h2>

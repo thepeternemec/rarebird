@@ -1,0 +1,45 @@
+/* Compact sky masthead shared by the reader and plan picker. */
+.rb-public:is(.documentation-page, .rb-pricing-page) {
+  --guide-panel: color-mix(in srgb, var(--rb-surface) 94%, #8793ff);
+  --guide-tint: color-mix(in srgb, var(--rb-canvas) 91%, #869bff);
+  --guide-line: color-mix(in srgb, var(--rb-line) 82%, #9daaff);
+  --guide-mint: color-mix(in srgb, var(--guide-panel) 86%, #41d9b5);
+  background: var(--guide-tint);
+}
+.guide-sky {
+  position: relative; isolation: isolate; color: white; background: #08278b;
+}
+.guide-sky .rb-page-hero { padding: clamp(32px, 3.2vw, 52px) 0 clamp(58px, 5vw, 80px); }
+.guide-sky .rb-page-eyebrow {
+  gap: 7px; padding: 0; min-height: 0; margin-bottom: 14px; letter-spacing: -.01em;
+  background: none; color: #eef5ff; font: 550 14px/1.35 var(--font-sans);
+}
+.guide-sky .rb-page-hero h1 {
+  margin: 0 auto; color: white; line-height: 1.06; letter-spacing: -.055em; text-wrap: balance;
+}
+.guide-sky .rb-page-lede {
+  max-width: 555px; margin: 14px auto 0 !important;
+  color: #f0f5ff; font-size: 17px; line-height: 1.5; text-wrap: balance;
+}
+.guide-sky .rb-page-actions { margin-top: 24px; gap: 10px; }
+.guide-sky .rb-page-button {
+  background: #f7f9ff; color: #123eca; border-radius: 14px; letter-spacing: -.012em;
+  box-shadow: 0 3px 8px #001c7826;
+}
+.guide-sky .rb-page-button:hover { background: #e8f1ff; color: #08278b; }
+.guide-sky .rb-page-button--secondary { background: #0a33984d; border-color: #ffffff75; color: white; box-shadow: none; }
+.guide-sky .rb-page-button--secondary:hover { background: #08278b99; color: white; }
+.guide-sky .rb-page-button:focus-visible { outline-color: white; }
+.guide-sky .rb-page-hero-note { margin: 14px auto 0; color: white; }
+@media (max-width: 760px) {
+  .guide-sky .rb-page-hero { padding: 26px 0 57px; }
+  .guide-sky .rb-page-eyebrow { margin-bottom: 12px; font-size: 13px; }
+  .guide-sky .rb-page-lede { max-width: 440px; margin-top: 12px !important; font-size: 15px; }
+  .guide-sky .rb-page-actions { gap: 8px; margin-top: 20px; }
+  .guide-sky .rb-page-button { gap: 6px; padding-inline: 12px; }
+  .guide-sky .rb-page-hero-note { margin-top: 12px; }
+}
+@media (max-width: 370px) {
+  .guide-sky .rb-page-button { padding-inline: 11px; }
+  .guide-sky .rb-page-button svg { display: none; }
+}

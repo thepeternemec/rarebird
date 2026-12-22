@@ -158,7 +158,10 @@ export function predictionCandidates(market: PredictionMarket, evidence: Predict
   // Later rule paragraphs often list other companies in a market series.
   // Use only the question and its opening resolution clause for retrieval.
   const clause = market.description?.split(/\n\s*\n|\b(?:note|clarification):/i, 1)[0] ?? "";
-  const originalText = `${market.question} ${clause}`.replace(/https?:\/\/\S+/gi, " ");
+  // A BTC/USDT settlement candle is not a request for Tether news. Preserve
+  // explicit mentions of stablecoins elsewhere in the question or rules.
+  const originalText = `${market.question} ${clause}`.replace(/https?:\/\/\S+/gi, " ")
+    .replace(/\b([A-Z0-9]{2,12})\s*\/\s*(?:USDT|USDC|BUSD|DAI)\b/g, "$1");
   // Preserve case before normalizing prose. "keys" in the rules is not KEYS.
   const symbols = new Set((originalText.match(/\$?[a-zA-Z0-9]+/g) ?? [])
     .filter(word => word.startsWith("$") || word === word.toUpperCase())

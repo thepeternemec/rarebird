@@ -24,6 +24,11 @@ const ui = load(read("components/site/public-page.tsx"), {
   "./feature-strip": load(read("components/site/feature-strip.tsx"), { "./feature-strip.css": {} }),
   "./interface-icons": icons,
 });
+const sky = load(read("components/site/flight-sky.tsx"), {
+  "./cloud-layers": load(read("components/site/cloud-layers.tsx")),
+});
+const billing = load(read("lib/pricing.ts"));
+const { stripeCheckoutUrl } = load(read("lib/stripe-checkout.ts"));
 const attentionSource = read("components/site/home-asset-attention.tsx");
 const coverage = load(read("lib/news-coverage.ts"));
 const attention = load(attentionSource, {
@@ -56,11 +61,11 @@ test("the landing and every public page family compose the same real page primit
 test("the homepage explains early signals and keeps token announcements out of the hero", () => {
   const home = load(read("app/(site)/page.tsx"), {
     "@/lib/seo": seo,
-    "@/lib/pricing": load(read("lib/pricing.ts")),
+    "@/lib/pricing": billing,
     "@/lib/navigation": load(read("lib/navigation.ts")),
     "@/components/site/public-page": ui,
     "@/components/site/brand-mark": load(read("components/site/brand-mark.tsx")),
-    "@/components/site/flight-sky": load(read("components/site/flight-sky.tsx")),
+    "@/components/site/flight-sky": sky,
     "@/components/site/home-signals": { default: () => h("section", { id: "openings" }) },
     "./rarebird-home.css": {},
   });
@@ -75,7 +80,10 @@ test("the homepage explains early signals and keeps token announcements out of t
   assert.match(markup, /href="\/app\/markets\?venue=polymarket"/);
   const hero = markup.split("</section>")[0];
   assert.doesNotMatch(hero, /airdrop|token drop|rarebird-prism|flight-coin/i);
-  assert.match(hero, /Polymarket and Hyperliquid/);
+  assert.match(hero, /Polymarket odds and compare your Kalshi quote/);
+  const faq = markup.split('id="faq"')[1];
+  assert.match(faq, /<summary>[^<]*Kalshi/);
+  assert.doesNotMatch(faq, /API or MCP|Can I use the feed in my own app/);
   assert.match(markup, /id="airdrop"/);
   assert.match(copy, /Find your edge in prediction markets/);
   assert.match(copy, /Check market fit/);
@@ -216,15 +224,64 @@ test("shared public composition has one focusable main and hero, native FAQ and 
   assert.doesNotMatch(markup, /style="[^"]*opacity:0|aria-hidden="true"[^>]*>Evidence first/);
 });
 
-test("agent pricing clearly labels proposed rates and never promises active charging", async () => {
-  const billing = load(read("lib/pricing.ts"));
+test("the reader guide leads with three steps and keeps developer endpoints in the reference", () => {
+  const article = load(read("components/site/docs-article.tsx"), {
+    "./public-page": ui,
+    "@/components/site/flight-sky": sky,
+    "./docs-side": { default: () => null },
+    "./docs-contents": { default: () => null },
+    "./docs-page-controls": { DocsBreadcrumb: () => null, DocsPagination: () => null },
+  });
+  const { default: Docs } = load(read("app/(site)/docs/page.tsx"), {
+    "@/lib/seo": seo,
+    "@/components/site/docs-article": article,
+    "@/components/site/public-page": ui,
+  });
+  const html = renderToStaticMarkup(h(Docs));
+  assert.match(html, /data-scene="cover"/);
+  assert.match(html, /href="\/app"[^>]*>Explore signals/);
+  assert.match(html, /Open the story.*Compare the timing.*Read the market rules.*For developers/s);
+  for (const href of ["/docs/intelligence", "/docs/quickstart", "/docs/try", "/docs/connect#first-rest-requests"]) {
+    assert.ok(html.includes('href="' + href + '"'), href);
+  }
+  assert.doesNotMatch(html, /<pre\b|\/api\/|rarebird_/);
+});
+
+function renderPricing(checkout) {
   const { default: Pricing } = load(read("app/(site)/pricing/page.tsx"), {
     "@/lib/pricing": billing,
+    "@/lib/stripe-checkout": { stripeCheckoutUrl: () => checkout },
+    "@/components/site/flight-sky": sky,
     "@/lib/seo": seo,
     "@/components/site/public-page": ui,
     "./pricing.css": {},
   });
-  const html = renderToStaticMarkup(h(Pricing));
+  return renderToStaticMarkup(h(Pricing));
+}
+
+test("Stripe checkout requires an explicit launch, a 2027 build and a hosted payment link", () => {
+  const launch = Date.UTC(2027, 0, 1);
+  const link = "https://buy.stripe.com/AbC123";
+  assert.equal(stripeCheckoutUrl("true", link, launch - 1), null);
+  for (const flag of ["false", "", "1"]) assert.equal(stripeCheckoutUrl(flag, link, launch), null);
+  for (const badLink of [
+    "", "http://buy.stripe.com/abc", "https://buy.stripe.com.example.org/abc",
+    "https://buy.stripe.com/", link + "/extra", link + "?ref=123", link + "#fragment",
+  ]) assert.equal(stripeCheckoutUrl("true", badLink, launch), null, badLink);
+  const checkout = stripeCheckoutUrl("true", link, launch);
+  assert.equal(checkout, link);
+  const html = renderPricing(checkout);
+  assert.ok(html.includes('href="' + link + '"'));
+  assert.match(html, /Subscribe with Stripe/);
+  assert.doesNotMatch(html, /Billing is not enabled|Can I subscribe now/);
+});
+
+test("early access has no checkout and developer rates are behind a closed disclosure", () => {
+  const html = renderPricing(null);
+  assert.match(html, /data-scene="cover"/);
+  assert.match(html, /No card needed/);
+  assert.doesNotMatch(html, /buy\.stripe\.com|Subscribe with Stripe|<form\b/);
+  assert.match(html, /<details class="rb-agent-rates"><summary[^>]*>Developer pricing/);
   const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
   for (const micro of [billing.PRICE.checkEmpty, billing.PRICE.checkMoved]) assert.ok(text.includes(`$${micro / billing.MICRO_PER_DOLLAR}`));
   assert.equal(billing.APP_MONTHLY_PRICE, "$3.99");

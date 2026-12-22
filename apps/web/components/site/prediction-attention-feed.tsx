@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Wave } from "./hero-dots";
+import { CloudLayers } from "./cloud-layers";
 import { ArrowDown, ArrowUpRight, Pause, Play } from "lucide-react";
 import type { PredictionAttentionStory, PredictionEvidence } from "@/lib/prediction-evidence";
 import { predictionMarketHref } from "@/lib/prediction-evidence";
@@ -58,7 +58,7 @@ export function PredictionAttentionFeed({ stories, feedState, marketState, onOpe
   };
   return <section className="prediction-attention" aria-label="Market attention">
      <header className="tw-focus">
-       <div className="tw-ribbon" aria-hidden="true"><Wave compact paused={paused} /></div>
+       <div className="tw-ribbon" aria-hidden="true"><CloudLayers variant="ribbon" paused={paused} /></div>
        <div><h2>Market <span>attention</span></h2>
          <p>Explore related headlines, then check whether the news fits the Polymarket rules.</p>
        </div>

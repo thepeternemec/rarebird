@@ -9,6 +9,9 @@ import { createPortal } from "react-dom";
 import DiscoveryDesk from "./discovery-desk";
 import SignalRadar from "./signal-radar";
 import MarketPulse from "./market-pulse";
+import FlightSky from "./flight-sky";
+import MarketPicks from "./market-picks";
+import { marketPicks } from "@/lib/market-picks";
 import { MovementPreview } from "./movement-board";
 import { movementRows, byMagnitude, significant } from "@/lib/movement";
 import { marketReactions, pulseEntries } from "@/lib/market-reactions";
@@ -170,6 +173,7 @@ export default function PredictionFrontpage() {
 
   const feed: OpeningFeed | null = useMemo(() => sources && now ? buildOpeningFeed(sources.attention, sources.markets, now) : null, [sources, now]);
   const board = useMemo(() => sources ? venueSnapshot(sources.markets) : null, [sources]);
+  const picks = useMemo(() => marketPicks(sources?.markets, feed?.allCandidates ?? [], now), [sources,feed,now]);
   const desk = useMemo(() => derivatives(board?.hyperliquid, now), [board,now]);
   const reactions = useMemo(() => marketReactions(desk.positions,board?.hyperliquid,sources?.markets,feed?.allCandidates??[],now),
     [desk,board,sources,feed,now]);
@@ -184,6 +188,10 @@ export default function PredictionFrontpage() {
   const displayed = sources?.attention?.news_discoveries?.length ?? 0;
   const { label: newsLabel, counts } = newsCoverage(sources?.attention, now);
 
+  const [showCharts, setShowCharts] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(location.search).has("perp") || location.hash === "#perps") setShowCharts(true);
+  }, []);
   const [chartTarget, setChartTarget] = useState<{ticker: string} | null>(null);
   const [extraCount, setExtraCount] = useState(0);
   const { ranked, developing: developments, measured, news } = marketAttention(allCandidates, stories);
@@ -219,6 +227,10 @@ export default function PredictionFrontpage() {
   const spotlight = featured ? visible.slice(0, 5) : [];
   const index = Math.max(0, spotlight.findIndex(c => c.id === spotlightId));
   const lead = spotlight[index];
+  // Prefer a question with the exact same report as the spotlight, when available.
+  const paired = lead?.evidence[0]?.report_id;
+  const linkedPick = paired ? picks.find(pick => pick.report?.report_id === paired) : undefined;
+  const orderedPicks = linkedPick ? [linkedPick, ...picks.filter(pick => pick !== linkedPick)] : picks;
   const tiles = visible.filter(c => c !== lead);
   const inspected = allCandidates.find(c => c.id === inspectId);
   useEffect(() => {
@@ -405,15 +417,20 @@ export default function PredictionFrontpage() {
     </div>}
   </form>;
   const refreshControl = <button className="desk-refresh" type="button" aria-label="Refresh prediction feed" disabled={loading} onClick={refresh}><RefreshCw size={16}/></button>;
-  const tools=board && <SignalRadar onChart={ticker => setChartTarget({ticker})} body={sources?.markets} desk={desk} now={now}/>;
+  const tools=board && <SignalRadar onChart={ticker => { setShowCharts(true); setChartTarget({ticker}); }} body={sources?.markets} desk={desk} now={now}/>;
   return <>
     {searchHost ? createPortal(search,searchHost) : <div className="desk-hidden">{search}</div>}
     <section className="of-front of-front-app" id="openings" aria-labelledby="openings-title" data-state={feedState} aria-busy={loading}>
     <div className="of-shell">
-    {!shared && active.key === "top" && (lead || movers.length > 0) && <div className="signal-spotlights">
-      {lead && card(lead,slide)}
-      {!!movers.length && <MovementPreview rows={movers}/>}
-    </div>}
+    {!shared && active.key === "top" && <>
+      {(lead || picks.length > 0 || movers.length > 0) && <div className="signal-spotlights">
+        <FlightSky variant="app" />
+        {lead && card(lead,slide)}
+        <MarketPicks key={linkedPick?.market.id ?? "browse"} compact={!!lead} picks={orderedPicks} loading={loading} />
+        {!picks.length && !!movers.length && <MovementPreview rows={movers}/>}
+      </div>}
+      {!!picks.length && !!movers.length && <MovementPreview rows={movers}/>}
+    </>}
     {loading && !feed && <div className="signal-placeholder" aria-hidden="true"/>}
     <div id="watching" className="desk-signals-head">
       <h1 id="openings-title">Market attention</h1>
@@ -573,7 +590,12 @@ export default function PredictionFrontpage() {
       {tools}
     </details>}
   </div> : tools)}
-  {!shared && filter !== "watching" && <div id="perps" tabIndex={-1}><DiscoveryDesk target={chartTarget} board={board} now={now} loading={loading}/></div>}
+  {!shared && filter !== "watching" && (!!desk.positions.length || showCharts) &&
+    <details className="mp-tools" id="perps" tabIndex={-1} open={showCharts}
+      onToggle={event => setShowCharts(event.currentTarget.open)}>
+      <summary>Perp charts <span>Hyperliquid · Price and open interest</span><ChevronDown size={16}/></summary>
+      {showCharts && <DiscoveryDesk target={chartTarget} board={board} now={now} loading={loading}/>}
+    </details>}
   <MarketBoard workspace snapshot={board} loading={loading} onRefresh={refresh} />
   </>;
 }

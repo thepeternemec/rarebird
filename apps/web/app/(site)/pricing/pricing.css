@@ -1,34 +1,58 @@
-.rb-pricing-page { --plan-mint: var(--rb-positive); --plan-violet: var(--rb-brand); }
-.rb-pricing-page .rb-site-width { max-width: 1040px; }
-.rb-pricing-page .rb-page-hero { padding-bottom: 42px; }
-.rb-pricing-page .rb-page-hero h1 { min-height: 0; line-height: 1.06; letter-spacing: -.055em; }
-.rb-pricing-page .rb-page-hero h1 span { color: var(--plan-violet); }
-.rb-pricing-page .rb-page-lede { line-height: 1.5; text-wrap: balance; }
-.rb-pricing-page .rb-page-section { padding-block: 0 clamp(56px, 7vw, 96px); }
-.rb-pricing-page .rb-price-faq { padding-top: 40px; }
-.rb-pricing-page .rb-section-heading { margin-bottom: 24px; }
+@import "../docs/guide-cover.css";
+
+.rb-pricing-page .rb-site-width { max-width: 1000px; }
+.rb-pricing-page .guide-sky h1 > span { color: #ceffef; }
+.rb-pricing-page .rb-price-section { padding-block: 0 18px; }
+.rb-pricing-page #openings { padding-top: clamp(20px, 3vw, 36px); }
+.rb-pricing-page .rb-price-faq { margin-top: 20px; padding-top: 36px; border-color: var(--guide-line); }
 .rb-pricing-page .rb-section-heading h2 { letter-spacing: -.04em; }
-.rb-pricing-page .rb-section-heading p { margin-top: 16px; }
 .rb-price-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.rb-price-card { --plan-accent: var(--rb-muted); display: flex; flex-direction: column; min-width: 0; padding: clamp(20px, 3vw, 32px); border: 1px solid var(--rb-line); border-radius: 18px; background: var(--rb-surface); }
+.rb-price-card {
+  display: flex; flex-direction: column; min-width: 0; padding: clamp(20px, 3vw, 32px);
+  border: 1px solid var(--guide-line); border-radius: 22px; background: var(--guide-panel);
+}
 .rb-price-card header { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
-.rb-price-card :is(h2,h3) { font-size: 19px; line-height: 1.25; font-weight: 550; letter-spacing: -.025em; }
-.rb-price-badge { color: var(--plan-accent); font: 500 11px/1.5 var(--font-mono); }
-.rb-price-amount { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
-.rb-price-amount strong { font: 550 36px/1 var(--font-sans); letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
-.rb-price-amount span, .rb-price-sub { color: var(--rb-muted); font: 14px/1.5 var(--font-sans); }
+.rb-price-card :is(h2,h3) { font-size: 19px; line-height: 1.25; font-weight: 580; letter-spacing: -.025em; }
+.rb-price-badge {
+  color: var(--plan-accent); font: 560 12px/1.5 var(--font-sans); padding: 4px 10px;
+  background: color-mix(in srgb, var(--plan-accent) 8%, var(--guide-panel)); border-radius: 20px;
+}
+.rb-price-amount { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+.rb-price-amount strong { font: 550 34px/1 var(--font-sans); letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.rb-price-amount span, .rb-price-sub { color: var(--rb-secondary); font: 14px/1.5 var(--font-sans); }
 .rb-price-sub { margin-top: 8px; }
-.rb-price-note { margin-top: 16px; font-size: 14px; color: var(--rb-muted); line-height: 1.55; }
-.rb-app-plans .rb-price-card { --plan-accent: var(--plan-mint); background: radial-gradient(ellipse at 100% 0, color-mix(in srgb, var(--plan-accent) 11%, transparent), transparent 68%), var(--rb-surface); }
-.rb-app-plans .rb-price-unlimited { --plan-accent: var(--plan-violet); border-color: color-mix(in srgb, var(--plan-violet) 45%, var(--rb-line)); }
-.rb-app-plans .rb-price-amount strong { font-size: clamp(52px, 5.5vw, 68px); }
+.rb-price-note { margin-top: 16px; font-size: 14px; color: var(--rb-secondary); line-height: 1.55; }
+.rb-app-plans .rb-price-card {
+  --plan-accent: var(--rb-positive);
+  background: radial-gradient(ellipse at 100% 0, var(--guide-mint), transparent 68%), var(--guide-panel);
+  box-shadow: 0 15px 48px -36px #1834a645;
+}
+.rb-app-plans .rb-price-unlimited {
+  --plan-accent: var(--rb-brand);
+  border-color: color-mix(in srgb, var(--plan-accent) 45%, var(--guide-line));
+  background: radial-gradient(ellipse at 100% 0, #8d7aff29, transparent 68%), var(--guide-panel);
+}
+.rb-app-plans .rb-price-amount strong { font-size: clamp(48px, 5vw, 62px); }
 .rb-app-plans .rb-price-note { margin-top: auto; }
-.rb-app-plans .rb-page-button { align-self: flex-start; margin-top: auto; padding: 14px 20px; border-radius: 32px; }
-.rb-price-list { display: grid; gap: 12px; margin: 24px 0 32px; padding: 22px 0 0; border-top: 1px solid var(--rb-line); list-style: none; }
+.rb-app-plans .rb-page-button { align-self: flex-start; margin-top: auto; border-radius: 14px; }
+.rb-price-list { display: grid; gap: 10px; margin: 22px 0 28px; padding: 20px 0 0; border-top: 1px solid var(--guide-line); list-style: none; }
 .rb-price-list li { display: flex; align-items: flex-start; gap: 10px; color: var(--rb-secondary); font-size: 15px; line-height: 1.5; }
-.rb-price-list svg { flex: none; margin-top: 3px; color: var(--plan-accent); }
-.rb-price-section > .rb-page-button { margin-top: 14px; }
+.rb-price-list svg { flex: none; width: 17px; height: 17px; margin-top: 3px; color: var(--plan-accent); }
+.rb-agent-rates { border: 1px solid var(--guide-line); border-radius: 18px; padding-inline: 20px; background: var(--guide-panel); }
+.rb-agent-rates summary {
+  display: flex; align-items: center; justify-content: space-between; min-height: 56px;
+  list-style: none; cursor: pointer; color: var(--rb-secondary); font: 560 16px/1.4 var(--font-sans);
+}
+.rb-agent-rates summary::-webkit-details-marker { display: none; }
+.rb-agent-rates summary:hover { color: var(--rb-brand); }
+.rb-agent-rates summary:focus-visible { outline: 2px solid var(--rb-focus); outline-offset: 3px; }
+.rb-agent-rates[open] summary svg { transform: rotate(180deg); }
+.rb-agent-rates > p { color: var(--rb-secondary); margin-bottom: 20px; font-size: 15px; line-height: 1.55; }
+.rb-agent-rates .rb-price-card { background: var(--guide-tint); padding: 18px; border-radius: 14px; }
+.rb-agent-rates > .rb-page-button { margin-block: 8px; }
 @media (max-width: 760px) {
-  .rb-price-grid { grid-template-columns: minmax(0, 1fr); }
-  .rb-pricing-page .rb-page-hero { padding-bottom: 30px; }
+  .rb-price-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .rb-app-plans .rb-page-button { width: 100%; }
+  .rb-pricing-page .rb-price-faq { margin-top: 6px; padding-top: 24px; }
+  .rb-agent-rates { padding-inline: 14px; }
 }

@@ -34,7 +34,7 @@ const MOBILE_LINKS = NAVIGATION_LINKS.filter(link =>
 /** `insideApp` hides the redundant "Open app" entry: the visitor is already there. */
 export default function HomeNavigation({ active, contentId = "home-title", insideApp = false }: { active?: string; contentId?: string; insideApp?: boolean }) {
   const home = active === "/" && !insideApp;
-  const skyHeader = home || active === "/docs";
+  const skyHeader = home || active === "/docs" || active === "/pricing";
   const [expanded, setExpanded] = useState<string | null>(null);
   const nav = useRef<HTMLElement>(null);
   const id = useId();

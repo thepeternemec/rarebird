@@ -142,6 +142,27 @@ are listed on the [pricing page](https://www.rarebird.network/pricing#agents).
 Billing remains disabled. Publishing the planned price does not start a
 subscription or change the current model budget, access rules or schedule.
 
+The static pricing page can link to Stripe-hosted checkout after January 1,
+2027 UTC. Leave `RAREBIRD_STRIPE_CHECKOUT_ENABLED` unset during early access.
+Before launch, verify account linking, subscription fulfillment, cancellation
+and entitlement checks. These are separate from the checkout link.
+When ready, set `STRIPE_UNLIMITED_PAYMENT_LINK` to the live
+`https://buy.stripe.com/…` link for the monthly plan, set
+`RAREBIRD_STRIPE_CHECKOUT_ENABLED=true` and rebuild. No Stripe secret
+belongs in either value. Rebuild with the flag disabled to hide checkout.
+
+## Comparing odds
+
+The landing page and Discover reuse the existing Polymarket snapshot.
+Cards show one binary question per event, prioritizing those with reporting.
+Quotes expire after five minutes or at market close, whichever comes first.
+The timestamp marks the feed snapshot. The upstream price may be cached.
+
+Kalshi prices are entered by the reader and stay in the open dialog.
+The gap is the Polymarket Yes price minus the entered Yes price in cents,
+displayed in percentage points. Matching contracts, fees and available
+liquidity still need to be checked on the venues.
+
 ## Verification
 
 `apps/api/src/lib/prediction-opening.test.ts` covers the typed Jev input,

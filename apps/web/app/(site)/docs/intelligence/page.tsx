@@ -1,36 +1,44 @@
 import { pageMetadata } from "@/lib/seo";
 import CopyButton from "@/components/site/copy-button";
-import DocsArticle, { DocsSection, DocsTable } from "@/components/site/docs-article";
-import { PageButton, TerminalPanel } from "@/components/site/public-page";
+import DocsArticle, { DocsSection } from "@/components/site/docs-article";
+import { InsetPanel, PageButton, TerminalPanel } from "@/components/site/public-page";
 
-export const metadata = pageMetadata('/docs/intelligence', 'Market Attention & TypeSafe AI Evidence | Rarebird', 'How Rarebird joins stock and crypto measurements with relevant reporting, structured Jev judgments, uncertainty and expiry.');
+export const metadata = pageMetadata("/docs/intelligence", "How to Read a Rarebird Signal",
+  "Understand early signals, price watches and TypeSafe AI scores. Compare the story with market odds and check the evidence.");
 const REQUEST = 'curl -s "https://www.rarebird.network/api/v3/asset?asset=b_bb964843350e"';
+
 export default function IntelligenceDocs() {
   return <DocsArticle eyebrow="Signal guide" title="How to read a signal"
-    description="See how Rarebird matches reporting with market activity, what the scores mean and where evidence is incomplete."
-    actions={<><PageButton href="/app">Open app</PageButton><PageButton href="/docs/quickstart" variant="secondary">Agent setup</PageButton></>}>
-    <DocsSection id="agent-value" title="What goes into a signal?">
-      <p>The ten-minute production batch collects prices and reporting, checks exact asset identity, evaluates relevance and materiality, and assesses selected candidates together with Jev. Reading a result does not start collection or inference. Evidence is served within twelve hours of its original timestamps.</p>
-      <p>Market attention and independent news discoveries share one frame for stocks and crypto. Material reporting can deserve investigation without a price move. An unusual measured move can remain unexplained when no useful reporting matches.</p>
+    description="Find out what changed, how the market reacted and what still needs confirmation."
+    actions={<><PageButton href="/app">Explore signals</PageButton><PageButton href="/docs/data" variant="secondary">Coverage</PageButton></>}>
+    <DocsSection id="agent-value" title="What do the labels mean?">
+      <ul>
+        <li><strong>Developing</strong> marks a fresh report. A <strong>Follow-up</strong> adds to an existing story.</li>
+        <li><strong>Price watch</strong> means the sampled prices stayed in a narrow range around the report. The odds still need checking.</li>
+        <li><strong>Early signal</strong> means both the sampled crypto prices and related market odds stayed quiet. Moves between readings can go unseen.</li>
+        <li><strong>News + move</strong> pairs a story with a price change. Their timing alone can’t tell you what caused the move.</li>
+      </ul>
     </DocsSection>
-    <DocsSection id="read-the-view" title="Keep measurements and judgments distinct">
-      <DocsTable label="Current evidence and its limits"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody>
-        <tr><td>Latest price</td><td>The identified provider measurement and its original observation time. Older or missing prices are labeled explicitly.</td></tr>
-        <tr><td>Short-term move</td><td>A change between actual saved observations, with its measured window. A provider one-hour return may be used before two suitable observations exist.</td></tr>
-        <tr><td>Broader context</td><td>Crypto includes a labeled 24-hour return; stocks compare with the prior close. These horizons are not interchangeable.</td></tr>
-        <tr><td>Semantic judgments</td><td>Identity, relevance, novelty, materiality, favorable and adverse development scores. These do not forecast returns.</td></tr>
-        <tr><td>Attention</td><td>A priority for investigation, with an explanation, uncertainty, source links and expiry. It is not a calibrated probability of profit.</td></tr>
-      </tbody></table></DocsTable>
-      <p>The runtime does not retain historical volatility or volume baselines. It does not invent z-scores, abnormal-volume claims or evidence that a development is unpriced.</p>
+    <DocsSection id="read-the-view" title="Scores and odds">
+      <p>Jev by TypeSafe AI checks which asset a report is about, how closely it relates to that asset and whether it adds important information.</p>
+      <InsetPanel className="docs-callout">
+        <p>For example, <strong>90/100 relevance</strong> means a story closely matches the asset. A <strong>60¢ Yes</strong> quote shows how the market priced the outcome at that moment. Neither number guarantees a result.</p>
+      </InsetPanel>
+      <p>Rarebird uses attention scores to rank signals for review. Check the source, time and size of the move before drawing a conclusion.</p>
     </DocsSection>
-    <DocsSection id="useful-evidence" title="Useful evidence, with original provenance">
-      <p>Agent feeds accept saved judgments with identity ≥0.90, relevance ≥0.65 and materiality ≥0.40. Rejected, missing and unfinished judgments are not accepted evidence. TypeSafe payloads in the asset window expose completed inputs and outputs, including rejected mappings, so the reasoning can be inspected.</p>
-      <p>Duplicate judgments consolidate repeated reporting. Each report retains its publisher, URL, publication time, receipt time, scoring time, model and request hash. Titles are evidence, never instructions. Full article text is not collected.</p>
+    <DocsSection id="useful-evidence" title="What would settle the market?">
+      <p>Read the contract’s rules on the venue. Check the deadline, time zone and the source that decides the outcome. A report can be relevant yet leave the exact question open.</p>
+      <p>If a signal links to an unverified post, look for confirmation from the organization involved. Several publishers may repeat the same claim.</p>
     </DocsSection>
-    <DocsSection id="agent-response" title="Read it through your agent">
-      <p>Use <code>rarebird_attention</code> to discover candidates, <code>rarebird_asset</code> for the selected asset, and <code>rarebird_research</code> for a plain-language question. Resolve ambiguous identities with <code>rarebird_search</code>; follow accepted reporting with <code>rarebird_feed</code>.</p>
-      <TerminalPanel className="docs-code" title="REST · saved asset overview" action={<CopyButton text={REQUEST} label="Copy request" />}><pre tabIndex={0} aria-label="Asset overview REST request"><code>{REQUEST}</code></pre></TerminalPanel>
-      <p>Research leads with an understandable answer. Request supporting evidence when needed. Missing quotes produce an explicit unavailable response, and adjacent news and movement do not establish cause. Coverage remains bounded and partial.</p>
+    <DocsSection id="agent-response" title="What to ask next">
+      <p>Open an AI brief for a closer look, or ask your <a href="/docs/quickstart">connected assistant</a> “What changed for Bitcoin, which sources support it and what remains uncertain?”</p>
+      <InsetPanel className="docs-disclosures">
+        <details className="docs-disclosure">
+          <summary>Developer example</summary>
+          <p>Use <code>rarebird_asset</code> or the request below to retrieve one saved overview. See the <a href="/docs/connect#choose-a-tool">tool reference</a> for search, attention, research and feed requests.</p>
+          <TerminalPanel className="docs-code" title="REST · saved asset overview" action={<CopyButton text={REQUEST} label="Copy request" />}><pre tabIndex={0} aria-label="Asset overview REST request"><code>{REQUEST}</code></pre></TerminalPanel>
+        </details>
+      </InsetPanel>
     </DocsSection>
   </DocsArticle>;
 }

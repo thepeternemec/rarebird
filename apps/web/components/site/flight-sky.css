@@ -1,0 +1,92 @@
+/* Two layers of the same seamless render. Each turn moves one tile. */
+.flight-sky {
+  position:absolute; z-index:-1; inset:0; overflow:hidden; pointer-events:none;
+  background:linear-gradient(#08278b,transparent 35%),
+    radial-gradient(ellipse at 93% 48%,#836dfa,transparent 58%),
+    radial-gradient(ellipse at 0% 50%,#29acff,transparent 55%),
+    linear-gradient(#1f3bb0,#2764ed 55%,#c7c9ff);
+}
+.flight-sky[data-scene=home] {bottom:-312px}
+.flight-sky::after {
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(transparent 65%,var(--rb-surface) 98%),
+    radial-gradient(ellipse 42% 65% at 50% 34%,#0a20958a,transparent);
+}
+.flight-sky span {
+  position:absolute; top:15%; left:18%; width:14px; aspect-ratio:1; background:#fff9;
+  clip-path:polygon(50% 0,60% 39%,100% 50%,60% 61%,50% 100%,40% 61%,0 50%,40% 39%);
+}
+.flight-sky span:nth-of-type(2) {top:29%; left:83%; width:20px}
+.flight-sky span:nth-of-type(3) {top:35%; left:26%; width:9px}
+.flight-wind {
+  position:absolute; inset:21% 0 0;
+  mask-image:radial-gradient(ellipse 43% 80% at 50% 0%,transparent 50%,black 98%);
+}
+.flight-cloud {
+  --crossing:100s; --phase:-32s;
+  position:absolute; left:0; top:0; width:max(200%,2672px); height:72%;
+  background:url("/brand/cumulus.webp") repeat-x 0 0 / 50% 100%;
+  mask-image:linear-gradient(black 68%,transparent); opacity:.79;
+}
+.flight-cloud + .flight-cloud {
+  --crossing:67s; --phase:-39s;
+  top:auto; bottom:0; width:max(200%,3100px); background-position:50% 0;
+  mask-image:none; opacity:.98;
+}
+.flight-sky:is([data-scene=cover],[data-scene=bar]) .flight-wind {top:0; mask-image:linear-gradient(90deg,black,transparent 35% 65%,black)}
+.flight-sky:not([data-scene=home]) .flight-cloud {width:max(200%,1600px);height:94%}
+.flight-sky:not([data-scene=home]) .flight-cloud + .flight-cloud {height:69%; width:max(200%,1920px)}
+.flight-sky[data-scene=cover]::after {
+  background:linear-gradient(transparent 85%,var(--guide-tint)),radial-gradient(ellipse 57% 100% at 50% 50%,#10249fb0,transparent);
+}
+.flight-sky[data-scene=app] {
+  inset:-27px auto -34px 50%; width:100vw; transform:translateX(-50%);
+}
+.flight-sky[data-scene=app] .flight-wind {top:4%; mask-image:linear-gradient(90deg,#0009,black)}
+.flight-sky[data-scene=app]::after {
+  background:linear-gradient(transparent 82%,var(--desk-bg) 99%),linear-gradient(100deg,#132293f0,#163ea3bb 43%,transparent 78%);
+}
+.flight-sky[data-scene=bar] {bottom:-16px}
+.flight-sky[data-scene=bar] .flight-cloud {width:max(200%,960px)}
+.flight-sky[data-scene=bar] .flight-wind {mask-image:linear-gradient(90deg,transparent 12%,#000b 60%,#000)}
+.flight-sky[data-scene=bar]::after {background:linear-gradient(transparent 75%,var(--desk-bg)),linear-gradient(90deg,#2130a2da,transparent)}
+.flight-sky-toggle {display:none}
+@media (prefers-reduced-motion: no-preference) {
+  .flight-cloud {animation:cloud-drift var(--crossing) linear var(--phase) infinite paused}
+  .flight-sky[data-moving=true] .flight-cloud {animation-play-state:running}
+  @keyframes cloud-drift {from {transform:translate3d(-50%,0,0)} to {transform:translate3d(0,0,0)}}
+  .flight-sky-toggle {
+    position:absolute; z-index:2; bottom:12px; right:max(4%,(100% - 1280px)/2);
+    display:grid; place-items:center; width:44px; height:44px; background:none;
+    color:white; border:0; padding:0; cursor:pointer; border-radius:50%;
+  }
+  .flight-sky-toggle:disabled {visibility:hidden}
+  .flight-sky-toggle::before {
+    content:""; position:absolute; inset:6px; border-radius:inherit;
+    background:#072472aa; border:1px solid #ffffff70; transition:background .18s ease;
+  }
+  .flight-sky-toggle svg {position:relative}
+  .flight-sky-toggle:hover::before,.flight-sky-toggle:focus-visible::before {background:#082877e0}
+  .flight-sky-toggle[data-scene=app] {bottom:auto; top:10px; left:148px; right:auto}
+  .flight-sky-toggle[data-scene=bar] {top:10px; bottom:auto}
+  .flight-sky-toggle[data-scene=cover] {bottom:7px}
+}
+@media(max-width:760px) {
+  .flight-sky[data-scene=app] {top:-16px}
+  .flight-sky[data-scene=cover] .flight-wind {top:38%; mask-image:linear-gradient(90deg,#000a,transparent 35% 65%,#000a)}
+  .flight-sky[data-scene=bar] .flight-cloud {width:860px}
+  .flight-sky[data-scene=app]::after {background:linear-gradient(transparent 66%,var(--desk-bg) 98%),linear-gradient(145deg,#13278ed9,#164ac492 57%,transparent)}
+  .flight-sky[data-scene=app] .flight-wind {top:6%}
+  .flight-sky-toggle[data-scene=app] {top:-4px;left:142px}
+  .flight-sky-toggle[data-scene=home] {right:7px;bottom:-10px}
+  .flight-sky[data-scene=home] .flight-cloud {width:2072px}
+  .flight-sky[data-scene=home] .flight-wind {top:22%;mask-image:radial-gradient(ellipse 59% 71% at 50% 0%,transparent 45%,black 98%)}
+  .flight-sky[data-scene=home]::after {background:linear-gradient(transparent 66%,var(--rb-surface) 99%),radial-gradient(ellipse 72% 54% at 50% 25%,#1524acbd,transparent)}
+  .flight-sky span {left:6%;top:8%;width:11px}
+  .flight-sky span:nth-of-type(2) {left:94%;top:15%;width:11px}
+  .flight-sky span:nth-of-type(3) {display:none}
+}
+@media(max-width:370px) {
+  .flight-sky-toggle[data-scene=app] {left:133px}
+  .flight-sky-toggle[data-scene=home] {bottom:42px;right:4px}
+}

@@ -1,101 +1,48 @@
 import { pageMetadata } from "@/lib/seo";
-import DocsArticle, { DocsSection, DocsTable } from "@/components/site/docs-article";
+import DocsArticle, { DocsSection } from "@/components/site/docs-article";
 import { InsetPanel, PageButton } from "@/components/site/public-page";
 
-export const metadata = pageMetadata('/docs/data', 'Financial News Coverage & Evidence Quality | Rarebird', 'Understand Rarebird’s stock and crypto news coverage, relevance filtering, source links, timestamps and limits before using the evidence in an AI agent.');
+export const metadata = pageMetadata("/docs/data", "Coverage & Freshness | Rarebird",
+  "Check where Rarebird gets headlines, how often it updates and what partial or stale coverage means for a signal.");
 
 export default function DocsData() {
   return <DocsArticle
     eyebrow="Data guide"
     title="Coverage & freshness"
-    description="Check which assets Rarebird follows, where reports come from and when each source was last checked."
-    actions={<><PageButton href="/docs/try">Questions</PageButton><PageButton href="/docs/quickstart" variant="secondary">Agent setup</PageButton></>}
+    description="Check when Rarebird last looked, how old a story is and where the gaps are."
+    actions={<><PageButton href="/app">Explore signals</PageButton><PageButton href="/status" variant="secondary">Service status</PageButton></>}
   >
-    <DocsSection id="which-companies-can-i-ask-about" title="Which companies can I ask about?">
-      <p>
-        The identity catalog includes 1,528 US-listed equities, 502 crypto assets, and 86 index, commodity, bond and ETF topics. Catalog membership is not a guarantee of prices or scored reporting. Search by
-        company name or ticker. A ticker is a short market symbol, such as NVDA for Nvidia.
-      </p>
-      <p>
-        A “topic” or “beat” means one supported stock or crypto asset. Some names and tickers
-        overlap, so your agent should confirm it found the right asset. If there is no match,
-        it should say the company is not covered. General news search and broader coverage are in development.
-      </p>
-      <p>Use <a href="/docs/connect#choose-a-tool">rarebird_search</a> to find the exact asset, then check its latest coverage with <code>rarebird_asset</code>.</p>
+    <DocsSection id="how-fresh-is-latest" title="How fresh is the feed?">
+      <p>Rarebird checks news sources every ten minutes. Compare the time of the last successful check with the publisher’s timestamp. A new check can pick up an older story.</p>
+      <ul>
+        <li><strong>Fresh</strong> means a recent check succeeded.</li>
+        <li><strong>Partial</strong> means you’re seeing a selection. Sources may be missing or reports may still be waiting for review.</li>
+        <li><strong>Stale</strong> means the last successful check is older than expected.</li>
+        <li><strong>Unavailable</strong> means there’s no successful check to show.</li>
+      </ul>
+      <p id="what-does-nothing-new-mean">“Nothing new” means Rarebird found no new matches in the time it checked. Other developments may have gone unreported.</p>
     </DocsSection>
-
-    <DocsSection id="where-does-the-news-come-from" title="Where does the news come from?">
-      <p>
-        Rarebird collects English-language headline metadata through Google News RSS and selected crypto publishers. Each item
-        carries a headline, publisher, publication time and a link that leads to the reporting.
-        Current links may redirect through Google News.
-      </p>
-      <p>
-        Rarebird does not include the full article. Your assistant can explain the headlines it
-        receives, but it should not claim to have read the complete reporting. Open the sources
-        for detail; publisher subscriptions may apply.
-      </p>
+    <DocsSection id="which-companies-can-i-ask-about" title="What can I look up?">
+      <p>Search by name or ticker, like Nvidia or NVDA. Check the asset name when a stock and a coin share a symbol. Some assets have a price but no recent reporting, or vice versa.</p>
+      <p>The catalog includes 1,528 US-listed stocks, 502 crypto assets and 86 index, commodity, bond and ETF topics.</p>
     </DocsSection>
-
-    <DocsSection id="how-fresh-is-latest" title="How fresh is “latest”?">
-      <p>
-        Source checks are scheduled every ten minutes. A check may be delayed or fail, and
-        some companies receive little coverage. Rarebird reports the time of the last successful
-        check alongside the news. This is different from the time a publisher released an article.
-      </p>
-      <DocsTable label="News freshness states">
-        <table>
-          <thead><tr><th>Status</th><th>What it means for your answer</th></tr></thead>
-          <tbody>
-            <tr><td>Fresh</td><td>A source check succeeded recently. The headlines themselves may be older.</td></tr>
-            <tr><td>Partial</td><td>Only bounded sources and completed accepted judgments are available. Missing or pending evidence is not a quiet-market claim.</td></tr>
-            <tr><td>Stale</td><td>The last successful check is older than expected. Treat the coverage as potentially out of date.</td></tr>
-            <tr><td>Unavailable</td><td>No successful coverage check is available. The agent should explain the gap.</td></tr>
-          </tbody>
-        </table>
-      </DocsTable>
-    </DocsSection>
-
-    <DocsSection id="what-does-nothing-new-mean" title="What does “nothing new” mean?">
-      <p>
-        It means no new items were found in the window checked. It does not prove that nothing
-        happened. Your agent should distinguish quiet coverage from a delayed or unavailable source.
-      </p>
-    </DocsSection>
-
-    <DocsSection id="how-does-since-last-time-work" title="How does “since last time” work?">
-      <p>
-        Think of it as a bookmark. After reading the news, your agent can save where it stopped.
-        On the next check, Rarebird uses that bookmark to return newly scored, accepted evidence. Developers
-        call the bookmark a <code>cursor</code>; you do not need to handle it yourself.
-      </p>
-      <p>
-        The bookmark belongs to one asset and expires after twelve hours. If your assistant loses
-        it, switches to another chat without saved context, or waits too long, it needs a new
-        starting point. It should tell you when it cannot reconstruct the full gap.
-      </p>
-    </DocsSection>
-
-    <DocsSection id="why-are-similar-headlines-grouped" title="Why are repeated reports omitted?">
-      <p>The accepted feed requires saved Jev identity ≥0.90, relevance ≥0.65 and materiality ≥0.40. Unknown required scores, rejected matches and low-materiality reports stay out of default user results. The same feed tool handles the first read and later changes.</p>
-      <p>Identical normalized headlines and saved duplicate judgments ≥0.90 use one accepted source representative. A substantive update about the same event can remain separate. Uncompared reporting can still repeat; source counts do not prove independent verification.</p>
-      <p>Original headlines, source links, timestamps and saved judgments stay attached. Complete retained candidates and original judgments remain available separately for diagnostics. Nothing is deleted or rescored by a public read.</p>
-    </DocsSection>
-
-    <DocsSection id="can-i-ask-for-older-news" title="Can I ask for older news?">
-      <p>
-        Only the rolling twelve-hour evidence window is available. Older accepted items within that window can be paged with the feed’s history cursor. Expired evidence cannot be reconstructed, even if a collector stops; this service does not maintain a historical archive.
-      </p>
-    </DocsSection>
-
-    <DocsSection id="what-should-a-good-answer-include" title="What should a good answer include?">
-      <InsetPanel className="docs-callout">
-        <ul>
-          <li>The correct stock or crypto asset.</li>
-          <li>The reported headlines or a cautious explanation grounded in them.</li>
-          <li>Publisher names, dates and links you can open.</li>
-          <li>A clear note when coverage is stale, missing or too limited to answer the question.</li>
-        </ul>
+    <DocsSection id="where-does-the-news-come-from" title="Where do reports come from?">
+      <p>Rarebird reads English-language headlines from Google News RSS and selected crypto publishers. Open the source for the full article. Some publishers require a subscription.</p>
+      <p id="what-should-a-good-answer-include">Check the asset, publisher, publication time and original link. Treat posts labeled “Unverified” as leads that need confirmation.</p>
+      <InsetPanel className="docs-disclosures">
+        <details className="docs-disclosure" id="why-are-similar-headlines-grouped">
+          <summary>How does Rarebird filter repeats?</summary>
+          <p>Rarebird groups matching headlines and keeps meaningful updates separate. Several reports may still rely on a single source.</p>
+          <p>The agent feed requires Jev scores of at least 0.90 for identity, 0.65 for relevance and 0.40 for materiality. Rarebird also groups reports with a duplicate score of 0.90 or higher.</p>
+        </details>
+        <details className="docs-disclosure" id="can-i-ask-for-older-news">
+          <summary>How far back can I look?</summary>
+          <p>The feed covers the past twelve hours. Once evidence expires, Rarebird can’t recover it.</p>
+        </details>
+        <details className="docs-disclosure" id="how-does-since-last-time-work">
+          <summary>Can my agent fetch just the updates?</summary>
+          <p>Yes. Your agent can save a <a href="/docs/connect#feed-cursors">feed cursor</a> for one asset and reuse it to request newly accepted reports. The cursor expires after twelve hours.</p>
+        </details>
       </InsetPanel>
     </DocsSection>
   </DocsArticle>;

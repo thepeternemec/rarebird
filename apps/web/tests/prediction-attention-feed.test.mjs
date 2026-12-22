@@ -19,7 +19,7 @@ function loadFeed(react = require("react")) {
   const component = { exports: {} };
   const dependencies = name => {
     if (name.endsWith(".css")) return {};
-    if (name === "./hero-dots") return { Wave: () => null };
+    if (name === "./cloud-layers") return { CloudLayers: () => null };
     if (name === "react") return react;
     if (name === "lucide-react") return { ArrowDown: () => null, ArrowUpRight: () => null, Pause: () => null, Play: () => null };
     if (name === "@/lib/prediction-evidence") return module.exports;

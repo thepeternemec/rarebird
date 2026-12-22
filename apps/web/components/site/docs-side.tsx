@@ -3,20 +3,25 @@
 import { useId, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { Activity, ArrowUpRight, BookOpen, ChevronDown, Code2, FileText, GitBranch, CircleHelp, Mail, MessageSquare, Plug } from "lucide-react";
+import { ArrowUpRight, BookOpen, ChevronDown, Code2, Clock3, CircleHelp, Mail, MessageSquare, Plug, Radio } from "lucide-react";
 import { DOC_PAGES } from "./docs-links";
 
-const ICONS = [BookOpen, Plug, MessageSquare, Code2, FileText, GitBranch];
-const LINKS = DOC_PAGES.map((page, index) => ({ ...page, icon: ICONS[index] }));
+const ICONS = {
+  "/docs": BookOpen,
+  "/docs/intelligence": Radio,
+  "/docs/data": Clock3,
+  "/docs/quickstart": Plug,
+  "/docs/try": MessageSquare,
+  "/docs/connect": Code2,
+};
+
+const LINKS = DOC_PAGES.map(page => ({ ...page, icon: ICONS[page.href] }));
 const GROUPS = [
-  { title: "Start here", links: LINKS.filter(page => page.group === "Start here") },
-  {
-    title: "Reference",
-    links: [
-      ...LINKS.filter(page => page.group === "Reference"),
-      { href: "/faq", label: "Common questions", icon: CircleHelp },
-    ],
-  },
+  { title: "Using Rarebird", links: [
+    ...LINKS.filter(page => page.group === "Using Rarebird"),
+    { href: "/faq", label: "Common questions", icon: CircleHelp },
+  ] },
+  { title: "Developers", links: LINKS.filter(page => page.group === "Developers") },
 ];
 
 export default function DocsSide() {
@@ -38,10 +43,6 @@ export default function DocsSide() {
       <ChevronDown size={16} aria-hidden="true" />
     </button>
     <div className="docs-nav-panel" id={id} data-lenis-prevent>
-      <Link className="docs-nav-brand" href="/docs#docs-reader" prefetch={false} aria-label="Rarebird documentation">
-        <BookOpen size={20} aria-hidden="true" />
-        <strong>Documentation</strong>
-      </Link>
       <nav className="docs-nav-groups" aria-label="Documentation">
         {GROUPS.map(group => <section key={group.title} aria-labelledby={`${id}-${group.title.replaceAll(" ", "-")}`}>
           <h2 id={`${id}-${group.title.replaceAll(" ", "-")}`}>{group.title}</h2>
@@ -53,10 +54,6 @@ export default function DocsSide() {
           </li>)}</ul>
         </section>)}
       </nav>
-      <div className="docs-nav-resources">
-        <a href="https://github.com/thepeternemec/rarebird" target="_blank" rel="noopener noreferrer"><GitBranch size={15} aria-hidden="true" /> GitHub <ArrowUpRight size={12} aria-hidden="true" /></a>
-        <Link href="/status" prefetch={false}><Activity size={15} aria-hidden="true" /> Status</Link>
-      </div>
       <a className="docs-nav-contact" href="mailto:hello@rarebird.network"><Mail size={15} aria-hidden="true" /><span>Contact support</span><ArrowUpRight size={12} aria-hidden="true" /></a>
     </div>
     <noscript><style>{".docs-navigation .docs-nav-panel { display: block; } .docs-navigation .docs-nav-toggle { display: none; }"}</style></noscript>

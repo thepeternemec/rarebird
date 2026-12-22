@@ -1,77 +1,53 @@
 import { pageMetadata } from "@/lib/seo";
-import { Check, Code2, Plug } from "lucide-react";
-import CopyButton from "@/components/site/copy-button";
+import { ArrowRight, BookOpenCheck, Clock3, Newspaper, Star } from "lucide-react";
 import DocsArticle, { DocsSection } from "@/components/site/docs-article";
-import DocsMcpConnection from "@/components/site/docs-mcp-connection";
-import { CardTray, FeatureCard, PageButton } from "@/components/site/public-page";
-import { RAREBIRD_FIRST_QUESTION } from "@/components/site/connection-details";
+import { PageButton } from "@/components/site/public-page";
 
-export const metadata = pageMetadata('/docs', 'Stock & Crypto MCP and API Documentation | Rarebird', 'Connect an AI agent to Rarebird, explore stock and crypto evidence, and build with five read-only MCP tools and REST capabilities.');
-
-const QUESTIONS = [
-  { label: "Recent news", text: RAREBIRD_FIRST_QUESTION },
-  { label: "Company research", text: "Use Rarebird to research NVIDIA. What changed recently, and what is still uncertain?" },
-];
+export const metadata = pageMetadata("/docs", "How to Use Rarebird | Prediction Market Signals",
+  "Read your first Rarebird signal. Check the original story, compare the market reaction and review what counts toward the outcome.");
 
 export default function DocsOverview() {
-  return <DocsArticle
-    eyebrow="Documentation"
-    title="Get started with Rarebird"
-    description="Explore stock and crypto signals in your AI assistant or build a feed with the same evidence using the REST API."
-    actions={<><PageButton href="/docs/quickstart">Agent setup</PageButton><PageButton href="/docs/connect#first-rest-requests" variant="secondary">REST API</PageButton></>}
-    note={<span className="docs-access-note"><Check size={15} aria-hidden="true" /> Free access without an API key</span>}
+  return <DocsArticle overview
+    eyebrow="Quick guide"
+    title="How Rarebird works"
+    description="Follow a breaking story from the first report to the market that could react."
+    actions={<PageButton href="/app">Explore signals</PageButton>}
   >
-    <DocsSection id="choose-your-path" title="Choose your setup">
-      <CardTray columns={2}>
-        <FeatureCard
-          href="/docs/quickstart"
-          icon={<Plug size={32} aria-hidden="true" />}
-          eyebrow="MCP"
-          title="Connect your AI agent"
-          description="Follow the steps for Claude, ChatGPT, Cursor, Codex or another MCP client."
-          action="Start setup"
-        />
-        <FeatureCard
-          href="/docs/connect#first-rest-requests"
-          icon={<Code2 size={32} aria-hidden="true" />}
-          eyebrow="REST API"
-          title="Build with the API"
-          description="Copy a working request, choose a tool and handle the response in your app."
-          action="Open API examples"
-        />
-      </CardTray>
-      <p className="docs-small docs-inline-note">Prefer to explore first? <a href="/app">Browse signals in the app</a> without any setup.</p>
+    <DocsSection id="choose-your-path" title="Read your first signal">
+      <ol className="docs-steps">
+        <li>
+          <Newspaper aria-hidden="true" />
+          <div>
+            <h3>Open the story</h3>
+            <p>Tap a headline in <a href="/app">Discover</a>. Check the publisher and time, then open the source to see what changed.</p>
+          </div>
+        </li>
+        <li id="market-attention">
+          <Clock3 aria-hidden="true" />
+          <div>
+            <h3>Compare the timing</h3>
+            <p>Did the odds move before or after the report? Check the time on each reading. Missing odds leave the reaction unknown.</p>
+          </div>
+        </li>
+        <li id="what-to-expect">
+          <BookOpenCheck aria-hidden="true" />
+          <div>
+            <h3>Read the market rules</h3>
+            <p>Will a token trade by Friday? An exchange could announce the listing today and open trading on Saturday. Check which event counts.</p>
+          </div>
+        </li>
+      </ol>
+      <a className="docs-next" href="/docs/intelligence">What do the signal labels mean? <ArrowRight size={16} aria-hidden="true" /></a>
     </DocsSection>
-
-    <DocsSection id="connection" title="MCP server URL">
-      <p>Use this URL in your assistant’s connection settings. MCP is the standard that lets your assistant call Rarebird’s tools.</p>
-      <DocsMcpConnection />
-      <PageButton href="/docs/quickstart" variant="text">Show me where to paste it</PageButton>
-    </DocsSection>
-
-    <DocsSection id="questions-to-ask" title="Ask your first question">
-      <CardTray columns={2}>
-        {QUESTIONS.map(question => <FeatureCard key={question.label} className="docs-question-card" title={question.label} description={<>“{question.text}”</>}>
-          <CopyButton text={question.text} label="Copy question" />
-        </FeatureCard>)}
-      </CardTray>
-      <p className="docs-small docs-inline-note">A working connection shows a Rarebird tool call and returns sources and dates. If data is missing or old, your assistant should say so.</p>
-    </DocsSection>
-
-    <DocsSection id="market-attention" title="Which assets deserve a closer look?">
-      <p>Open <a href="/app/stocks">Stocks</a> or <a href="/app/crypto">Crypto</a> in the app to see recent moves alongside reporting. Each signal links to its source and shows what to check next.</p>
-      <p>For a crypto feed, call <code>rarebird_attention</code> or use <code>GET /api/v3/attention?asset=crypto</code>. Check <code>coverage</code> and the expiry times before acting on a result. A high score marks a research priority. It cannot predict returns.</p>
-      <PageButton href="/docs/intelligence" variant="text">How to read a signal</PageButton>
-    </DocsSection>
-
-    <DocsSection id="what-to-expect" title="What Rarebird gives you">
-      <CardTray columns={2}>
-        <FeatureCard title="News and research" description="Recent headline metadata, source links and answers grounded in the available evidence. Full article text is not included." />
-        <FeatureCard title="Market context" description="Reference prices and market readings where available. Detailed signal measurements cover a smaller pilot." />
-        <FeatureCard title="Clear coverage" description={<>The news catalog covers 2,116 stocks, crypto, index, commodity, bond and ETF topics. Availability varies. <a href="/docs/data">Check coverage and freshness</a>.</>} />
-        <FeatureCard title="Lookups when you ask" description="Your assistant chooses the tools. Scheduled briefings require a schedule in your assistant or workflow." />
-      </CardTray>
-      <PageButton href="/docs/quickstart" variant="text">Connect your agent</PageButton>
-    </DocsSection>
+    <aside className="docs-watch-tip">
+      <Star aria-hidden="true" />
+      <p><strong>Follow a story.</strong> Tap the star on a signal to save it to your watchlist in this browser.</p>
+    </aside>
+    <div className="docs-builder-links" id="connection">
+      <h3>For developers</h3>
+      <a href="/docs/quickstart">Connect an agent</a>
+      <a href="/docs/try" id="questions-to-ask">Example questions</a>
+      <a href="/docs/connect#first-rest-requests">API reference</a>
+    </div>
   </DocsArticle>;
 }
