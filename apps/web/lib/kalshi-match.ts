@@ -1,3 +1,4 @@
+import { targetForKalshi, targetForPolymarket, targetRuleNote, isTargetEvent, targetIds } from "@rarebird/api";
 import { createHash } from "node:crypto";
 import { pairedOdds } from "./paired-odds";
 import type { KalshiMarket, PredictionMarket } from "./prediction-evidence";
@@ -57,6 +58,10 @@ function exactKey(title: string, rules: string, end: string) {
 
 function polyKey(m: PredictionMarket) {
   if (typeof m.description !== "string" || !m.end_date || m.description.length > 5000) return;
+  if (targetIds.includes(m.id)) {
+    const target = targetForPolymarket(m);
+    return target ? "target:" + target : undefined;
+  }
   const fed = polyFed(m);
   if (fed) return fed;
   if (m.resolution_source && (typeof m.resolution_source !== "string" || !m.description.includes(m.resolution_source))) return;
@@ -64,6 +69,10 @@ function polyKey(m: PredictionMarket) {
 }
 
 function kalshiKey(m: KalshiMarket) {
+  if (isTargetEvent(m.event_ticker)) {
+    const target = targetForKalshi(m);
+    return target ? "target:" + target : undefined;
+  }
   if (m.event_ticker.startsWith("KXFEDDECISION-")) return kalshiFed(m);
   const label = clean(m.yes_sub_title);
   if (label !== "yes" && !clean(m.title).includes(label)) return;
@@ -90,8 +99,40 @@ export function matchKalshi<T extends PredictionMarket>(markets: T[], quotes: Ka
   return markets.map(m => {
     const quote = found.get(m.id);
     if (!quote) return m;
-    const candidate = { ...m, kalshi_match: quote,
-      ...(quote.event_ticker.startsWith("KXFEDDECISION-") ? { kalshi_rule_note: decisionNote } : {}) };
+    const note = isTargetEvent(quote.event_ticker) ? targetRuleNote(m.id)
+      : quote.event_ticker.startsWith("KXFEDDECISION-") ? decisionNote : null;
+    const candidate = { ...m, kalshi_match: quote, ...(note ? { kalshi_rule_note: note } : {}) };
     return pairedOdds(candidate, observedAt, now) ? candidate : m;
   });
+}
+
+// The same contract can appear in the volume page and the curated batch.
+// Prefer the newer copy, reject conflicting identities and never allow a
+// repeated row within one source to turn into a second comparison.
+export function joinMarketPages(main: PredictionMarket[], observed: string, extra: PredictionMarket[],
+  extraObserved: string | undefined, quotes: KalshiMarket[], now: number, targetedOnly = false) {
+  const base = unique(main, m => m.id);
+  const added = unique(extra, m => m.id);
+  const rows: PredictionMarket[] = [], unpaired: PredictionMarket[] = [];
+  for (const [id, m] of base) {
+    if (!m) continue;
+    const other = added.get(id);
+    if (added.has(id) && (!other || other.question !== m.question || other.slug !== m.slug
+      || other.event_slug !== m.event_slug || other.end_date !== m.end_date || other.description !== m.description
+      || other.category !== m.category || other.resolution_source !== m.resolution_source)) {
+      // Keep browsing available; withhold the ambiguous comparison.
+      unpaired.push(m);
+    } else if (other && extraObserved && Date.parse(extraObserved) > Date.parse(observed)) {
+      rows.push({ ...other, poly_observed_at: extraObserved });
+    } else rows.push(extra.length ? { ...m, poly_observed_at: observed } : m);
+  }
+  if (extraObserved) for (const [id, m] of added) {
+    if (m && !base.has(id)) rows.push({ ...m, poly_observed_at: extraObserved });
+  }
+  const joined = matchKalshi(rows, quotes, observed, now);
+  const usable = joined.filter(m => m.kalshi_match || (!targetedOnly && base.has(m.id)));
+  if (!targetedOnly) usable.push(...unpaired);
+  // Preserve the main ranking as long as it fits the client's 200-row cap.
+  if (usable.length > 200) usable.sort((a, b) => Number(!!b.kalshi_match) - Number(!!a.kalshi_match));
+  return usable.slice(0, 200);
 }

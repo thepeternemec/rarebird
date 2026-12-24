@@ -37,7 +37,7 @@ function Question({ pick, onOpen }: { pick: MarketPick; onOpen: () => void }) {
     <strong className="pick-question">{market.question}</strong>
     {pair ? <span className="pick-quotes pick-asks">
       <span>Polymarket <b>{pair.polyAsk}¢</b>
-        <time dateTime={observedAt}>{new Date(observedAt).toISOString().slice(11,16)} UTC</time>
+        <time dateTime={pair.polyObservedAt}>{new Date(pair.polyObservedAt).toISOString().slice(11,16)} UTC</time>
       </span>
       <span>Kalshi <b>{pair.kalshiAsk}¢</b>
         <time dateTime={pair.kalshi.observed_at}>{new Date(pair.kalshi.observed_at).toISOString().slice(11,16)} UTC</time>

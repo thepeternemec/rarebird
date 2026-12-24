@@ -1,0 +1,76 @@
+[
+  {
+    "kalshi": {
+      "ticker": "KXNBA-27-BOS",
+      "event_ticker": "KXNBA-27",
+      "title": "Will Boston win the 2027 Pro Basketball Finals?",
+      "yes_sub_title": "Boston",
+      "rules_primary": "If Boston wins the 2027 Pro Basketball Finals, then the market resolves to Yes.",
+      "rules_secondary": "Kalshi is not affiliated, associated, authorized, endorsed by, or in any way officially connected with the Governing League. All trademarks, logos, and brand names are the property of their respective owners.",
+      "close_time": "2029-07-30T14:00:00Z"
+    },
+    "gamma": {
+      "id": "2243297",
+      "question": "Will Boston Celtics win the 2027 NBA Finals?",
+      "slug": "will-boston-celtics-win-the-2027-nba-finals",
+      "groupItemTitle": "Boston Celtics",
+      "events": [
+        {
+          "slug": "nba-2027-champion"
+        }
+      ],
+      "endDate": "2027-07-01T03:59:00Z",
+      "description": "This market will resolve to \"Yes\" if the listed team is determined as the champion of the NBA for the 2026-27 season. Otherwise, it will resolve to \"No\".\n\nIf at any point it becomes impossible for a listed team to be named as the champion of NBA for the 2026-27 season per the rules of NBA (e.g., participant is eliminated), the corresponding market will resolve to \"No\".\n\nIf multiple teams are declared winners, this market will resolve in favor of the team whose listed name comes first alphabetically.\n\nIf this event is cancelled, postponed after June 30, 2027, 11:59 PM ET, or a champion has not been declared within this timeframe, this market will resolve to \"Other\".\n\nThe resolution source will be official information from the NBA: however a consensus of credible reporting may also be used."
+    }
+  },
+  {
+    "kalshi": {
+      "ticker": "KXPRESNOMD-28-GN",
+      "event_ticker": "KXPRESNOMD-28",
+      "title": "Will Gavin Newsom be the Democratic Presidential nominee in 2028?",
+      "yes_sub_title": "Gavin Newsom",
+      "rules_primary": "If Gavin Newsom wins and accepts the nomination for the Presidency for the Democratic party in 2028, then the market resolves to Yes.",
+      "rules_secondary": "If Gavin Newsom publicly announces that they are ending, suspending, or withdrawing from their campaign for the nomination of the Democratic party in 2028 before any candidate wins and accepts the nomination, the market resolves to No, even if they later re-enter the race.",
+      "close_time": "2028-11-07T15:00:00Z"
+    },
+    "gamma": {
+      "id": "559652",
+      "question": "Will Gavin Newsom win the 2028 Democratic presidential nomination?",
+      "slug": "will-gavin-newsom-win-the-2028-democratic-presidential-nomination-568",
+      "groupItemTitle": "Gavin Newsom",
+      "events": [
+        {
+          "slug": "democratic-presidential-nominee-2028"
+        }
+      ],
+      "endDate": "2028-11-08T04:59:00Z",
+      "resolutionSource": "",
+      "description": "This market will resolve to “Yes” if the named individual wins and accepts the 2028 nomination of the Democratic Party for U.S. president. Otherwise, this market will resolve to “No”.\n\nThe resolution source for this market will be a consensus of official Democratic Party sources.\n\nAny replacement of the democratic nominee before election day will not change the resolution of the market."
+    }
+  },
+  {
+    "kalshi": {
+      "ticker": "KXPRESNOMR-28-MR",
+      "event_ticker": "KXPRESNOMR-28",
+      "title": "Will Marco Rubio be the nominee for the Presidency for the Republican party?",
+      "yes_sub_title": "Marco Rubio",
+      "rules_primary": "If Marco Rubio wins and accepts the nomination for the Presidency for the Republican party in 2028, then the market resolves to Yes.",
+      "rules_secondary": "If Marco Rubio publicly announces that they are ending, suspending, or withdrawing from their campaign for the nomination of the Republican party in 2028 before any candidate wins and accepts the nomination, the market resolves to No, even if they later re-enter the race.",
+      "close_time": "2028-11-07T15:00:00Z"
+    },
+    "gamma": {
+      "id": "561975",
+      "question": "Will Marco Rubio win the 2028 Republican presidential nomination?",
+      "slug": "will-marco-rubio-win-the-2028-republican-presidential-nomination",
+      "groupItemTitle": "Marco Rubio",
+      "events": [
+        {
+          "slug": "republican-presidential-nominee-2028"
+        }
+      ],
+      "endDate": "2028-11-08T04:59:00Z",
+      "resolutionSource": "",
+      "description": "This market will resolve to “Yes” if the named individual wins and accepts the 2028 nomination of the Republican Party for U.S. president. Otherwise, this market will resolve to “No”.\n\nThe resolution source for this market will be a consensus of official Republican Party sources.\n\nAny replacement of the Republican nominee before election day will not change the resolution of the market."
+    }
+  }
+]

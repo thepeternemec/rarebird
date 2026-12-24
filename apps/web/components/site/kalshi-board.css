@@ -21,6 +21,29 @@
 .kalshi-board h2 { font-size: 19px; line-height: 1.25; letter-spacing: -.03em; font-weight: 650; margin: 0; }
 .kalshi-board p, .kalshi-board small { font-size: 13px; font-weight: 470; line-height: 1.45; color: var(--desk-muted); margin: 3px 0 0; }
 .kalshi-board .kb-note { padding: 0 var(--pd-pad) 14px; margin: 0; }
+.kalshi-board .kb-controls { display: flex; align-items: center; gap: 8px; max-width: 100%; }
+.kalshi-board .kb-topic { position: relative; min-width: 0; }
+.kalshi-board .kb-topic select {
+  appearance: none;
+  cursor: pointer;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 34px 0 13px;
+  border: 1px solid var(--desk-line);
+  border-radius: 14px;
+  background: var(--desk-card);
+  color: var(--desk-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 580;
+}
+.kalshi-board .kb-topic svg {
+  position: absolute;
+  pointer-events: none;
+  top: calc(50% - 8px);
+  right: 12px;
+  color: var(--desk-muted);
+}
 .kalshi-board [role="tablist"] {
   display: flex;
   padding: 3px;
@@ -76,7 +99,7 @@
 .kalshi-board .kb-prices small { margin: 0 0 2px; font-size: 12px; }
 .kalshi-board .kb-gap { color: var(--pd-link); }
 .kalshi-board :is(.kb-row, .kb-more):hover { background: var(--pd-hover); }
-.kalshi-board :is(a, button):focus-visible { outline: 2px solid var(--pd-link); outline-offset: -3px; }
+.kalshi-board :is(a, button, select):focus-visible { outline: 2px solid var(--pd-link); outline-offset: -3px; }
 @container (max-width: 695px) {
   .kalshi-board .kb-row { grid-template-columns: minmax(0,1fr) 17px; gap: 10px; }
   .kalshi-board .kb-row svg { grid-area: 1 / 2; }
@@ -85,7 +108,10 @@
   .kalshi-board .kb-prices > span:last-child { text-align: right; }
 }
 @container (max-width: 570px) {
-  .kalshi-board [role="tablist"] { width: 100%; }
+  .kalshi-board .kb-controls { width: 100%; flex-wrap: wrap; }
+  .kalshi-board [role="tablist"] { flex: 1 1 200px; }
+  .kalshi-board .kb-topic { flex: 1 1 245px; }
+  .kalshi-board .kb-topic select { font-size: 16px; }
   .kalshi-board [role="tab"] { flex: 1; padding-inline: 5px; min-height: 42px; }
 }
 @container (max-width: 340px) {

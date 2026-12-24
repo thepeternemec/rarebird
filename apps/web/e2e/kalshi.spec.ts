@@ -63,3 +63,47 @@ test("Kalshi book remains visible during a Polymarket outage", async ({ page, ap
   await expect(board).not.toContainText("+5 pp");
   expect(api.evaluations).toBe(0);
 });
+
+test("market topics reflect each view and filter saved quotes without new reads", async ({ page, api }) => {
+  const snapshot = pairedFixture();
+  const events = ["KXFEDDECISION-27JAN", "KXNBA-27", "KXPRESNOMD-28", "KXPRESNOMR-28", "KXNBA-27", "KXBTCD-27JAN"];
+  const rows = events.map((event_ticker, index) => ({
+    ...snapshot.kalshi.markets[0]!, ticker: event_ticker + "-" + index, event_ticker, title: "Test quote " + index,
+  }));
+  const markets = rows.slice(0, -1).map((kalshi_match, index) => ({
+    ...snapshot.markets[0]!, id: "pair-" + index, slug: "fixture-" + index, question: "Test outcome " + index + "?", kalshi_match,
+  }));
+  let reads = 0;
+  await page.route(/\/api\/markets(?:\?|$)/, route => {
+    reads++;
+    return route.fulfill({ json: { ...snapshot, markets, kalshi: { ...snapshot.kalshi, markets: rows } } });
+  });
+  await page.goto("/app/markets");
+  const board = page.getByRole("region", { name: "Kalshi and Polymarket" });
+  const topics = board.getByRole("combobox", { name: "Market topic" });
+  await expect(topics.locator("option")).toHaveText([
+    "All topics (5)", "Fed decisions (1)", "NBA champion (2)", "Democratic nominee (1)", "Republican nominee (1)",
+  ]);
+  await board.getByRole("button", { name: "Show more" }).click();
+  await topics.selectOption("NBA champion");
+  const buttons = board.getByRole("button", { name: /Compare odds for/ });
+  await expect(buttons).toHaveCount(2);
+  await expect(buttons.first()).toContainText("Test outcome 1?");
+  await expect(buttons.last()).toContainText("Test outcome 4?");
+  await expect(buttons.last()).toContainText("Rules differ");
+  await topics.selectOption("Republican nominee");
+  await expect(buttons).toHaveCount(1);
+  await expect(buttons).toContainText("Test outcome 3?");
+  await expectNoHorizontalOverflow(page);
+  await topics.selectOption("");
+  await expect(buttons).toHaveCount(4);
+  await board.getByRole("tab", { name: /Kalshi/ }).click();
+  await topics.selectOption("Bitcoin");
+  await expect(board.getByRole("link")).toHaveCount(1);
+  await expect(board.getByRole("link")).toContainText("Test quote 5");
+  await board.getByRole("tab", { name: /Matched/ }).click();
+  await expect(topics).toHaveValue("");
+  await expect(topics.locator("option")).toHaveCount(5);
+  expect(reads).toBe(1);
+  expect(api.evaluations).toBe(0);
+});

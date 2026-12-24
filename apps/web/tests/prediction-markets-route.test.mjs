@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import { createHash } from "node:crypto";
 function loadLib(name, dependencies = {}) {
   const text = readFileSync(new URL("../lib/" + name + ".ts", import.meta.url), "utf8");
   const exports = {};
@@ -9,6 +10,7 @@ function loadLib(name, dependencies = {}) {
   new Function("exports", "require", code)(exports, key => dependencies[key]);
   return exports;
 }
+const targets = loadLib("../../api/src/lib/kalshi-targets", { "node:crypto": { createHash } });
 const home = loadLib("home-polymarket", { "./prediction-evidence": loadLib("prediction-evidence") });
 
 const source = readFileSync(new URL("../app/api/markets/route.ts", import.meta.url), "utf8");
@@ -20,11 +22,11 @@ new Function("module", "exports", "require", compiled)(component, component.expo
   if (name.endsWith("/deployment-mode.json")) return { default: { kalshi: true } };
   if (name === "next/server") return { NextResponse: { json: (body, init) => init?.headers ? { body, status: init?.status ?? 200, headers: init.headers } : { body, status: init?.status ?? 200 } } };
   if (name === "@/lib/kalshi-match") return loadLib("kalshi-match", {
-    "node:crypto": {}, "./paired-odds": loadLib("paired-odds", {
+    "@rarebird/api": targets, "node:crypto": { createHash }, "./paired-odds": loadLib("paired-odds", {
       "./home-polymarket": home, "./compare-odds": loadLib("compare-odds", { "./home-polymarket": home }),
     }),
   });
-  if (name === "@rarebird/api" && apiStub) return apiStub;
+  if (name === "@rarebird/api" && apiStub) return { ...targets, ...apiStub };
   assert.fail(`Unexpected runtime import: ${name}`);
 });
 
@@ -186,5 +188,56 @@ test("Kalshi uses one shared snapshot, the original Gamma timestamp and no extra
     apiStub = null;
     for (const [key, value] of [["VERCEL_ENV", prior.env], ["RAREBIRD_HYPERLIQUID_UI", prior.ui]])
       if (value === undefined) delete process.env[key]; else process.env[key] = value;
+  }
+});
+
+test("three reviewed events use one shared batch, independent quote clocks and no per-outcome fanout", async () => {
+  const prior = { fetch: global.fetch, env: process.env.VERCEL_ENV };
+  const time = Date.now(), at = offset => new Date(time + offset).toISOString();
+  // Public settlement terms only. Prices below are offline fixtures.
+  const terms = JSON.parse(readFileSync(new URL("./kalshi-terms.json", import.meta.url), "utf8"));
+  const books = terms.map(({ kalshi }) => ({ ...kalshi, yes_ask: 46, yes_bid: 44, observed_at: at(-61000),
+    valid_until: at(61000), href: "https://kalshi.com/markets/test/test/test" }));
+  const rows = terms.map(({ gamma }) => ({ ...gamma, bestAsk: .51, bestBid: .49, outcomes: ["Yes", "No"],
+    outcomePrices: [.5, .5], updatedAt: at(-68000), active: true, closed: false, acceptingOrders: true, archived: false }));
+  const targetedDate = new Date(time - 50000).toUTCString();
+  let requests = [], fail = false, change = false;
+  try {
+    process.env.VERCEL_ENV = "production";
+    apiStub = { kalshiEnabled: () => true, pruneKalshi: s => s, boundedFetch: fn => fn,
+      readMemory: async () => ({ kalshi: { status: "partial", markets: books, valid_until: at(61000), generated_at: at(-60000) } }) };
+    global.fetch = async (url, init) => {
+      requests.push({ url: new URL(url), init });
+      const ids = new URL(url).searchParams.getAll("id");
+      if (!ids.length) return Response.json([rows[0]], { headers: { date: new Date(time - 60000).toUTCString() } });
+      if (fail) return new Response(null, { status: 429 });
+      return Response.json(change ? [
+        { ...rows[0], description: "Different settlement" }, { ...rows[1], groupItemTitle: "Someone else" },
+        { ...rows[2], events: [{ slug: "presidential-election-winner-2028" }] },
+      ] : rows, { headers: { date: targetedDate } });
+    };
+    const result = await component.exports.GET(request(""));
+    assert.equal(requests.length, 2);
+    assert.deepEqual(requests[1].url.searchParams.getAll("id"), targets.targetIds);
+    assert.equal(requests[1].init.next.revalidate, 300);
+    assert.equal(requests[0].init.headers["x-rarebird-snapshot"], requests[1].init.headers["x-rarebird-snapshot"]);
+    assert.equal(result.body.markets.length, 3);
+    for (const [i, market] of result.body.markets.entries()) {
+      assert.equal(market.kalshi_match.ticker, books[i].ticker);
+      assert.equal(market.poly_observed_at, new Date(targetedDate).toISOString());
+      assert.match(market.kalshi_rule_note, /suspension|cancellation/);
+    }
+    change = true;
+    const drift = await component.exports.GET(request(""));
+    assert.ok(!drift.body.markets.some(m => m.kalshi_match));
+    fail = true;
+    const fallback = await component.exports.GET(request(""));
+    assert.equal(fallback.body.markets.length, 1);
+    assert.equal(fallback.body.markets[0].kalshi_match.ticker, books[0].ticker);
+    assert.equal(requests.length, 6);
+  } finally {
+    global.fetch = prior.fetch;
+    apiStub = null;
+    if (prior.env === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = prior.env;
   }
 });

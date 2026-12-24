@@ -11,6 +11,7 @@ export type KalshiFeed = {
 
 export type PredictionMarket = {
   updated_at?: string | null;
+  poly_observed_at?: string;
   kalshi_match?: KalshiMarket;
   kalshi_rule_note?: string;
   id: string; question: string; slug: string; category: string | null; end_date: string | null; resolution_source: string | null;

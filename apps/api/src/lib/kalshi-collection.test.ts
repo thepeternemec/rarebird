@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { targetTickers, targetIds, targetSeries } from "./kalshi-targets.js";
 import { collectKalshi, KALSHI_MAX_BYTES, kalshiEnabled, KalshiSnapshotSchema, pruneKalshi } from "./kalshi.js";
 
 const now = Date.parse("2026-12-20T12:00:00Z");
@@ -21,10 +22,14 @@ async function batch(reply: (series: string) => Response) {
   const calls: { url: string; init?: RequestInit }[] = [];
   const result = await collectKalshi(() => now, async (input, init) => {
     calls.push({ url: String(input), init });
-    return reply(new URL(String(input)).searchParams.get("series_ticker")!);
+    const series = new URL(String(input)).searchParams.get("series_ticker");
+    return series ? reply(series) : page([]);
   });
-  assert.deepEqual(calls.map(c => c.url).sort(), ["KXBTCD", "KXFEDDECISION"].map(series =>
-    "https://external-api.kalshi.com/trade-api/v2/markets?status=open&series_ticker=" + series + "&limit=100"));
+  assert.deepEqual(calls.map(c => c.url).sort(), [
+    ...["KXBTCD", "KXFEDDECISION"].map(series =>
+      "https://external-api.kalshi.com/trade-api/v2/markets?status=open&series_ticker=" + series + "&limit=100"),
+    "https://external-api.kalshi.com/trade-api/v2/markets?tickers=" + targetTickers.join(","),
+  ]);
   for (const { init } of calls) {
     assert.equal(init?.redirect, "error");
     assert.ok(init?.signal);
@@ -35,7 +40,7 @@ async function batch(reply: (series: string) => Response) {
   return result;
 }
 
-test("Only two fixed public pages are read, preserving fractional-cent asks and the source timestamp", async () => {
+test("Two fixed series and one shared ticker batch are read, preserving fractional-cent asks and the source timestamp", async () => {
   const result = await batch(id => page([book(id)], now - 60_000));
   assert.equal(result.status, "partial");
   assert.equal(result.markets.length, 2);
@@ -106,4 +111,21 @@ test("Kalshi is gated by production, the pipeline, low usage and a provider kill
       else process.env[key] = value;
     }
   }
+});
+
+test("The reviewed cross-venue list has unique IDs and one capped batch with no per-ticker fallback", async () => {
+  assert.equal(targetTickers.length, 48);
+  assert.equal(new Set(targetTickers).size, targetTickers.length);
+  assert.equal(new Set(targetIds).size, targetTickers.length);
+  for (const ticker of targetTickers) assert.ok(targetSeries(ticker, ticker.slice(0, ticker.lastIndexOf("-"))));
+  assert.equal(targetSeries("KXNBA-27-BOS", "KXNBA-28"), undefined);
+  const calls: string[] = [];
+  const snapshot = await collectKalshi(() => now, async url => {
+    calls.push(String(url));
+    const series = new URL(String(url)).searchParams.get("series_ticker");
+    if (series) return page([book(series)]);
+    return new Response(null, { status: 429 });
+  });
+  assert.equal(calls.length, 3);
+  assert.deepEqual(snapshot.markets.map(m => m.event_ticker), ["KXFEDDECISION-26DEC", "KXBTCD-26DEC"]);
 });

@@ -9,7 +9,7 @@
 
 **Market attention** brings news discoveries and market moves into one feed. Rarebird uses Jev from TypeSafe AI to match reports to the right stock or coin and score relevance, novelty and materiality. For supported assets, it compares prices around publication with contract odds on Polymarket or Hyperliquid.
 
-[Compare markets](https://www.rarebird.network/app/markets) shows Kalshi and Polymarket Yes asks for supported outcomes. Check the signed gap, observation times and settlement rules before comparing venues. [Coverage and matching rules](docs/PREDICTION_OPENINGS.md#comparing-odds) explain why some contracts stay separate.
+[Compare markets](https://www.rarebird.network/app/markets) shows Kalshi and Polymarket Yes asks for supported outcomes. Filter the board by Fed decision, NBA champion or U.S. presidential nomination. Check the signed gap, observation times and settlement rules before comparing venues. [Coverage and matching rules](docs/PREDICTION_OPENINGS.md#comparing-odds) explain why some contracts stay separate.
 
 Open a finding to check the source, when the story broke, what moved and what to verify next. Agents can read the same evidence, scores and expiry times through MCP or REST.
 

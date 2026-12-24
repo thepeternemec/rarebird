@@ -28,15 +28,20 @@ function num(value: unknown): number | null {
 }
 function bool(value: unknown): boolean | null { return typeof value === "boolean" ? value : null; }
 
-async function polymarketMarkets(home: boolean) {
+async function polymarketMarkets(home: boolean, bucket: string, ids?: string[]) {
   try {
-    // One shared cached read, not one provider search per asset or visitor.
-    const url = `${GAMMA}?limit=200&closed=false&order=volume24hr&ascending=false`;
-    const response = await fetch(url, { next: { revalidate: 300 }, signal: AbortSignal.timeout(15000), headers: { accept: "application/json" } });
+    // Each URL has one shared five-minute cache key. A cold visitor after an
+    // idle period must not receive yesterday's quotes during revalidation.
+    const url = ids ? GAMMA + "?closed=false&limit=" + ids.length + "&id=" + ids.join("&id=")
+      : GAMMA + "?limit=200&closed=false&order=volume24hr&ascending=false";
+    const read = ids ? (await import("@rarebird/api")).boundedFetch(fetch, AbortSignal.timeout(4500), 650_000) : fetch;
+    const response = await read(url, { next: { revalidate: 300 }, signal: AbortSignal.timeout(15000),
+      headers: { accept: "application/json", "x-rarebird-snapshot": bucket } });
     if (!response.ok) return null;
     // Next can replay a cached response. Keep its original observation time.
     const dated = Date.parse(response.headers?.get("date") ?? "");
     const raw = (await response.json()) as Record<string, unknown>[];
+    if (!Array.isArray(raw) || (ids && raw.length > ids.length)) return null;
     const markets = raw.slice(0, 200).map(market => ({
       id: String(market.id ?? market.conditionId ?? ""),
       question: String(market.question ?? ""),
@@ -75,7 +80,7 @@ async function polymarketMarkets(home: boolean) {
       raw_outcome_prices: market.outcomePrices ?? null,
       created_at: market.createdAt ?? null,
       updated_at: market.updatedAt ?? null,
-    })).filter(market => market.id && market.question && market.outcomes.length >= 2);
+    })).filter(market => market.id && market.question && market.outcomes.length >= 2 && (!ids || ids.includes(market.id)));
     // A public landing page needs only eight ranked cards, not the workspace's
     // descriptions, token IDs, raw outcome arrays or historical price fields.
     const rows = home ? homePolymarketMarkets(markets, Date.now()).map(({
@@ -97,7 +102,8 @@ export async function GET(request: Request) {
   const requested = params.get("include");
   const home = params.get("view") === "home";
   const combined = requested === "hyperliquid" && process.env.RAREBIRD_HYPERLIQUID_UI === "true";
-  const gamma = polymarketMarkets(home);
+  const bucket = String(Math.floor(Date.now() / 300_000));
+  const gamma = polymarketMarkets(home, bucket);
   const kalshiOn = !home && deploymentMode.kalshi && process.env.VERCEL_ENV === "production"
     && (await import("@rarebird/api")).kalshiEnabled();
   if (!combined && !kalshiOn) {
@@ -106,41 +112,61 @@ export async function GET(request: Request) {
     const { source_dated, ...baseline } = body;
     return NextResponse.json(baseline, home ? { headers: { "Cache-Control": "public, max-age=0, s-maxage=60, must-revalidate" } } : undefined);
   }
+  let targeted: ReturnType<typeof polymarketMarkets> | null = null;
   let hyperliquid: unknown = null;
   let kalshi: KalshiFeed = { status: "unavailable", markets: [], generated_at: null, valid_until: null };
   try {
     const api = await import("@rarebird/api");
     const memory = await api.readMemory();
     if (kalshiOn) kalshi = api.pruneKalshi(memory.kalshi, Date.now()) ?? kalshi;
+    if (kalshiOn && kalshi.markets.some(row => api.isTargetEvent(row.event_ticker))) {
+      // Fixed IDs across visitors, even if a particular order book went quiet.
+      targeted = polymarketMarkets(false, bucket, api.targetIds);
+    }
     if (combined) hyperliquid = api.hyperliquidWorkspaceSnapshot(memory.hyperliquid, Date.now());
   } catch { hyperliquid = null; }
   const now = new Date().toISOString();
   if (!hyperliquid) hyperliquid = { version: 1, venue: "hyperliquid", status: "unavailable", generated_at: now, valid_until: now,
     source: { name: "Hyperliquid public info API", url: "https://api.hyperliquid.xyz/info", outcomes_url: "https://app.hyperliquid.xyz/outcomes", documentation_url: "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint", read_only: true },
     notes: ["No fresh Hyperliquid observations are available. No provider was called by this read."], coverage: { scope: "Bounded read-only preview", bounded: true, contracts: 0, contexts: 0 }, perps: [], contracts: [], diagnostics: { requests: 0, bytes: 0, duration_ms: 0, dropped_rows: 0 } };
-  const polymarket = await gamma;
+  const [main, extra] = await Promise.all([gamma, targeted]);
+  const clock = Date.now();
+  const fresh = (page: typeof main) => page?.source_dated && clock - Date.parse(page.generated_at) < 300_000;
+  const supplement = fresh(extra) && extra?.markets.length ? extra : null;
+  const polymarket = supplement && !fresh(main) ? supplement : main;
+  const additions = supplement && polymarket !== supplement ? supplement : null;
+  // Conservative expiry for the combined board. Each pair keeps its exact source time.
+  const generated = additions && polymarket && additions.generated_at < polymarket.generated_at
+    ? additions.generated_at : polymarket?.generated_at;
+  const notes: string[] = [];
+  if (!polymarket) notes.push("Gamma was unavailable. No Polymarket rows are fabricated.");
+  else if (targeted && !supplement) notes.push("Targeted Polymarket quotes unavailable.");
+  else if (polymarket === supplement) notes.push("Only targeted Polymarket quotes are available.");
+
   const venue = hyperliquid as { status: string; valid_until: string; notes?: string[] };
   const sources = {
     polymarket: { status: polymarket ? "ready" : "unavailable", source: "Polymarket gamma public feed",
-      generated_at: polymarket?.generated_at ?? null, notes: polymarket ? [] : ["Gamma was unavailable; no Polymarket rows are fabricated."] },
+      generated_at: generated ?? null, notes },
     ...(kalshiOn ? { kalshi: { status: kalshi.status, source: "Kalshi", generated_at: kalshi.generated_at } } : {}),
     ...(combined ? { hyperliquid: { status: venue.status, source: "Hyperliquid public info API",
       generated_at: (hyperliquid as { generated_at?: string }).generated_at ?? null, notes: venue.notes ?? [] } } : {}),
   };
   if (!polymarket && venue.status === "unavailable" && !kalshi.markets.length) return NextResponse.json({ error: "markets_unavailable", sources }, { status: 502 });
-  const clock = Date.now();
   const hasKalshi = kalshiOn && kalshi.status === "partial" && kalshi.markets.length > 0;
-  // Only the full view carries the descriptions and books used for matching.
-  const markets = hasKalshi && polymarket?.source_dated
-    ? (await import("@/lib/kalshi-match")).matchKalshi(polymarket.markets as PredictionMarket[], kalshi.markets, polymarket.generated_at, clock)
-    : polymarket?.markets ?? [];
+  let markets: Array<{ id: string }> = polymarket?.markets ?? [];
+  if (hasKalshi && polymarket?.source_dated) {
+    const { joinMarketPages } = await import("@/lib/kalshi-match");
+    markets = joinMarketPages(polymarket.markets as PredictionMarket[], polymarket.generated_at,
+      additions ? additions.markets as PredictionMarket[] : [], additions?.generated_at,
+      kalshi.markets, clock, polymarket === supplement);
+  }
   const ttl = Math.max(0, Math.min(home ? 60 : 30,
     venue.status !== "unavailable" ? Math.floor((Date.parse(venue.valid_until) - clock) / 1000) : home || hasKalshi ? 30 : 0,
     ...(hasKalshi ? kalshi.markets.map(row => Math.floor((Date.parse(row.valid_until) - clock) / 1000)) : []),
-    hasKalshi && polymarket ? Math.floor((Date.parse(polymarket.generated_at) + 300_000 - clock) / 1000) : 60));
+    hasKalshi && generated ? Math.floor((Date.parse(generated) + 300_000 - clock) / 1000) : 60));
   const headers = { "Cache-Control": ttl ? `public, max-age=0, s-maxage=${ttl}, must-revalidate` : "no-store" };
   return NextResponse.json({
-    generated_at: polymarket?.generated_at ?? now, source: polymarket?.source ?? "Polymarket gamma public feed",
+    generated_at: generated ?? now, source: polymarket?.source ?? "Polymarket gamma public feed",
     source_url: polymarket?.source_url ?? GAMMA, count: markets.length, markets,
     polymarket: sources.polymarket, ...(combined ? { hyperliquid } : {}), ...(kalshiOn ? { kalshi } : {}), sources,
   }, { headers });

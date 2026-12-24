@@ -137,7 +137,7 @@ export default function CompareOdds({ market, observedAt, report, inResearch, on
         <button type="button" aria-label="Close comparison" onClick={onClose}><X size={18} /></button>
       </header>
       <h2 id={id + "-question"}>{market.question}</h2>
-      {pair && <MatchedBooks pair={pair} href={predictionMarketHref(market)!} observedAt={observedAt} />}
+      {pair && <MatchedBooks pair={pair} href={predictionMarketHref(market)!} observedAt={pair.polyObservedAt} />}
       <p className="odds-close"><Clock3 size={14} aria-hidden="true" />
         {Number.isFinite(closeAt) ? <time dateTime={market.end_date!}>{pair ? "Polymarket · " : ""}{now < closeAt ? "Closes" : "Closed"} {closeDate.format(closeAt)} UTC</time> : "Close time unavailable"}
       </p>

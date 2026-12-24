@@ -119,3 +119,6 @@ app.notFound(c => { c.header("Cache-Control", "no-store"); return c.json({ error
 return app;
 }
 export default createApi();
+
+export { targetForKalshi, targetForPolymarket, targetRuleNote, targetIds, isTargetEvent } from "./lib/kalshi-targets.js";
+export { boundedFetch } from "./lib/bounded-fetch.js";

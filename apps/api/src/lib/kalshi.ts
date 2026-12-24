@@ -1,3 +1,4 @@
+import { targetForKalshi, targetSeries, targetTickers } from "./kalshi-targets.js";
 import { z } from "zod";
 import { boundedFetch } from "./bounded-fetch.js";
 
@@ -20,7 +21,7 @@ const marketSchema = z.object({
 }).refine(m => m.yes_bid < m.yes_ask && m.ticker.startsWith(m.event_ticker + "-"));
 export const KalshiSnapshotSchema = z.object({
   status: z.enum(["partial", "empty", "unavailable"]), generated_at: instant, valid_until: instant,
-  markets: z.array(marketSchema).max(32),
+  markets: z.array(marketSchema).max(48),
 });
 export type KalshiSnapshot = z.infer<typeof KalshiSnapshotSchema>;
 type Market = KalshiSnapshot["markets"][number];
@@ -50,8 +51,9 @@ function hasSize(value: unknown) {
   return typeof value === "string" && /^\d{1,15}(?:\.\d{1,4})?$/.test(value) && Number(value) > 0;
 }
 
-async function batch(source: typeof series[number], fetcher: typeof fetch, clock: () => number) {
-  const res = await fetcher("https://external-api.kalshi.com/trade-api/v2/markets?status=open&series_ticker=" + source.id + "&limit=100",
+async function batch(source: typeof series[number] | null, fetcher: typeof fetch, clock: () => number) {
+  const filter = source ? "status=open&series_ticker=" + source.id + "&limit=100" : "tickers=" + targetTickers.join(",");
+  const res = await fetcher("https://external-api.kalshi.com/trade-api/v2/markets?" + filter,
     { headers: { accept: "application/json", "cache-control": "no-cache" } });
   if (!res.ok) { await res.body?.cancel(); throw new Error("kalshi_unavailable"); }
   const time = clock();
@@ -64,7 +66,9 @@ async function batch(source: typeof series[number], fetcher: typeof fetch, clock
   for (const raw of payload.markets.slice(0, 100)) {
     if (!raw || typeof raw !== "object") continue;
     const m = raw as Record<string, unknown>;
-    if (typeof m.event_ticker !== "string" || !m.event_ticker.startsWith(source.id + "-") || typeof m.ticker !== "string") continue;
+    if (typeof m.event_ticker !== "string" || typeof m.ticker !== "string") continue;
+    const venue = source ?? targetSeries(m.ticker, m.event_ticker);
+    if (!venue || !m.event_ticker.startsWith(venue.id + "-")) continue;
     if (seen.has(m.ticker)) { duplicate.add(m.ticker); continue; }
     seen.add(m.ticker);
     if (m.status !== "active" || m.market_type !== "binary" || m.result || m.mve_collection_ticker
@@ -78,29 +82,41 @@ async function batch(source: typeof series[number], fetcher: typeof fetch, clock
       observed_at: iso(observed), close_time: m.close_time,
       valid_until: iso(Math.min(Date.parse(m.close_time), observed + lifetime)),
       yes_bid: quote(m.yes_bid_dollars), yes_ask: quote(m.yes_ask_dollars),
-      href: "https://kalshi.com/markets/" + source.id.toLowerCase() + "/" + source.path + "/" +
+      href: "https://kalshi.com/markets/" + venue.id.toLowerCase() + "/" + venue.path + "/" +
         m.event_ticker.toLowerCase() + "?op_market_ticker=" + m.ticker,
     });
-    if (row.success) rows.push(row.data);
+    if (row.success && (source || targetForKalshi(row.data))) rows.push(row.data);
   }
   return rows.filter(m => !duplicate.has(m.ticker))
     .sort((a, b) => Date.parse(a.close_time) - Date.parse(b.close_time)
       || Math.abs(a.yes_bid + a.yes_ask - 100) - Math.abs(b.yes_bid + b.yes_ask - 100))
-    .slice(0, 16);
+    .slice(0, source ? 16 : targetTickers.length);
 }
 
-/** Two fixed pages per leased refresh, shared five-second budget, no per-market fetch or retry. */
+/** Two series pages plus one fixed batch of reviewed tickers per leased refresh, shared five-second budget, no per-market fetch or retry. */
 export async function collectKalshi(clock: () => number, fetcher: typeof fetch = fetch): Promise<KalshiSnapshot> {
   const read = boundedFetch(fetcher, AbortSignal.timeout(5000), 350_000);
-  const batches = await Promise.allSettled(series.map(s => batch(s, read, clock)));
+  const batches = await Promise.allSettled([...series, null].map(s => batch(s, read, clock)));
   const now = clock();
   const markets: Market[] = [];
   let bytes = 256;
+  // Deal one book per topic per round, so an active series cannot use the entire byte budget.
+  const groups = new Map<string, Market[]>();
   for (const result of batches) {
     if (result.status !== "fulfilled") continue;
     for (const m of result.value) {
+      const key = m.event_ticker.split("-")[0]!;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(m);
+    }
+  }
+  for (let i = 0; i < 16; i++) {
+    for (const group of groups.values()) {
+      if (markets.length === 48) break;
+      const m = group[i];
+      if (!m || Date.parse(m.valid_until) <= now) continue;
       const size = Buffer.byteLength(JSON.stringify(m)) + 1;
-      if (Date.parse(m.valid_until) <= now || bytes + size > KALSHI_MAX_BYTES) continue;
+      if (bytes + size > KALSHI_MAX_BYTES) continue;
       bytes += size;
       markets.push(m);
     }

@@ -159,11 +159,22 @@ The signed gap is the Polymarket best Yes ask minus the Kalshi best Yes ask,
 in percentage points before fees. It does not account for size or guarantee
 that both quotes can be filled. Both sides must have an open, two-sided book.
 
-The scheduled worker requests one page each of KXFEDDECISION and KXBTCD,
-up to 100 open markets per page. It keeps at most 16 per series and 48 KB
-in the existing snapshot. No extra job, model request, WebSocket, or browser
-polling is needed. The full markets read reuses the saved book and the
-existing cached Gamma response. The lightweight home projection omits Kalshi.
+The ten-minute worker requests one page each of KXFEDDECISION and KXBTCD,
+plus one fixed multi-ticker page for the 2027 NBA champion and the 2028
+Republican and Democratic presidential nominations. It takes turns across
+topics and keeps up to 48 two-sided books within the existing 48 KB budget.
+The full markets read supplements Gamma’s volume ranking with a single
+cached batch of 48 reviewed market IDs when the corresponding Kalshi quotes
+are present. Both Gamma requests use shared five-minute cache keys.
+The lightweight home projection omits Kalshi. No additional job, model
+call, database, WebSocket or browser polling is needed.
+
+Each outcome in `apps/api/src/lib/kalshi-targets.ts` binds a Kalshi ticker
+to a Polymarket ID and checks the edition, outcome, deadline and reviewed
+rules. Changes to a template require review. The board calls out different
+cancellation, tie, suspension and withdrawal terms. Comparing who wins a
+nomination is separate from comparing who wins an election or takes office.
+Expired editions need to be replaced with reviewed IDs for a new season.
 
 Kalshi quotes expire after 12 minutes and Polymarket quotes after 5 minutes,
 or sooner at contract close. The observation times must be within 5 minutes.
