@@ -151,8 +151,8 @@ export async function GET(request: Request) {
     ...(combined ? { hyperliquid: { status: venue.status, source: "Hyperliquid public info API",
       generated_at: (hyperliquid as { generated_at?: string }).generated_at ?? null, notes: venue.notes ?? [] } } : {}),
   };
-  if (!polymarket && venue.status === "unavailable" && !kalshi.markets.length) return NextResponse.json({ error: "markets_unavailable", sources }, { status: 502 });
-  const hasKalshi = kalshiOn && kalshi.status === "partial" && kalshi.markets.length > 0;
+  const hasKalshi = kalshiOn && kalshi.status === "partial" && (kalshi.markets.length > 0 || !!kalshi.crypto?.length);
+  if (!polymarket && venue.status === "unavailable" && !hasKalshi) return NextResponse.json({ error: "markets_unavailable", sources }, { status: 502 });
   let markets: Array<{ id: string }> = polymarket?.markets ?? [];
   if (hasKalshi && polymarket?.source_dated) {
     const { joinMarketPages } = await import("@/lib/kalshi-match");
@@ -163,6 +163,7 @@ export async function GET(request: Request) {
   const ttl = Math.max(0, Math.min(home ? 60 : 30,
     venue.status !== "unavailable" ? Math.floor((Date.parse(venue.valid_until) - clock) / 1000) : home || hasKalshi ? 30 : 0,
     ...(hasKalshi ? kalshi.markets.map(row => Math.floor((Date.parse(row.valid_until) - clock) / 1000)) : []),
+    ...(kalshi.crypto ?? []).map(row => Math.floor((Date.parse(row.valid_until) - clock) / 1000)),
     hasKalshi && generated ? Math.floor((Date.parse(generated) + 300_000 - clock) / 1000) : 60));
   const headers = { "Cache-Control": ttl ? `public, max-age=0, s-maxage=${ttl}, must-revalidate` : "no-store" };
   return NextResponse.json({

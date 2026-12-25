@@ -160,9 +160,10 @@ in percentage points before fees. It does not account for size or guarantee
 that both quotes can be filled. Both sides must have an open, two-sided book.
 
 The ten-minute worker requests one page each of KXFEDDECISION and KXBTCD,
-plus one fixed multi-ticker page for the 2027 NBA champion and the 2028
-Republican and Democratic presidential nominations. It takes turns across
-topics and keeps up to 48 two-sided books within the existing 48 KB budget.
+plus one multi-ticker page for the 2027 NBA champion, 2028 Republican and
+Democratic presidential nominations and up to eight 15-minute crypto contracts.
+It takes turns across topics and keeps up to 48 regular books plus the compact
+crypto comparisons within the existing 48 KB budget.
 The full markets read supplements Gamma’s volume ranking with a single
 cached batch of 48 reviewed market IDs when the corresponding Kalshi quotes
 are present. Both Gamma requests use shared five-minute cache keys.
@@ -193,6 +194,28 @@ The operator must authorize public data usage before setting `kalshi` in
 low usage mode and the existing authenticated refresh lease. Set
 `RAREBIRD_KALSHI_ENABLED=false` to stop collection and serving without
 affecting the other venues. The authorization is specific to Rarebird.
+
+### Crypto 15m
+
+When both Kalshi and Polymarket pairs are enabled, each leased refresh adds
+one batched Gamma request for BTC, ETH, SOL, XRP, BNB, DOGE, HYPE and ZEC.
+The [crypto board](https://www.rarebird.network/app/markets#crypto-15m)
+reads the stored `kalshi.crypto` array from the regular markets response.
+The worker maps the UTC quarter-hour start to the corresponding Eastern
+close, verifies each market's actual opening and closing times, validates
+the outcome order and settlement text, and requires two open, two-sided
+books. The Gamma update must fall inside the interval and within 30 seconds
+of the Kalshi observation. Quotes expire at the earlier of the interval end
+or ten minutes after observation. A quarter can change between scheduled
+reads, leaving a gap until the next successful snapshot.
+
+Both outcomes count an unchanged price as up. Polymarket uses the Chainlink
+60-second TWAP and Kalshi uses the CF Benchmarks 60-second average. These
+are related contracts that may resolve differently. They stay separate from
+the Matched count, the historical CLOB series and the signal model.
+The signed ask gap in percentage points is the Polymarket Up ask in cents
+minus the Kalshi Yes ask in cents. Ranges that overlap or touch appear last.
+The snapshot cannot establish a fill price or guaranteed return.
 
 ## Verification
 

@@ -1,5 +1,5 @@
 import { test, expect, AT, polymarketSnapshot } from "./fixtures";
-import { expectNoHorizontalOverflow } from "./assertions";
+import { expectNoHorizontalOverflow, expectWithinViewportX } from "./assertions";
 
 function pairedFixture() {
   const snapshot = polymarketSnapshot();
@@ -50,6 +50,61 @@ test("automatic cross-venue board, prices, warning, rules and expiry reuse one m
   expect(reads).toBe(1);
   expect(api.evaluations).toBe(0);
   expect(api.blockedWrites).toEqual([]);
+});
+
+test("crypto snapshots rank signed gaps for one window and expire without a second read", async ({ page, api }) => {
+  const snapshot = pairedFixture();
+  const coin = (symbol: string, poly_ask: number, kalshi_ask: number) => ({
+    symbol, poly_ask, kalshi_ask, poly_bid: poly_ask - 1, kalshi_bid: kalshi_ask - 1, open_time: AT, observed_at: AT,
+    close_time: "2026-11-30T15:15:00.000Z", valid_until: "2026-11-30T15:02:00.000Z",
+    kalshi_href: "https://kalshi.com/markets/test/" + symbol,
+    poly_href: "https://polymarket.com/event/test-" + symbol,
+  });
+  const eth = coin("ETH", 48, 45.5), sol = coin("SOL", 41, 52);
+  const crypto = [eth, sol,
+    { ...coin("ZEC", 75, 45), poly_bid: 16 },
+    { ...coin("BTC", 90, 2), valid_until: AT },
+    { ...coin("XRP", 90, 2), poly_href: "https://polymarket.com.example.org/test" },
+    { ...coin("DOGE", 90, 2), close_time: "2026-11-30T16:00:00.000Z" },
+    coin("BNB", 100, 2),
+  ];
+  let reads = 0;
+  await page.route(/\/api\/markets(?:\?|$)/, route => {
+    reads++;
+    return route.fulfill({ json: { ...snapshot, kalshi: { ...snapshot.kalshi, crypto } } });
+  });
+  await page.goto("/app/markets#crypto-15m");
+  const board = page.getByRole("region", { name: "Kalshi and Polymarket" });
+  const tab = board.getByRole("tab", { name: "Crypto 15m" });
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+  await expect(tab).toContainText("3");
+  await expect(board).toContainText("Snapshot 15:00:00 UTC");
+  await expect(board).toContainText("15:00–15:15 UTC");
+  await expect(board).toContainText("can settle differently");
+  const groups = board.getByRole("group");
+  await expect(groups).toHaveCount(3);
+  await expect(groups.first()).toContainText("-11 pp");
+  await expect(groups.nth(1)).toContainText("+2.5 pp");
+  await expect(groups.last()).toContainText("Books overlap");
+  await expect(groups.last()).toContainText("Bid 16¢");
+  await expect(groups.first().getByRole("link", { name: /Polymarket.*Up 41¢/ })).toHaveAttribute("href", sol.poly_href);
+  await expect(groups.first().getByRole("link", { name: /Kalshi.*Yes 52¢/ })).toHaveAttribute("href", sol.kalshi_href);
+  await expectNoHorizontalOverflow(page);
+  await expectWithinViewportX(board.getByRole("tab", { name: "Kalshi" }));
+  await expectWithinViewportX(groups.first().getByText("-11 pp"));
+  await tab.press("ArrowRight");
+  expect(new URL(page.url()).hash).toBe("");
+  const kalshi = board.getByRole("tab", { name: "Kalshi" });
+  await expect(kalshi).toBeFocused();
+  await kalshi.press("ArrowLeft");
+  expect(new URL(page.url()).hash).toBe("#crypto-15m");
+  await expect(tab).toBeFocused();
+  await page.clock.setFixedTime(new Date(Date.parse(AT) + 121000));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(board).toContainText("Waiting for quotes");
+  await expect(groups).toHaveCount(0);
+  expect(reads).toBe(1);
+  expect(api.evaluations).toBe(0);
 });
 
 test("Kalshi book remains visible during a Polymarket outage", async ({ page, api }) => {

@@ -11,6 +11,8 @@
 
 [Compare markets](https://www.rarebird.network/app/markets) shows Kalshi and Polymarket Yes asks for supported outcomes. Filter the board by Fed decision, NBA champion or U.S. presidential nomination. Check the signed gap, observation times and settlement rules before comparing venues. [Coverage and matching rules](docs/PREDICTION_OPENINGS.md#comparing-odds) explain why some contracts stay separate.
 
+[Crypto 15m](https://www.rarebird.network/app/markets#crypto-15m) compares bids and asks for BTC, ETH, SOL, XRP, BNB, DOGE, HYPE and ZEC in the same 15-minute window. The snapshots show the Polymarket Up ask minus the Kalshi Yes ask. Check the timestamp and both books. The venues use different price indexes and can settle differently.
+
 Open a finding to check the source, when the story broke, what moved and what to verify next. Agents can read the same evidence, scores and expiry times through MCP or REST.
 
 ## Reading a signal

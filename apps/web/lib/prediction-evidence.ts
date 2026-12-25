@@ -7,6 +7,7 @@ export type KalshiFeed = {
   generated_at: string | null;
   valid_until: string | null;
   markets: KalshiMarket[];
+  crypto?: KalshiSnapshot["crypto"];
 };
 
 export type PredictionMarket = {

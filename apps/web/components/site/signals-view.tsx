@@ -151,6 +151,7 @@ export default function SignalsView({ hyperliquidEnabled = false }: { hyperliqui
     const deadlines = [
       ...(snapshot && !snapshot.polyFailed ? [new Date(snapshot.loadedAt + POLYMARKET_SNAPSHOT_MS).toISOString()] : []),
       ...(snapshot?.kalshi?.markets.map(m => m.valid_until) ?? []),
+      ...(Array.isArray(snapshot?.kalshi?.crypto) ? snapshot.kalshi.crypto.flatMap(m => m ? [m.valid_until, m.close_time] : []) : []),
       ...(snapshot?.markets.flatMap(m => {
         const pair = m.kalshi_match && snapshot.observedAt && pairedOdds(m, snapshot.observedAt, now);
         return pair ? [new Date(pair.deadline).toISOString()] : [];

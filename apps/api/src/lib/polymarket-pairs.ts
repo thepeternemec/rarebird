@@ -3,8 +3,8 @@ import { z } from "zod";
 import { boundedFetch } from "./bounded-fetch.js";
 
 const minute = 60_000, hour = 60 * minute;
-const assets = ["BTC", "ETH", "SOL", "XRP", "BNB", "DOGE", "HYPE", "ZEC"] as const;
-const names = { BTC: "Bitcoin", ETH: "Ethereum", SOL: "Solana", XRP: "XRP", BNB: "BNB",
+export const assets = ["BTC", "ETH", "SOL", "XRP", "BNB", "DOGE", "HYPE", "ZEC"] as const;
+export const names = { BTC: "Bitcoin", ETH: "Ethereum", SOL: "Solana", XRP: "XRP", BNB: "BNB",
   DOGE: "Dogecoin", HYPE: "Hyperliquid", ZEC: "Zcash" };
 const topics = assets.map(ticker => ({
   ticker, name: names[ticker], id: SEED_BEATS.find(b => b.asset === "crypto" && b.ticker === ticker)!.beat_id,
@@ -54,8 +54,9 @@ const dateLabel = (t: number) => {
   return `${d.month} ${d.day}`;
 };
 const clockLabel = (t: number) => {
-  const h = Number(dateParts(t).hour);
-  return `${h % 12 || 12}:00${h < 12 ? "AM" : "PM"}`;
+  const { hour, minute } = dateParts(t);
+  const h = Number(hour);
+  return `${h % 12 || 12}:${minute}${h < 12 ? "AM" : "PM"}`;
 };
 
 // Daily noon in New York shifts by one UTC hour across daylight saving.
@@ -88,7 +89,9 @@ function targets(now: number): Target[] {
   return wanted;
 }
 
-function directionMatches(row: Record<string, unknown>, target: Target) {
+export function directionMatches(row: Record<string, unknown>, target: Pick<Target, "name" | "ticker" | "start" | "end"> & {
+  period?: Target["period"] | "15m";
+}) {
   const { ticker, name, period, start, end } = target;
   if (!start || !end || Date.parse(String(row.eventStartTime)) !== start || Date.parse(String(row.endDate)) !== end) return false;
   const source = `https://data.chain.link/streams/${ticker.toLowerCase()}-usd-twap-60s-streams`;

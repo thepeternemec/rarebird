@@ -1,4 +1,5 @@
 .kalshi-board {
+  scroll-margin-top: 144px;
   container-type: inline-size;
   background: var(--desk-card);
   color: var(--desk-text);
@@ -93,27 +94,56 @@
   color: var(--desk-text);
   font-size: 12px;
 }
-.kalshi-board .kb-rules strong { font-weight: 720; }
+.kalshi-board .kb-rules strong, .kalshi-board strong.kb-rules { font-weight: 720; }
+.kalshi-board strong.kb-rules { display: inline-block; margin: 0 2px 2px 0; }
 .kalshi-board .kb-prices { display: flex; gap: 12px; text-align: right; white-space: nowrap; font-size: 17px; font-weight: 630; }
 .kalshi-board .kb-prices > span { min-width: 100px; }
 .kalshi-board .kb-prices small { margin: 0 0 2px; font-size: 12px; }
 .kalshi-board .kb-gap { color: var(--pd-link); }
-.kalshi-board :is(.kb-row, .kb-more):hover { background: var(--pd-hover); }
+.kalshi-board :is(a.kb-row, button.kb-row, .kb-more):hover { background: var(--pd-hover); }
+.kalshi-board .kb-crypto {
+  grid-template-columns: minmax(0, 1fr) repeat(2, 134px) 118px;
+  font-size: 17px;
+  font-weight: 630;
+  text-align: right;
+}
+.kalshi-board .kb-crypto .kb-question { text-align: left; font-size: 17px; }
+.kalshi-board .kb-crypto a {
+  padding: 6px 12px;
+  border-radius: 11px;
+  background: var(--pd-wash);
+  color: var(--desk-text);
+  text-decoration: none;
+}
+.kalshi-board .kb-crypto a:hover { background: var(--pd-hover); color: var(--pd-link); }
+.kalshi-board .kb-crypto small { margin: 0; font-size: 12px; }
+.kalshi-board .kb-crypto svg { display: inline; vertical-align: -2px; }
 .kalshi-board :is(a, button, select):focus-visible { outline: 2px solid var(--pd-link); outline-offset: -3px; }
 @container (max-width: 695px) {
   .kalshi-board .kb-row { grid-template-columns: minmax(0,1fr) 17px; gap: 10px; }
   .kalshi-board .kb-row svg { grid-area: 1 / 2; }
+  .kalshi-board .kb-crypto { grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: 16px; }
+  .kalshi-board .kb-crypto .kb-gap { grid-area: 1 / 2; }
+  .kalshi-board .kb-crypto a { text-align: center; padding-inline: 3px; }
   .kalshi-board .kb-prices { grid-column: 1 / -1; text-align: left; justify-content: space-between; gap: 4px; font-size: 16px; }
   .kalshi-board .kb-prices > span { min-width: 0; }
   .kalshi-board .kb-prices > span:last-child { text-align: right; }
 }
 @container (max-width: 570px) {
   .kalshi-board .kb-controls { width: 100%; flex-wrap: wrap; }
-  .kalshi-board [role="tablist"] { flex: 1 1 200px; }
+  .kalshi-board [role="tablist"] { flex: 1 1 auto; }
   .kalshi-board .kb-topic { flex: 1 1 245px; }
   .kalshi-board .kb-topic select { font-size: 16px; }
-  .kalshi-board [role="tab"] { flex: 1; padding-inline: 5px; min-height: 42px; }
+  .kalshi-board [role="tab"] { flex: 1 1 auto; padding-inline: 5px; min-height: 42px; white-space: nowrap; }
+}
+@container (max-width: 370px) {
+  .kalshi-board [role="tablist"]:has(:nth-child(3)) [role="tab"] {
+    flex-direction: column;
+    gap: 1px;
+    padding-inline: 2px;
+    font-size: 13px;
+  }
 }
 @container (max-width: 340px) {
-  .kalshi-board .kb-prices { font-size: 14px; }
+  .kalshi-board .kb-prices, .kalshi-board .kb-crypto { font-size: 14px; }
 }

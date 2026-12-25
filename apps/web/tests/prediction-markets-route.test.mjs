@@ -183,6 +183,13 @@ test("Kalshi uses one shared snapshot, the original Gamma timestamp and no extra
     assert.equal(result.body.kalshi.markets.length, 1);
     assert.equal(result.body.polymarket.status, "unavailable");
     assert.deepEqual(result.body.markets, []);
+    // The independently collected direction snapshot survives a general Gamma outage.
+    kalshi.markets = [];
+    kalshi.crypto = [{ symbol: "ETH", valid_until: at(8000) }];
+    const cryptoOnly = await component.exports.GET(request(""));
+    assert.equal(cryptoOnly.status, 200);
+    assert.deepEqual(cryptoOnly.body.kalshi.crypto, kalshi.crypto);
+    assert.ok(Number(cryptoOnly.headers["Cache-Control"].match(/s-maxage=(\d+)/)?.[1]) <= 8);
   } finally {
     global.fetch = prior.fetch;
     apiStub = null;

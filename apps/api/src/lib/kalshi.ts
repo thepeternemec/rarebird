@@ -1,6 +1,7 @@
 import { targetForKalshi, targetSeries, targetTickers } from "./kalshi-targets.js";
 import { z } from "zod";
 import { boundedFetch } from "./bounded-fetch.js";
+import { cryptoTargets, CryptoQuoteSchema, currentCryptoQuote, directionRule, gammaDirections, pairDirections } from "./kalshi-crypto.js";
 
 const lifetime = 12 * 60_000;
 export const KALSHI_MAX_BYTES = 48_000;
@@ -22,6 +23,7 @@ const marketSchema = z.object({
 export const KalshiSnapshotSchema = z.object({
   status: z.enum(["partial", "empty", "unavailable"]), generated_at: instant, valid_until: instant,
   markets: z.array(marketSchema).max(48),
+  crypto: z.array(CryptoQuoteSchema).max(8).optional(),
 });
 export type KalshiSnapshot = z.infer<typeof KalshiSnapshotSchema>;
 type Market = KalshiSnapshot["markets"][number];
@@ -38,8 +40,9 @@ export function pruneKalshi(input: KalshiSnapshot | undefined, now: number): Kal
     && now < Date.parse(input.generated_at) + lifetime)) return;
   const markets = input.markets.filter(m => Date.parse(m.observed_at) <= now && now < Date.parse(m.observed_at) + lifetime
     && now < Date.parse(m.valid_until) && now < Date.parse(m.close_time));
-  if (input.status === "partial" && !markets.length) return;
-  return { ...input, markets };
+  const crypto = input.crypto?.filter(row => currentCryptoQuote(row, now));
+  if (input.status === "partial" && !markets.length && !crypto?.length) return;
+  return { ...input, markets, ...(crypto ? { crypto } : {}) };
 }
 
 function quote(raw: unknown) {
@@ -51,8 +54,10 @@ function hasSize(value: unknown) {
   return typeof value === "string" && /^\d{1,15}(?:\.\d{1,4})?$/.test(value) && Number(value) > 0;
 }
 
-async function batch(source: typeof series[number] | null, fetcher: typeof fetch, clock: () => number) {
-  const filter = source ? "status=open&series_ticker=" + source.id + "&limit=100" : "tickers=" + targetTickers.join(",");
+async function batch(source: typeof series[number] | null, fetcher: typeof fetch, clock: () => number,
+  targets: ReturnType<typeof cryptoTargets>) {
+  const tickers = [...targetTickers, ...targets.map(t => t.ticker)];
+  const filter = source ? "status=open&series_ticker=" + source.id + "&limit=100" : "tickers=" + tickers.join(",");
   const res = await fetcher("https://external-api.kalshi.com/trade-api/v2/markets?" + filter,
     { headers: { accept: "application/json", "cache-control": "no-cache" } });
   if (!res.ok) { await res.body?.cancel(); throw new Error("kalshi_unavailable"); }
@@ -67,10 +72,12 @@ async function batch(source: typeof series[number] | null, fetcher: typeof fetch
     if (!raw || typeof raw !== "object") continue;
     const m = raw as Record<string, unknown>;
     if (typeof m.event_ticker !== "string" || typeof m.ticker !== "string") continue;
-    const venue = source ?? targetSeries(m.ticker, m.event_ticker);
-    if (!venue || !m.event_ticker.startsWith(venue.id + "-")) continue;
+    const direction = !source && targets.find(t => t.ticker === m.ticker);
+    const venue = source ?? (direction || targetSeries(m.ticker, m.event_ticker));
+    if (!venue) continue;
     if (seen.has(m.ticker)) { duplicate.add(m.ticker); continue; }
     seen.add(m.ticker);
+    if (!m.event_ticker.startsWith(venue.id + "-") || (direction && (!stamp || !directionRule(m, direction)))) continue;
     if (m.status !== "active" || m.market_type !== "binary" || m.result || m.mve_collection_ticker
       || !(typeof m.open_time === "string" && Date.parse(m.open_time) <= observed)
       || !(typeof m.close_time === "string" && Date.parse(m.close_time) > time)
@@ -85,26 +92,34 @@ async function batch(source: typeof series[number] | null, fetcher: typeof fetch
       href: "https://kalshi.com/markets/" + venue.id.toLowerCase() + "/" + venue.path + "/" +
         m.event_ticker.toLowerCase() + "?op_market_ticker=" + m.ticker,
     });
-    if (row.success && (source || targetForKalshi(row.data))) rows.push(row.data);
+    if (row.success && (source || direction || targetForKalshi(row.data))) rows.push(row.data);
   }
   return rows.filter(m => !duplicate.has(m.ticker))
     .sort((a, b) => Date.parse(a.close_time) - Date.parse(b.close_time)
       || Math.abs(a.yes_bid + a.yes_ask - 100) - Math.abs(b.yes_bid + b.yes_ask - 100))
-    .slice(0, source ? 16 : targetTickers.length);
+    .slice(0, source ? 16 : tickers.length);
 }
 
-/** Two series pages plus one fixed batch of reviewed tickers per leased refresh, shared five-second budget, no per-market fetch or retry. */
-export async function collectKalshi(clock: () => number, fetcher: typeof fetch = fetch): Promise<KalshiSnapshot> {
+/** Three Kalshi reads and at most one Gamma batch under the same lease and deadline. */
+export async function collectKalshi(clock: () => number, fetcher: typeof fetch = fetch, compareCrypto = false): Promise<KalshiSnapshot> {
   const read = boundedFetch(fetcher, AbortSignal.timeout(5000), 350_000);
-  const batches = await Promise.allSettled([...series, null].map(s => batch(s, read, clock)));
+  const targets = compareCrypto ? cryptoTargets(clock()) : [];
+  const [batches, gamma] = await Promise.all([
+    Promise.allSettled([...series, null].map(s => batch(s, read, clock, targets))),
+    compareCrypto ? gammaDirections(targets, read, clock).catch(() => undefined) : undefined,
+  ]);
   const now = clock();
   const markets: Market[] = [];
-  let bytes = 256;
+  const targeted = batches.at(-1);
+  const crypto = gamma && targeted?.status === "fulfilled" ? pairDirections(targets, targeted.value, gamma, now) : [];
+  let bytes = 256 + Buffer.byteLength(JSON.stringify(crypto));
   // Deal one book per topic per round, so an active series cannot use the entire byte budget.
   const groups = new Map<string, Market[]>();
   for (const result of batches) {
     if (result.status !== "fulfilled") continue;
     for (const m of result.value) {
+      // These share a window but settle on different indices. Never enter the identical-Yes matcher.
+      if (targets.some(t => t.ticker === m.ticker)) continue;
       const key = m.event_ticker.split("-")[0]!;
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key)!.push(m);
@@ -121,7 +136,8 @@ export async function collectKalshi(clock: () => number, fetcher: typeof fetch =
       markets.push(m);
     }
   }
-  return { status: markets.length ? "partial" : batches.some(r => r.status === "rejected") ? "unavailable" : "empty",
-    generated_at: iso(now), valid_until: iso(markets.length ? Math.max(...markets.map(m => Date.parse(m.valid_until))) : now + lifetime),
-    markets };
+  const deadlines = [...markets, ...crypto].map(m => Date.parse(m.valid_until));
+  return { status: deadlines.length ? "partial" : batches.some(r => r.status === "rejected") ? "unavailable" : "empty",
+    generated_at: iso(now), valid_until: iso(deadlines.length ? Math.max(...deadlines) : now + lifetime),
+    markets, ...(compareCrypto ? { crypto } : {}) };
 }

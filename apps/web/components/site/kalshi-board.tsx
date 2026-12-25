@@ -1,15 +1,15 @@
 "use client";
 
 import { ArrowUpRight, ChevronDown, ChevronRight } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { pairedOdds } from "@/lib/paired-odds";
 import type { KalshiFeed, KalshiMarket, PredictionMarket } from "@/lib/prediction-evidence";
 import CompareOdds from "./compare-odds";
 import "./kalshi-board.css";
 
 const pageSize = 4;
-const views = ["Matched", "Kalshi"] as const;
-type View = typeof views[number];
+type View = "Matched" | "Crypto" | "Kalshi";
+type CryptoQuote = NonNullable<KalshiFeed["crypto"]>[number];
 const decimals = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 });
 const cents = (price: number) => decimals.format(price) + "¢";
 const gapLabel = (gap: number) => (gap > 0 ? "+" : "") + decimals.format(gap) + " pp";
@@ -39,6 +39,56 @@ function isCurrent(row: KalshiMarket, now: number) {
     && /^https:\/\/(?:www\.)?kalshi\.com\//i.test(row.href);
 }
 
+function currentCrypto(rows: CryptoQuote[], now: number) {
+  const timestamp = (value: string) => typeof value === "string" && value.endsWith("Z") ? Date.parse(value) : NaN;
+  const validAsk = (value: number) => Number.isFinite(value) && value > 0 && value < 100;
+  return rows.flatMap(row => {
+    if (!row || typeof row.symbol !== "string" || !/^[A-Z0-9]{2,12}$/.test(row.symbol)
+      || !validAsk(row.poly_ask) || !validAsk(row.kalshi_ask)
+      || !validAsk(row.poly_bid) || !validAsk(row.kalshi_bid)
+      || row.poly_bid >= row.poly_ask || row.kalshi_bid >= row.kalshi_ask
+      || typeof row.poly_href !== "string" || !/^https:\/\/(?:www\.)?polymarket\.com\//i.test(row.poly_href)
+      || typeof row.kalshi_href !== "string" || !/^https:\/\/(?:www\.)?kalshi\.com\//i.test(row.kalshi_href)) return [];
+    const open = timestamp(row.open_time), close = timestamp(row.close_time), observed = timestamp(row.observed_at);
+    const deadline = Math.min(timestamp(row.valid_until), close, observed + 10 * 60_000);
+    if (!(close - open === 15 * 60_000 && open <= observed && observed <= now && now < deadline)) return [];
+    const gap = Math.round((row.poly_ask - row.kalshi_ask) * 10_000) / 10_000;
+    const overlap = row.poly_bid <= row.kalshi_ask && row.kalshi_bid <= row.poly_ask;
+    return [{ ...row, gap, overlap }];
+  }).sort((a, b) => Number(a.overlap) - Number(b.overlap) || Math.abs(b.gap) - Math.abs(a.gap));
+}
+
+function CryptoPanel({ rows }: { rows: ReturnType<typeof currentCrypto> }) {
+  if (!rows.length) return <p className="kb-note">Waiting for quotes on the same coin in the same 15-minute window.
+    Snapshots run every 10 minutes.</p>;
+  return <>
+    <p className="kb-note">Gap is the Polymarket Up ask minus the Kalshi Yes ask in percentage points, before fees.
+      Overlapping bid–ask ranges appear last. Snapshots run every 10 minutes.</p>
+    <p className="kb-note"><strong className="kb-rules">Rules differ</strong>{" "}
+      Polymarket uses a 60-second Chainlink TWAP. Kalshi uses a 60-second CF Benchmarks average.
+      Even for the same coin and window, these contracts can settle differently.</p>
+    {rows.map(row =>
+      <div key={row.symbol + row.open_time} className="kb-row kb-crypto" role="group" aria-label={row.symbol + " 15-minute odds"}>
+        <span className="kb-question">{row.symbol}
+          <small>{utc(row.open_time).slice(0, 5)}–{utc(row.close_time)}</small>
+        </span>
+        <a href={row.poly_href} target="_blank" rel="noopener noreferrer"
+          aria-label={row.symbol + " on Polymarket, Up " + cents(row.poly_ask) + " ask, " + cents(row.poly_bid) + " bid"}>
+          <small>Polymarket <ArrowUpRight size={13} aria-hidden="true" /></small>
+          Up {cents(row.poly_ask)}
+          <small>Bid {cents(row.poly_bid)}</small>
+        </a>
+        <a href={row.kalshi_href} target="_blank" rel="noopener noreferrer"
+          aria-label={row.symbol + " on Kalshi, Yes " + cents(row.kalshi_ask) + " ask, " + cents(row.kalshi_bid) + " bid"}>
+          <small>Kalshi <ArrowUpRight size={13} aria-hidden="true" /></small>
+          Yes {cents(row.kalshi_ask)}
+          <small>Bid {cents(row.kalshi_bid)}</small>
+        </a>
+        <span className="kb-gap"><small>{row.overlap ? "Books overlap" : "Ask gap"}</small>{gapLabel(row.gap)}</span>
+      </div>)}
+  </>;
+}
+
 export default function KalshiBoard({ data, markets, observedAt, now }: {
   data: KalshiFeed;
   markets: PredictionMarket[];
@@ -47,6 +97,12 @@ export default function KalshiBoard({ data, markets, observedAt, now }: {
 }) {
   const id = useId();
   const [chosen, setChosen] = useState<View | null>(null);
+  useEffect(() => {
+    if (window.location.hash === "#crypto-15m") {
+      setChosen("Crypto");
+      document.getElementById("crypto-15m")?.scrollIntoView({ block: "start" });
+    }
+  }, []);
   const [filter, setFilter] = useState("");
   const [limit, setLimit] = useState(pageSize);
   const [selected, setSelected] = useState<{ market: PredictionMarket; observedAt: string } | null>(null);
@@ -58,8 +114,12 @@ export default function KalshiBoard({ data, markets, observedAt, now }: {
     const pair = pairedOdds(market, observedAt, now);
     return pair && quoted.has(pair.kalshi.ticker) && isCurrent(pair.kalshi, now) ? [{ market, ...pair }] : [];
   }).sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap)) : [];
-  const active = chosen ?? (pairs.length ? "Matched" : "Kalshi");
-  const rows = active === "Matched" ? pairs.map(pair => pair.kalshi) : quotes;
+  const crypto = current && Array.isArray(data.crypto) ? currentCrypto(data.crypto, now) : null;
+  const views: View[] = crypto ? ["Matched", "Crypto", "Kalshi"] : ["Matched", "Kalshi"];
+  const counts = { Matched: pairs.length, Crypto: crypto?.length ?? 0, Kalshi: quotes.length };
+  const active = chosen && views.includes(chosen) ? chosen : pairs.length ? "Matched"
+    : crypto && (crypto.length || !quotes.length) ? "Crypto" : "Kalshi";
+  const rows = active === "Matched" ? pairs.map(pair => pair.kalshi) : active === "Kalshi" ? quotes : [];
   const topics = new Map<string, number>();
   for (const row of rows) {
     const name = topicFor(row);
@@ -68,7 +128,7 @@ export default function KalshiBoard({ data, markets, observedAt, now }: {
   // An expired or missing topic must never hide the remaining quotes.
   const topic = topics.size > 1 && topics.has(filter) ? filter : "";
   const visible = (row: KalshiMarket) => !topic || topicFor(row) === topic;
-  const kalshiTime = timeRange((rows.length ? rows : quotes).filter(visible).map(row => row.observed_at));
+  const kalshiTime = active !== "Crypto" && timeRange((rows.length ? rows : quotes).filter(visible).map(row => row.observed_at));
   const polyTime = timeRange(pairs.filter(pair => visible(pair.kalshi)).map(pair => pair.polyObservedAt));
   const count = topics.get(topic) ?? rows.length;
   const empty = data.status === "unavailable" ? "Kalshi quotes are unavailable."
@@ -78,32 +138,40 @@ export default function KalshiBoard({ data, markets, observedAt, now }: {
   const noPairs = "No matching contracts in this snapshot.";
   function choose(view: View) {
     if (view !== active) setFilter("");
+    if (view === "Crypto" || window.location.hash === "#crypto-15m") {
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search +
+        (view === "Crypto" ? "#crypto-15m" : ""));
+    }
     setChosen(view);
     setLimit(pageSize);
   }
 
-  return <section className="kalshi-board" aria-label="Kalshi and Polymarket">
+  return <section className="kalshi-board" id="crypto-15m" aria-label="Kalshi and Polymarket">
     <div className="kb-head">
       <div>
         <h2>Kalshi and Polymarket</h2>
+        {active === "Crypto" && crypto?.[0] && <p>Snapshot <time dateTime={crypto[0].observed_at}>
+          {new Date(crypto[0].observed_at).toISOString().slice(11, 19)} UTC
+        </time></p>}
         {kalshiTime && <p>Limited coverage · Kalshi {kalshiTime}
           {active === "Matched" && polyTime && " · Polymarket " + polyTime}
         </p>}
       </div>
-      {!!quotes.length && <div className="kb-controls">
+      {(!!quotes.length || crypto) && <div className="kb-controls">
         <div role="tablist" aria-label="Odds view">
-          {views.map(view => <button key={view} type="button" role="tab" id={id + view} aria-controls={id}
+          {views.map((view, index) => <button key={view} type="button" role="tab" id={id + view} aria-controls={id}
             aria-selected={active === view} tabIndex={active === view ? 0 : -1}
             onClick={() => choose(view)}
             onKeyDown={event => {
-              const next = event.key === "Home" ? "Matched" : event.key === "End" ? "Kalshi"
-                : ["ArrowRight", "ArrowLeft"].includes(event.key) ? (view === "Matched" ? "Kalshi" : "Matched") : null;
+              const next = event.key === "Home" ? views[0] : event.key === "End" ? views.at(-1)
+                : event.key === "ArrowRight" ? views[(index + 1) % views.length]
+                : event.key === "ArrowLeft" ? views.at(index - 1) : null;
               if (!next) return;
               event.preventDefault();
               choose(next);
               document.getElementById(id + next)?.focus();
             }}>
-            {view}<span aria-hidden="true">{view === "Matched" ? pairs.length : quotes.length}</span>
+            {view === "Crypto" ? "Crypto 15m" : view}<span aria-hidden="true">{counts[view]}</span>
           </button>)}
         </div>
         {topics.size > 1 && <div className="kb-topic">
@@ -116,11 +184,12 @@ export default function KalshiBoard({ data, markets, observedAt, now }: {
         </div>}
       </div>}
     </div>
-    {!quotes.length ? <p className="kb-note">{empty}</p> : <div id={id} role="tabpanel" aria-labelledby={id + active}>
-      {active === "Matched" ? <>
+    {!quotes.length && !crypto ? <p className="kb-note">{empty}</p> : <div id={id} role="tabpanel" aria-labelledby={id + active}>
+      {active === "Crypto" ? <CryptoPanel rows={crypto ?? []} /> : active === "Matched" ? <>
         <p className="kb-note">{pairs.length
           ? "Best Yes asks. Gap is Polymarket minus Kalshi in percentage points, before fees. Available size can vary."
-          : noPairs + " Browse Kalshi for individual quotes."}</p>
+          : crypto?.length ? "See Crypto 15m for the same coin and window with different settlement rules."
+          : noPairs + (quotes.length ? " Browse Kalshi for individual quotes." : "")}</p>
         {pairs.filter(pair => visible(pair.kalshi)).slice(0, limit).map(({ market, polyAsk, kalshiAsk, gap, ruleNote }) =>
           <button key={market.id} className="kb-row" type="button" onClick={() => { if (observedAt) setSelected({ market, observedAt }); }}
             aria-label={"Compare odds for " + market.question} aria-describedby={
@@ -139,7 +208,8 @@ export default function KalshiBoard({ data, markets, observedAt, now }: {
             <ChevronRight size={17} aria-hidden="true" />
           </button>)}
       </> : <>
-        {!pairs.length && <p className="kb-note">{noPairs} Showing Kalshi quotes.</p>}
+        {!quotes.length ? <p className="kb-note">{empty}</p>
+          : !pairs.length && !crypto?.length && <p className="kb-note">{noPairs} Showing Kalshi quotes.</p>}
         {quotes.filter(visible).slice(0, limit).map(row =>
           <a key={row.ticker} className="kb-row" href={row.href} target="_blank" rel="noopener noreferrer">
             <span className="kb-question">{row.title}
