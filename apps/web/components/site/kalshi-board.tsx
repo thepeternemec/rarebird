@@ -42,8 +42,8 @@ function isCurrent(row: KalshiMarket, now: number) {
 
 const timestamp = (value: unknown) => typeof value === "string" && value.endsWith("Z") ? Date.parse(value) : NaN;
 const minute = 60_000;
-// Allow the minute worker to publish before reading the saved books.
-const nextRead = (at: number) => Math.floor(at / minute) * minute + minute + 8_000;
+// Deployments publish at different seconds. Anchor the grace period to publication, not fetch completion.
+const pollAfterPublication = minute + 5_000;
 type CryptoSnapshot = { at: number; rows: ReturnType<typeof currentCrypto> };
 
 function useMinuteCrypto(data: KalshiFeed, active: boolean) {
@@ -57,7 +57,7 @@ function useMinuteCrypto(data: KalshiFeed, active: boolean) {
     const valid = currentCrypto(rows, at, true);
     if (rows.length && !valid.some(row => row.deadline > now)) return;
     setSnapshot(previous => previous && previous.at >= at ? previous : { at, rows: valid });
-    due.current = Math.max(due.current, nextRead(at));
+    due.current = Math.max(due.current, at + pollAfterPublication);
   }
   useEffect(() => {
     if (enabled) accept(timestamp(data.crypto_generated_at), data.crypto);
@@ -68,7 +68,6 @@ function useMinuteCrypto(data: KalshiFeed, active: boolean) {
     return startVisiblePolling(async signal => {
       const now = Date.now();
       if (due.current > now) return due.current;
-      const next = nextRead(now);
       try {
         const response = await fetch("/api/markets/crypto", { signal, credentials: "omit" });
         if (response.ok) {
@@ -76,9 +75,11 @@ function useMinuteCrypto(data: KalshiFeed, active: boolean) {
           if (!signal.aborted) accept(timestamp(body?.generated_at), body?.crypto);
         }
       } catch { /* Keep only still-valid quotes until the next scheduled read. */ }
-      if (!signal.aborted) due.current = Math.max(due.current, next);
-      return next;
-    }, { intervalMs: minute + 8_000, timeoutMs: 10_000 });
+      // A repeated snapshot or failed read must not trigger an immediate retry.
+      if (signal.aborted) return now + minute;
+      if (due.current <= Date.now()) due.current = now + minute;
+      return due.current;
+    }, { intervalMs: pollAfterPublication, timeoutMs: 10_000 });
   }, [enabled, active]);
   // The parent clock only knows about the initial rows. Expire later quotes locally, even on a failed read.
   const [, updateClock] = useState(0);

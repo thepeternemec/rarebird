@@ -16,8 +16,8 @@ export const POLYMARKET_PAIR_BYTES = 24 * 1024;
 type Target = typeof topics[number] & { slug: string; date: string; year: string;
   period?: "1d" | "4h"; start?: number; end?: number };
 const epoch = z.number().int().nonnegative();
-const tokenId = z.string().regex(/^[1-9]\d{0,77}$/);
-const conditionId = z.string().regex(/^0x[\da-f]{64}$/i);
+export const tokenId = z.string().regex(/^[1-9]\d{0,77}$/);
+export const conditionId = z.string().regex(/^0x[\da-f]{64}$/i);
 const track = z.object({
   beat_id: z.string().max(128), ticker: z.enum(assets), condition: conditionId, token: tokenId,
   strike: z.number().positive().nullable(), period: z.enum(["1d", "4h"]).optional(), opens: epoch.optional(),
@@ -116,7 +116,7 @@ function matchesRule(row: Record<string, unknown>, ticker: string) {
   return row.resolutionSource === source && (text === rule || text === rule + " " + detail);
 }
 
-function pair(input: unknown): unknown[] {
+export function pair(input: unknown): unknown[] {
   try {
     const values: unknown = typeof input === "string" ? JSON.parse(input) : input;
     if (Array.isArray(values) && values.length === 2) return values;
@@ -198,18 +198,24 @@ const decimal = z.string().regex(/^(?:\d+(?:\.\d+)?|\.\d+)$/).transform(Number).
 const levels = z.array(z.object({ price: decimal.pipe(z.number().lt(1)), size: decimal })).min(1).max(1000);
 const bookSchema = z.object({ neg_risk: z.literal(false), timestamp: z.string().regex(/^\d{13}$/),
   bids: levels, asks: levels });
-function sample(track: Track, books: unknown[], now: number) {
+export function readPolymarketBook(track: Pick<Track, "token" | "condition">, books: unknown[]) {
   const matches = books.filter(b => b && typeof b === "object" && "asset_id" in b && b.asset_id === track.token);
   const book = matches[0];
   if (matches.length !== 1 || !book || typeof book !== "object" || !("market" in book) || book.market !== track.condition) return;
   const parsed = bookSchema.safeParse(book);
   if (!parsed.success) return;
   const { bids, asks, timestamp } = parsed.data;
-  const at = Number(timestamp);
-  if (at < (track.opens ?? 0) || at > now || now - at > minute || at <= (track.samples.at(-1)?.at ?? 0) || now >= track.expires) return;
   const bid = Math.max(...bids.map(b => b.price)), ask = Math.min(...asks.map(a => a.price));
+  if (bid >= ask) return;
+  return { bids, asks, bid, ask, at: Number(timestamp) };
+}
+function sample(track: Track, books: unknown[], now: number) {
+  const book = readPolymarketBook(track, books);
+  if (!book) return;
+  const { bids, asks, bid, ask, at } = book;
+  if (at < (track.opens ?? 0) || at > now || now - at > minute || at <= (track.samples.at(-1)?.at ?? 0) || now >= track.expires) return;
   const depth = (side: typeof bids, best: number) => side.reduce((n, l) => n + (Math.abs(l.price - best) <= .03000001 ? l.size : 0), 0);
-  if (ask <= bid || ask - bid > .03000001 || depth(bids, bid) < 100 || depth(asks, ask) < 100) return;
+  if (ask - bid > .03000001 || depth(bids, bid) < 100 || depth(asks, ask) < 100) return;
   track.samples = [...track.samples, { at, value: (bid + ask) * 50 }].slice(-8);
   track.current = true;
 }

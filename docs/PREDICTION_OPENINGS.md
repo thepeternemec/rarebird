@@ -197,7 +197,9 @@ affecting the other venues. The authorization is specific to Rarebird.
 ### Crypto 15m
 
 A dedicated worker checks BTC, ETH, SOL, XRP, BNB, DOGE, HYPE and ZEC
-every minute with one Kalshi batch and one Polymarket Gamma batch.
+every minute with one Kalshi batch and one [Polymarket order book batch](https://docs.polymarket.com/api-reference/market-data/get-order-books-request-body).
+Gamma supplies contract identities once per complete quarter. Its displayed
+prices can lag the books and never enter the comparison.
 The [crypto board](https://www.rarebird.network/app/markets#crypto-15m)
 starts with the saved `kalshi.crypto` array in the markets response.
 While the Crypto 15m tab is visible it checks `GET /api/markets/crypto`
@@ -208,8 +210,8 @@ The news feed and model scoring stay on their own ten-minute schedule.
 The worker maps the UTC quarter-hour start to the corresponding Eastern
 close, verifies each market's actual opening and closing times, validates
 the outcome order and settlement text, and requires two open, two-sided
-books. The Gamma update must fall inside the interval and within 30 seconds
-of the Kalshi observation. Quotes expire at the earlier of the interval end
+books. The Polymarket book timestamp and Kalshi response time must both
+fall inside the interval and be at most 30 seconds old at collection. Quotes expire at the earlier of the interval end
 or 90 seconds after observation. Quotes may change between samples.
 Missing books and late snapshots can leave gaps, especially at rollover.
 

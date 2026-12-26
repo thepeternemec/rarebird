@@ -2,7 +2,7 @@ import { targetForKalshi, targetSeries, targetTickers } from "./kalshi-targets.j
 import { z } from "zod";
 import { boundedFetch } from "./bounded-fetch.js";
 import { cryptoTargets, CryptoQuoteSchema, currentCryptoQuote, directionRule, gammaDirections, pairDirections,
-  type CryptoQuote } from "./kalshi-crypto.js";
+  directionBooks, uncachedOdds, type DirectionCatalog, type CryptoQuote } from "./kalshi-crypto.js";
 
 const lifetime = 12 * 60_000;
 export const KALSHI_MAX_BYTES = 48_000;
@@ -59,8 +59,9 @@ async function batch(source: typeof series[number] | null, fetcher: typeof fetch
   targets?: ReturnType<typeof cryptoTargets>) {
   const tickers = targets?.map(t => t.ticker) ?? targetTickers;
   const filter = source ? "status=open&series_ticker=" + source.id + "&limit=100" : "tickers=" + tickers.join(",");
-  const res = await fetcher("https://external-api.kalshi.com/trade-api/v2/markets?" + filter,
-    { headers: { accept: "application/json", "cache-control": "no-cache" } });
+  // Use one query per minute for active windows. A cached ticker-only response can outlive a quote.
+  const active = targets ? "&min_close_ts=" + Math.floor(clock() / 60_000) * 60 : "";
+  const res = await fetcher("https://external-api.kalshi.com/trade-api/v2/markets?" + filter + active, uncachedOdds);
   if (!res.ok) { await res.body?.cancel(); throw new Error("kalshi_unavailable"); }
   const time = clock();
   const stamp = res.headers.get("date");
@@ -102,15 +103,18 @@ async function batch(source: typeof series[number] | null, fetcher: typeof fetch
 }
 
 /** Only the current quarter. These settle on different indices and stay out of identical-Yes matches. */
-export async function collectCryptoOdds(clock: () => number, fetcher: typeof fetch = fetch): Promise<CryptoQuote[]> {
+export async function collectCryptoOdds(clock: () => number, fetcher: typeof fetch = fetch,
+  prior?: DirectionCatalog): Promise<{ crypto: CryptoQuote[]; catalog?: DirectionCatalog }> {
   const read = boundedFetch(fetcher, AbortSignal.timeout(5000), 350_000);
-  const targets = cryptoTargets(clock());
-  const [kalshi, gamma] = await Promise.allSettled([
-    batch(null, read, clock, targets),
-    gammaDirections(targets, read, clock),
-  ]);
-  if (kalshi.status !== "fulfilled" || gamma.status !== "fulfilled" || !gamma.value) return [];
-  return pairDirections(targets, kalshi.value, gamma.value, clock());
+  const now = clock(), targets = cryptoTargets(now);
+  // One lookup per quarter when complete. Recheck partial coverage at five-minute boundaries.
+  const cached = prior?.start === targets[0]!.start
+    && (prior.contracts.length === targets.length || Math.floor(now / 60_000) % 5 !== 0) ? prior : undefined;
+  const kalshi = batch(null, read, clock, targets).catch(() => []);
+  const catalog = cached ?? await gammaDirections(targets, read, clock).catch(() => undefined);
+  const books = catalog ? await directionBooks(catalog, read).catch(() => []) : [];
+  const quotes = await kalshi;
+  return { crypto: catalog ? pairDirections(targets, quotes, catalog, books, clock()) : [], catalog };
 }
 
 /** Three Kalshi reads for the main snapshot. */

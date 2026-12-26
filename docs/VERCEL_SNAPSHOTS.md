@@ -14,8 +14,12 @@ Disabling either venue also disables this comparison. Remove its cron entry
 to stop the scheduled invocation itself.
 
 A single private Blob stores the UTC minute reservation and the last usable
-quotes. The worker uses one conditional write to reserve each minute before
-making one request per venue, then a second conditional write to publish.
+quotes with the current quarter’s verified Polymarket contract IDs.
+The worker uses one conditional write to reserve each minute before
+reading Kalshi and Polymarket books in two batches, then a second
+conditional write to publish. A Gamma lookup identifies contracts once
+per quarter when coverage is complete. Partial catalogs can be rechecked
+on five-minute boundaries. Missing catalogs wait for the next run.
 A failed attempt leaves the last quotes with their original expiry.
 Repeated deliveries for the same minute skip collection. The worker never
 reads the main snapshot or runs news processing or inference. Visitors share
@@ -50,8 +54,10 @@ Anonymous UI responses use a CDN TTL capped at thirty seconds and the earliest i
 Snapshots are capped at 2 MB; older diagnostic payloads and oldest evidence yield when needed, with a coverage note. Price comparison samples keep only eight observations per asset within seventy minutes. No full price history is loaded or fetched. The source catalog is bundled and search reads it without storage access.
 
 The main worker has **144 scheduled invocations per day**. Crypto odds add
-**1,440 scheduled invocations per day**, at most 2,880 batched exchange
-requests and up to 2,880 successful Blob writes per day. Vercel function
+**1,440 scheduled invocations per day**, up to 2,880 quote requests and
+2,880 successful Blob writes per day. With complete coverage, contract
+discovery adds 96 requests per day. The absolute limit including discovery
+is three provider requests per scheduled minute. Vercel function
 duration, storage operations and transfer vary with traffic and availability.
 
 ## Retention

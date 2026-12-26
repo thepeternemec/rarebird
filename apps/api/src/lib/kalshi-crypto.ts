@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { assets, directionMatches, names } from "./polymarket-pairs.js";
+import { assets, conditionId, directionMatches, names, pair, readPolymarketBook, tokenId } from "./polymarket-pairs.js";
 
 const interval = 15 * 60_000, lifetime = 90_000;
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -62,48 +62,76 @@ export function directionRule(m: Record<string, unknown>, target: Target) {
     && Date.parse(String(m.open_time)) === target.start && Date.parse(String(m.close_time)) === target.end;
 }
 
+// Gamma identifies the contracts. Its cached displayed prices never enter the comparison.
+const contract = z.object({ symbol: z.enum(assets), token: tokenId, condition: conditionId });
+export const DirectionCatalog = z.object({
+  start: z.number().int().nonnegative(),
+  contracts: z.array(contract).min(1).max(assets.length),
+}).refine(({ contracts }) => contracts.every(c => contracts.filter(x =>
+  x.symbol === c.symbol || x.token === c.token || x.condition === c.condition).length === 1));
+export type DirectionCatalog = z.infer<typeof DirectionCatalog>;
+
+export const uncachedOdds = { cache: "no-store" as const, headers: { accept: "application/json", "cache-control": "no-cache" } };
 export async function gammaDirections(targets: Target[], read: typeof fetch, clock: () => number) {
   const url = new URL("https://gamma-api.polymarket.com/markets");
   url.searchParams.set("closed", "false");
   url.searchParams.set("limit", String(targets.length));
   for (const t of targets) url.searchParams.append("slug", t.slug);
-  const response = await read(url.href, { headers: { accept: "application/json", "cache-control": "no-cache" } });
+  const response = await read(url.href, uncachedOdds);
   if (!response.ok) { await response.body?.cancel(); return; }
   const at = Date.parse(response.headers.get("date") ?? ""), now = clock();
   const body: unknown = await response.json();
-  if (!Array.isArray(body) || body.length > targets.length || !(at <= now && now - at <= 30_000)) return;
-  return { at, books: body.filter((m): m is Record<string, unknown> => !!m && typeof m === "object") };
+  const { start, end } = targets[0]!;
+  if (!Array.isArray(body) || body.length > targets.length || !(start <= at && at <= now && now < end)) return;
+  const contracts = [];
+  for (const t of targets) {
+    const matches = body.filter(m => m?.slug === t.slug);
+    const p = matches[0];
+    if (!p || matches.length !== 1 || p.active !== true || p.closed !== false || p.archived !== false
+      || p.acceptingOrders !== true || p.enableOrderBook !== true || p.negRisk !== false
+      || !Array.isArray(p.events) || p.events.length !== 1 || p.events[0]?.slug !== t.slug
+      || !directionMatches(p, { ticker: t.symbol, name: names[t.symbol], period: "15m", start: t.start, end: t.end })) continue;
+    const [up, down] = pair(p.outcomes);
+    const [token, other] = pair(p.positionIds ?? p.clobTokenIds);
+    if (up !== "Up" || down !== "Down" || token === other || !tokenId.safeParse(other).success) continue;
+    if (p.positionIds != null && p.clobTokenIds != null) {
+      const [a, b] = pair(p.clobTokenIds);
+      if (a !== token || b !== other) continue;
+    }
+    const result = contract.safeParse({ symbol: t.symbol, condition: p.conditionId, token });
+    if (result.success) contracts.push(result.data);
+  }
+  return DirectionCatalog.safeParse({ start, contracts }).data;
 }
 
-// Only compare two-sided books observed together. These intervals use different fixings.
-// Keep these snapshots separate from both ordinary Yes/No matches and the historical CLOB series.
-export function pairDirections(targets: Target[], kalshi: Book[], gamma: NonNullable<Awaited<ReturnType<typeof gammaDirections>>>,
+export async function directionBooks(catalog: DirectionCatalog, read: typeof fetch) {
+  const response = await read("https://clob.polymarket.com/books", {
+    ...uncachedOdds, method: "POST",
+    headers: { "content-type": "application/json", "cache-control": "no-cache" },
+    body: JSON.stringify(catalog.contracts.map(c => ({ token_id: c.token }))),
+  });
+  if (!response.ok) { await response.body?.cancel(); return []; }
+  const body: unknown = await response.json();
+  return Array.isArray(body) && body.length <= catalog.contracts.length ? body : [];
+}
+
+// The two venues use different fixings. Compare fresh two-sided quotes for the same quarter only.
+export function pairDirections(targets: Target[], kalshi: Book[], catalog: DirectionCatalog, books: unknown[],
   now: number): CryptoQuote[] {
   const rows: CryptoQuote[] = [];
   for (const t of targets) {
     const k = kalshi.find(m => m.ticker === t.ticker);
-    const matches = gamma.books.filter(m => m.slug === t.slug);
-    const p = matches[0];
-    if (!k || !p || matches.length !== 1 || p.active !== true || p.closed !== false || p.archived !== false
-      || p.acceptingOrders !== true || p.enableOrderBook !== true || p.negRisk !== false
-      || typeof p.bestBid !== "number" || typeof p.bestAsk !== "number" || !(0 < p.bestBid && p.bestBid < p.bestAsk && p.bestAsk < 1)
-      || !Array.isArray(p.events) || p.events.length !== 1 || p.events[0]?.slug !== t.slug
-      || !directionMatches(p, { ticker: t.symbol, name: names[t.symbol], period: "15m", start: t.start, end: t.end })) continue;
-    try {
-      const outcomes = typeof p.outcomes === "string" ? JSON.parse(p.outcomes) : p.outcomes;
-      if (!Array.isArray(outcomes) || outcomes.length !== 2 || outcomes[0] !== "Up" || outcomes[1] !== "Down") continue;
-    } catch { continue; }
-    const kalshiAt = Date.parse(k.observed_at), updated = Date.parse(String(p.updatedAt));
-    const at = Math.min(kalshiAt, gamma.at);
-    // Reject a new HTTP response carrying a stale book or a pre-open quote.
-    if (!(now - at <= 30_000 && updated >= t.start && updated <= now && updated < gamma.at + 1000
-      && now - updated <= 60_000 && Math.abs(kalshiAt - updated) <= 30_000
-      && Math.abs(kalshiAt - gamma.at) <= 30_000)) continue;
+    const contract = catalog.contracts.find(c => c.symbol === t.symbol);
+    if (!k || !contract || catalog.start !== t.start) continue;
+    const p = readPolymarketBook(contract, books);
+    if (!p) continue;
+    const kalshiAt = Date.parse(k.observed_at), at = Math.min(kalshiAt, p.at);
+    if (!(at >= t.start && Math.max(kalshiAt, p.at) <= now && now - at <= 30_000)) continue;
     const row = CryptoQuoteSchema.safeParse({
       symbol: t.symbol, open_time: iso(t.start), close_time: iso(t.end),
       observed_at: iso(at), valid_until: iso(Math.min(t.end, at + lifetime)),
       kalshi_bid: k.yes_bid, kalshi_ask: k.yes_ask,
-      poly_bid: Math.round(p.bestBid * 1_000_000) / 10_000, poly_ask: Math.round(p.bestAsk * 1_000_000) / 10_000,
+      poly_bid: Math.round(p.bid * 1_000_000) / 10_000, poly_ask: Math.round(p.ask * 1_000_000) / 10_000,
       kalshi_href: k.href, poly_href: "https://polymarket.com/event/" + t.slug,
     });
     if (row.success && currentCryptoQuote(row.data, now)) rows.push(row.data);

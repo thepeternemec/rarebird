@@ -60,7 +60,7 @@ test("all deployment and operator gates precede storage or provider work", async
 test("concurrent cron deliveries reserve one minute, and the next minute publishes separately", async () => {
   const blob = new FakeBlob();
   let time = base, calls = 0;
-  const run = () => runMinuteOdds(mode, blob, () => time, async () => { calls++; return [quote(time)]; });
+  const run = () => runMinuteOdds(mode, blob, () => time, async () => { calls++; return { crypto: [quote(time)] }; });
   const result = await Promise.all([run(), run(), run()]);
   assert.equal(result.filter(r => r.status === "published").length, 1);
   assert.equal((await run()).status, "skipped");
@@ -76,11 +76,11 @@ test("concurrent cron deliveries reserve one minute, and the next minute publish
 
 test("an outage retains the original timestamps only until expiry, with no second attempt", async () => {
   const blob = new FakeBlob();
-  await runMinuteOdds(mode, blob, () => base, async () => [quote(base)]);
+  await runMinuteOdds(mode, blob, () => base, async () => ({ crypto: [quote(base)] }));
   const time = base + 60_000;
   const failed = await runMinuteOdds(mode, blob, () => time, async () => {
     assert.equal((await readMinuteOdds(blob, () => time))?.generated_at, iso(base));
-    return [];
+    return { crypto: [] };
   });
   assert.equal(failed.status, "unavailable");
   assert.equal((await runMinuteOdds(mode, blob, () => time, async () => assert.fail())).status, "skipped");
@@ -88,7 +88,7 @@ test("an outage retains the original timestamps only until expiry, with no secon
   assert.equal(await readMinuteOdds(blob, () => base + 90_000), null);
   assert.equal(await readMinuteOdds(blob, () => base - 1), null);
   const late = base + 880_000;
-  await runMinuteOdds(mode, blob, () => late, async () => [quote(late)]);
+  await runMinuteOdds(mode, blob, () => late, async () => ({ crypto: [quote(late)] }));
   assert.equal(await readMinuteOdds(blob, () => base - 2000 + 900_000), null);
 });
 
@@ -96,9 +96,9 @@ test("a delayed publisher cannot replace a newer minute even if its own clock is
   const blob = new FakeBlob();
   const next = base + 60_000;
   const first = await runMinuteOdds(mode, blob, () => base, async () => {
-    const second = await runMinuteOdds(mode, blob, () => next, async () => [quote(next)]);
+    const second = await runMinuteOdds(mode, blob, () => next, async () => ({ crypto: [quote(next)] }));
     assert.equal(second.status, "published");
-    return [quote(base)];
+    return { crypto: [quote(base)] };
   });
   assert.equal(first.status, "superseded");
   assert.equal((await readMinuteOdds(blob, () => next))?.generated_at, iso(next));
@@ -111,4 +111,17 @@ test("an ambiguous reservation fails closed without starting another batch", asy
   await assert.rejects(runMinuteOdds(mode, blob, () => base, async () => assert.fail()), /lost acknowledgement/);
   assert.equal((await runMinuteOdds(mode, blob, () => base, async () => assert.fail())).status, "skipped");
   assert.equal(await readMinuteOdds(blob, () => base), null);
+});
+
+test("validated contract IDs survive a missed minute and never leak into public reads", async () => {
+  const blob = new FakeBlob();
+  const catalog = { start: base - 2000, contracts: [{ symbol: "ETH" as const, condition: "0x" + "1".repeat(64), token: "123" }] };
+  await runMinuteOdds(mode, blob, () => base, async () => ({ crypto: [quote(base)], catalog }));
+  assert.deepEqual(Object.keys((await readMinuteOdds(blob, () => base))!), ["generated_at", "crypto"]);
+  for (const delay of [60_000, 120_000]) {
+    await runMinuteOdds(mode, blob, () => base + delay, async (_, prior) => {
+      assert.deepEqual(prior, catalog);
+      return { crypto: [] };
+    });
+  }
 });

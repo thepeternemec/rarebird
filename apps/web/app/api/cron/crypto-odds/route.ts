@@ -11,7 +11,9 @@ export async function GET(request: Request) {
   if (denied) return denied;
   const headers = { "Cache-Control": "no-store" };
   try {
-    return Response.json(await runMinuteOdds(deploymentMode), { headers });
+    const result = await runMinuteOdds(deploymentMode);
+    if (result.status === "unavailable") console.warn("Crypto odds refresh had no fresh paired books");
+    return Response.json(result, { headers });
   } catch (error) {
     console.error("Crypto odds refresh failed", storageFailure(error));
     return Response.json({ error: "refresh_unavailable" }, { status: 503, headers });

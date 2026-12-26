@@ -155,6 +155,36 @@ test("Crypto 15m advances only the two books, expires failed reads locally and r
   await expectNoHorizontalOverflow(page);
 });
 
+test("Crypto 15m follows the worker's publication second and waits a minute after duplicate books", async ({ page }) => {
+  await page.clock.install({ time: new Date(after(48)) });
+  const snapshot = pairedFixture();
+  let polls = 0;
+  await page.route(/\/api\/markets(?:\?|$)/, route => route.fulfill({ json: {
+    ...snapshot, kalshi: { ...snapshot.kalshi, crypto_minute: true,
+      crypto_generated_at: after(43), crypto: [coin("BTC", 51, 49, 43)] },
+  } }));
+  await page.route("**/api/markets/crypto", route => {
+    const seconds = [103, 103, 223][polls++]!;
+    return route.fulfill({ json: { generated_at: after(seconds), crypto: [coin("BTC", 46, 51, seconds)] } });
+  });
+  await page.goto("/app/markets#crypto-15m");
+  const board = page.getByRole("region", { name: "Kalshi and Polymarket" });
+  await expect(board).toContainText("Snapshot 15:00:43 UTC");
+  await page.clock.fastForward(48_000);
+  expect(polls).toBe(0);
+  await page.clock.fastForward(13_000);
+  await expect(board).toContainText("Snapshot 15:01:43 UTC");
+  expect(polls).toBe(1);
+  await page.clock.fastForward(60_000);
+  await expect.poll(() => polls).toBe(2);
+  await page.clock.fastForward(35_000);
+  await expect(board).toContainText("Waiting for quotes");
+  expect(polls).toBe(2);
+  await page.clock.fastForward(26_000);
+  await expect(board).toContainText("Snapshot 15:03:43 UTC");
+  expect(polls).toBe(3);
+});
+
 test("only visible Crypto 15m polls, catches up on return and stops showing odds at close", async ({ page, api }) => {
   await page.clock.install({ time: new Date(AT) });
   const snapshot = pairedFixture();

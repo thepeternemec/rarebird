@@ -76,7 +76,7 @@ flowchart TD
 
 **Optional X coverage.** An operator can run [Agent Reach](docs/AGENT_REACH.md) outside Vercel to sample selected public accounts. Accepted posts pass stricter checks and retain an **Unverified post** label and a link to the original. Publisher collection runs independently.
 
-**Low usage.** A dedicated worker checks 15-minute crypto contracts with two shared requests per minute and no AI calls. The main feed refreshes every ten minutes. In low-usage mode each main refresh allows up to eight new asset matches and two TypeSafe AI requests. X can use at most two of those eight matches. Reads enforce a rolling twelve-hour evidence window, even if collection stops. The runtime uses private Blob storage and caches without a PostgreSQL server. [Storage, retention and cost controls](docs/VERCEL_SNAPSHOTS.md#retention)
+**Low usage.** A dedicated worker checks 15-minute crypto contracts with two shared quote requests per minute, a contract lookup each quarter hour when coverage is complete, and no AI calls. The main feed refreshes every ten minutes. In low-usage mode each main refresh allows up to eight new asset matches and two TypeSafe AI requests. X can use at most two of those eight matches. Reads enforce a rolling twelve-hour evidence window, even if collection stops. The runtime uses private Blob storage and caches without a PostgreSQL server. [Storage, retention and cost controls](docs/VERCEL_SNAPSHOTS.md#retention)
 
 ## Run locally
 
