@@ -1,3 +1,4 @@
+import { Agent } from "node:https";
 import { constants, createPrivateKey, sign } from "node:crypto";
 import { waitUntil } from "@vercel/functions";
 import WebSocket from "ws";
@@ -15,8 +16,11 @@ const leaseSchema = z.object({ minute: z.number().int(), starts: z.number().int(
 const path = "/trade-api/ws/v2";
 const duration = 240_000;
 type Venue = "poly" | "kalshi";
+// Allowlisted feed health only. Never return exception text, URLs, credentials or provider bodies.
+type Health = "offline" | "connecting" | "timeout" | "rejected" | "waiting" | "streaming" | "closed" | "network";
 type Quote = Omit<WireQuote, "symbol">;
 export type StreamFrame = { start: number; at: number; kalshi: boolean;
+  polySocket: Health; kalshiSocket: Health;
   polySampled?: boolean; kalshiSampled?: boolean;
   quotes: Array<{ symbol: string; poly: Quote | null; kalshi: Quote | null }> };
 type Listener = (frame: StreamFrame | "disconnect" | "rotate") => void;
@@ -71,7 +75,7 @@ async function sampleBooks(venue: Venue, window: Window, signal: AbortSignal): P
 }
 
 function recovery() {
-  return { sampled: false, due: 0, backoff: 5000, expectBy: Date.now() + 2000 };
+  return { health: "offline" as Health, sampled: false, due: 0, backoff: 5000, expectBy: Date.now() + 2000 };
 }
 
 type Lease = NonNullable<Awaited<ReturnType<typeof reserve>>>;
@@ -135,27 +139,38 @@ export class OddsRelay {
   }
 
   private socket(venue: Venue, url: string, subscription: object, headers?: Record<string, string>) {
-    const ws = this.connect(url, { headers, followRedirects: false, handshakeTimeout: 7000,
+    const feed = this.session![venue];
+    feed.health = "connecting";
+    // An upgrade owns its TLS socket for the duration of the feed. Keep it out of the
+    // serverless runtime's pooled HTTPS connections and use the public IPv4 endpoints.
+    const ws = this.connect(url, { headers, agent: new Agent({ keepAlive: false, maxSockets: 1, family: 4 }),
+      followRedirects: false, handshakeTimeout: 7000,
       maxPayload: 512_000, perMessageDeflate: false });
     this.sockets[venue] = ws;
     this.lastTraffic[venue] = Date.now();
     const current = () => ws === this.sockets[venue];
-    const fail = () => {
+    const fail = (status: Health) => {
       if (!current()) return;
+      feed.health = status;
       delete this.sockets[venue];
       if (!this.session?.[venue].sampled) this.quotes[venue].clear();
       ws.terminate();
     };
-    ws.on("error", fail);
-    ws.on("close", fail);
-    ws.on("open", () => { if (current()) ws.send(JSON.stringify(subscription)); });
+    ws.on("error", err => fail(/timed out|ETIMEDOUT/i.test(err.message) ? "timeout"
+      : /Unexpected server response/.test(err.message) ? "rejected" : "network"));
+    ws.on("close", () => fail("closed"));
+    ws.on("open", () => {
+      if (!current()) return;
+      feed.health = "waiting";
+      ws.send(JSON.stringify(subscription));
+    });
     ws.on("ping", () => { if (current()) this.lastTraffic[venue] = Date.now(); });
     ws.on("message", data => {
       if (!current() || !this.session) return;
       const now = Date.now();
       this.lastTraffic[venue] = now;
       const text = data.toString();
-      if (venue === "kalshi" && /"type"\s*:\s*"error"/.test(text)) return fail();
+      if (venue === "kalshi" && /"type"\s*:\s*"error"/.test(text)) return fail("rejected");
       const { start, targets } = this.session.window;
       const decode = venue === "poly" ? parsePolyTick : parseKalshiTick;
       for (const { symbol, at, bid, ask } of decode(text, targets)) {
@@ -163,6 +178,7 @@ export class OddsRelay {
         const state = this.session[venue];
         if (at >= start && at >= prior && at <= now + 1000 && now - at < 5000 && bid > 0) {
           if (state.sampled) rows.clear();
+          state.health = "streaming";
           state.sampled = false;
           state.expectBy = now + 5000;
           state.backoff = 5000;
@@ -177,10 +193,12 @@ export class OddsRelay {
     const session = this.session!;
     const state = session[venue];
     if (this.sockets[venue] && now - this.lastTraffic[venue] > 25_000) {
+      state.health = "timeout";
       this.sockets[venue]?.terminate();
       delete this.sockets[venue];
     }
     if (now < state.expectBy || now < state.due) return;
+    if (state.health === "streaming") state.health = "waiting";
     state.sampled = true;
     state.due = now + state.backoff;
     const { start } = session.window;
@@ -213,6 +231,7 @@ export class OddsRelay {
     };
     const { start, targets } = session.window;
     const frame: StreamFrame = { start, at: now, kalshi: !!this.sockets.kalshi || this.quotes.kalshi.size > 0,
+      polySocket: session.poly.health, kalshiSocket: session.kalshi.health,
       polySampled: session.poly.sampled, kalshiSampled: session.kalshi.sampled,
       quotes: targets.map(({ symbol }) => ({ symbol, poly: latest("poly", symbol), kalshi: latest("kalshi", symbol) })) };
     for (const send of this.listeners) send(frame);

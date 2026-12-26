@@ -118,6 +118,8 @@ test("one global stream lease, no Kalshi socket without auth, no session past qu
   p.emit("message", poly(Date.now()));
   t.mock.timers.tick(1000);
   const frame = first.frames.at(-1) as StreamFrame;
+  assert.equal(frame.polySocket, "streaming");
+  assert.equal(frame.kalshiSocket, "offline");
   assert.equal(frame.kalshi, false);
   assert.equal(frame.quotes[0]!.kalshi, null);
   t.mock.timers.tick(4000);
@@ -226,4 +228,26 @@ test("socket silence switches to visible samples, then yields to verified newer 
   assert.ok(!resumed.polySampled);
   assert.equal(resumed.quotes[0]!.poly?.ask, 66);
   a.abort();
+});
+
+test("public transport health distinguishes connection timeouts from empty books without forwarding errors", async t => {
+  t.mock.timers.enable({ apis: ["Date","setInterval","setTimeout"], now: start + 3000 });
+  const reader = new AbortController();
+  const { watch, sockets, frames } = setup();
+  assert.ok(await watch(reader));
+  const latest = () => frames.at(-1) as StreamFrame;
+  t.mock.timers.tick(1000);
+  assert.equal(latest().polySocket, "connecting");
+  sockets.get("ws-subscriptions-clob.polymarket.com")!.emit("error", new Error("Opening handshake has timed out"));
+  const k = sockets.get("external-api-ws.kalshi.com")!;
+  k.emit("open");
+  k.emit("message", kalshi(Date.now() - 15000));
+  t.mock.timers.tick(1000);
+  assert.equal(latest().polySocket, "timeout");
+  assert.equal(latest().kalshiSocket, "waiting");
+  k.emit("error", new Error("Unexpected server response: 403 private details"));
+  t.mock.timers.tick(1000);
+  assert.equal(latest().kalshiSocket, "rejected");
+  assert.doesNotMatch(JSON.stringify(frames), /private details|403|ACCESS-KEY/);
+  reader.abort();
 });
