@@ -161,14 +161,13 @@ that both quotes can be filled. Both sides must have an open, two-sided book.
 
 The ten-minute worker requests one page each of KXFEDDECISION and KXBTCD,
 plus one multi-ticker page for the 2027 NBA champion, 2028 Republican and
-Democratic presidential nominations and up to eight 15-minute crypto contracts.
-It takes turns across topics and keeps up to 48 regular books plus the compact
-crypto comparisons within the existing 48 KB budget.
+Democratic presidential nominations. It takes turns across topics and keeps
+up to 48 regular books within the existing 48 KB budget.
 The full markets read supplements Gamma’s volume ranking with a single
 cached batch of 48 reviewed market IDs when the corresponding Kalshi quotes
 are present. Both Gamma requests use shared five-minute cache keys.
-The lightweight home projection omits Kalshi. No additional job, model
-call, database, WebSocket or browser polling is needed.
+The lightweight home projection omits Kalshi. The regular board only reloads
+when opened or refreshed.
 
 Each outcome in `apps/api/src/lib/kalshi-targets.ts` binds a Kalshi ticker
 to a Polymarket ID and checks the edition, outcome, deadline and reviewed
@@ -177,7 +176,7 @@ cancellation, tie, suspension and withdrawal terms. Comparing who wins a
 nomination is separate from comparing who wins an election or takes office.
 Expired editions need to be replaced with reviewed IDs for a new season.
 
-Kalshi quotes expire after 12 minutes and Polymarket quotes after 5 minutes,
+On the regular board Kalshi quotes expire after 12 minutes and Polymarket quotes after 5 minutes,
 or sooner at contract close. The observation times must be within 5 minutes.
 Matches require a unique Yes outcome on each venue. Strict matches check
 question, settlement text, strike label, source and deadline. BTC contracts
@@ -197,17 +196,22 @@ affecting the other venues. The authorization is specific to Rarebird.
 
 ### Crypto 15m
 
-When both Kalshi and Polymarket pairs are enabled, each leased refresh adds
-one batched Gamma request for BTC, ETH, SOL, XRP, BNB, DOGE, HYPE and ZEC.
+A dedicated worker checks BTC, ETH, SOL, XRP, BNB, DOGE, HYPE and ZEC
+every minute with one Kalshi batch and one Polymarket Gamma batch.
 The [crypto board](https://www.rarebird.network/app/markets#crypto-15m)
-reads the stored `kalshi.crypto` array from the regular markets response.
+starts with the saved `kalshi.crypto` array in the markets response.
+While the Crypto 15m tab is visible it checks `GET /api/markets/crypto`
+for a newer snapshot each minute. This read only returns the saved
+`generated_at` and `crypto` fields. Missing or expired data returns 503.
+The news feed and model scoring stay on their own ten-minute schedule.
+
 The worker maps the UTC quarter-hour start to the corresponding Eastern
 close, verifies each market's actual opening and closing times, validates
 the outcome order and settlement text, and requires two open, two-sided
 books. The Gamma update must fall inside the interval and within 30 seconds
 of the Kalshi observation. Quotes expire at the earlier of the interval end
-or ten minutes after observation. A quarter can change between scheduled
-reads, leaving a gap until the next successful snapshot.
+or 90 seconds after observation. Quotes may change between samples.
+Missing books and late snapshots can leave gaps, especially at rollover.
 
 Both outcomes count an unchanged price as up. Polymarket uses the Chainlink
 60-second TWAP and Kalshi uses the CF Benchmarks 60-second average. These

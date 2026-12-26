@@ -52,14 +52,18 @@ test("automatic cross-venue board, prices, warning, rules and expiry reuse one m
   expect(api.blockedWrites).toEqual([]);
 });
 
-test("crypto snapshots rank signed gaps for one window and expire without a second read", async ({ page, api }) => {
-  const snapshot = pairedFixture();
-  const coin = (symbol: string, poly_ask: number, kalshi_ask: number) => ({
-    symbol, poly_ask, kalshi_ask, poly_bid: poly_ask - 1, kalshi_bid: kalshi_ask - 1, open_time: AT, observed_at: AT,
-    close_time: "2026-11-30T15:15:00.000Z", valid_until: "2026-11-30T15:02:00.000Z",
+const after = (seconds: number) => new Date(Date.parse(AT) + seconds * 1000).toISOString();
+function coin(symbol: string, poly_ask: number, kalshi_ask: number, seconds = 0) {
+  return {
+    symbol, poly_ask, kalshi_ask, poly_bid: poly_ask - 1, kalshi_bid: kalshi_ask - 1, open_time: AT, observed_at: after(seconds),
+    close_time: after(900), valid_until: after(seconds + 90),
     kalshi_href: "https://kalshi.com/markets/test/" + symbol,
     poly_href: "https://polymarket.com/event/test-" + symbol,
-  });
+  };
+}
+
+test("crypto snapshots rank signed gaps for one window and expire without a second read", async ({ page, api }) => {
+  const snapshot = pairedFixture();
   const eth = coin("ETH", 48, 45.5), sol = coin("SOL", 41, 52);
   const crypto = [eth, sol,
     { ...coin("ZEC", 75, 45), poly_bid: 16 },
@@ -104,6 +108,93 @@ test("crypto snapshots rank signed gaps for one window and expire without a seco
   await expect(board).toContainText("Waiting for quotes");
   await expect(groups).toHaveCount(0);
   expect(reads).toBe(1);
+  expect(api.evaluations).toBe(0);
+});
+
+test("Crypto 15m advances only the two books, expires failed reads locally and recovers", async ({ page, api }) => {
+  await page.clock.install({ time: new Date(AT) });
+  const snapshot = pairedFixture();
+  let full = 0, polls = 0;
+  await page.route(/\/api\/markets(?:\?|$)/, route => {
+    full++;
+    return route.fulfill({ json: { ...snapshot, kalshi: { ...snapshot.kalshi,
+      crypto_minute: true, crypto_generated_at: AT, crypto: [coin("BTC", 51, 49)] } } });
+  });
+  await page.route("**/api/markets/crypto", route => {
+    expect(route.request().method()).toBe("GET");
+    polls++;
+    if (polls === 2) return route.fulfill({ status: 503, json: { error: "unavailable" } });
+    const seconds = polls === 1 ? 62 : 182;
+    return route.fulfill({ json: { generated_at: after(seconds), crypto: [
+      coin("BTC", 46, 51, seconds), coin("ETH", 49, 56, seconds),
+    ] } });
+  });
+  await page.goto("/app/markets#crypto-15m");
+  const board = page.getByRole("region", { name: "Kalshi and Polymarket" });
+  await expect(board).toContainText("every minute");
+  await expect(board).toContainText("+2 pp");
+  await page.clock.fastForward(59_000);
+  expect(polls).toBe(0);
+  await page.clock.fastForward(10_000);
+  await expect(board).toContainText("Snapshot 15:01:02 UTC");
+  await expect(board.getByRole("group").first()).toContainText("-7 pp");
+  await expect(board.getByRole("group").last()).toContainText("-5 pp");
+  expect(polls).toBe(1);
+  await page.clock.fastForward(60_000);
+  await expect.poll(() => polls).toBe(2);
+  await expect(board).toContainText("Snapshot 15:01:02 UTC");
+  await page.clock.fastForward(24_000);
+  await expect(board).toContainText("Waiting for quotes");
+  await expect(board.getByRole("group")).toHaveCount(0);
+  expect(polls).toBe(2);
+  await page.clock.fastForward(36_000);
+  await expect(board).toContainText("Snapshot 15:03:02 UTC");
+  expect(polls).toBe(3);
+  expect(full).toBe(1);
+  expect(api.evaluations).toBe(0);
+  await expectNoHorizontalOverflow(page);
+});
+
+test("only visible Crypto 15m polls, catches up on return and stops showing odds at close", async ({ page, api }) => {
+  await page.clock.install({ time: new Date(AT) });
+  const snapshot = pairedFixture();
+  let full = 0, polls = 0;
+  await page.route(/\/api\/markets(?:\?|$)/, route => {
+    full++;
+    return route.fulfill({ json: { ...snapshot, kalshi: { ...snapshot.kalshi,
+      crypto_minute: true, crypto_generated_at: AT, crypto: [coin("BTC", 51, 49)] } } });
+  });
+  await page.route("**/api/markets/crypto", route => {
+    const seconds = [61, 181, 841][polls++]!;
+    return route.fulfill({ json: { generated_at: after(seconds), crypto: [coin("ETH", 40, 50, seconds)] } });
+  });
+  await page.goto("/app/markets");
+  const board = page.getByRole("region", { name: "Kalshi and Polymarket" });
+  const tab = board.getByRole("tab", { name: "Crypto 15m" });
+  await expect(board.getByRole("tab", { name: "Matched" })).toHaveAttribute("aria-selected", "true");
+  await page.clock.fastForward(70_000);
+  expect(polls).toBe(0);
+  await tab.click();
+  await expect(board).toContainText("Snapshot 15:01:01 UTC");
+  await board.getByRole("tab", { name: "Kalshi" }).click();
+  await page.clock.fastForward(120_000);
+  expect(polls).toBe(1);
+  await tab.click();
+  await expect(board).toContainText("Snapshot 15:03:01 UTC");
+  const hide = (hidden: boolean) => page.evaluate(value => {
+    Object.defineProperty(document, "hidden", { configurable: true, value });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, hidden);
+  await hide(true);
+  await page.clock.fastForward(660_000);
+  expect(polls).toBe(2);
+  await hide(false);
+  await expect(board).toContainText("Snapshot 15:14:01 UTC");
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+  await page.clock.fastForward(51_000);
+  await expect(board).toContainText("Waiting for quotes");
+  expect(polls).toBe(3);
+  expect(full).toBe(1);
   expect(api.evaluations).toBe(0);
 });
 

@@ -8,6 +8,8 @@ export type KalshiFeed = {
   valid_until: string | null;
   markets: KalshiMarket[];
   crypto?: KalshiSnapshot["crypto"];
+  crypto_minute?: boolean;
+  crypto_generated_at?: string | null;
 };
 
 export type PredictionMarket = {

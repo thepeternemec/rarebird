@@ -494,18 +494,17 @@ export async function refreshMemory(repo: MemoryRepository, config: BatchConfig,
   memory.coverage.notes = memory.coverage.notes.slice(0, 20);
   // acquire() already committed the interval, even if a request times out. Use that
   // reservation for one capped, free batch after the existing scoring work finishes.
-  let kalshiResult: { status: string; markets?: number; crypto?: number; reason?: string } = { status: "disabled" };
+  let kalshiResult: { status: string; markets?: number; reason?: string } = { status: "disabled" };
   if (config.kalshi && config.lowUsage && (dependencies.collectKalshi || kalshiEnabled())) {
     if (repo.clock() - start > 140_000) kalshiResult = { status: "skipped", reason: "time_budget" };
     else if (Buffer.byteLength(JSON.stringify({ ...memory, generated_at: iso(repo.clock()), kalshi: null })) + KALSHI_MAX_BYTES > MAX_SNAPSHOT_BYTES) kalshiResult = { status: "skipped", reason: "snapshot_space" };
     else {
       try {
-        const block = await (dependencies.collectKalshi ?? collectKalshi)(repo.clock, fetch, config.polymarket === true);
+        const block = await (dependencies.collectKalshi ?? collectKalshi)(repo.clock);
         if (Buffer.byteLength(JSON.stringify(block)) > KALSHI_MAX_BYTES) throw new Error("kalshi_size_limit");
         const fresh = pruneKalshi(KalshiSnapshotSchema.parse(block), repo.clock());
         if (fresh) memory.kalshi = fresh;
-        kalshiResult = fresh ? { status: fresh.status, markets: fresh.markets.length,
-          ...(fresh.crypto ? { crypto: fresh.crypto.length } : {}) } : { status: "unavailable" };
+        kalshiResult = fresh ? { status: fresh.status, markets: fresh.markets.length } : { status: "unavailable" };
       } catch {
         kalshiResult = { status: "failed" };
       }

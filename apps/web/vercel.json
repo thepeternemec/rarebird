@@ -1,6 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "crons": [{ "path": "/api/cron/refresh", "schedule": "*/10 * * * *" }],
+  "crons": [
+    { "path": "/api/cron/refresh", "schedule": "*/10 * * * *" },
+    { "path": "/api/cron/crypto-odds", "schedule": "* * * * *" }
+  ],
   "buildCommand": "cd ../.. && npm run build",
   "regions": [
     "iad1"

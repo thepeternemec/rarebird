@@ -104,8 +104,9 @@ export async function GET(request: Request) {
   const combined = requested === "hyperliquid" && process.env.RAREBIRD_HYPERLIQUID_UI === "true";
   const bucket = String(Math.floor(Date.now() / 300_000));
   const gamma = polymarketMarkets(home, bucket);
-  const kalshiOn = !home && deploymentMode.kalshi && process.env.VERCEL_ENV === "production"
-    && (await import("@rarebird/api")).kalshiEnabled();
+  const venueApi = !home && deploymentMode.kalshi && process.env.VERCEL_ENV === "production"
+    ? await import("@rarebird/api") : null;
+  const kalshiOn = venueApi?.kalshiEnabled() ?? false;
   if (!combined && !kalshiOn) {
     const body = await gamma;
     if (!body) return NextResponse.json({ error: "polymarket_unavailable" }, { status: 502 });
@@ -113,10 +114,12 @@ export async function GET(request: Request) {
     return NextResponse.json(baseline, home ? { headers: { "Cache-Control": "public, max-age=0, s-maxage=60, must-revalidate" } } : undefined);
   }
   let targeted: ReturnType<typeof polymarketMarkets> | null = null;
+  const minuteOn = kalshiOn && deploymentMode.minuteOdds && venueApi?.minuteOddsEnabled(deploymentMode);
+  const minute = minuteOn && venueApi ? venueApi.readMinuteOdds().catch(() => null) : null;
   let hyperliquid: unknown = null;
   let kalshi: KalshiFeed = { status: "unavailable", markets: [], generated_at: null, valid_until: null };
   try {
-    const api = await import("@rarebird/api");
+    const api = venueApi ?? await import("@rarebird/api");
     const memory = await api.readMemory();
     if (kalshiOn) kalshi = api.pruneKalshi(memory.kalshi, Date.now()) ?? kalshi;
     if (kalshiOn && kalshi.markets.some(row => api.isTargetEvent(row.event_ticker))) {
@@ -129,8 +132,15 @@ export async function GET(request: Request) {
   if (!hyperliquid) hyperliquid = { version: 1, venue: "hyperliquid", status: "unavailable", generated_at: now, valid_until: now,
     source: { name: "Hyperliquid public info API", url: "https://api.hyperliquid.xyz/info", outcomes_url: "https://app.hyperliquid.xyz/outcomes", documentation_url: "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint", read_only: true },
     notes: ["No fresh Hyperliquid observations are available. No provider was called by this read."], coverage: { scope: "Bounded read-only preview", bounded: true, contracts: 0, contexts: 0 }, perps: [], contracts: [], diagnostics: { requests: 0, bytes: 0, duration_ms: 0, dropped_rows: 0 } };
-  const [main, extra] = await Promise.all([gamma, targeted]);
+  const [main, extra, odds] = await Promise.all([gamma, targeted, minute]);
   const clock = Date.now();
+  // Keep the crypto clock independent of the news/long-duration snapshot, even during an outage.
+  if (minuteOn) {
+    const crypto = odds?.crypto.filter(q => Date.parse(q.valid_until) > clock) ?? [];
+    kalshi = { ...kalshi, crypto_minute: true, crypto_generated_at: odds?.generated_at ?? null, crypto };
+  } else if (deploymentMode.minuteOdds && kalshi.crypto) {
+    delete kalshi.crypto;
+  }
   const fresh = (page: typeof main) => page?.source_dated && clock - Date.parse(page.generated_at) < 300_000;
   const supplement = fresh(extra) && extra?.markets.length ? extra : null;
   const polymarket = supplement && !fresh(main) ? supplement : main;
@@ -151,16 +161,17 @@ export async function GET(request: Request) {
     ...(combined ? { hyperliquid: { status: venue.status, source: "Hyperliquid public info API",
       generated_at: (hyperliquid as { generated_at?: string }).generated_at ?? null, notes: venue.notes ?? [] } } : {}),
   };
-  const hasKalshi = kalshiOn && kalshi.status === "partial" && (kalshi.markets.length > 0 || !!kalshi.crypto?.length);
+  const hasKalshi = kalshiOn && ((kalshi.status === "partial" && kalshi.markets.length > 0) || !!kalshi.crypto?.length);
   if (!polymarket && venue.status === "unavailable" && !hasKalshi) return NextResponse.json({ error: "markets_unavailable", sources }, { status: 502 });
   let markets: Array<{ id: string }> = polymarket?.markets ?? [];
-  if (hasKalshi && polymarket?.source_dated) {
+  if (hasKalshi && kalshi.markets.length && polymarket?.source_dated) {
     const { joinMarketPages } = await import("@/lib/kalshi-match");
     markets = joinMarketPages(polymarket.markets as PredictionMarket[], polymarket.generated_at,
       additions ? additions.markets as PredictionMarket[] : [], additions?.generated_at,
       kalshi.markets, clock, polymarket === supplement);
   }
   const ttl = Math.max(0, Math.min(home ? 60 : 30,
+    minuteOn ? Math.floor((60_000 - clock % 60_000) / 1000) : 60,
     venue.status !== "unavailable" ? Math.floor((Date.parse(venue.valid_until) - clock) / 1000) : home || hasKalshi ? 30 : 0,
     ...(hasKalshi ? kalshi.markets.map(row => Math.floor((Date.parse(row.valid_until) - clock) / 1000)) : []),
     ...(kalshi.crypto ?? []).map(row => Math.floor((Date.parse(row.valid_until) - clock) / 1000)),

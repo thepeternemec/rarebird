@@ -11,7 +11,7 @@
 
 [Compare markets](https://www.rarebird.network/app/markets) shows Kalshi and Polymarket Yes asks for supported outcomes. Filter the board by Fed decision, NBA champion or U.S. presidential nomination. Check the signed gap, observation times and settlement rules before comparing venues. [Coverage and matching rules](docs/PREDICTION_OPENINGS.md#comparing-odds) explain why some contracts stay separate.
 
-[Crypto 15m](https://www.rarebird.network/app/markets#crypto-15m) compares bids and asks for BTC, ETH, SOL, XRP, BNB, DOGE, HYPE and ZEC in the same 15-minute window. The snapshots show the Polymarket Up ask minus the Kalshi Yes ask. Check the timestamp and both books. The venues use different price indexes and can settle differently.
+[Crypto 15m](https://www.rarebird.network/app/markets#crypto-15m) compares bids and asks for BTC, ETH, SOL, XRP, BNB, DOGE, HYPE and ZEC in the same 15-minute window. Rarebird checks both venues every minute and shows the Polymarket Up ask minus the Kalshi Yes ask. Quotes disappear at market close or after 90 seconds, whichever comes first. Check the timestamp and both books. The venues use different price indexes and can settle differently.
 
 Open a finding to check the source, when the story broke, what moved and what to verify next. Agents can read the same evidence, scores and expiry times through MCP or REST.
 
@@ -26,7 +26,7 @@ Open a finding to check the source, when the story broke, what moved and what to
 
 For example, a protocol announces an upgrade. If the coin's one-minute closes stay quiet but the relevant contract has no recent odds, the finding can qualify for **Price watch**. It needs comparable odds before it can become an **Early signal**.
 
-A price swing of **0.5%** or an odds swing of **2 percentage points** rules out an early pairing, even if it reverses. Rarebird checks odds every ten minutes and uses one-minute Hyperliquid closes where available. Moves between samples can go unseen. An early signal describes the observations so far. It cannot tell you whether the next move will be up or down.
+A price swing of **0.5%** or an odds swing of **2 percentage points** rules out an early pairing, even if it reverses. For early news pairings, Rarebird samples odds every ten minutes and uses one-minute Hyperliquid closes where available. Moves between samples can go unseen. An early signal describes the observations so far. It cannot tell you whether the next move will be up or down.
 
 ## Connect an agent
 
@@ -76,7 +76,7 @@ flowchart TD
 
 **Optional X coverage.** An operator can run [Agent Reach](docs/AGENT_REACH.md) outside Vercel to sample selected public accounts. Accepted posts pass stricter checks and retain an **Unverified post** label and a link to the original. Publisher collection runs independently.
 
-**Low usage.** One scheduled Vercel Function refreshes the snapshot every ten minutes. In low-usage mode each refresh allows up to eight new asset matches and two TypeSafe AI requests. X can use at most two of those eight matches. Reads enforce a rolling twelve-hour evidence window, even if collection stops. The runtime uses private Blob storage and caches without a PostgreSQL server. [Storage, retention and cost controls](docs/VERCEL_SNAPSHOTS.md#retention)
+**Low usage.** A dedicated worker checks 15-minute crypto contracts with two shared requests per minute and no AI calls. The main feed refreshes every ten minutes. In low-usage mode each main refresh allows up to eight new asset matches and two TypeSafe AI requests. X can use at most two of those eight matches. Reads enforce a rolling twelve-hour evidence window, even if collection stops. The runtime uses private Blob storage and caches without a PostgreSQL server. [Storage, retention and cost controls](docs/VERCEL_SNAPSHOTS.md#retention)
 
 ## Run locally
 

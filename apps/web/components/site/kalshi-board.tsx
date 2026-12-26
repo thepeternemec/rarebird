@@ -1,9 +1,10 @@
 "use client";
 
 import { ArrowUpRight, ChevronDown, ChevronRight } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { pairedOdds } from "@/lib/paired-odds";
 import type { KalshiFeed, KalshiMarket, PredictionMarket } from "@/lib/prediction-evidence";
+import { startVisiblePolling } from "@/lib/visible-polling";
 import CompareOdds from "./compare-odds";
 import "./kalshi-board.css";
 
@@ -39,8 +40,63 @@ function isCurrent(row: KalshiMarket, now: number) {
     && /^https:\/\/(?:www\.)?kalshi\.com\//i.test(row.href);
 }
 
-function currentCrypto(rows: CryptoQuote[], now: number) {
-  const timestamp = (value: string) => typeof value === "string" && value.endsWith("Z") ? Date.parse(value) : NaN;
+const timestamp = (value: unknown) => typeof value === "string" && value.endsWith("Z") ? Date.parse(value) : NaN;
+const minute = 60_000;
+// Allow the minute worker to publish before reading the saved books.
+const nextRead = (at: number) => Math.floor(at / minute) * minute + minute + 8_000;
+type CryptoSnapshot = { at: number; rows: ReturnType<typeof currentCrypto> };
+
+function useMinuteCrypto(data: KalshiFeed, active: boolean) {
+  const [snapshot, setSnapshot] = useState<CryptoSnapshot | null>(null);
+  const due = useRef(0);
+  const enabled = data.crypto_minute === true;
+  // The full board and the minute endpoint can complete out of order.
+  function accept(at: number, rows: CryptoQuote[] | undefined) {
+    const now = Date.now();
+    if (!(at <= now && now - at < 90_000) || !Array.isArray(rows)) return;
+    const valid = currentCrypto(rows, at, true);
+    if (rows.length && !valid.some(row => row.deadline > now)) return;
+    setSnapshot(previous => previous && previous.at >= at ? previous : { at, rows: valid });
+    due.current = Math.max(due.current, nextRead(at));
+  }
+  useEffect(() => {
+    if (enabled) accept(timestamp(data.crypto_generated_at), data.crypto);
+    else { setSnapshot(null); due.current = 0; }
+  }, [enabled, data]);
+  useEffect(() => {
+    if (!enabled || !active) return;
+    return startVisiblePolling(async signal => {
+      const now = Date.now();
+      if (due.current > now) return due.current;
+      const next = nextRead(now);
+      try {
+        const response = await fetch("/api/markets/crypto", { signal, credentials: "omit" });
+        if (response.ok) {
+          const body = await response.json();
+          if (!signal.aborted) accept(timestamp(body?.generated_at), body?.crypto);
+        }
+      } catch { /* Keep only still-valid quotes until the next scheduled read. */ }
+      if (!signal.aborted) due.current = Math.max(due.current, next);
+      return next;
+    }, { intervalMs: minute + 8_000, timeoutMs: 10_000 });
+  }, [enabled, active]);
+  // The parent clock only knows about the initial rows. Expire later quotes locally, even on a failed read.
+  const [, updateClock] = useState(0);
+  const now = Date.now();
+  const rows = snapshot?.rows.filter(row => row.deadline > now) ?? [];
+  const expiry = Math.min(...rows.map(row => row.deadline));
+  useEffect(() => {
+    if (!Number.isFinite(expiry)) return;
+    const expire = () => updateClock(value => value + 1);
+    const check = () => { if (!document.hidden && Date.now() >= expiry) expire(); };
+    const timer = window.setTimeout(expire, Math.max(0, expiry - Date.now() + 1));
+    document.addEventListener("visibilitychange", check);
+    return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", check); };
+  }, [expiry]);
+  return rows;
+}
+
+function currentCrypto(rows: CryptoQuote[], now: number, everyMinute: boolean) {
   const validAsk = (value: number) => Number.isFinite(value) && value > 0 && value < 100;
   return rows.flatMap(row => {
     if (!row || typeof row.symbol !== "string" || !/^[A-Z0-9]{2,12}$/.test(row.symbol)
@@ -50,20 +106,21 @@ function currentCrypto(rows: CryptoQuote[], now: number) {
       || typeof row.poly_href !== "string" || !/^https:\/\/(?:www\.)?polymarket\.com\//i.test(row.poly_href)
       || typeof row.kalshi_href !== "string" || !/^https:\/\/(?:www\.)?kalshi\.com\//i.test(row.kalshi_href)) return [];
     const open = timestamp(row.open_time), close = timestamp(row.close_time), observed = timestamp(row.observed_at);
-    const deadline = Math.min(timestamp(row.valid_until), close, observed + 10 * 60_000);
+    const deadline = Math.min(timestamp(row.valid_until), close, observed + (everyMinute ? 90_000 : 10 * minute));
     if (!(close - open === 15 * 60_000 && open <= observed && observed <= now && now < deadline)) return [];
     const gap = Math.round((row.poly_ask - row.kalshi_ask) * 10_000) / 10_000;
     const overlap = row.poly_bid <= row.kalshi_ask && row.kalshi_bid <= row.poly_ask;
-    return [{ ...row, gap, overlap }];
+    return [{ ...row, gap, overlap, deadline }];
   }).sort((a, b) => Number(a.overlap) - Number(b.overlap) || Math.abs(b.gap) - Math.abs(a.gap));
 }
 
-function CryptoPanel({ rows }: { rows: ReturnType<typeof currentCrypto> }) {
+function CryptoPanel({ rows, everyMinute }: { rows: ReturnType<typeof currentCrypto>; everyMinute: boolean }) {
+  const cadence = everyMinute ? "Checks for new odds every minute." : "Snapshots run every 10 minutes.";
   if (!rows.length) return <p className="kb-note">Waiting for quotes on the same coin in the same 15-minute window.
-    Snapshots run every 10 minutes.</p>;
+    {" "}{cadence}</p>;
   return <>
     <p className="kb-note">Gap is the Polymarket Up ask minus the Kalshi Yes ask in percentage points, before fees.
-      Overlapping bid–ask ranges appear last. Snapshots run every 10 minutes.</p>
+      Overlapping bid–ask ranges appear last. {cadence}</p>
     <p className="kb-note"><strong className="kb-rules">Rules differ</strong>{" "}
       Polymarket uses a 60-second Chainlink TWAP. Kalshi uses a 60-second CF Benchmarks average.
       Even for the same coin and window, these contracts can settle differently.</p>
@@ -114,11 +171,16 @@ export default function KalshiBoard({ data, markets, observedAt, now }: {
     const pair = pairedOdds(market, observedAt, now);
     return pair && quoted.has(pair.kalshi.ticker) && isCurrent(pair.kalshi, now) ? [{ market, ...pair }] : [];
   }).sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap)) : [];
-  const crypto = current && Array.isArray(data.crypto) ? currentCrypto(data.crypto, now) : null;
-  const views: View[] = crypto ? ["Matched", "Crypto", "Kalshi"] : ["Matched", "Kalshi"];
-  const counts = { Matched: pairs.length, Crypto: crypto?.length ?? 0, Kalshi: quotes.length };
+  const everyMinute = data.crypto_minute === true;
+  const legacy = !everyMinute && current && Array.isArray(data.crypto) ? currentCrypto(data.crypto, now, false) : null;
+  const hasCrypto = everyMinute || !!legacy;
+  const views: View[] = hasCrypto ? ["Matched", "Crypto", "Kalshi"] : ["Matched", "Kalshi"];
+  const preferCrypto = hasCrypto && (!quotes.length || (everyMinute ? data.crypto?.length : legacy?.length));
   const active = chosen && views.includes(chosen) ? chosen : pairs.length ? "Matched"
-    : crypto && (crypto.length || !quotes.length) ? "Crypto" : "Kalshi";
+    : preferCrypto ? "Crypto" : "Kalshi";
+  const live = useMinuteCrypto(data, active === "Crypto");
+  const crypto = everyMinute ? live : legacy;
+  const counts = { Matched: pairs.length, Crypto: crypto?.length ?? 0, Kalshi: quotes.length };
   const rows = active === "Matched" ? pairs.map(pair => pair.kalshi) : active === "Kalshi" ? quotes : [];
   const topics = new Map<string, number>();
   for (const row of rows) {
@@ -185,7 +247,7 @@ export default function KalshiBoard({ data, markets, observedAt, now }: {
       </div>}
     </div>
     {!quotes.length && !crypto ? <p className="kb-note">{empty}</p> : <div id={id} role="tabpanel" aria-labelledby={id + active}>
-      {active === "Crypto" ? <CryptoPanel rows={crypto ?? []} /> : active === "Matched" ? <>
+      {active === "Crypto" ? <CryptoPanel rows={crypto ?? []} everyMinute={everyMinute} /> : active === "Matched" ? <>
         <p className="kb-note">{pairs.length
           ? "Best Yes asks. Gap is Polymarket minus Kalshi in percentage points, before fees. Available size can vary."
           : crypto?.length ? "See Crypto 15m for the same coin and window with different settlement rules."

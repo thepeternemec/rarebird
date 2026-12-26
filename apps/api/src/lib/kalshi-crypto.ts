@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { assets, directionMatches, names } from "./polymarket-pairs.js";
 
-const interval = 15 * 60_000, lifetime = 10 * 60_000;
+const interval = 15 * 60_000, lifetime = 90_000;
 const iso = (ms: number) => new Date(ms).toISOString();
 const instant = z.string().datetime();
 const cents = z.number().finite().gt(0).lt(100);
@@ -11,7 +11,7 @@ export const CryptoQuoteSchema = z.object({
   kalshi_href: z.string().max(350).startsWith("https://kalshi.com/markets/"),
   poly_href: z.string().max(120).startsWith("https://polymarket.com/event/"),
 }).refine(row => row.kalshi_bid < row.kalshi_ask && row.poly_bid < row.poly_ask);
-type CryptoQuote = z.infer<typeof CryptoQuoteSchema>;
+export type CryptoQuote = z.infer<typeof CryptoQuoteSchema>;
 type Book = { ticker: string; observed_at: string; yes_bid: number; yes_ask: number; href: string };
 type Target = ReturnType<typeof cryptoTargets>[number];
 
@@ -94,11 +94,11 @@ export function pairDirections(targets: Target[], kalshi: Book[], gamma: NonNull
       if (!Array.isArray(outcomes) || outcomes.length !== 2 || outcomes[0] !== "Up" || outcomes[1] !== "Down") continue;
     } catch { continue; }
     const kalshiAt = Date.parse(k.observed_at), updated = Date.parse(String(p.updatedAt));
+    const at = Math.min(kalshiAt, gamma.at);
     // Reject a new HTTP response carrying a stale book or a pre-open quote.
-    if (!(updated >= t.start && updated <= now && updated < gamma.at + 1000
+    if (!(now - at <= 30_000 && updated >= t.start && updated <= now && updated < gamma.at + 1000
       && now - updated <= 60_000 && Math.abs(kalshiAt - updated) <= 30_000
       && Math.abs(kalshiAt - gamma.at) <= 30_000)) continue;
-    const at = Math.min(kalshiAt, gamma.at);
     const row = CryptoQuoteSchema.safeParse({
       symbol: t.symbol, open_time: iso(t.start), close_time: iso(t.end),
       observed_at: iso(at), valid_until: iso(Math.min(t.end, at + lifetime)),

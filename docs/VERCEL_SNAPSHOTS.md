@@ -1,12 +1,28 @@
 # Vercel snapshot runtime
 
-The financial intelligence runtime uses Vercel Functions, a **private Vercel Blob store**, Runtime Cache and CDN delivery. It has no PostgreSQL dependency. Free early access enables public market reads and one production ten-minute cron. Both pipeline flags default to false in source; production explicitly sets them to true. Sign-in remains disabled.
+The financial intelligence runtime uses Vercel Functions, a **private Vercel Blob store**, Runtime Cache and CDN delivery. It has no PostgreSQL dependency. Free early access enables public market reads and separate schedules for the full feed and short crypto contracts. Both pipeline flags default to false in source; production explicitly sets them to true. Sign-in remains disabled.
 
 ## Execution
 
-`GET /api/cron/refresh` is the only schedule in `apps/web/vercel.json`: once every ten minutes. The handler requires `CRON_SECRET`; `runRefresh` additionally requires `RAREBIRD_PIPELINE_ENABLED=true` and `VERCEL_ENV=production`. Scoring also requires `RAREBIRD_SCORING_ENABLED=true` and `TYPESAFE_API_KEY`. Deploying code alone does not turn these on. Authenticated cron requests can reach their separately protected handler while the public website remains paused.
+`GET /api/cron/refresh` runs the main collection every ten minutes. The handler requires `CRON_SECRET`; `runRefresh` additionally requires `RAREBIRD_PIPELINE_ENABLED=true` and `VERCEL_ENV=production`. Scoring also requires `RAREBIRD_SCORING_ENABLED=true` and `TYPESAFE_API_KEY`. Deploying code alone does not turn these on. Only the authenticated main refresh can run while the public website is paused.
 
-An enabled run:
+The separate `GET /api/cron/crypto-odds` schedule checks the eight 15-minute
+markets every minute. It requires the same secret and production pipeline,
+low usage mode and the `kalshi`, `polymarketPairs` and `minuteOdds` switches.
+Set `RAREBIRD_CRYPTO_ODDS_ENABLED=false` to stop these reads and writes.
+Disabling either venue also disables this comparison. Remove its cron entry
+to stop the scheduled invocation itself.
+
+A single private Blob stores the UTC minute reservation and the last usable
+quotes. The worker uses one conditional write to reserve each minute before
+making one request per venue, then a second conditional write to publish.
+A failed attempt leaves the last quotes with their original expiry.
+Repeated deliveries for the same minute skip collection. The worker never
+reads the main snapshot or runs news processing or inference. Visitors share
+a CDN-cached response that expires within 15 seconds, at the minute boundary
+or at quote expiry, whichever comes first.
+
+The main refresh follows these steps.
 
 1. Reads the small control file consistently and acquires a conditional ETag lease once. Same-interval retries skip. The four-minute lease exceeds the function's three-minute maximum; there are no heartbeat writes or coordination polls.
 2. Reads and prunes the previous snapshot. Runs two broad Google News searches, four rotating searches, nine crypto publisher feeds and two stock publisher feeds. The broad crypto search focuses on the last two hours. Each pass also searches 24 stock names and eight crypto names on independent rotations. Batched Alpaca snapshots and pinned CoinGecko identities supply price observations. Upstream concurrency and response sizes are bounded. Providers get one attempt per pass.
@@ -33,7 +49,10 @@ Anonymous UI responses use a CDN TTL capped at thirty seconds and the earliest i
 
 Snapshots are capped at 2 MB; older diagnostic payloads and oldest evidence yield when needed, with a coverage note. Price comparison samples keep only eight observations per asset within seventy minutes. No full price history is loaded or fetched. The source catalog is bundled and search reads it without storage access.
 
-The previous eleven configured schedules totaled **7,801 scheduled invocations/day**. The replacement is **144/day when enabled** (98.2% fewer configured invocations). Both counts describe configuration, not measured CPU savings or an invoice. Vercel function duration, Blob operations/transfer, read traffic and TypeSafe usage remain variable costs; this does not promise a fixed monthly bill.
+The main worker has **144 scheduled invocations per day**. Crypto odds add
+**1,440 scheduled invocations per day**, at most 2,880 batched exchange
+requests and up to 2,880 successful Blob writes per day. Vercel function
+duration, storage operations and transfer vary with traffic and availability.
 
 ## Retention
 

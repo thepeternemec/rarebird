@@ -25,7 +25,7 @@ For an early pairing, check `development.pairing.venues`, `observed_at` and
 `hyperliquid_perp` source, first and last close boundaries (`from` and
 `through`), `count` and `range_percent`. For example, `0.18` means the range
 of trade closes was 0.18% of the starting close. An omitted object means
-no confirmed minute range. Odds are checked on the ten-minute schedule.
+no confirmed minute range. News pairing checks odds every ten minutes. The separate Crypto 15m board compares Kalshi and Polymarket every minute.
 Changes between samples can be missed. Discard expired pairings even when
 the underlying report is still available.
 

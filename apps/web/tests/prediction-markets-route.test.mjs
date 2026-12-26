@@ -16,10 +16,11 @@ const home = loadLib("home-polymarket", { "./prediction-evidence": loadLib("pred
 const source = readFileSync(new URL("../app/api/markets/route.ts", import.meta.url), "utf8");
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 let apiStub = null;
+const mode = { kalshi: true, minuteOdds: false };
 const component = { exports: {} };
 new Function("module", "exports", "require", compiled)(component, component.exports, name => {
   if (name === "@/lib/home-polymarket") return home;
-  if (name.endsWith("/deployment-mode.json")) return { default: { kalshi: true } };
+  if (name.endsWith("/deployment-mode.json")) return { default: mode };
   if (name === "next/server") return { NextResponse: { json: (body, init) => init?.headers ? { body, status: init?.status ?? 200, headers: init.headers } : { body, status: init?.status ?? 200 } } };
   if (name === "@/lib/kalshi-match") return loadLib("kalshi-match", {
     "@rarebird/api": targets, "node:crypto": { createHash }, "./paired-odds": loadLib("paired-odds", {
@@ -139,6 +140,39 @@ test("home projection keeps one cached Gamma read, caps the cards and expires wi
     assert.ok(Number(result.headers["Cache-Control"].match(/s-maxage=(\d+)/)[1]) <= 18);
     assert.equal(reads, 1); assert.equal(calls, 1);
   } finally { global.fetch = original.fetch; if (original.ui === undefined) delete process.env.RAREBIRD_HYPERLIQUID_UI; else process.env.RAREBIRD_HYPERLIQUID_UI = original.ui; apiStub = null; }
+});
+
+test("the minute snapshot survives a main snapshot outage without an extra exchange read", async () => {
+  const prior = { fetch: global.fetch, env: process.env.VERCEL_ENV };
+  const now = Date.now(), at = delta => new Date(now + delta).toISOString();
+  const generated_at = at(-8000);
+  const good = { symbol: "ETH", valid_until: at(7000) };
+  let minuteReads = 0, calls = 0;
+  try {
+    mode.minuteOdds = true;
+    process.env.VERCEL_ENV = "production";
+    apiStub = { kalshiEnabled: () => true, minuteOddsEnabled: () => true,
+      readMemory: async () => { throw new Error("offline"); },
+      readMinuteOdds: async () => {
+        minuteReads++;
+        return { generated_at, crypto: [good, { symbol: "SOL", valid_until: at(-1) }] };
+      } };
+    global.fetch = async () => { calls++; throw new Error("offline"); };
+    const result = await component.exports.GET(request(""));
+    assert.equal(result.status, 200);
+    assert.equal(result.body.kalshi.crypto_minute, true);
+    assert.equal(result.body.kalshi.crypto_generated_at, generated_at);
+    assert.deepEqual(result.body.kalshi.crypto, [good]);
+    assert.equal(calls, 1);
+    await component.exports.GET(request("?view=home"));
+    assert.equal(minuteReads, 1);
+  } finally {
+    mode.minuteOdds = false;
+    global.fetch = prior.fetch;
+    apiStub = null;
+    if (prior.env === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = prior.env;
+  }
 });
 
 test("Kalshi uses one shared snapshot, the original Gamma timestamp and no extra provider calls", async () => {

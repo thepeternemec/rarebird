@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cryptoTargets } from "./kalshi-crypto.js";
-import { collectKalshi, KalshiSnapshotSchema, KALSHI_MAX_BYTES, pruneKalshi } from "./kalshi.js";
-import { targetTickers } from "./kalshi-targets.js";
+import { collectCryptoOdds, KalshiSnapshotSchema, pruneKalshi } from "./kalshi.js";
 
 const start = "2026-12-25T21:30:00Z", end = "2026-12-25T21:45:00Z";
 const now = Date.parse("2026-12-25T21:35:47Z");
@@ -25,26 +24,24 @@ const up = {
   active: true, closed: false, acceptingOrders: true, archived: false, enableOrderBook: true, negRisk: false,
 };
 
-async function collect(k: unknown[] = [eth], p: unknown[] | null = [up], kalshiAt = now - 1000, polyAt = now - 4000) {
-  const calls: URL[] = [];
-  const snapshot = await collectKalshi(() => now, async input => {
+const iso = (ms: number) => new Date(ms).toISOString();
+const page = (data: unknown, at: number) => Response.json(data, { headers: { date: new Date(at).toUTCString() } });
+
+async function read(reply: (gamma: boolean) => Response, clock = () => now) {
+  const calls: { url: URL; init?: RequestInit }[] = [];
+  const pending = collectCryptoOdds(clock, async (input, init) => {
     const url = new URL(String(input));
-    calls.push(url);
-    const gamma = url.hostname === "gamma-api.polymarket.com";
-    if (gamma && p === null) return new Response(null, { status: 429 });
-    const data = gamma ? p : { markets: url.searchParams.has("tickers") ? k : [] };
-    return Response.json(data, { headers: { date: new Date(gamma ? polyAt : kalshiAt).toUTCString() } });
-  }, true);
-  assert.equal(calls.length, 4);
-  const tickers = calls.find(c => c.searchParams.has("tickers"))!.searchParams.get("tickers")!.split(",");
-  assert.equal(tickers.length, targetTickers.length + 8);
-  assert.ok(tickers.includes(eth.ticker) && tickers.includes("KXSOL15M-26DEC251645-45"));
-  const slugs = calls.find(c => c.hostname === "gamma-api.polymarket.com")!.searchParams.getAll("slug");
-  assert.equal(slugs.length, 8);
-  assert.ok(slugs.includes(slug) && slugs.includes("sol-updown-15m-1798234200"));
-  assert.deepEqual(KalshiSnapshotSchema.parse(snapshot), snapshot);
-  assert.ok(Buffer.byteLength(JSON.stringify(snapshot)) < KALSHI_MAX_BYTES);
-  return snapshot;
+    calls.push({ url, init });
+    return reply(url.hostname === "gamma-api.polymarket.com");
+  });
+  assert.equal(calls.length, 2, "both venue requests start before awaiting either response");
+  const quotes = await pending;
+  assert.equal(calls.length, 2, "no pagination, per-coin fallback, or retries");
+  return { calls, quotes };
+}
+
+async function collect(k: unknown[] = [eth], p: unknown[] = [up], kalshiAt = now - 1000, polyAt = now - 4000) {
+  return (await read(gamma => gamma ? page(p, polyAt) : page({ markets: k }, kalshiAt))).quotes;
 }
 
 test("Eastern closes and Unix starts agree across daylight saving, midnight and the year boundary", () => {
@@ -54,21 +51,80 @@ test("Eastern closes and Unix starts agree across daylight saving, midnight and 
   assert.equal(btc("2026-12-25T21:45:00Z").slug, "btc-updown-15m-1798235100");
 });
 
-test("15m comparisons stay outside identical matches, preserve both asks and expire at the close", async () => {
-  const snapshot = await collect();
-  assert.equal(snapshot.status, "partial");
-  assert.deepEqual(snapshot.markets, []);
-  assert.equal(snapshot.crypto?.length, 1);
-  const quote = snapshot.crypto![0]!;
-  assert.equal(quote.poly_ask, 34);
-  assert.equal(quote.kalshi_ask, 33);
+test("the minute collector requests only the eight current windows in two parallel batches", async () => {
+  const { calls } = await read(gamma => gamma ? page([up], now) : page({ markets: [eth], cursor: "ignored" }, now));
+  const symbols = ["BTC", "ETH", "SOL", "XRP", "BNB", "DOGE", "HYPE", "ZEC"];
+  const kalshi = calls.find(c => c.url.hostname === "external-api.kalshi.com")!.url;
+  assert.equal(kalshi.pathname, "/trade-api/v2/markets");
+  assert.equal(kalshi.searchParams.has("series_ticker"), false);
+  assert.deepEqual(kalshi.searchParams.get("tickers")!.split(","), symbols.map(s => "KX" + s + "15M-26DEC251645-45"));
+  const gamma = calls.find(c => c.url.hostname === "gamma-api.polymarket.com")!.url;
+  assert.equal(gamma.pathname, "/markets");
+  assert.equal(gamma.searchParams.get("limit"), "8");
+  assert.equal(gamma.searchParams.get("closed"), "false");
+  assert.deepEqual(gamma.searchParams.getAll("slug"), symbols.map(s => s.toLowerCase() + "-updown-15m-1798234200"));
+  for (const { url, init } of calls) {
+    assert.equal(url.protocol, "https:");
+    assert.equal(init?.redirect, "error");
+    assert.ok(init?.signal);
+    assert.equal(new Headers(init.headers).get("cache-control"), "no-cache");
+    assert.equal(new Headers(init.headers).has("authorization"), false);
+  }
+});
+
+test("15m quotes preserve both books and expire 90 seconds after the earlier observation, even on legacy reads", async () => {
+  const quotes = await collect();
+  assert.equal(quotes.length, 1);
+  const quote = quotes[0]!;
+  assert.deepEqual([quote.kalshi_bid, quote.kalshi_ask, quote.poly_bid, quote.poly_ask], [32, 33, 33, 34]);
   assert.equal(quote.symbol, "ETH");
   assert.equal(quote.observed_at, "2026-12-25T21:35:43.000Z");
-  assert.equal(quote.valid_until, "2026-12-25T21:45:00.000Z");
+  assert.equal(quote.valid_until, "2026-12-25T21:37:13.000Z");
   assert.match(quote.kalshi_href, /kxeth15m-26dec251645\?op_market_ticker=KXETH15M-26DEC251645-45$/);
   assert.equal(quote.poly_href, "https://polymarket.com/event/" + slug);
-  assert.equal(pruneKalshi(snapshot, Date.parse(end) - 1)?.crypto?.length, 1);
-  assert.equal(pruneKalshi(snapshot, Date.parse(end)), undefined);
+  const snapshot = KalshiSnapshotSchema.parse({ status: "partial", generated_at: iso(now), valid_until: end,
+    markets: [], crypto: [{ ...quote, valid_until: end }] });
+  const expires = Date.parse(quote.valid_until);
+  assert.equal(pruneKalshi(snapshot, expires - 1)?.crypto?.length, 1);
+  assert.equal(pruneKalshi(snapshot, expires), undefined);
+  const [olderKalshi] = await collect([eth], [up], now - 30_000, now);
+  assert.equal(olderKalshi?.observed_at, iso(now - 30_000));
+  assert.equal(olderKalshi?.valid_until, iso(now + 60_000));
+});
+
+test("the close overrides the 90-second lifetime, including a request that spans two quarters", async () => {
+  const close = Date.parse(end), at = close - 2000;
+  const reply = (gamma: boolean) => page(gamma ? [{ ...up, updatedAt: iso(at) }] : { markets: [eth] }, at);
+  const { quotes } = await read(reply, () => at);
+  assert.equal(quotes[0]?.valid_until, iso(close));
+  let time = at;
+  const crossed = await read(gamma => { time = close; return reply(gamma); }, () => time);
+  assert.deepEqual(crossed.quotes, []);
+});
+
+test("one failed venue or oversized body yields no comparison, with no retries", async () => {
+  for (const failGamma of [true, false]) {
+    const valid = failGamma ? { markets: [eth] } : [up];
+    const failures = [
+      () => { throw new Error("offline"); },
+      () => new Response(null, { status: 429 }),
+      () => new Response("not JSON", { headers: { date: new Date(now).toUTCString() } }),
+      () => Response.json(failGamma ? [up] : { markets: [eth] }),
+      () => page(failGamma ? [up, "x".repeat(350_000)] : { markets: [eth], padding: "x".repeat(350_000) }, now),
+      () => page(failGamma ? [up, ...Array(8).fill(null)] : { markets: [eth, ...Array(8).fill(null)] }, now),
+    ];
+    for (const fail of failures) {
+      const { quotes } = await read(gamma => gamma === failGamma ? fail() : page(valid, now));
+      assert.deepEqual(quotes, []);
+    }
+  }
+});
+
+test("a missing or invalid coin leaves independently verified pairs available", async () => {
+  const sol = cryptoTargets(now).find(t => t.symbol === "SOL")!;
+  const other = { ...eth, ticker: sol.ticker, event_ticker: sol.event, rules_primary: sol.rule, title: "SOL price up in next 15 mins?" };
+  const quotes = await collect([other, eth], [up, { ...up, slug: sol.slug }]);
+  assert.deepEqual(quotes.map(q => q.symbol), ["ETH"]);
 });
 
 test("reject ambiguous identity, stale observations, changed terms and invalid markets without retries", async () => {
@@ -76,16 +132,18 @@ test("reject ambiguous identity, stale observations, changed terms and invalid m
     { outcomes: ["Down", "Up"] }, { eventStartTime: end }, { endDate: start }, { resolutionSource: "other" },
     { slug: "sol-updown-15m-1798234200" }, { events: [{ slug: "other" }] }, { question: up.question.replace("Ethereum", "Solana") },
     { description: up.description.replace("or equal to ", "") }, { updatedAt: start }, { updatedAt: end }]) {
-    assert.deepEqual((await collect([eth], [{ ...up, ...change }])).crypto, []);
+    assert.deepEqual(await collect([eth], [{ ...up, ...change }]), []);
   }
   for (const change of [{ close_time: start }, { status: "initialized" }, { yes_ask_size_fp: "0" },
     { rules_primary: eth.rules_primary.replace("at least", "above") }, { rules_secondary: "" },
     { event_ticker: "KXSOL15M-26DEC251645" }, { strike_type: "greater" }]) {
-    assert.deepEqual((await collect([{ ...eth, ...change }])).crypto, []);
+    assert.deepEqual(await collect([{ ...eth, ...change }]), []);
   }
-  assert.deepEqual((await collect([eth, eth])).crypto, []);
-  assert.deepEqual((await collect([eth], [up, up])).crypto, []);
-  assert.deepEqual((await collect([eth], [up], now - 60_000)).crypto, []);
-  assert.deepEqual((await collect([eth], [up], now, now - 31_000)).crypto, []);
-  assert.deepEqual((await collect([eth], null)).crypto, []);
+  assert.deepEqual(await collect([eth, eth]), []);
+  assert.deepEqual(await collect([eth], [up, up]), []);
+  assert.deepEqual(await collect([eth], [up], now - 31_000), []);
+  assert.deepEqual(await collect([eth], [{ ...up, updatedAt: iso(now - 32_000) }], now - 3000, now - 31_000), []);
+  assert.deepEqual(await collect([eth], [{ ...up, updatedAt: iso(now - 32_000) }]), []);
+  assert.deepEqual(await collect([eth], [up], now + 1000), []);
+  assert.deepEqual(await collect([eth], [up], now, now + 1000), []);
 });

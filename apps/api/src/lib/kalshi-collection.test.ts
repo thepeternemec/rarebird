@@ -43,6 +43,7 @@ async function batch(reply: (series: string) => Response) {
 test("Two fixed series and one shared ticker batch are read, preserving fractional-cent asks and the source timestamp", async () => {
   const result = await batch(id => page([book(id)], now - 60_000));
   assert.equal(result.status, "partial");
+  assert.equal(result.crypto, undefined);
   assert.equal(result.markets.length, 2);
   assert.equal(result.generated_at, iso(now));
   assert.equal(result.valid_until, iso(now + 11 * 60_000));
