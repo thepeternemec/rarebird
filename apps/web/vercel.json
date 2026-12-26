@@ -4,6 +4,9 @@
     { "path": "/api/cron/refresh", "schedule": "*/10 * * * *" },
     { "path": "/api/cron/crypto-odds", "schedule": "* * * * *" }
   ],
+  "functions": {
+    "app/api/markets/crypto/live/route.ts": { "supportsCancellation": true }
+  },
   "buildCommand": "cd ../.. && npm run build",
   "regions": [
     "iad1"

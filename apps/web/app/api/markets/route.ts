@@ -137,7 +137,8 @@ export async function GET(request: Request) {
   // Keep the crypto clock independent of the news/long-duration snapshot, even during an outage.
   if (minuteOn) {
     const crypto = odds?.crypto.filter(q => Date.parse(q.valid_until) > clock) ?? [];
-    kalshi = { ...kalshi, crypto_minute: true, crypto_generated_at: odds?.generated_at ?? null, crypto };
+    kalshi = { ...kalshi, crypto_minute: true, crypto_stream: venueApi?.streamEnabled(deploymentMode),
+      crypto_generated_at: odds?.generated_at ?? null, crypto };
   } else if (deploymentMode.minuteOdds && kalshi.crypto) {
     delete kalshi.crypto;
   }

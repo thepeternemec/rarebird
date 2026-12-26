@@ -9,6 +9,7 @@ export type KalshiFeed = {
   markets: KalshiMarket[];
   crypto?: KalshiSnapshot["crypto"];
   crypto_minute?: boolean;
+  crypto_stream?: boolean;
   crypto_generated_at?: string | null;
 };
 

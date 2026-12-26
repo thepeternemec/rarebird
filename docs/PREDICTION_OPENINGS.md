@@ -223,6 +223,14 @@ The signed ask gap in percentage points is the Polymarket Up ask in cents
 minus the Kalshi Yes ask in cents. Ranges that overlap or touch appear last.
 The snapshot cannot establish a fill price or guaranteed return.
 
+**Watch live** subscribes to the current verified Up token and Yes ticker
+for each supported row. A live comparison requires two valid, two-sided
+quotes under five seconds old and at most three seconds apart. A stale
+side disappears. The UI never substitutes a minute quote for a missing
+stream. [Kalshi’s ticker](https://docs.kalshi.com/websockets/market-ticker)
+combines changes about once a second. Brief changes can go unseen.
+[Relay configuration and usage limits](VERCEL_SNAPSHOTS.md#watch-live)
+
 ## Verification
 
 `apps/api/src/lib/prediction-opening.test.ts` covers the typed Jev input,

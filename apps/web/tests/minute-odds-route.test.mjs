@@ -73,3 +73,36 @@ test("visible-tab reads use only saved quotes, cap CDN age at expiry and stop on
   assert.equal(expired.status, 503);
   assert.equal(expired.headers.get("cache-control"), "no-store");
 });
+
+test("live odds admit only same-site streams, never cache a tick, and detach on cancellation", async () => {
+  let signal, send, enabled = false, admitted = true;
+  const { GET } = load("markets/crypto/live/route", {
+    "@rarebird/api": { streamEnabled: () => enabled, OddsRelay: class {
+      async join(sig, emit) { signal = sig; send = emit; return admitted; }
+    } },
+  });
+  const call = (site = "same-origin", accept = "text/event-stream", verb = "GET") =>
+    GET(new Request("https://www.rarebird.network/api/markets/crypto/live",
+      { headers: { "sec-fetch-site": site, accept }, method: verb }));
+  assert.equal((await call()).status, 204);
+  enabled = true;
+  assert.equal((await call("cross-site")).status, 403);
+  assert.equal((await call("same-origin", "*/*")).status, 403);
+  assert.equal((await call("same-origin", "text/event-stream", "HEAD")).status, 403);
+  assert.equal(signal, undefined);
+  const response = await call();
+  assert.match(response.headers.get("content-type"), /text\/event-stream/);
+  assert.match(response.headers.get("cache-control"), /no-store/);
+  const reader = response.body.getReader();
+  const next = async () => new TextDecoder().decode((await reader.read()).value);
+  send({ start: 1900, at: 1930, quotes: [], kalshi: false });
+  assert.equal(await next(), 'data: {"start":1900,"at":1930,"quotes":[],"kalshi":false}\n\n');
+  send("rotate");
+  assert.match(await next(), /^event: rotate\n/);
+  assert.equal((await reader.read()).done, true);
+  const second = await call();
+  await second.body.cancel();
+  assert.equal(signal.aborted, true);
+  admitted = false;
+  assert.equal((await call()).status, 503);
+});

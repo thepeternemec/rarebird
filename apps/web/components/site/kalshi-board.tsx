@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowUpRight, ChevronDown, ChevronRight } from "lucide-react";
+import { ArrowUpRight, ChevronDown, ChevronRight, Radio, Square } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { pairedOdds } from "@/lib/paired-odds";
 import type { KalshiFeed, KalshiMarket, PredictionMarket } from "@/lib/prediction-evidence";
 import { startVisiblePolling } from "@/lib/visible-polling";
 import CompareOdds from "./compare-odds";
+import { useLiveOdds } from "./use-live-odds";
 import "./kalshi-board.css";
 
 const pageSize = 4;
@@ -115,7 +116,57 @@ function currentCrypto(rows: CryptoQuote[], now: number, everyMinute: boolean) {
   }).sort((a, b) => Number(a.overlap) - Number(b.overlap) || Math.abs(b.gap) - Math.abs(a.gap));
 }
 
-function CryptoPanel({ rows, everyMinute }: { rows: ReturnType<typeof currentCrypto>; everyMinute: boolean }) {
+type CryptoRows = ReturnType<typeof currentCrypto>;
+
+function LiveBooks({ start, rows }: { start: number; rows: CryptoRows }) {
+  const { quotes, paired, status } = useLiveOdds(start, rows);
+  return <>
+    <p className="kb-note" role="status">{status}</p>
+    {!!quotes.length && <table className="kb-ticks" aria-label="Live bids and asks">
+      <thead><tr><th scope="col">Coin</th>
+        {paired ? <><th scope="col">Up</th><th scope="col">Yes</th><th scope="col">Gap</th></>
+          : <><th scope="col">Up bid</th><th scope="col">Up ask</th></>}
+      </tr></thead>
+      <tbody>{quotes.map(({ symbol, poly, kalshi, gap }) => {
+        const overlap = poly && kalshi && poly.bid <= kalshi.ask && kalshi.bid <= poly.ask;
+        return <tr key={symbol}>
+          <th scope="row">{symbol}</th>
+          {paired ? <>
+            {[poly, kalshi].map((book, i) => <td key={i}>{book
+              ? <><span className="sr-only">Ask </span>{cents(book.ask)}<small>Bid {cents(book.bid)}</small></> : "—"}</td>)}
+            <td className={overlap ? undefined : "kb-gap"}>{gap === null ? "—"
+              : <>{gapLabel(gap)}<small>{overlap ? "Overlap" : "Ask gap"}</small></>}</td>
+          </> : <><td>{poly ? cents(poly.bid) : "—"}</td><td>{poly ? cents(poly.ask) : "—"}</td></>}
+        </tr>;
+      })}</tbody>
+    </table>}
+  </>;
+}
+
+function WatchLive({ rows }: { rows: CryptoRows }) {
+  const [watching, setWatching] = useState(false);
+  const first = rows[0];
+  const snapshot = <div className="kb-caption">Minute snapshot{first && <small><time dateTime={first.observed_at}>
+    {new Date(first.observed_at).toISOString().slice(11, 19)} UTC
+  </time></small>}</div>;
+  return <>
+    <section className="kb-stream" aria-label="Live odds" data-active={watching}>
+      <div className="kb-stream-head">
+        {watching ? <div className="kb-caption">Live odds
+          {first && <small>{utc(first.open_time).slice(0, 5)}–{utc(first.close_time)}</small>}
+        </div> : snapshot}
+        <button type="button" className="kb-watch" disabled={!first && !watching} onClick={() => setWatching(!watching)}>
+          {watching ? <><Square size={13} aria-hidden="true" /> Stop live</> : <><Radio size={17} aria-hidden="true" /> Watch live</>}
+        </button>
+      </div>
+      {watching && (first ? <LiveBooks key={first.open_time} start={timestamp(first.open_time)} rows={rows} />
+        : <p className="kb-note">Live odds resume with the next verified snapshot.</p>)}
+    </section>
+    {watching && <div className="kb-stream-head">{snapshot}</div>}
+  </>;
+}
+
+function CryptoPanel({ rows, everyMinute }: { rows: CryptoRows; everyMinute: boolean }) {
   const cadence = everyMinute ? "Checks for new odds every minute." : "Snapshots run every 10 minutes.";
   if (!rows.length) return <p className="kb-note">Waiting for quotes on the same coin in the same 15-minute window.
     {" "}{cadence}</p>;
@@ -173,6 +224,7 @@ export default function KalshiBoard({ data, markets, observedAt, now }: {
     return pair && quoted.has(pair.kalshi.ticker) && isCurrent(pair.kalshi, now) ? [{ market, ...pair }] : [];
   }).sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap)) : [];
   const everyMinute = data.crypto_minute === true;
+  const stream = everyMinute && data.crypto_stream === true;
   const legacy = !everyMinute && current && Array.isArray(data.crypto) ? currentCrypto(data.crypto, now, false) : null;
   const hasCrypto = everyMinute || !!legacy;
   const views: View[] = hasCrypto ? ["Matched", "Crypto", "Kalshi"] : ["Matched", "Kalshi"];
@@ -213,7 +265,7 @@ export default function KalshiBoard({ data, markets, observedAt, now }: {
     <div className="kb-head">
       <div>
         <h2>Kalshi and Polymarket</h2>
-        {active === "Crypto" && crypto?.[0] && <p>Snapshot <time dateTime={crypto[0].observed_at}>
+        {active === "Crypto" && !stream && crypto?.[0] && <p>Snapshot <time dateTime={crypto[0].observed_at}>
           {new Date(crypto[0].observed_at).toISOString().slice(11, 19)} UTC
         </time></p>}
         {kalshiTime && <p>Limited coverage · Kalshi {kalshiTime}
@@ -248,7 +300,10 @@ export default function KalshiBoard({ data, markets, observedAt, now }: {
       </div>}
     </div>
     {!quotes.length && !crypto ? <p className="kb-note">{empty}</p> : <div id={id} role="tabpanel" aria-labelledby={id + active}>
-      {active === "Crypto" ? <CryptoPanel rows={crypto ?? []} everyMinute={everyMinute} /> : active === "Matched" ? <>
+      {active === "Crypto" ? <>
+        {stream && <WatchLive rows={crypto ?? []} />}
+        <CryptoPanel rows={crypto ?? []} everyMinute={everyMinute} />
+      </> : active === "Matched" ? <>
         <p className="kb-note">{pairs.length
           ? "Best Yes asks. Gap is Polymarket minus Kalshi in percentage points, before fees. Available size can vary."
           : crypto?.length ? "See Crypto 15m for the same coin and window with different settlement rules."

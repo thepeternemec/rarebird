@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import type { ObjectStore } from "./blob-memory.js";
-import { minuteOddsEnabled, readMinuteOdds, runMinuteOdds } from "./minute-odds.js";
+import { readStreamWindow, streamEnabled, minuteOddsEnabled, readMinuteOdds, runMinuteOdds } from "./minute-odds.js";
 import type { CryptoQuote } from "./kalshi-crypto.js";
 
 const mode = { landingOnly: false, minuteOdds: true, kalshi: true, polymarketPairs: true };
@@ -123,5 +123,39 @@ test("validated contract IDs survive a missed minute and never leak into public 
       assert.deepEqual(prior, catalog);
       return { crypto: [] };
     });
+  }
+});
+
+test("stream admission uses only verified current contracts from an authorized minute", async () => {
+  const blob = new FakeBlob();
+  const live = { ...mode, liveOdds: true };
+  const secret = process.env.CRON_SECRET;
+  const cut = process.env.RAREBIRD_CRYPTO_STREAM_ENABLED;
+  try {
+    delete process.env.CRON_SECRET;
+    assert.equal(streamEnabled(live), false);
+    process.env.CRON_SECRET = "test";
+    process.env.RAREBIRD_CRYPTO_STREAM_ENABLED = "false";
+    assert.equal(streamEnabled(live), false);
+    delete process.env.RAREBIRD_CRYPTO_STREAM_ENABLED;
+    assert.equal(streamEnabled(mode), false);
+    assert.equal(streamEnabled(live), true);
+    const contract = { symbol: "ETH" as const, condition: "0x" + "1".repeat(64), token: "123" };
+    const catalog = { start: base - 2000, contracts: [contract,
+      { symbol: "BTC" as const, condition: "0x" + "2".repeat(64), token: "456" }] };
+    const result = (at: number) => ({ catalog, crypto: [{ ...quote(at),
+      kalshi_href: "https://kalshi.com/markets/kxeth15m/ethereum-price-up-down/kxeth15m-26dec260915?op_market_ticker=KXETH15M-26DEC260915-15",
+      poly_href: "https://polymarket.com/event/eth-updown-15m-" + catalog.start / 1000 }] });
+    await runMinuteOdds(mode, blob, () => base, async () => result(base));
+    assert.equal(await readStreamWindow(blob, () => base), null);
+    const time = base + 60000;
+    await runMinuteOdds(live, blob, () => time, async () => result(time));
+    assert.deepEqual(await readStreamWindow(blob, () => time), { start: catalog.start,
+      targets: [{ ...contract, ticker: "KXETH15M-26DEC260915-15" }] });
+    assert.equal(await readStreamWindow(blob, () => time + 90000), null);
+    assert.equal(await readStreamWindow(blob, () => catalog.start + 900000), null);
+  } finally {
+    if (secret === undefined) delete process.env.CRON_SECRET; else process.env.CRON_SECRET = secret;
+    if (cut === undefined) delete process.env.RAREBIRD_CRYPTO_STREAM_ENABLED; else process.env.RAREBIRD_CRYPTO_STREAM_ENABLED = cut;
   }
 });

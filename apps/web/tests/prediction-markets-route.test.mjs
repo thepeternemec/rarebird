@@ -151,7 +151,7 @@ test("the minute snapshot survives a main snapshot outage without an extra excha
   try {
     mode.minuteOdds = true;
     process.env.VERCEL_ENV = "production";
-    apiStub = { kalshiEnabled: () => true, minuteOddsEnabled: () => true,
+    apiStub = { kalshiEnabled: () => true, minuteOddsEnabled: () => true, streamEnabled: () => true,
       readMemory: async () => { throw new Error("offline"); },
       readMinuteOdds: async () => {
         minuteReads++;
@@ -161,6 +161,7 @@ test("the minute snapshot survives a main snapshot outage without an extra excha
     const result = await component.exports.GET(request(""));
     assert.equal(result.status, 200);
     assert.equal(result.body.kalshi.crypto_minute, true);
+    assert.equal(result.body.kalshi.crypto_stream, true);
     assert.equal(result.body.kalshi.crypto_generated_at, generated_at);
     assert.deepEqual(result.body.kalshi.crypto, [good]);
     assert.equal(calls, 1);

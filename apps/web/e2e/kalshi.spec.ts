@@ -1,5 +1,6 @@
 import { test, expect, AT, polymarketSnapshot } from "./fixtures";
 import { expectNoHorizontalOverflow, expectWithinViewportX } from "./assertions";
+import type { Page } from "@playwright/test";
 
 function pairedFixture() {
   const snapshot = polymarketSnapshot();
@@ -132,6 +133,7 @@ test("Crypto 15m advances only the two books, expires failed reads locally and r
   await page.goto("/app/markets#crypto-15m");
   const board = page.getByRole("region", { name: "Kalshi and Polymarket" });
   await expect(board).toContainText("every minute");
+  await expect(board.getByRole("button", { name: "Watch live" })).toHaveCount(0);
   await expect(board).toContainText("+2 pp");
   await page.clock.fastForward(59_000);
   expect(polls).toBe(0);
@@ -226,6 +228,99 @@ test("only visible Crypto 15m polls, catches up on return and stops showing odds
   expect(polls).toBe(3);
   expect(full).toBe(1);
   expect(api.evaluations).toBe(0);
+});
+
+type StreamWindow = Window & typeof globalThis & { streams: (EventTarget & { url: string; closed: boolean })[] };
+async function liveBoard(page: Page) {
+  await page.clock.install({ time: new Date(after(12)) });
+  await page.addInitScript(() => {
+    const streams: EventTarget[] = [];
+    class TestSource extends EventTarget {
+      closed = false;
+      constructor(readonly url: string) { super(); streams.push(this); }
+      close() { this.closed = true; }
+    }
+    Object.assign(window, { streams, EventSource: TestSource });
+  });
+  const snapshot = pairedFixture();
+  await page.route(/\/api\/markets(?:\?|$)/, route => route.fulfill({ json: {
+    ...snapshot, kalshi: { ...snapshot.kalshi, crypto_minute: true, crypto_stream: true,
+      crypto_generated_at: AT, crypto: [coin("BTC", 51, 49)] },
+  } }));
+  await page.route("**/api/markets/crypto", route => route.fulfill({ json: {
+    generated_at: after(60), crypto: [coin("BTC", 48, 50, 60)],
+  } }));
+  await page.goto("/app/markets#crypto-15m");
+  const board = page.getByRole("region", { name: "Kalshi and Polymarket" });
+  const live = board.getByRole("region", { name: "Live odds" });
+  const streams = () => page.evaluate(() => (window as StreamWindow).streams.map(s => s.closed ? "closed" : s.url));
+  const emit = (event = "message", options: { polyOnly?: boolean; skew?: number; wrongWindow?: boolean; crossed?: boolean } = {}) =>
+    page.evaluate(({ event, options, start }) => {
+      const at = Date.now(), poly = { bid: options.crossed ? 57 : 54, ask: 56, at };
+      const kalshi = { bid: 45, ask: 47, at: at - (options.skew ?? 0) };
+      const data = JSON.stringify({ start: options.wrongWindow ? start - 900_000 : start, at, kalshi: !options.polyOnly,
+        quotes: ["BTC", "ETH"].map(symbol => ({ symbol, poly, kalshi })) });
+      (window as StreamWindow).streams.at(-1)!.dispatchEvent(new MessageEvent(event, { data }));
+    }, { event, options, start: Date.parse(AT) });
+  await expect(board).toContainText("+2 pp");
+  expect(await streams()).toEqual([]);
+  await board.getByRole("button", { name: "Watch live" }).click();
+  await expect.poll(streams).toEqual(["/api/markets/crypto/live"]);
+  return { board, live, streams, emit };
+}
+
+test("Watch live shows only same-window verified coins and keeps one-venue odds separate from minute gaps", async ({ page }) => {
+  const { board, live, emit } = await liveBoard(page);
+  await emit("message", { wrongWindow: true });
+  await expect(live).not.toContainText("56¢");
+  await emit("message", { polyOnly: true });
+  await expect(live).toContainText("Polymarket only");
+  await expect(live.getByRole("columnheader")).toHaveText(["Coin", "Up bid", "Up ask"], { timeout: 1000 });
+  await expect(live).toContainText("56¢");
+  await expect(live).toContainText("54¢");
+  await expect(live).not.toContainText(/ETH|47¢| pp/);
+  await expect(board.getByRole("group", { name: "BTC 15-minute odds" })).toContainText("+2 pp");
+  await emit("message", { skew: 3500 });
+  await expect(live).toContainText("47¢");
+  await expect(live.getByRole("columnheader")).toHaveText(["Coin", "Up", "Yes", "Gap"]);
+  await expect(live).not.toContainText(" pp");
+  await emit("message", { crossed: true });
+  await expect(live).not.toContainText(/56¢| pp/);
+  await emit();
+  await expect(live).toContainText("+9 pp");
+  await expectNoHorizontalOverflow(page);
+  await page.clock.fastForward(5_100);
+  await expect(live).not.toContainText(/56¢|47¢| pp/);
+  await page.clock.fastForward(52_000);
+  await expect(board.getByRole("group", { name: "BTC 15-minute odds" })).toContainText("-2 pp");
+});
+
+test("Watch live closes on hide, pause or tab switch and backs off on errors", async ({ page }) => {
+  const { board, live, streams, emit } = await liveBoard(page);
+  const hide = (hidden: boolean) => page.evaluate(value => {
+    Object.defineProperty(document, "hidden", { configurable: true, value });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, hidden);
+  await emit();
+  await expect(live).toContainText("+9 pp");
+  await hide(true);
+  expect(await streams()).toEqual(["closed"]);
+  await hide(false);
+  const url = "/api/markets/crypto/live";
+  await expect.poll(streams).toEqual(["closed", url]);
+  await expect(live).not.toContainText("+9 pp");
+  await emit("rotate");
+  await expect.poll(streams).toEqual(["closed", "closed", url]);
+  await emit("error");
+  await expect(live).toContainText(/reconnect/i);
+  expect(await streams()).toEqual(["closed", "closed", "closed"]);
+  await page.clock.fastForward(3_000);
+  await expect.poll(streams).toEqual(["closed", "closed", "closed", url]);
+  await board.getByRole("button", { name: "Stop live" }).click();
+  await expect.poll(streams).toEqual(Array(4).fill("closed"));
+  await board.getByRole("button", { name: "Watch live" }).click();
+  await board.getByRole("tab", { name: "Kalshi" }).click();
+  await expect.poll(streams).toEqual(Array(5).fill("closed"));
 });
 
 test("Kalshi book remains visible during a Polymarket outage", async ({ page, api }) => {

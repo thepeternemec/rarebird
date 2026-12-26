@@ -4,5 +4,6 @@
   "minuteCandles": true,
   "kalshi": true,
   "minuteOdds": true,
+  "liveOdds": true,
   "launchMessage": "Live early access \u00b7 People + agents"
 }

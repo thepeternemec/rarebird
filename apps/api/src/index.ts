@@ -21,7 +21,8 @@ export type { TypeSafeUsageLedger, TypeSafeUsageScope } from "./lib/typesafe-usa
 export { VercelObjectStore } from "./lib/blob-memory.js";
 export { readMemory } from "./lib/blob-memory.js";
 export { kalshiEnabled, pruneKalshi, type KalshiSnapshot } from "./lib/kalshi.js";
-export { minuteOddsEnabled, readMinuteOdds, runMinuteOdds } from "./lib/minute-odds.js";
+export { OddsRelay } from "./lib/odds-stream.js";
+export { minuteOddsEnabled, readMinuteOdds, runMinuteOdds, streamEnabled } from "./lib/minute-odds.js";
 export { hyperliquidWorkspaceSnapshot, HYPERLIQUID_INFO_URL, HYPERLIQUID_OUTCOMES_URL, type HyperliquidWorkspaceSnapshot, type HyperliquidWorkspaceContract, type HyperliquidPublicPerp } from "./lib/hyperliquid.js";
 export { judgeMarketNews, type MarketJudgeInput } from "./lib/markets-judge.js";
 export { openPrediction, buildPredictionOpeningJevInput, readPredictionOpeningJev, requireOpeningGatewayCredits, PREDICTION_OPENING_JEV_MODEL, PREDICTION_OPENING_ASTRA_MODEL, type OpeningSubject, type OpenedPrediction, type OpeningJevReading } from "./lib/prediction-opening.js";

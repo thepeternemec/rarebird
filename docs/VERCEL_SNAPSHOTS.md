@@ -26,6 +26,36 @@ reads the main snapshot or runs news processing or inference. Visitors share
 a CDN-cached response that expires within 15 seconds, at the minute boundary
 or at quote expiry, whichever comes first.
 
+### Watch live
+
+The minute cron grants access to the verified quarter when `liveOdds` is on.
+Set `RAREBIRD_CRYPTO_STREAM_ENABLED=false` to disable the relay independently.
+The [Polymarket market stream](https://docs.polymarket.com/market-data/realtime-data)
+is public. [Kalshi WebSockets](https://docs.kalshi.com/getting_started/quick_start_websockets)
+require authentication even for the public ticker channel. Configure a
+[market-data key](https://docs.kalshi.com/getting_started/api_keys) as sensitive
+Production variables `KALSHI_API_KEY_ID` and `KALSHI_PRIVATE_KEY`, then redeploy.
+Supply the private key in PEM format with real or escaped newlines. Both Ed25519
+and RSA-PSS are supported. Keep credentials server-side. The relay subscribes
+only to market data and never places orders.
+
+Only the visible Crypto 15m view can opt into `GET /api/markets/crypto/live`.
+It receives one compact server-sent event per second. The server opens one
+Polymarket subscription and, with credentials, one Kalshi ticker subscription.
+The private `rarebird/v1/crypto-stream.json` lease limits the deployment to
+one relay at a time and two starts per UTC minute. Up to 100 viewers can
+share it on the same function instance. Other instances or excess viewers
+fall back to snapshots. Admission reads the current private minute object
+and lease. The relay writes the reservation once and can release it early
+on disconnect. There are no per-tick writes, AI requests or new schedules.
+
+Requests rotate after four minutes or at quarter close. [Request cancellation](https://vercel.com/docs/functions/functions-api-reference)
+stops upstream work when the last viewer leaves. Sessions consume Vercel
+function duration, memory, CPU and transfer while active. Traffic increases
+with the number of viewers and venue activity.
+
+### Main feed
+
 The main refresh follows these steps.
 
 1. Reads the small control file consistently and acquires a conditional ETag lease once. Same-interval retries skip. The four-minute lease exceeds the function's three-minute maximum; there are no heartbeat writes or coordination polls.
