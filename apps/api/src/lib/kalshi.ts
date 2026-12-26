@@ -56,11 +56,11 @@ function hasSize(value: unknown) {
 }
 
 async function batch(source: typeof series[number] | null, fetcher: typeof fetch, clock: () => number,
-  targets?: ReturnType<typeof cryptoTargets>) {
+  targets?: ReturnType<typeof cryptoTargets>, cadenceSeconds = 60) {
   const tickers = targets?.map(t => t.ticker) ?? targetTickers;
   const filter = source ? "status=open&series_ticker=" + source.id + "&limit=100" : "tickers=" + tickers.join(",");
-  // Use one query per minute for active windows. A cached ticker-only response can outlive a quote.
-  const active = targets ? "&min_close_ts=" + Math.floor(clock() / 60_000) * 60 : "";
+  // Use one query per observation window. A cached ticker-only response can outlive a quote.
+  const active = targets ? "&min_close_ts=" + Math.floor(clock() / (cadenceSeconds * 1000)) * cadenceSeconds : "";
   const res = await fetcher("https://external-api.kalshi.com/trade-api/v2/markets?" + filter + active, uncachedOdds);
   if (!res.ok) { await res.body?.cancel(); throw new Error("kalshi_unavailable"); }
   const time = clock();
@@ -100,6 +100,15 @@ async function batch(source: typeof series[number] | null, fetcher: typeof fetch
     .sort((a, b) => Date.parse(a.close_time) - Date.parse(b.close_time)
       || Math.abs(a.yes_bid + a.yes_ask - 100) - Math.abs(b.yes_bid + b.yes_ask - 100))
     .slice(0, source ? 16 : tickers.length);
+}
+
+// Restricted to the already verified active symbols. Recheck settlement rules on every response.
+export async function sampleDirectionQuotes(start: number, tickers: string[], read: typeof fetch, clock = Date.now) {
+  const targets = cryptoTargets(clock()).filter(t => t.start === start && tickers.includes(t.ticker));
+  if (!targets.length) return [];
+  const books = await batch(null, read, clock, targets, 5);
+  return books.map(b => ({ symbol: targets.find(t => t.ticker === b.ticker)!.symbol,
+    bid: b.yes_bid, ask: b.yes_ask, at: Date.parse(b.observed_at) }));
 }
 
 /** Only the current quarter. These settle on different indices and stay out of identical-Yes matches. */

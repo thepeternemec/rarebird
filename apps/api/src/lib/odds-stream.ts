@@ -3,6 +3,10 @@ import { waitUntil } from "@vercel/functions";
 import WebSocket from "ws";
 import { z } from "zod";
 import { VercelObjectStore, type ObjectStore } from "./blob-memory.js";
+import { boundedFetch } from "./bounded-fetch.js";
+import { sampleDirectionQuotes } from "./kalshi.js";
+import { directionBooks } from "./kalshi-crypto.js";
+import { readPolymarketBook } from "./polymarket-pairs.js";
 import { readStreamWindow } from "./minute-odds.js";
 import { parseKalshiTick, parsePolyTick, type WireQuote } from "./odds-wire.js";
 
@@ -13,6 +17,7 @@ const duration = 240_000;
 type Venue = "poly" | "kalshi";
 type Quote = Omit<WireQuote, "symbol">;
 export type StreamFrame = { start: number; at: number; kalshi: boolean;
+  polySampled?: boolean; kalshiSampled?: boolean;
   quotes: Array<{ symbol: string; poly: Quote | null; kalshi: Quote | null }> };
 type Listener = (frame: StreamFrame | "disconnect" | "rotate") => void;
 type Window = NonNullable<Awaited<ReturnType<typeof readStreamWindow>>>;
@@ -51,12 +56,31 @@ async function reserve(store: ObjectStore, close: number) {
   } };
 }
 
+// Missing sockets use the same validated, batched public books as the minute job.
+// No contract discovery, per-coin requests or mixing with stored minute quotes.
+async function sampleBooks(venue: Venue, window: Window, signal: AbortSignal): Promise<WireQuote[]> {
+  const read = boundedFetch(fetch, AbortSignal.any([signal, AbortSignal.timeout(2500)]), 350_000);
+  const { start, targets } = window;
+  if (venue === "kalshi") return sampleDirectionQuotes(start, targets.map(t => t.ticker), read);
+  const books = await directionBooks({ start, contracts: targets }, read);
+  return targets.flatMap(t => {
+    const b = readPolymarketBook(t, books);
+    return b ? [{ symbol: t.symbol, at: b.at, bid: Math.round(b.bid * 1e6) / 1e4,
+      ask: Math.round(b.ask * 1e6) / 1e4 }] : [];
+  });
+}
+
+function recovery() {
+  return { sampled: false, due: 0, backoff: 5000, expectBy: Date.now() + 2000 };
+}
+
 type Lease = NonNullable<Awaited<ReturnType<typeof reserve>>>;
 type Connect = (url: string, options: WebSocket.ClientOptions) => WebSocket;
 export class OddsRelay {
   private listeners = new Set<Listener>();
   private opening?: Promise<boolean>;
-  private session?: { window: Window; lease: Lease; timer: NodeJS.Timeout; rotate: NodeJS.Timeout };
+  private session?: { cancel: AbortController; poly: ReturnType<typeof recovery>; kalshi: ReturnType<typeof recovery>;
+    window: Window; lease: Lease; timer: NodeJS.Timeout; rotate: NodeJS.Timeout };
   private sockets: Partial<Record<Venue, WebSocket>> = {};
   private quotes = { poly: new Map<string, Quote>(), kalshi: new Map<string, Quote>() };
   private lastTraffic = { poly: 0, kalshi: 0 };
@@ -65,7 +89,8 @@ export class OddsRelay {
   constructor(private store: ObjectStore = new VercelObjectStore(),
     private getWindow = readStreamWindow,
     private connect: Connect = (url, options) => new WebSocket(url, options),
-    private auth = kalshiHeaders) {}
+    private auth = kalshiHeaders,
+    private sample = sampleBooks) {}
 
   async join(signal: AbortSignal, emit: Listener): Promise<boolean> {
     if (signal.aborted || this.listeners.size >= 100) return false;
@@ -97,7 +122,8 @@ export class OddsRelay {
     const lease = await reserve(this.store, window.start + 900_000);
     if (!lease) return false;
     if (!this.listeners.size) { lease.release(); return false; }
-    this.session = { window, lease, timer: setInterval(() => this.tick(), 1000),
+    this.session = { window, lease, cancel: new AbortController(), poly: recovery(), kalshi: recovery(),
+      timer: setInterval(() => this.tick(), 1000),
       rotate: setTimeout(() => this.stop("rotate"), lease.until - Date.now()) };
     this.lastHeartbeat = Date.now();
     this.socket("poly", "wss://ws-subscriptions-clob.polymarket.com/ws/market",
@@ -117,9 +143,8 @@ export class OddsRelay {
     const fail = () => {
       if (!current()) return;
       delete this.sockets[venue];
-      this.quotes[venue].clear();
+      if (!this.session?.[venue].sampled) this.quotes[venue].clear();
       ws.terminate();
-      if (venue === "poly") this.stop("disconnect");
     };
     ws.on("error", fail);
     ws.on("close", fail);
@@ -135,9 +160,40 @@ export class OddsRelay {
       const decode = venue === "poly" ? parsePolyTick : parseKalshiTick;
       for (const { symbol, at, bid, ask } of decode(text, targets)) {
         const rows = this.quotes[venue], prior = rows.get(symbol)?.at ?? 0;
+        const state = this.session[venue];
+        if (at >= start && at >= prior && at <= now + 1000 && now - at < 5000 && bid > 0) {
+          if (state.sampled) rows.clear();
+          state.sampled = false;
+          state.expectBy = now + 5000;
+          state.backoff = 5000;
+        }
         if (!at || at > now + 1000) rows.set(symbol, { at: prior, bid: 0, ask: 0 });
         else if (at >= start && at >= prior && at < start + 900_000) rows.set(symbol, { at, bid, ask });
       }
+    });
+  }
+
+  private recover(venue: Venue, now: number) {
+    const session = this.session!;
+    const state = session[venue];
+    if (this.sockets[venue] && now - this.lastTraffic[venue] > 25_000) {
+      this.sockets[venue]?.terminate();
+      delete this.sockets[venue];
+    }
+    if (now < state.expectBy || now < state.due) return;
+    state.sampled = true;
+    state.due = now + state.backoff;
+    const { start } = session.window;
+    void this.sample(venue, session.window, session.cancel.signal).catch(() => []).then(data => {
+      if (this.session !== session || !state.sampled) return;
+      const received = Date.now(), rows = this.quotes[venue];
+      rows.clear();
+      for (const { symbol, at, bid, ask } of data) {
+        if (at >= start && at < start + 900_000 && at <= received && received - at < 5000
+          && bid > 0 && bid < ask && ask < 100) rows.set(symbol, { at, bid, ask });
+      }
+      state.backoff = rows.size ? 5000 : Math.min(40_000, state.backoff * 2);
+      state.due = now + state.backoff;
     });
   }
 
@@ -145,12 +201,8 @@ export class OddsRelay {
     const session = this.session, now = Date.now();
     if (!session) return;
     if (now >= session.lease.until) return this.stop("rotate");
-    if (now - this.lastTraffic.poly > 20_000) return this.stop("disconnect");
-    if (this.sockets.kalshi && now - this.lastTraffic.kalshi > 25_000) {
-      this.sockets.kalshi.terminate();
-      this.quotes.kalshi.clear();
-      delete this.sockets.kalshi;
-    }
+    this.recover("poly", now);
+    this.recover("kalshi", now);
     if (now - this.lastHeartbeat >= 10_000 && this.sockets.poly?.readyState === WebSocket.OPEN) {
       this.sockets.poly.send("PING");
       this.lastHeartbeat = now;
@@ -160,7 +212,8 @@ export class OddsRelay {
       return row && row.bid > 0 && row.at <= now && now - row.at < 5000 ? row : null;
     };
     const { start, targets } = session.window;
-    const frame: StreamFrame = { start, at: now, kalshi: !!this.sockets.kalshi,
+    const frame: StreamFrame = { start, at: now, kalshi: !!this.sockets.kalshi || this.quotes.kalshi.size > 0,
+      polySampled: session.poly.sampled, kalshiSampled: session.kalshi.sampled,
       quotes: targets.map(({ symbol }) => ({ symbol, poly: latest("poly", symbol), kalshi: latest("kalshi", symbol) })) };
     for (const send of this.listeners) send(frame);
   }
@@ -169,6 +222,7 @@ export class OddsRelay {
     const session = this.session;
     if (!session) return;
     this.session = undefined;
+    session.cancel.abort();
     clearTimeout(session.rotate);
     clearInterval(session.timer);
     const sockets = this.sockets;

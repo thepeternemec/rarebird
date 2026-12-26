@@ -49,7 +49,8 @@ class Socket extends EventEmitter {
   send(s: string) { this.messages.push(s); }
   terminate() { this.readyState = 3; }
 }
-function setup(store = new Store(), auth = true) {
+function setup(store = new Store(), auth = true,
+  sample: ConstructorParameters<typeof OddsRelay>[4] = async () => []) {
   const sockets = new Map<string, Socket>();
   const frames: (StreamFrame | "rotate" | "disconnect")[] = [];
   const relay = new OddsRelay(store, async () => window, (url, options) => {
@@ -59,7 +60,7 @@ function setup(store = new Store(), auth = true) {
     const socket = new Socket();
     sockets.set(host, socket);
     return socket as unknown as WebSocket;
-  }, () => auth ? { "KALSHI-ACCESS-KEY": "key", "KALSHI-ACCESS-TIMESTAMP": "0", "KALSHI-ACCESS-SIGNATURE": "stub" } : null);
+  }, () => auth ? { "KALSHI-ACCESS-KEY": "key", "KALSHI-ACCESS-TIMESTAMP": "0", "KALSHI-ACCESS-SIGNATURE": "stub" } : null, sample);
   const watch = (a: AbortController) => relay.join(a.signal, frame => frames.push(frame));
   return { store, sockets, frames, watch };
 }
@@ -155,8 +156,74 @@ test("losing a venue clears its quotes immediately and never leaves a live compa
   assert.equal(latest.quotes[0]?.kalshi, null);
   assert.equal(latest.quotes[0]?.poly?.ask, 66);
   p.emit("close");
-  assert.equal(frames.at(-1), "disconnect");
+  assert.equal(p.readyState, 3);
+  reader.abort();
   const count = frames.length;
   t.mock.timers.tick(20000);
   assert.equal(frames.length, count);
+});
+
+test("a missing venue is sampled once per relay, while a healthy socket keeps streaming", async t => {
+  t.mock.timers.enable({ apis: ["Date","setInterval","setTimeout"], now: start + 3000 });
+  const a = new AbortController(), b = new AbortController(), calls: string[] = [];
+  let active: AbortSignal | undefined;
+  const { watch, sockets, frames } = setup(new Store(), false, async (venue, selected, signal) => {
+    assert.equal(selected, window);
+    active = signal;
+    calls.push(venue);
+    return [{ symbol: "ETH", at: Date.now(), bid: 54, ask: 56 }];
+  });
+  assert.ok(await watch(a));
+  assert.ok(await watch(b));
+  const p = sockets.get("ws-subscriptions-clob.polymarket.com")!;
+  p.emit("open");
+  const tick = async () => {
+    p.emit("message", poly(Date.now()));
+    t.mock.timers.tick(1000);
+    await new Promise<void>(resolve => setImmediate(resolve));
+    return frames.at(-1) as StreamFrame;
+  };
+  await tick();
+  await tick();
+  const frame = await tick();
+  assert.deepEqual(calls, ["kalshi"]);
+  assert.ok(frame.kalshi && frame.kalshiSampled && !frame.polySampled);
+  assert.equal(frame.quotes[0]!.poly?.ask, 66);
+  assert.equal(frame.quotes[0]!.kalshi?.ask, 56);
+  a.abort();
+  for (let i=0; i<5; i++) await tick();
+  assert.deepEqual(calls, ["kalshi","kalshi"]);
+  assert.ok(active && !active.aborted);
+  b.abort();
+  assert.ok(active.aborted);
+  t.mock.timers.tick(20000);
+  assert.equal(calls.length, 2);
+});
+
+test("socket silence switches to visible samples, then yields to verified newer ticks", async t => {
+  t.mock.timers.enable({ apis: ["Date","setInterval","setTimeout"], now: start + 3000 });
+  const a = new AbortController(), calls: string[] = [];
+  const { watch, sockets, frames } = setup(new Store(), true, async venue => {
+    calls.push(venue);
+    return [{ symbol: "ETH", at: Date.now(), bid: 54, ask: 57 }];
+  });
+  assert.ok(await watch(a));
+  const p = sockets.get("ws-subscriptions-clob.polymarket.com")!;
+  const k = sockets.get("external-api-ws.kalshi.com")!;
+  p.emit("open"); k.emit("open");
+  for (let i=0; i<5; i++) {
+    k.emit("message", kalshi(Date.now()));
+    t.mock.timers.tick(1000);
+    await new Promise<void>(resolve => setImmediate(resolve));
+  }
+  assert.deepEqual(calls, ["poly"]);
+  const sampled = frames.at(-1) as StreamFrame;
+  assert.ok(sampled.polySampled && !sampled.kalshiSampled);
+  assert.equal(sampled.quotes[0]!.poly?.ask, 57);
+  p.emit("message", poly(Date.now()));
+  t.mock.timers.tick(1000);
+  const resumed = frames.at(-1) as StreamFrame;
+  assert.ok(!resumed.polySampled);
+  assert.equal(resumed.quotes[0]!.poly?.ask, 66);
+  a.abort();
 });

@@ -228,7 +228,9 @@ for each supported row. A live comparison requires two valid, two-sided
 quotes under five seconds old and at most three seconds apart. A stale
 side disappears. The UI never substitutes a minute quote for a missing
 stream. [Kalshi’s ticker](https://docs.kalshi.com/websockets/market-ticker)
-combines changes about once a second. Brief changes can go unseen.
+combines changes about once a second. A venue without a usable stream gets
+a labeled public quote check at most every five seconds while someone
+watches. Brief changes can go unseen.
 [Relay configuration and usage limits](VERCEL_SNAPSHOTS.md#watch-live)
 
 ## Verification

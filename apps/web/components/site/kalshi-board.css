@@ -158,7 +158,7 @@
 .kalshi-board .kb-ticks :is(td, th):last-child { padding-right: var(--pd-pad); }
 .kalshi-board .kb-ticks th:first-child { padding-left: var(--pd-pad); text-align: left; }
 .kalshi-board .kb-ticks thead th { padding-top: 0; color: var(--desk-muted); font-weight: 490; font-size: 12px; }
-.kalshi-board .kb-ticks tbody tr { border-top: 1px solid var(--desk-line); }
+.kalshi-board .kb-ticks tbody tr { height: 62px; border-top: 1px solid var(--desk-line); }
 .kalshi-board .kb-ticks small { font-size: clamp(10px, 3cqi, 12px); }
 .kalshi-board :is(a, button, select):focus-visible { outline: 2px solid var(--pd-link); outline-offset: -3px; }
 @container (max-width: 695px) {

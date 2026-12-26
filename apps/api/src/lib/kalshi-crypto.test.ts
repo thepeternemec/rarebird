@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cryptoTargets } from "./kalshi-crypto.js";
-import { collectCryptoOdds, KalshiSnapshotSchema, pruneKalshi } from "./kalshi.js";
+import { collectCryptoOdds, KalshiSnapshotSchema, pruneKalshi, sampleDirectionQuotes } from "./kalshi.js";
 
 const start = "2026-12-25T21:30:00Z", end = "2026-12-25T21:45:00Z";
 const now = Date.parse("2026-12-25T21:35:47Z");
@@ -183,4 +183,21 @@ test("old listing prices never replace a fresh CLOB book, and book failure never
     assert.deepEqual((await read(reply, () => now, () => page(data, now))).quotes, []);
   }
   assert.deepEqual((await read(reply, () => now, () => new Response(null, {status: 429}))).quotes, []);
+});
+
+test("live Kalshi sampling only requests verified tickers for this quarter and preserves the response date", async () => {
+  const requests: string[] = [];
+  const read = async (input: Parameters<typeof fetch>[0]) => {
+    requests.push(String(input));
+    return page({ markets: [eth] }, now - 1000);
+  };
+  const time = Date.parse(start);
+  assert.deepEqual(await sampleDirectionQuotes(time, [eth.ticker, "OTHER"], read, () => now), [
+    { symbol: "ETH", at: now - 1000, bid: 32, ask: 33 }
+  ]);
+  assert.deepEqual(await sampleDirectionQuotes(time, [eth.ticker], read, () => Date.parse(end)), []);
+  assert.equal(requests.length, 1);
+  const query = new URL(requests[0]!).searchParams;
+  assert.equal(query.get("tickers"), eth.ticker);
+  assert.equal(query.get("min_close_ts"), String(Math.floor(now / 5000) * 5));
 });

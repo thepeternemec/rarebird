@@ -42,6 +42,14 @@ only to market data and never places orders.
 Only the visible Crypto 15m view can opt into `GET /api/markets/crypto/live`.
 It receives one compact server-sent event per second. The server opens one
 Polymarket subscription and, with credentials, one Kalshi ticker subscription.
+If a socket is missing, fails to return fresh quotes within two seconds of
+startup, or stops delivering usable quotes for five seconds, the relay checks
+that venue’s public books in a single shared request every five seconds.
+A new valid tick restores streaming. An unsuccessful check doubles the delay
+up to 40 seconds. No checks run without a viewer. The board labels sampled
+feeds and keeps minute snapshots separate. The Kalshi sample time is the
+HTTP response date, not the exchange time of the last order.
+
 The private `rarebird/v1/crypto-stream.json` lease limits the deployment to
 one relay at a time and two starts per UTC minute. Up to 100 viewers can
 share it on the same function instance. Other instances or excess viewers

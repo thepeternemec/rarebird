@@ -13,7 +13,7 @@
 
 [Crypto 15m](https://www.rarebird.network/app/markets#crypto-15m) compares bids and asks for BTC, ETH, SOL, XRP, BNB, DOGE, HYPE and ZEC in the same 15-minute window. Rarebird checks both venues every minute and shows the Polymarket Up ask minus the Kalshi Yes ask. Quotes disappear at market close or after 90 seconds, whichever comes first. Check the timestamp and both books. The venues use different price indexes and can settle differently.
 
-Choose **Watch live** for streaming quotes while the tab is visible. A live gap requires two fresh books for the same window, observed within three seconds of each other. When only Polymarket streams, Kalshi comparisons remain available in the separate minute snapshot. [Live feed setup and usage limits](docs/VERCEL_SNAPSHOTS.md#watch-live)
+Choose **Watch live** for streaming quotes while the tab is visible. A live gap requires two fresh books for the same window, observed within three seconds of each other. If a venue’s stream is unavailable, Rarebird labels its five-second price checks. The separate minute comparison stays available. [Live feed setup and usage limits](docs/VERCEL_SNAPSHOTS.md#watch-live)
 
 Open a finding to check the source, when the story broke, what moved and what to verify next. Agents can read the same evidence, scores and expiry times through MCP or REST.
 

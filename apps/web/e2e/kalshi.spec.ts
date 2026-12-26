@@ -254,11 +254,13 @@ async function liveBoard(page: Page) {
   const board = page.getByRole("region", { name: "Kalshi and Polymarket" });
   const live = board.getByRole("region", { name: "Live odds" });
   const streams = () => page.evaluate(() => (window as StreamWindow).streams.map(s => s.closed ? "closed" : s.url));
-  const emit = (event = "message", options: { polyOnly?: boolean; skew?: number; wrongWindow?: boolean; crossed?: boolean } = {}) =>
+  const emit = (event = "message", options: { polyOnly?: boolean; skew?: number; wrongWindow?: boolean;
+    crossed?: boolean; polySampled?: boolean; kalshiSampled?: boolean; noPoly?: boolean } = {}) =>
     page.evaluate(({ event, options, start }) => {
-      const at = Date.now(), poly = { bid: options.crossed ? 57 : 54, ask: 56, at };
+      const at = Date.now(), poly = options.noPoly ? null : { bid: options.crossed ? 57 : 54, ask: 56, at };
       const kalshi = { bid: 45, ask: 47, at: at - (options.skew ?? 0) };
       const data = JSON.stringify({ start: options.wrongWindow ? start - 900_000 : start, at, kalshi: !options.polyOnly,
+        polySampled: options.polySampled, kalshiSampled: options.kalshiSampled,
         quotes: ["BTC", "ETH"].map(symbol => ({ symbol, poly, kalshi })) });
       (window as StreamWindow).streams.at(-1)!.dispatchEvent(new MessageEvent(event, { data }));
     }, { event, options, start: Date.parse(AT) });
@@ -293,6 +295,46 @@ test("Watch live shows only same-window verified coins and keeps one-venue odds 
   await expect(live).not.toContainText(/56¢|47¢| pp/);
   await page.clock.fastForward(52_000);
   await expect(board.getByRole("group", { name: "BTC 15-minute odds" })).toContainText("-2 pp");
+});
+
+test("Watch live identifies sampled venues and withholds gaps without two fresh quotes", async ({ page }) => {
+  const { live, emit } = await liveBoard(page);
+  const status = live.getByRole("status");
+  await emit("message", { kalshiSampled: true, skew: 3000 });
+  await expect(status).toContainText("Kalshi sampled every 5 seconds");
+  await expect(status).toContainText("Settlement rules differ");
+  await expect(live).toContainText("+9 pp");
+  await emit("message", { polySampled: true, skew: 5000 });
+  await expect(status).toContainText("Polymarket sampled every 5 seconds");
+  await expect(live).not.toContainText(/47¢| pp/);
+  await emit("message", { polySampled: true, kalshiSampled: true });
+  await expect(status).toContainText("Both venues sampled every 5 seconds");
+  await expect(live).toContainText("+9 pp");
+  await emit("message", { noPoly: true, kalshiSampled: true });
+  await expect(status).toContainText("Kalshi only");
+  await expect(live).toContainText("47¢");
+  await expect(live).not.toContainText(/56¢| pp/);
+  await page.clock.fastForward(5000);
+  await expect(status).toContainText("Waiting for fresh quotes");
+  await expect(live.getByRole("rowheader", { name: "BTC" })).toBeVisible();
+  await expect(live.getByRole("cell")).toHaveText(["—", "—", "—"]);
+  await expect(live).not.toContainText(/47¢|56¢| pp/);
+});
+
+test("empty frames never report Polymarket only or reset the reconnect backoff", async ({ page }) => {
+  const { live, streams, emit } = await liveBoard(page);
+  for (const delay of [2100, 4100, 8100, 16100]) {
+    await emit("message", { polyOnly: true, noPoly: true });
+    await expect(live.getByRole("status")).toContainText("Waiting for fresh quotes");
+    await emit("error");
+    await page.clock.fastForward(delay);
+    await expect.poll(async () => (await streams()).at(-1)).toBe("/api/markets/crypto/live");
+  }
+  await emit("message", { polyOnly: true, noPoly: true });
+  await emit("error");
+  await expect(live.getByRole("status")).toContainText("Live odds unavailable");
+  await page.clock.fastForward(20_000);
+  expect(await streams()).toEqual(Array(5).fill("closed"));
 });
 
 test("Watch live closes on hide, pause or tab switch and backs off on errors", async ({ page }) => {
