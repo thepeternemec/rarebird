@@ -72,4 +72,10 @@ The optional minute screen covers qualifying stories under an hour old. Use `cov
 
 Inspect `feed.status`, timestamps and `feed.coverage` before using a result. `unavailable` means no published snapshot. `stale` means the collection is older than its freshness window. An empty current feed can be a valid result. It can also have unscored reporting, which remains visible in the coverage counts.
 
+**Worked example (fictional):** Two reports mention one company and two companies respectively. None of these three report/company pairs has a judgment, so `coverage.reports = 2` and `coverage.pending_matches = 3`. A pending match is an unscored pair, not necessarily a queued or billed AI call.
+
+Suppose only one pair reaches the latest price screen. Its quote arrives, but there is no valid pre-publication price: `coverage.price_check.screen.missing_baseline = 1` and `coverage.price_check.comparable = 0`. There are no early signals. The price reaction is unknown, not necessarily flat.
+
+A recent report marked `developing_news` is not an accepted signal with `kind: "developing"`; that requires a qualifying judgment and price evidence. The price check itself can be absent, for example before the first batch or in a ticker-filtered feed.
+
 For detailed thresholds, timing and retention, see [architecture](ARCHITECTURE.md). For credentials, provider entitlements and hosting, see [development](DEVELOPMENT.md).
