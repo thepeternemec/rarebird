@@ -20,6 +20,9 @@ test("Google RSS preserves the publisher, strips its suffix and uses a bounded s
 for (const [title, expected] of [
   ["Apple raises guidance—Example News", "Apple raises guidance"],
   ["Apple raises guidance — Example News", "Apple raises guidance"],
+  ["Apple raises guidance&#8212;Example News", "Apple raises guidance"],
+  ["Apple raises guidance&#x2014;Example News", "Apple raises guidance"],
+  ["Apple raises guidance&#8212;analysts react", "Apple raises guidance—analysts react"],
   ["Apple raises guidance—analysts react", "Apple raises guidance—analysts react"],
   ["Apple raises guidance—Other News", "Apple raises guidance—Other News"],
 ]) {

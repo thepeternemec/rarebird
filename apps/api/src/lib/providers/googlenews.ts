@@ -54,6 +54,7 @@ const decode = (s: string) =>
     .replace(/&amp;/g, "&")
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
+    .replace(/&#8212;|&#x2014;/gi, "—")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .trim();
