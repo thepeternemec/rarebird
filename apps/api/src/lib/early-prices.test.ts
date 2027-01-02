@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { earlyCandidate, priceTargets, sessionMinute } from "./early-prices.js";
+import { applyPrices, earlyCandidate, priceTargets, sessionMinute } from "./early-prices.js";
 import { makeReport } from "./matching.js";
 import { emptyMemory } from "./memory.js";
 import { buildFeed } from "./signals.js";
@@ -66,4 +66,45 @@ test("the early price window expires at publication plus one hour, not discovery
     feed.reports.map((item) => item.id),
     [report.id],
   );
+});
+
+// A missing minute can hide a price move, so the screen accepts a gap of exactly three
+// minutes between observations and reports anything longer.
+test("a three-minute gap between price observations is measured, a four-minute gap is reported", () => {
+  const published = Date.parse("2026-12-30T15:00:00.000Z");
+  const now = Date.parse("2026-12-30T15:04:00.000Z");
+  const report = makeReport(
+    "Apple raises guidance after iPhone demand update",
+    "https://example.test/article",
+    "Test Publisher",
+    "2026-12-30T15:00:00.000Z",
+    Date.parse("2026-12-30T15:00:10.000Z"),
+  );
+  assert.ok(report);
+
+  // One bar at the publication minute, then a second bar that ends three or four minutes later.
+  const measure = (secondBarEnd: string) => {
+    const memory = emptyMemory();
+    memory.reports = [report];
+    const bars = [
+      { end: published, close: 100, high: 100, low: 100 },
+      { end: Date.parse(secondBarEnd), close: 100.1, high: 100.1, low: 100 },
+    ];
+    const targets = priceTargets(memory, now);
+    return applyPrices(memory, targets, new Map([["AAPL", bars]]), now, "iex");
+  };
+
+  const accepted = measure("2026-12-30T15:03:00.000Z");
+  assert.equal(accepted.received, 1);
+  assert.equal(accepted.screen.missing_quote, 0);
+  assert.equal(accepted.screen.gaps, 0);
+  assert.equal(accepted.comparable, 1);
+  assert.equal(accepted.quiet.length, 1);
+
+  const reported = measure("2026-12-30T15:04:00.000Z");
+  assert.equal(reported.received, 1);
+  assert.equal(reported.screen.missing_quote, 0);
+  assert.equal(reported.screen.gaps, 1);
+  assert.equal(reported.comparable, 0);
+  assert.equal(reported.quiet.length, 0);
 });
