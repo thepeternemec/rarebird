@@ -179,7 +179,7 @@ export function matchStocks(title: string): Stock[] {
     .replace(/\bCoca[- ]Cola (?:HBC|Europacific Partners|FEMSA|Bottling)\b/gi, " ")
     .replace(/\bAmazon (?:lakes?|river|rainforest|basin)\b/gi, " ")
     .replace(/\b(?:price targets?|target cuts?(?=\s*(?:$|[.,:;!?]|by\b|from\b|to\b)))\b/gi, " ")
-    .replace(/\bSeth Rollins\b/gi, " ")
+    .replace(/\b(?:Seth Rollins|Harrison Ford)\b/gi, " ")
     .replace(
       /\bCarter['’]s(?=\s+(?:son|daughter|wife|husband|brother|sister|mother|father|widow)\b)/gi,
       " ",

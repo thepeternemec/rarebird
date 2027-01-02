@@ -330,3 +330,11 @@ test("unrelated names in a breach or a filing do not lead the wire", () => {
   assert.deepEqual(tickers("Booking.com confirms a breach"), ["BKNG"]);
   assert.deepEqual(tickers("Eaton announces a new investment"), ["ETN"]);
 });
+
+test("personal names containing Ford do not match Ford Motor", () => {
+  assert.deepEqual(tickers("Harrison Ford signs Netflix deal"), ["NFLX"]);
+  assert.deepEqual(tickers("HARRISON FORD signs film deal"), []);
+  assert.deepEqual(tickers("Ford Motor recalls trucks"), ["F"]);
+  assert.deepEqual(tickers("Harrison Ford appears in a new ad for Ford Motor"), ["F"]);
+  assert.deepEqual(tickers("Harrison Ford appears in a video for $F"), ["F"]);
+});
